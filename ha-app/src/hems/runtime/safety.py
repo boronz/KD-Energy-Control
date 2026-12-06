@@ -39,6 +39,7 @@ class SafetyController:
         self.config = config
         self._ev_limit: float | None = None
         self._dlb_since: datetime | None = None
+        self._dlb_recovered_since: datetime | None = None
         self._ev_throttle_target = 0.0
         self._dlb_active = False
         self._last_action = ""
@@ -152,6 +153,7 @@ class SafetyController:
 
         if max_current > limit + 0.05:
             self._dlb_active = True
+            self._dlb_recovered_since = None
             if self._dlb_since is None:
                 self._dlb_since = now
             excess = max_current - limit
@@ -303,8 +305,21 @@ class SafetyController:
                 actions.append("Grens ook na EV, lastafschakeling en batterij overschreden; controleer de installatie.")
             self._last_action = actions[-1] if actions else self._last_action
         else:
+            # Na een DLB-ingreep eerst een rustperiode aanhouden. Anders gaat de
+            # EV direct weer op het planvermogen, waarna dezelfde piek opnieuw
+            # optreedt en de lader gaat pendelen.
+            if self._dlb_active and max_current < limit - 2.0:
+                if self._dlb_recovered_since is None:
+                    self._dlb_recovered_since = now
+                recovered = (
+                    (now - self._dlb_recovered_since).total_seconds()
+                    >= float(self.config.safety.dlb_recovery_s)
+                )
+            else:
+                self._dlb_recovered_since = None
+                recovered = not self._dlb_active
             # Herstel langzaam richting het kwartierplan, met dode band.
-            if ev_connected and headroom > 1.5 and plan_ev > current_ev + 0.4:
+            if recovered and ev_connected and headroom > 1.5 and plan_ev > current_ev + 0.4:
                 target = min(plan_ev, current_ev + self.config.safety.ev_reduction_step_a)
                 target = min(target, max_current_limit)
                 if target >= min_current and target != current_ev:
@@ -320,9 +335,10 @@ class SafetyController:
                     )
                     self._ev_limit = target
                     actions.append(f"EV-laadstroom hersteld naar {target:.1f} A.")
-            if max_current < limit - 2.0:
+            if recovered:
                 self._dlb_active = False
                 self._dlb_since = None
+                self._dlb_recovered_since = None
                 self._ev_throttle_target = 0.0
             if self._ev_limit is not None and plan_ev <= 0 and current_ev > 0:
                 commands.append(
@@ -359,6 +375,9 @@ class SafetyController:
     def reset(self) -> None:
         self._ev_limit = None
         self._dlb_active = False
+        self._dlb_since = None
+        self._dlb_recovered_since = None
+        self._ev_throttle_target = 0.0
         self._last_action = ""
         self._shed.clear()
 

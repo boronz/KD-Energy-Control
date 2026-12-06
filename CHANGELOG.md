@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.77.0] — 2026-12-06
+
+### Gewijzigd
+
+- **De veiligheidsmarge is nu overal `grid.safety_margin_a`.** De dubbele
+  `safety.fuse_margin_a` is verwijderd; oude configuraties worden gemigreerd.
+- **De voorspellende zekeringbewaking respecteert de energieprioriteit.** Staat
+  de EV bovenaan, dan wordt de batterijlaadstroom verlaagd; staat de accu
+  bovenaan, dan wordt de EV teruggeschroefd.
+- **DLB-herstel is gecontroleerd:** na een ingreep blijft de EV 30 seconden
+  verlaagd voordat hij weer mag opschalen. Dit voorkomt pendelen tussen
+  volladen, uitschakelen en opnieuw inschakelen.
+
 ## [1.76.0] — 2026-12-06
 
 ### Opgelost

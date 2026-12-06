@@ -43,6 +43,8 @@ De veiligheidslus gebruikt `fuse_a − safety_margin_a` als harde grens per fase
 `3×25 A` is dat standaard 24 A. De optimizer gebruikt dezelfde grens.
 `safety.ev_throttle_grace_s` (standaard 8 s) bepaalt hoe lang de lader krijgt om een
 stroomverlaging te volgen voordat de batterijlaadstroom wordt verlaagd.
+`safety.dlb_recovery_s` (standaard 30 s) houdt de verlaging vast voordat de EV
+weer mag opschalen, zodat de lader niet gaat pendelen.
 
 ## Eerste installatie: prijsbron-wizard
 

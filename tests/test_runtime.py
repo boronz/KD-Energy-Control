@@ -408,6 +408,7 @@ def test_planned_battery_charge_pre_throttles_ev(tmp_path) -> None:
     config.ev.enabled = True
     config.ev.max_current_a = 16
     config.ev.phases = 3
+    config.ev.pv_priority = "battery_first"
     runtime = HemsRuntime(settings, config, store)
     runtime.house.ev = EvState(asset_id="ev_charger", connected=True, current_a=16, phases=3)
     slot = PlanSlot(
@@ -420,3 +421,54 @@ def test_planned_battery_charge_pre_throttles_ev(tmp_path) -> None:
     )
     limited = runtime._fuse_limited_ev_current(slot)
     assert 0 < limited < 16
+
+    config.ev.pv_priority = "ev_first"
+    runtime.config = config
+    limited_ev, limited_battery = runtime._fuse_guard_values(slot)
+    assert limited_ev == 16
+    assert 0 < limited_battery < 11000
+
+
+def test_dlb_holds_throttle_before_restoring_ev() -> None:
+    from hems.core.domain import EvState
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25
+    config.grid.safety_margin_a = 0
+    config.safety.dlb_recovery_s = 30.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    plan = Plan(
+        plan_id="dlb-test",
+        horizon_start=now,
+        horizon_end=now + timedelta(hours=1),
+        slots=[PlanSlot(start=now, end=now + timedelta(minutes=15), ev_current_a=16.0)],
+    )
+    over = MeterReading(
+        ts=now,
+        power_import_w=18000.0,
+        current_l1_a=26.0,
+        current_l2_a=16.0,
+        current_l3_a=16.0,
+        phases=3,
+    )
+    status, commands = controller.evaluate(over, ev, plan, now=now)
+    assert status.dlb_active is True
+    assert commands
+
+    safe = MeterReading(
+        ts=now + timedelta(seconds=2),
+        power_import_w=6000.0,
+        current_l1_a=20.0,
+        current_l2_a=10.0,
+        current_l3_a=10.0,
+        phases=3,
+    )
+    status_hold, commands_hold = controller.evaluate(safe, ev, plan, now=now + timedelta(seconds=2))
+    assert status_hold.dlb_active is True
+    assert not commands_hold
+
+    status_after, _ = controller.evaluate(safe, ev, plan, now=now + timedelta(seconds=40))
+    assert status_after.dlb_active is False

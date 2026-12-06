@@ -852,30 +852,41 @@ class HemsRuntime:
             return
         await self._apply_slot(plan, slot)
 
-    def _fuse_limited_ev_current(self, slot: PlanSlot) -> float:
-        """Begrens de geplande EV-stroom vóór het batterijladen begint.
+    def _fuse_guard_values(self, slot: PlanSlot) -> tuple[float, float]:
+        """Bepaal EV-stroom en batterijlaadvermogen binnen de zekering.
 
-        De DLB grijpt normaal pas in op de gemeten stroom. Door de geplande
-        batterijlaadstroom al mee te nemen, kan de EV vóór de piek worden
-        teruggeschroefd in plaats van pas erna.
+        De prioriteit bepaalt wie Voorrang krijgt: bij ``ev_first`` blijft de
+        EV op het plan en wordt de batterij begrensd; bij ``battery_first``
+        wordt de EV teruggeschroefd en blijft de batterij leidend.
         """
-        if self.config.ev.mode != "smart" or not self.house.ev or not self.house.ev.connected:
-            return slot.ev_current_a
+        ev_current = float(slot.ev_current_a)
+        battery_charge = max(0.0, float(slot.battery_charge_w))
+        if not (self.config.ev.mode == "smart" and self.house.ev and self.house.ev.connected):
+            return ev_current, battery_charge
         phases = max(1, int(self.config.grid.phases))
         voltage = max(1.0, float(self.config.grid.voltage_v))
         limit_w = effective_grid_limit_a(self.config) * phases * voltage
-        other_w = (
+        base_w = (
             max(0.0, float(slot.baseload_w))
-            + max(0.0, float(slot.battery_charge_w))
             + max(0.0, float(slot.hp_power_w))
             - max(0.0, float(slot.pv_w))
         )
-        available_w = max(0.0, limit_w - other_w)
         ev_phases = max(1, int(self.config.ev.phases))
+        ev_w = ev_current * voltage * ev_phases
+        if self.config.ev.pv_priority == "ev_first":
+            battery_charge = min(battery_charge, max(0.0, limit_w - base_w - ev_w))
+            return ev_current, battery_charge
+        available_w = max(0.0, limit_w - base_w - battery_charge)
         max_current = available_w / (voltage * ev_phases)
         if max_current + 1e-9 < float(self.config.ev.min_current_a):
-            return 0.0
-        return min(float(slot.ev_current_a), max_current)
+            max_current = 0.0
+        return min(ev_current, max_current), battery_charge
+
+    def _fuse_limited_ev_current(self, slot: PlanSlot) -> float:
+        return self._fuse_guard_values(slot)[0]
+
+    def _fuse_limited_battery_charge(self, slot: PlanSlot) -> float:
+        return self._fuse_guard_values(slot)[1]
 
     async def _apply_slot(self, plan: Plan, slot: PlanSlot, *, force: bool = False) -> None:
         now = datetime.now(UTC)
@@ -890,7 +901,7 @@ class HemsRuntime:
                 ControlCommand(
                     asset_id=self.config.ev.asset_id,
                     action=CommandAction.SET_CURRENT,
-                    value=round(self._fuse_limited_ev_current(slot), 1),
+                    value=round(self._fuse_guard_values(slot)[0], 1),
                     source=ControlSource.OPTIMIZER,
                     reason=f"MPC {plan.strategy.value} · zekeringbewaking",
                     created_at=now,
@@ -917,7 +928,7 @@ class HemsRuntime:
                 ControlCommand(
                     asset_id=self.config.battery.asset_id,
                     action=CommandAction.SET_POWER,
-                    value=round(slot.battery_charge_w - slot.battery_discharge_w, 1),
+                    value=round(self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1),
                     mode="self_consumption" if local_self_consumption else "setpoint",
                     source=ControlSource.OPTIMIZER,
                     reason=(
@@ -1122,6 +1133,17 @@ class HemsRuntime:
         self._manual_battery_task.add_done_callback(self._task_done)
         return mode
 
+    def _fuse_limited_manual_battery(self, battery_w: float) -> float:
+        if not (self.config.ev.enabled and self.house.ev and self.house.ev.connected):
+            return battery_w
+        phases = max(1, int(self.config.grid.phases))
+        voltage = max(1.0, float(self.config.grid.voltage_v))
+        limit_w = effective_grid_limit_a(self.config) * phases * voltage
+        hp_w = self.house.thermal.power_w if self.house.thermal else 0.0
+        ev_w = self.house.ev.power_w
+        other_w = self.house.baseload_w + max(0.0, ev_w) + max(0.0, hp_w) - self.house.pv_power_w
+        return max(0.0, min(battery_w, limit_w - other_w))
+
     async def _limit_ev_for_battery(self, battery_w: float) -> None:
         ev = self.house.ev
         if not self.config.ev.enabled or not ev or not ev.connected:
@@ -1186,7 +1208,10 @@ class HemsRuntime:
             return
         target = float(cfg.max_charge_w) if mode == "charge" else -float(cfg.max_discharge_w)
         if mode == "charge":
-            await self._limit_ev_for_battery(target)
+            if self.config.ev.pv_priority == "ev_first":
+                target = self._fuse_limited_manual_battery(target)
+            else:
+                await self._limit_ev_for_battery(target)
         now = datetime.now(UTC)
         command = ControlCommand(
             asset_id=cfg.asset_id,
