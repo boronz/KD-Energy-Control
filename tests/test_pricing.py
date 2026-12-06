@@ -32,7 +32,7 @@ def quarter_blocks(start: datetime, hours: int = 24, price: float = 0.10) -> lis
 
 
 def test_dynamic_import_2026_includes_tax_and_vat() -> None:
-    engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2026))
+    engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2026, saldering_applies_dynamic=False))
     slot = engine.price_for(datetime(2026, 6, 1, 12, tzinfo=UTC), datetime(2026, 6, 1, 12, 15, tzinfo=UTC), 0.10)
     # (0,10 markt + 0,02 opslag + 0,1108/1,21 energiebelasting) * 1,21
     expected = (0.10 + 0.02 + 0.1108 / 1.21) * 1.21
@@ -50,11 +50,11 @@ def test_dynamic_import_2027_tax_rate() -> None:
     assert slot.components["energy_tax"] == pytest.approx(0.1065 / 1.21, abs=1e-6)
 
 
-def test_dynamic_saldering_is_off_by_default_after_new_year() -> None:
+def test_dynamic_saldering_defaults_on_and_ends_after_2026() -> None:
     engine = TariffEngine(config(contract_type="dynamic_quarter"))
     before = engine.price_for(SALDERING_END - timedelta(minutes=15), SALDERING_END, 0.10)
     after = engine.price_for(SALDERING_END, SALDERING_END + timedelta(minutes=15), 0.20)
-    assert before.saldering is False
+    assert before.saldering is True
     assert after.saldering is False
     assert after.import_eur_kwh > before.import_eur_kwh
 

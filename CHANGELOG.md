@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.83.0] — 2026-12-06
+
+### Gewijzigd
+
+- **Dynamische saldering staat nu standaard aan** voor nieuwe configuraties.
+  Bestaande configuraties kunnen de optie nog uitzetten.
+- De actuele-prijskaart zegt nu expliciet **“saldering niet actief voor
+  dynamisch contract”** wanneer alleen de algemene salderingsschakelaar aan
+  staat. Zo is het verschil tussen terugleveren en salderen direct zichtbaar.
+
 ## [1.82.1] — 2026-12-06
 
 ### Opgelost

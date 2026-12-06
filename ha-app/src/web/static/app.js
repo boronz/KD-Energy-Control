@@ -299,7 +299,9 @@ function renderCurrentPrice() {
   if (!price) return;
   $("#priceNow").textContent = num(price.import_eur_kwh * 100, 1);
   const exportLabel = price.saldering ? "salderen" : "terugleveren";
-  const exportSuffix = price.saldering ? " (tot jaarnetverbruik)" : "";
+  const exportSuffix = price.saldering
+    ? " (tot jaarnetverbruik)"
+    : (state.config?.tariffs?.contract_type?.startsWith("dynamic") ? " · saldering niet actief voor dynamisch contract" : "");
   $("#priceSub").textContent = `${timeLabel(price.start)}–${timeLabel(price.end)} · ${exportLabel} ${num(price.export_eur_kwh * 100, 1)} ct/kWh${exportSuffix}`;
   $("#priceSplit").innerHTML = [
     ["markt", price.components?.market],
@@ -1900,7 +1902,7 @@ function applyEpexDefaults(providerId, interval = "15m") {
     export_fee_eur_kwh: fee < 0 ? Math.abs(fee) : 0,
     teruglever_kosten_eur_kwh: fee > 0 ? fee : 0,
     saldering_enabled: true,
-    saldering_applies_dynamic: false,
+    saldering_applies_dynamic: true,
     enforce_export_minimum: true,
   });
 }
@@ -1922,7 +1924,7 @@ function applyManualDefaults() {
     fixed_import_eur_kwh: 0.30,
     fixed_export_eur_kwh: 0.05,
     saldering_enabled: true,
-    saldering_applies_dynamic: false,
+    saldering_applies_dynamic: true,
     enforce_export_minimum: false,
   });
 }

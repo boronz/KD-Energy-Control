@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.82.1"
+VERSION = "1.83.0"
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +224,7 @@ class TariffConfig(BaseModel):
     saldering_enabled: bool = True
     saldering_remaining_kwh: float | None = None
     enforce_export_minimum: bool = True
-    saldering_applies_dynamic: bool = False
+    saldering_applies_dynamic: bool = True
 
     energy_tax_override_eur_kwh_incl_vat: float | None = None
     vat_override_pct: float | None = None
