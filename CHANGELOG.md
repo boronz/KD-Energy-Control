@@ -3,6 +3,22 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.94.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Universele Home Assistant-adapter**: één HA-verbinding kan meerdere
+  assets lezen, elk met een eigen entitymapping en services.
+- Ondersteuning voor slimme stekkers, warmtepompen, EV-laders,
+  energiemeters, PV en batterijen.
+- De adapter leest alle benodigde HA-staten in één `/api/states`-call.
+
+### Nog niet af
+
+- De wizard voegt nog één asset per keer toe. Meerdere assets aan dezelfde
+  adapter koppelen, oude `ha_bridge`/`weheat`/`ha_entity`-adapters migreren en
+  de dubbele setupvelden verwijderen is fase 3.
+
 ## [1.93.0] — 2026-12-06
 
 ### Toegevoegd

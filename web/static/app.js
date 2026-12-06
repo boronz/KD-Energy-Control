@@ -2542,7 +2542,7 @@ const ADAPTER_FIELDS = {
   ],
 };
 const ADAPTER_SECTION_TYPES = {
-  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity"],
+  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity", "homeassistant"],
   batterij: ["deye", "solis"],
   ev: ["raedian", "alfen", "ocpp"],
   warmtepomp: ["weheat", "sg_ready"],
@@ -3204,7 +3204,7 @@ function pluginSetupOptions(setup, values, includeSecrets = false) {
   }
   if (values.device_id) options.device_id = values.device_id;
   if (values.discovered) Object.assign(options, values.discovered);
-  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values), ...zigbeeSetupOptions(setup, values), ...haEntitySetupOptions(setup, values) };
+  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values), ...zigbeeSetupOptions(setup, values), ...haEntitySetupOptions(setup, values), ...homeAssistantSetupOptions(setup, values) };
 }
 
 function renderPreviewResult(result) {
@@ -3453,6 +3453,21 @@ function deyeSetupOptions(setup, values) {
   };
 }
 
+function homeAssistantSetupOptions(setup, values) {
+  if (setup.plugin?.id !== "homeassistant") return {};
+  return {
+    url: values.url,
+    token: values.token,
+    device_id: values.device_id,
+    asset_kind: (setup.category || "smart_plug").split(",")[0],
+    device_name: values.discovered?.device_name || "",
+    manufacturer: values.discovered?.manufacturer || "",
+    model: values.discovered?.model || "",
+    entities: values.discovered?.entities || {},
+    services: values.discovered?.services || {},
+  };
+}
+
 function haEntitySetupOptions(setup, values) {
   if (setup.plugin?.id !== "ha_entity") return {};
   return {
@@ -3661,7 +3676,7 @@ async function selectDevicePlugin(plugin) {
   if (plugin.setup?.mode === "discover") {
     (plugin.setup.fields || []).forEach((field) => { setupDefaults[field.key] = field.default ?? ""; });
   }
-  if (plugin.setup?.mode === "discover" && ["ha_entity", "ha_bridge", "weheat"].includes(plugin.id)) {
+  if (plugin.setup?.mode === "discover" && ["ha_entity", "ha_bridge", "weheat", "homeassistant"].includes(plugin.id)) {
     const shared = state.config?.home_assistant;
     if (shared?.url && shared?.token) {
       setupDefaults.url = shared.url;

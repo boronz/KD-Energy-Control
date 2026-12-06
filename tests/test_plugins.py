@@ -45,6 +45,7 @@ def test_plugin_registry_contains_all_builtins() -> None:
         "solis",
         "zigbee2mqtt",
         "ha_entity",
+        "homeassistant",
     }
     manifests = {manifest.id: manifest for manifest in plugin_manifests()}
     assert manifests["homewizard_p1"].discovery is True
@@ -367,7 +368,7 @@ def test_setup_categories_and_models(tmp_path) -> None:
         categories = client.get("/api/setup/categories").json()["categories"]
         assert any(item["id"] == "grid_meter" for item in categories)
         plugins = client.get("/api/setup/plugins?category=grid_meter").json()["plugins"]
-        assert [item["id"] for item in plugins] == ["homewizard_p1"]
+        assert [item["id"] for item in plugins] == ["homeassistant", "homewizard_p1"]
         models = client.get("/api/setup/plugins/homewizard_p1/models").json()
         assert models["models"]
 
@@ -429,7 +430,7 @@ def test_setup_categories_include_ev_charger(tmp_path) -> None:
         categories = client.get("/api/setup/categories").json()["categories"]
         assert any(item["id"] == "ev_charger" for item in categories)
         plugins = client.get("/api/setup/plugins?category=ev_charger").json()["plugins"]
-        assert {item["id"] for item in plugins} == {"alfen", "raedian"}
+        assert {item["id"] for item in plugins} == {"alfen", "homeassistant", "raedian"}
 
 
 def test_raedian_writes_current_and_phase_mode() -> None:
