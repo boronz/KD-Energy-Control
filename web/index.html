@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.85.0">
-  <script src="static/app.js?v=1.85.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.85.1">
+  <script src="static/app.js?v=1.85.1" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -224,6 +224,7 @@
             <div class="metric"><span>Warmte</span><strong id="hpTodayHeat">—</strong></div>
             <div class="metric"><span>Dag-COP</span><strong id="hpTodayCop">—</strong></div>
             <div class="metric"><span>Kosten</span><strong id="hpTodayCost">—</strong></div>
+            <div class="metric"><span>Verwachte elektriciteit</span><strong id="hpForecastKwh">—</strong></div>
           </div>
           <p class="muted small" id="hpModeNote"></p>
         </article>
@@ -802,14 +803,13 @@
               </div>
 
               <div class="settings-group">
-                <div class="settings-group-head"><div><h3>Modelkwaliteit</h3><p>Vergelijking van de baseloadverwachting met de werkelijke kwartieren van de afgelopen 7 dagen.</p></div></div>
+                <div class="settings-group-head"><div><h3>Modelkwaliteit baseload</h3><p>Vergelijking van de woning-baseload (excl. EV en bestuurbare warmtepomp) met de werkelijke kwartieren van de afgelopen 7 dagen.</p></div></div>
                 <div class="metric-row four">
                   <div class="metric"><span>Gem. afwijking</span><strong id="forecastMae">—</strong></div>
                   <div class="metric"><span>Compleetheid</span><strong id="forecastComplete">—</strong></div>
                   <div class="metric"><span>Gaten</span><strong id="forecastGaps">—</strong></div>
                   <div class="metric"><span>Verdachte pieken</span><strong id="forecastSpikes">—</strong></div>
                 </div>
-                <p class="form-note" id="forecastHpNote">—</p>
                 <div class="table-wrap">
                   <table class="data-table compact" id="forecastCompareTable">
                     <thead><tr><th>Dag</th><th class="num">Werkelijk</th><th class="num">Verwacht</th><th class="num">Afwijking</th></tr></thead>

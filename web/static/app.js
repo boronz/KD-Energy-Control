@@ -667,7 +667,15 @@ async function loadHeatPump() {
   }
   renderHeatPump();
   try { drawHeatPumpChart(); } catch (error) { console.error("Warmtepompgrafiek:", error); }
+  try { await loadHeatPumpForecast(); } catch (error) { console.warn("Warmtepompforecast:", error); }
   if (state.status) renderStatus(state.status);
+}
+
+async function loadHeatPumpForecast() {
+  const data = await api("forecast/analysis?days=7");
+  const value = data.heat_pump_forecast_kwh;
+  const el = $("#hpForecastKwh");
+  if (el) el.textContent = value === null || value === undefined ? "—" : `${num(value, 2)} kWh`;
 }
 
 function renderHeatPump() {
@@ -2264,9 +2272,6 @@ async function loadForecastAnalysis() {
     $("#forecastComplete").textContent = quality.expected ? `${num((quality.intervals / quality.expected) * 100, 1)}%` : "—";
     $("#forecastGaps").textContent = num(quality.gaps);
     $("#forecastSpikes").textContent = num(quality.spikes);
-    $("#forecastHpNote").textContent = data.heat_pump_forecast_kwh === null || data.heat_pump_forecast_kwh === undefined
-      ? "Geen aparte warmtepompforecast beschikbaar."
-      : `Aparte warmtepompforecast: ${num(data.heat_pump_forecast_kwh, 2)} kWh in de komende horizon.`;
     const body = $("#forecastCompareTable tbody");
     body.innerHTML = data.days?.length
       ? data.days.map((day) => `<tr><td>${esc(day.day)}</td><td class="num">${num(day.actual_kwh, 2)} kWh</td><td class="num">${num(day.predicted_kwh, 2)} kWh</td><td class="num ${day.error_pct > 10 ? "neg" : day.error_pct < -10 ? "pos" : ""}">${day.error_pct === null ? "—" : `${num(day.error_pct, 1)}%`}</td></tr>`).join("")

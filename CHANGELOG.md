@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.85.1] — 2026-12-06
+
+### Gewijzigd
+
+- **Modelkwaliteit** in de voorspellingsinstellingen heet nu expliciet
+  **baseload van de woning**; het is niet alleen de warmtepomp.
+- **Verwachte warmtepomp-elektriciteit** is verplaatst naar de Warmtepomp-tab
+  (kaart “Vandaag”), waar hij inhoudelijk hoort.
+
 ## [1.85.0] — 2026-12-06
 
 ### Opgelost
