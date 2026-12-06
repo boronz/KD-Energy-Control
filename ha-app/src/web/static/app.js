@@ -1761,28 +1761,139 @@ function renderSessions() {
   $$("#sessionTable tbody tr[data-session]").forEach((row) => row.addEventListener("click", () => loadSessionDetail(row.dataset.session)));
 }
 
+function buildSessionPhases(rows, session) {
+  const points = (rows || [])
+    .map((row) => ({ ...row, ts_value: new Date(row.ts).getTime(), power: Number(row.power_w || 0), soc: row.soc_pct === null || row.soc_pct === undefined ? null : Number(row.soc_pct), meter: Number(row.meter_kwh || 0) }))
+    .filter((row) => Number.isFinite(row.ts_value))
+    .sort((a, b) => a.ts_value - b.ts_value);
+  if (!points.length) return [];
+  const phases = [];
+  let current = null;
+  points.forEach((point) => {
+    if (!current) {
+      current = { start: point.ts_value, end: point.ts_value, powerSum: 0, count: 0, peak: 0, meterStart: point.meter, meterEnd: point.meter, socStart: point.soc, socEnd: point.soc, reason: "start" };
+    } else {
+      const previous = current._last;
+      const gap = (point.ts_value - previous.ts_value) / 1000;
+      const powerChanged = Math.abs(point.power - previous.power) > 1000;
+      if (gap > 300 || powerChanged) {
+        current.end = point.ts_value;
+        phases.push(current);
+        current = {
+          start: point.ts_value, end: point.ts_value, powerSum: 0, count: 0, peak: 0,
+          meterStart: point.meter, meterEnd: point.meter, socStart: point.soc, socEnd: point.soc,
+          reason: gap > 300 ? "gat" : point.power > 50 ? "laden" : "pauze",
+        };
+      }
+    }
+    current.end = point.ts_value;
+    current.powerSum += point.power;
+    current.count += 1;
+    current.peak = Math.max(current.peak, point.power);
+    current.meterEnd = point.meter;
+    current.socEnd = point.soc ?? current.socEnd;
+    current._last = point;
+  });
+  if (current) phases.push(current);
+  return phases.map((phase) => {
+    const durationH = Math.max(0, (phase.end - phase.start) / 3600000);
+    const energy = phase.meterEnd >= phase.meterStart ? Math.max(0, phase.meterEnd - phase.meterStart) : (phase.powerSum / Math.max(1, phase.count)) * durationH / 1000;
+    return {
+      start: phase.start,
+      end: phase.end,
+      durationH,
+      power: phase.count ? phase.powerSum / phase.count : 0,
+      peak: phase.peak,
+      energy,
+      socStart: phase.socStart,
+      socEnd: phase.socEnd,
+      reason: phase.reason,
+    };
+  });
+}
+
+function drawSessionChart(rows) {
+  const canvas = $("#sessionChart");
+  const setup = setupCanvas(canvas);
+  if (!setup) return;
+  const { ctx, width, height } = setup;
+  const points = (rows || [])
+    .map((row) => ({ ts: new Date(row.ts).getTime(), power: Number(row.power_w || 0) / 1000, soc: row.soc_pct === null || row.soc_pct === undefined ? NaN : Number(row.soc_pct) }))
+    .filter((row) => Number.isFinite(row.ts) && Number.isFinite(row.power))
+    .sort((a, b) => a.ts - b.ts);
+  if (!points.length) { drawEmpty(ctx, width, height, "Geen metingen"); return; }
+  const pad = { left: 42, right: 38, top: 16, bottom: 24 };
+  const minPower = Math.min(0, ...points.map((point) => point.power));
+  const maxPower = Math.max(0.5, ...points.map((point) => point.power));
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const minTs = points[0].ts, maxTs = points[points.length - 1].ts || points[0].ts + 1;
+  const x = (ts) => pad.left + plotW * (ts - minTs) / Math.max(1, maxTs - minTs);
+  const yPower = (value) => pad.top + plotH * (1 - (value - minPower) / Math.max(0.1, maxPower - minPower));
+  const ySoc = (value) => pad.top + plotH * (1 - Math.max(0, Math.min(100, value)) / 100);
+  drawGrid(ctx, width, height, pad, minPower, maxPower, 4);
+  ctx.beginPath();
+  points.forEach((point, index) => { if (index === 0) ctx.moveTo(x(point.ts), yPower(point.power)); else ctx.lineTo(x(point.ts), yPower(point.power)); });
+  ctx.strokeStyle = cssVar("--blue"); ctx.lineWidth = 2; ctx.stroke();
+  const socPoints = points.filter((point) => Number.isFinite(point.soc));
+  if (socPoints.length) {
+    ctx.beginPath();
+    socPoints.forEach((point, index) => { if (index === 0) ctx.moveTo(x(point.ts), ySoc(point.soc)); else ctx.lineTo(x(point.ts), ySoc(point.soc)); });
+    ctx.strokeStyle = cssVar("--purple"); ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font"); ctx.textAlign = "left";
+  ctx.fillText("kW", 8, pad.top + 6); ctx.textAlign = "right"; ctx.fillText("SoC %", width - 4, pad.top + 6);
+  ctx.textAlign = "center";
+  const count = Math.min(6, points.length);
+  for (let index = 0; index < count; index += 1) {
+    const point = points[Math.floor(index * (points.length - 1) / Math.max(1, count - 1))];
+    ctx.fillText(timeLabel(point.ts), x(point.ts), height - 8);
+  }
+}
+
 async function loadSessionDetail(sessionId) {
   try {
     const data = await api(`ev/sessions/${encodeURIComponent(sessionId)}`);
     const session = data.session;
+    const rows = data.meter_values || [];
     const cost = session.cost || {};
-    const rate = cost.detail?.compensation?.rate_eur_kwh;
     const ere = ereEstimate(session);
+    const phases = buildSessionPhases(rows, session);
+    const start = new Date(session.started_at);
+    const end = session.ended_at ? new Date(session.ended_at) : null;
+    const durationMin = end ? Math.max(0, (end - start) / 60000) : null;
+    const peak = rows.reduce((max, row) => Math.max(max, Number(row.power_w || 0)), 0);
+    const socRows = rows.filter((row) => row.soc_pct !== null && row.soc_pct !== undefined);
+    const socStart = socRows.length ? Number(socRows[0].soc_pct) : null;
+    const socEnd = socRows.length ? Number(socRows[socRows.length - 1].soc_pct) : null;
+    const avgPower = rows.length ? rows.reduce((sum, row) => sum + Number(row.power_w || 0), 0) / rows.length : 0;
+    $("#sessionDetailTitle").textContent = `${session.vehicle || "Laadsessie"} · ${shortDayFmt.format(start)}`;
+    $("#sessionDetailSub").textContent = `${timeLabel(session.started_at)}–${end ? timeLabel(session.ended_at) : "nu"} · ${evStatusLabel(session.status)}`;
+    $("#sessionDetail").classList.add("session-detail-expanded");
     $("#sessionDetailBody").innerHTML = `
-      <div class="declaration-summary">
+      <div class="session-summary">
+        <div><span>Periode</span><strong>${timeLabel(session.started_at)}–${end ? timeLabel(session.ended_at) : "nu"}</strong></div>
+        <div><span>Duur</span><strong>${durationMin === null ? "—" : `${num(durationMin, 0)} min`}</strong></div>
         <div><span>Energie</span><strong>${num(session.energy_kwh, 2)} kWh</strong></div>
+        <div><span>Gem. vermogen</span><strong>${num(avgPower)} W</strong></div>
+        <div><span>Piekvermogen</span><strong>${num(peak)} W</strong></div>
+        <div><span>SoC</span><strong>${socStart === null ? "—" : `${num(socStart, 0)}% → ${num(socEnd, 0)}%`}</strong></div>
         <div><span>Kosten</span><strong>${euro(cost.total_eur)}</strong></div>
-        <div><span>E-Flux vergoeding</span><strong>${euro(session.compensation_eur)}</strong></div>
-        <div><span>ERE (schatting)</span><strong>${ere ? euro(ere.eur) : "—"}</strong></div>
         <div><span>Netto</span><strong>${euro(cost.net_eur)}</strong></div>
       </div>
-      <p class="form-note">Herkomst: net ${num(cost.grid_kwh, 2)} kWh · zon ${num(cost.solar_kwh, 2)} kWh · batterij ${num(cost.battery_kwh || 0, 2)} kWh. Effectieve prijs ${num(cost.effective_price_eur_kwh * 100, 2)} ct/kWh${rate !== undefined && rate !== null ? ` · vergoeding ${num(rate * 100, 2)} ct/kWh` : ""}.</p>
-      <p class="form-note">ERE* is een schatting: ${ere ? `${num(ere.ere, 2)} ERE × ${euro(ere.price)}/ERE, afgeleid van het Joulo-jaartotaal` : "Joulo-ERE-data niet beschikbaar"}. ERE wordt jaarlijks en portfoliobreed verrekend en is niet per sessie afgerekend.</p>
-      <div class="table-wrap"><table class="data-table compact"><thead><tr><th>Tijd</th><th>Meterstand</th><th>Vermogen</th><th>SoC</th></tr></thead><tbody>
-      ${(data.meter_values || []).map((row) => `<tr><td>${dateTimeLabel(row.ts)}</td><td>${num(row.meter_kwh, 3)} kWh</td><td>${num(row.power_w)} W</td><td>${num(row.soc_pct, 0)}%</td></tr>`).join("") || `<tr><td colspan="4" class="empty">Geen MeterValues vastgelegd.</td></tr>`}
+      <div class="legend" style="justify-content:flex-start;margin-bottom:4px;"><span class="legend-dot blue"></span>vermogen <span class="legend-dot purple"></span>SoC</div>
+      <div class="chart-wrap session-chart-wrap"><canvas id="sessionChart" height="230"></canvas></div>
+      <h3>Sessieverloop</h3>
+      <div class="table-wrap session-phases"><table class="data-table compact"><thead><tr><th>Periode</th><th>Duur</th><th>Vermogen</th><th>Energie</th><th>SoC</th><th>Bijzonderheid</th></tr></thead><tbody>
+        ${phases.length ? phases.map((phase) => `<tr><td>${timeLabel(phase.start)}–${timeLabel(phase.end)}</td><td>${num(phase.durationH * 60, 0)} min</td><td>${num(phase.power)} W</td><td>${num(phase.energy, 2)} kWh</td><td>${phase.socStart === null ? "—" : `${num(phase.socStart, 0)}% → ${num(phase.socEnd, 0)}%`}</td><td>${esc({ start: "start", laden: "laden", pauze: "pauze", gat: "meting ontbreekt" }[phase.reason] || phase.reason)}</td></tr>`).join("") : `<tr><td colspan="6" class="empty">Geen fasegegevens.</td></tr>`}
       </tbody></table></div>
+      <p class="form-note">Herkomst: net ${num(cost.grid_kwh, 2)} kWh · zon ${num(cost.solar_kwh, 2)} kWh · batterij ${num(cost.battery_kwh || 0, 2)} kWh. Effectieve prijs ${num(cost.effective_price_eur_kwh * 100, 2)} ct/kWh.</p>
+      <p class="form-note">ERE* is een schatting: ${ere ? `${num(ere.ere, 2)} ERE × ${euro(ere.price)}/ERE` : "Joulo-ERE-data niet beschikbaar"}. ERE wordt jaarlijks verrekend.</p>
+      <details class="session-raw"><summary>Ruwe metingen tonen (${rows.length})</summary><div class="table-wrap"><table class="data-table compact"><thead><tr><th>Tijd</th><th>Meterstand</th><th>Vermogen</th><th>SoC</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${dateTimeLabel(row.ts)}</td><td>${num(row.meter_kwh, 3)} kWh</td><td>${num(row.power_w)} W</td><td>${num(row.soc_pct, 0)}%</td></tr>`).join("")}</tbody></table></div></details>
       <div class="form-actions"><button class="secondary-btn" type="button" id="sessionRecalcBtn">Kosten en vergoeding herberekenen</button></div>`;
+    drawSessionChart(rows);
     $("#sessionRecalcBtn")?.addEventListener("click", () => recalcSession(sessionId));
+    $("#sessionDetail").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) { toast(error.message, "err"); }
 }
 

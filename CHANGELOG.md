@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.88.0] — 2026-12-06
+
+### Opnieuw ontworpen
+
+- **Sessiedetail**: compacte samenvatting, vermogen/SoC-grafiek, een
+  fase-tabel met alleen start/pauze/vermogenswijzigingen/gaten en daaronder
+  ingeklapte ruwe metingen.
+- De detailweergave klapt over de volle breedte open zodra een sessie wordt
+  gekozen.
+
 ## [1.87.0] — 2026-12-06
 
 ### Toegevoegd
