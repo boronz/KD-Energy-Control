@@ -3,6 +3,27 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.82.1] — 2026-12-06
+
+### Opgelost
+
+- Een configuratie met **alleen weer** (zonder PV-dak) blijft nu echt leeg;
+  de oude scalaire PV-velden worden alleen nog gemigreerd wanneer de
+  `arrays`-sleutel volledig ontbreekt.
+
+## [1.82.0] — 2026-12-06
+
+### Opnieuw ontworpen
+
+- **Voorspellingspagina begint leeg** zolang er geen PV-dak is geconfigureerd.
+- **PV- of weerwizard** in dezelfde stijl als de apparaatwizard:
+  type → bron → gegevens → controleren/opslaan.
+- Meerdere daken blijven mogelijk via dezelfde wizard; bestaande daken kunnen
+  worden gewijzigd of verwijderd.
+- De losse bron-, locatie- en Solcast-velden zijn uit de hoofdweergave gehaald;
+  ze zitten nu in de wizard. De modelkwaliteit verschijnt pas als er een
+  PV-installatie is geconfigureerd.
+
 ## [1.81.0] — 2026-12-06
 
 ### Gewijzigd

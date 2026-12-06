@@ -19,6 +19,7 @@ const state = {
   costMetric: "total_eur",
   costDetailDay: "",
   pvArrays: [],
+  forecastWizard: { type: "pv", source: "open_meteo", step: "type", editing: null },
   pvArrayEditing: null,
   sessions: [],
   tab: "overzicht",
@@ -2090,6 +2091,22 @@ function initWizard() {
   $("#setupSave").addEventListener("click", () => saveConfig(null, { completeSetup: true }));
 }
 
+function renderForecastTab() {
+  const arrays = state.pvArrays || [];
+  const configured = arrays.length > 0;
+  $("#forecastEmpty")?.classList.toggle("hidden", configured);
+  $("#forecastConfigured")?.classList.toggle("hidden", !configured);
+  if (!configured) return;
+  const forecast = state.config?.forecast || {};
+  const pvLabels = { open_meteo: "Open-Meteo + PVLib", forecast_solar: "Forecast.Solar", solcast: "Solcast", knmi: "KNMI", manual: "Handmatig" };
+  const weatherLabels = { open_meteo: "Open-Meteo", knmi: "KNMI", manual: "Geen (clear-sky)" };
+  const weather = $("#forecastWeatherCard");
+  if (weather) {
+    weather.innerHTML = `<strong>Weer en locatie</strong><span>${esc(weatherLabels[forecast.weather_provider] || forecast.weather_provider || "—")} · ${num(forecast.latitude, 4)}, ${num(forecast.longitude, 4)}</span><span>PV-bron: ${esc(pvLabels[forecast.pv_provider] || forecast.pv_provider || "—")}</span>`;
+  }
+  renderPvArrays();
+}
+
 function renderPvArrays() {
   const list = $("#pvArrayList");
   if (!list) return;
@@ -2098,43 +2115,126 @@ function renderPvArrays() {
     ? arrays.map((array, index) => `<div class="device-card"><div class="device-card-main"><strong>${esc(array.name || `Dak ${index + 1}`)}</strong><span>${num(array.kwp, 1)} kWp · ${num(array.tilt_deg, 0)}° helling · ${num(array.azimuth_deg, 0)}° oriëntatie · ${num(array.system_loss_pct, 0)}% verlies</span></div><div class="device-card-actions"><button class="secondary-btn" type="button" data-edit-pv-array="${index}">Wijzigen</button><button class="danger-btn" type="button" data-delete-pv-array="${index}">Verwijderen</button></div></div>`).join("")
     : `<p class="muted">Nog geen PV-dak toegevoegd.</p>`;
   const total = arrays.reduce((sum, array) => sum + Number(array.kwp || 0), 0);
-  $("#pvArrayTotal").textContent = arrays.length ? `${arrays.length} dak(ken) · samen ${num(total, 1)} kWp` : "Nog geen PV-dak toegevoegd.";
+  const totalEl = $("#pvArrayTotal");
+  if (totalEl) totalEl.textContent = arrays.length ? `${arrays.length} dak(ken) · samen ${num(total, 1)} kWp` : "—";
 }
 
-function openPvArrayWizard(index = null) {
-  state.pvArrayEditing = index;
-  const array = index === null ? { name: "", kwp: 4, tilt_deg: 35, azimuth_deg: 180, system_loss_pct: 14 } : (state.pvArrays[index] || {});
-  $("#pvArrayWizardTitle").textContent = index === null ? "Dak toevoegen" : "Dak wijzigen";
-  $("#pvArrayWizardBadge").textContent = index === null ? "Nieuw" : `Dak ${index + 1}`;
-  $("#pvArrayName").value = array.name || "";
-  $("#pvArrayKwp").value = array.kwp ?? 4;
-  $("#pvArrayTilt").value = array.tilt_deg ?? 35;
-  $("#pvArrayAzimuth").value = array.azimuth_deg ?? 180;
-  $("#pvArrayLoss").value = array.system_loss_pct ?? 14;
-  $("#pvArrayWizard").classList.remove("hidden");
+function forecastSourceOptions(type) {
+  return type === "weather"
+    ? [["open_meteo", "Open-Meteo"], ["knmi", "KNMI"], ["manual", "Geen (clear-sky)"]]
+    : [["open_meteo", "Open-Meteo + PVLib"], ["forecast_solar", "Forecast.Solar"], ["solcast", "Solcast"]];
 }
 
-function closePvArrayWizard() {
-  state.pvArrayEditing = null;
-  $("#pvArrayWizard").classList.add("hidden");
-}
-
-function savePvArray() {
-  const name = ($("#pvArrayName").value || "").trim();
-  const kwp = Number($("#pvArrayKwp").value || 0);
-  if (!name || kwp <= 0) { toast("Vul een naam en een positief kWp in.", "err"); return; }
-  const array = {
-    name,
-    kwp,
-    tilt_deg: Number($("#pvArrayTilt").value || 0),
-    azimuth_deg: Number($("#pvArrayAzimuth").value || 180),
-    system_loss_pct: Number($("#pvArrayLoss").value || 0),
+function openForecastWizard(type = "pv", editing = null) {
+  const forecast = state.config?.forecast || {};
+  const array = editing === null ? {} : (state.pvArrays[editing] || {});
+  state.forecastWizard = {
+    type,
+    editing,
+    step: "type",
+    source: type === "weather" ? (forecast.weather_provider || "open_meteo") : (forecast.pv_provider || "open_meteo"),
+    name: array.name || "",
+    kwp: array.kwp ?? 4,
+    tilt_deg: array.tilt_deg ?? 35,
+    azimuth_deg: array.azimuth_deg ?? 180,
+    system_loss_pct: array.system_loss_pct ?? 14,
+    latitude: forecast.latitude ?? 52.3676,
+    longitude: forecast.longitude ?? 4.9041,
+    solcast_api_key: forecast.solcast_api_key || "",
+    solcast_site_id: forecast.solcast_site_id || "",
   };
-  if (state.pvArrayEditing === null) state.pvArrays.push(array);
-  else state.pvArrays[state.pvArrayEditing] = array;
-  closePvArrayWizard();
-  renderPvArrays();
-  toast("Dak bijgewerkt. Vergeet niet de configuratie op te slaan.", "ok", 5000);
+  $("#forecastWizard").classList.remove("hidden");
+  renderForecastWizard();
+}
+
+function closeForecastWizard() { $("#forecastWizard").classList.add("hidden"); }
+
+function renderForecastWizard() {
+  const w = state.forecastWizard;
+  if (!w) return;
+  $("#forecastWizardTitle").textContent = w.editing === null
+    ? (w.type === "pv" ? "PV-installatie toevoegen" : "Weersvoorspelling instellen")
+    : "PV-installatie wijzigen";
+  $("#forecastWizardBadge").textContent = `Stap ${["type", "source", "settings", "review"].indexOf(w.step) + 1}`;
+  $$("#forecastWizard [data-forecast-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.forecastPanel === w.step));
+  $$("#forecastWizard [data-forecast-indicator]").forEach((item) => {
+    const order = ["type", "source", "settings", "review"];
+    const index = order.indexOf(item.dataset.forecastIndicator);
+    item.classList.toggle("active", item.dataset.forecastIndicator === w.step);
+    item.classList.toggle("complete", index < order.indexOf(w.step));
+  });
+  $$("#forecastWizard [data-forecast-type]").forEach((button) => button.classList.toggle("active", button.dataset.forecastType === w.type));
+  const select = $("#forecastSourceSelect");
+  select.innerHTML = forecastSourceOptions(w.type).map(([value, label]) => `<option value="${value}" ${value === w.source ? "selected" : ""}>${label}</option>`).join("");
+  $("#forecastSourceNote").textContent = w.type === "pv"
+    ? "Kies hoe de zonne-opbrengst wordt voorspeld."
+    : "Kies de bron voor temperatuur en weer.";
+  $("#forecastPvSettings").classList.toggle("hidden", w.type !== "pv");
+  $("#forecastSolcastKeyRow").classList.toggle("hidden", !(w.type === "pv" && w.source === "solcast"));
+  $("#forecastSolcastSiteRow").classList.toggle("hidden", !(w.type === "pv" && w.source === "solcast"));
+  $("#forecastPvName").value = w.name || "";
+  $("#forecastPvKwp").value = w.kwp;
+  $("#forecastPvTilt").value = w.tilt_deg;
+  $("#forecastPvAzimuth").value = w.azimuth_deg;
+  $("#forecastPvLoss").value = w.system_loss_pct;
+  $("#forecastLatitude").value = w.latitude;
+  $("#forecastLongitude").value = w.longitude;
+  $("#forecastSolcastKey").value = w.solcast_api_key || "";
+  $("#forecastSolcastSite").value = w.solcast_site_id || "";
+  if (w.step === "review") renderForecastReview();
+}
+
+function readForecastWizardFields() {
+  const w = state.forecastWizard;
+  w.name = ($("#forecastPvName").value || "").trim();
+  w.kwp = Number($("#forecastPvKwp").value || 0);
+  w.tilt_deg = Number($("#forecastPvTilt").value || 0);
+  w.azimuth_deg = Number($("#forecastPvAzimuth").value || 180);
+  w.system_loss_pct = Number($("#forecastPvLoss").value || 0);
+  w.latitude = Number($("#forecastLatitude").value || 52.3676);
+  w.longitude = Number($("#forecastLongitude").value || 4.9041);
+  w.solcast_api_key = $("#forecastSolcastKey").value || "";
+  w.solcast_site_id = $("#forecastSolcastSite").value || "";
+}
+
+function renderForecastReview() {
+  const w = state.forecastWizard;
+  const pvLabels = { open_meteo: "Open-Meteo + PVLib", forecast_solar: "Forecast.Solar", solcast: "Solcast" };
+  const weatherLabels = { open_meteo: "Open-Meteo", knmi: "KNMI", manual: "Geen (clear-sky)" };
+  $("#forecastReviewSummary").innerHTML = w.type === "pv"
+    ? `<div><span>Type</span><strong>PV-installatie</strong></div><div><span>Bron</span><strong>${esc(pvLabels[w.source] || w.source)}</strong></div><div><span>Dak</span><strong>${esc(w.name)} · ${num(w.kwp, 1)} kWp</strong></div><div><span>Helling / oriëntatie</span><strong>${num(w.tilt_deg, 0)}° / ${num(w.azimuth_deg, 0)}°</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>`
+    : `<div><span>Type</span><strong>Weersvoorspelling</strong></div><div><span>Bron</span><strong>${esc(weatherLabels[w.source] || w.source)}</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>`;
+}
+
+async function saveForecastWizard() {
+  const w = state.forecastWizard;
+  readForecastWizardFields();
+  if (w.type === "pv" && (!w.name || w.kwp <= 0)) {
+    toast("Vul een naam en een positief kWp in.", "err");
+    return;
+  }
+  state.config.forecast.latitude = w.latitude;
+  state.config.forecast.longitude = w.longitude;
+  if (w.type === "pv") {
+    state.config.forecast.pv_provider = w.source;
+    state.config.forecast.solcast_api_key = w.solcast_api_key;
+    state.config.forecast.solcast_site_id = w.solcast_site_id;
+    const array = {
+      name: w.name,
+      kwp: w.kwp,
+      tilt_deg: w.tilt_deg,
+      azimuth_deg: w.azimuth_deg,
+      system_loss_pct: w.system_loss_pct,
+    };
+    if (w.editing === null) state.pvArrays.push(array);
+    else state.pvArrays[w.editing] = array;
+  } else {
+    state.config.forecast.weather_provider = w.source;
+  }
+  closeForecastWizard();
+  renderForecastTab();
+  toast("Voorspelling opgeslagen.", "ok", 5000);
+  await saveConfig();
 }
 
 function renderSettings() {
@@ -2143,7 +2243,7 @@ function renderSettings() {
   if (!state.config) return;
   fillConfigInputs();
   updateBatteryTargetVisibility();
-  renderPvArrays();
+  renderForecastTab();
   renderAdapterForms();
   renderWizard();
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
@@ -3996,16 +4096,44 @@ function initSettings() {
   $("#configForm").addEventListener("submit", saveConfig);
   $("#configForm [data-config=\"battery.dynamic_target\"]")?.addEventListener("change", updateBatteryTargetVisibility);
   $("#saveConfigBtn").addEventListener("click", saveConfig);
-  $("#pvArrayAddBtn")?.addEventListener("click", () => openPvArrayWizard());
-  $("#pvArraySave")?.addEventListener("click", savePvArray);
-  $("#pvArrayCancel")?.addEventListener("click", closePvArrayWizard);
+  $("#forecastAddPv")?.addEventListener("click", () => openForecastWizard("pv"));
+  $("#forecastAddPv2")?.addEventListener("click", () => openForecastWizard("pv"));
+  $("#forecastAddWeather")?.addEventListener("click", () => openForecastWizard("weather"));
+  $("#forecastEditWeather")?.addEventListener("click", () => openForecastWizard("weather"));
+  $("#forecastSaveBtn")?.addEventListener("click", saveForecastWizard);
+  $("#forecastSourceSelect")?.addEventListener("change", (event) => {
+    state.forecastWizard.source = event.target.value;
+    renderForecastWizard();
+  });
+  $("#forecastWizard")?.addEventListener("click", (event) => {
+    const type = event.target.closest("[data-forecast-type]");
+    if (type) {
+      state.forecastWizard.type = type.dataset.forecastType;
+      state.forecastWizard.source = type.dataset.forecastType === "weather" ? "open_meteo" : "open_meteo";
+      state.forecastWizard.step = "source";
+      renderForecastWizard();
+      return;
+    }
+    const next = event.target.closest("[data-forecast-next]");
+    if (next) {
+      if (state.forecastWizard.step === "settings") readForecastWizardFields();
+      state.forecastWizard.step = next.dataset.forecastNext;
+      renderForecastWizard();
+      return;
+    }
+    const back = event.target.closest("[data-forecast-back]");
+    if (back) {
+      state.forecastWizard.step = back.dataset.forecastBack;
+      renderForecastWizard();
+    }
+  });
   $("#pvArrayList")?.addEventListener("click", (event) => {
     const edit = event.target.closest("[data-edit-pv-array]");
-    if (edit) { openPvArrayWizard(Number(edit.dataset.editPvArray)); return; }
+    if (edit) { openForecastWizard("pv", Number(edit.dataset.editPvArray)); return; }
     const remove = event.target.closest("[data-delete-pv-array]");
     if (remove && confirm("Dit PV-dak verwijderen?")) {
       state.pvArrays.splice(Number(remove.dataset.deletePvArray), 1);
-      renderPvArrays();
+      renderForecastTab();
       toast("Dak verwijderd. Vergeet niet de configuratie op te slaan.", "ok");
     }
   });

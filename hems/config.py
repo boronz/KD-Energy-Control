@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.81.0"
+VERSION = "1.82.1"
 
 
 # ---------------------------------------------------------------------------
@@ -567,19 +567,24 @@ class ForecastConfig(BaseModel):
     baseload_model_enabled: bool = True
     thermal_model_enabled: bool = True
 
-    @model_validator(mode="after")
-    def _ensure_array(self) -> ForecastConfig:
-        if not self.arrays:
-            self.arrays = [
-                PvArray(
-                    name="Dak 1",
-                    kwp=self.pv_kwp,
-                    tilt_deg=self.tilt_deg,
-                    azimuth_deg=self.azimuth_deg,
-                    system_loss_pct=self.system_loss_pct,
-                )
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_single_array(cls, data: Any) -> Any:
+        # Oude configuraties hebben geen ``arrays``-sleutel en alleen de
+        # scalaire dakvelden. Nieuwe configuraties mogen bewust een lege lijst
+        # hebben (alleen weer, nog geen PV).
+        if isinstance(data, dict) and "arrays" not in data:
+            data = dict(data)
+            data["arrays"] = [
+                {
+                    "name": "Dak 1",
+                    "kwp": data.get("pv_kwp", 4.0),
+                    "tilt_deg": data.get("tilt_deg", 35.0),
+                    "azimuth_deg": data.get("azimuth_deg", 180.0),
+                    "system_loss_pct": data.get("system_loss_pct", 14.0),
+                }
             ]
-        return self
+        return data
 
     @property
     def total_kwp(self) -> float:
