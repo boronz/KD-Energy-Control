@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.83.0">
-  <script src="static/app.js?v=1.83.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.83.1">
+  <script src="static/app.js?v=1.83.1" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -849,13 +849,16 @@
                 <div id="forecastPvSettings">
                   <div class="form-grid">
                     <label><span>Naam</span><input type="text" id="forecastPvName" placeholder="Voor- of achterdak"></label>
+                  </div>
+                  <div class="form-grid" id="forecastRoofFields">
                     <label><span>Piekvermogen (kWp)</span><input type="number" id="forecastPvKwp" step="0.1" min="0"></label>
                     <label><span>Dakhelling (°)</span><input type="number" id="forecastPvTilt" step="1" min="0" max="90"></label>
                     <label><span>Oriëntatie (°, 180 = zuid)</span><input type="number" id="forecastPvAzimuth" step="1" min="0" max="360"></label>
                     <label><span>Systeemverlies (%)</span><input type="number" id="forecastPvLoss" step="1" min="0" max="100"></label>
                   </div>
+                  <p class="form-note hidden" id="forecastSolcastNote">Solcast gebruikt alleen de API-sleutel en site-id; dakgegevens en locatie zijn niet nodig.</p>
                 </div>
-                <div class="form-grid">
+                <div class="form-grid" id="forecastLocationFields">
                   <label><span>Breedtegraad</span><input type="number" id="forecastLatitude" step="0.0001"></label>
                   <label><span>Lengtegraad</span><input type="number" id="forecastLongitude" step="0.0001"></label>
                   <label id="forecastSolcastKeyRow" class="hidden"><span>Solcast API-sleutel</span><input type="password" id="forecastSolcastKey" autocomplete="off"></label>

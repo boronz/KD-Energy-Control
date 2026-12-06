@@ -3,6 +3,13 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.83.1] — 2026-12-06
+
+### Opgelost
+
+- In de PV-wizard worden bij bron **Solcast** de niet-relevante dak- en
+  locatievelden verborgen. Solcast gebruikt alleen de API-sleutel en site-id.
+
 ## [1.83.0] — 2026-12-06
 
 ### Gewijzigd

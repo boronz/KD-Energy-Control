@@ -2171,9 +2171,13 @@ function renderForecastWizard() {
   $("#forecastSourceNote").textContent = w.type === "pv"
     ? "Kies hoe de zonne-opbrengst wordt voorspeld."
     : "Kies de bron voor temperatuur en weer.";
+  const solcast = w.type === "pv" && w.source === "solcast";
   $("#forecastPvSettings").classList.toggle("hidden", w.type !== "pv");
-  $("#forecastSolcastKeyRow").classList.toggle("hidden", !(w.type === "pv" && w.source === "solcast"));
-  $("#forecastSolcastSiteRow").classList.toggle("hidden", !(w.type === "pv" && w.source === "solcast"));
+  $("#forecastRoofFields").classList.toggle("hidden", solcast);
+  $("#forecastLocationFields").classList.toggle("hidden", solcast);
+  $("#forecastSolcastNote").classList.toggle("hidden", !solcast);
+  $("#forecastSolcastKeyRow").classList.toggle("hidden", !solcast);
+  $("#forecastSolcastSiteRow").classList.toggle("hidden", !solcast);
   $("#forecastPvName").value = w.name || "";
   $("#forecastPvKwp").value = w.kwp;
   $("#forecastPvTilt").value = w.tilt_deg;
@@ -2211,7 +2215,7 @@ function renderForecastReview() {
 async function saveForecastWizard() {
   const w = state.forecastWizard;
   readForecastWizardFields();
-  if (w.type === "pv" && (!w.name || w.kwp <= 0)) {
+  if (w.type === "pv" && (!w.name || (w.source !== "solcast" && w.kwp <= 0))) {
     toast("Vul een naam en een positief kWp in.", "err");
     return;
   }
