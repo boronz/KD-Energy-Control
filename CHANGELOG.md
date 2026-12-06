@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.81.0] — 2026-12-06
+
+### Gewijzigd
+
+- **Salderingsopties staan nu in Contract & tarief**, niet alleen in de
+  setup-wizard. Je kunt de jaarlijkse saldering, dynamische saldering en
+  wettelijke terugleververgoeding later aanpassen.
+- De uitleg maakt duidelijk dat dynamische saldering per kwartier wordt
+  benaderd en dat de optimizer laadrendement en degradatiekosten meeweegt.
+  Voor 2026 kan hiermee een goedkope inkoop/duurdere teruglevering als
+  arbitrage worden gepland.
+
 ## [1.80.0] — 2026-12-06
 
 ### Opnieuw gebouwd

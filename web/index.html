@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.80.0">
-  <script src="static/app.js?v=1.80.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.81.0">
+  <script src="static/app.js?v=1.81.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -573,9 +573,7 @@
                   <label data-show-for="epexprijzen"><span>Terugleverkosten (€/kWh)</span><input type="number" step="0.001" data-config="tariffs.teruglever_kosten_eur_kwh"></label>
                   <label data-show-for="manual"><span>Vast tarief import (€/kWh, all-in)</span><input type="number" step="0.001" data-config="tariffs.fixed_import_eur_kwh"></label>
                   <label data-show-for="manual"><span>Vast tarief export (€/kWh)</span><input type="number" step="0.001" data-config="tariffs.fixed_export_eur_kwh"></label>
-                  <label class="check-line"><input type="checkbox" data-config="tariffs.saldering_enabled"><span>Salderingsregeling toepassen (alleen t/m 2026)</span></label>
-                  <label class="check-line"><input type="checkbox" data-config="tariffs.saldering_applies_dynamic"><span>Salderen ook op dynamisch contract (jaarlijkse netting; per kwartier benaderd)</span></label>
-                  <label class="check-line"><input type="checkbox" data-config="tariffs.enforce_export_minimum"><span>Wettelijke minimum terugleververgoeding toepassen</span></label>
+                  <p class="form-note">De salderings- en terugleveropties stel je na de wizard in via <strong>Contract &amp; tarief → Saldering en arbitrage</strong>.</p>
                 </div>
                 <p class="form-note" id="setupCatalogueNote"></p>
                 <div class="wizard-actions">
@@ -583,6 +581,16 @@
                   <button class="primary-btn" type="button" id="setupSave">Configuratie opslaan</button>
                 </div>
               </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Saldering en arbitrage</h3><p>Geldt tot en met 31 december 2026.</p></div></div>
+              <div class="form-grid">
+                <label class="check-line"><input type="checkbox" data-config="tariffs.saldering_enabled"><span>Salderingsregeling toepassen</span></label>
+                <label class="check-line"><input type="checkbox" data-config="tariffs.saldering_applies_dynamic"><span>Salderen ook op dynamisch contract</span></label>
+                <label class="check-line"><input type="checkbox" data-config="tariffs.enforce_export_minimum"><span>Wettelijke minimum terugleververgoeding toepassen</span></label>
+              </div>
+              <p class="form-note">Dynamische saldering wordt als jaarlijkse netting benaderd: per kwartier krijgt teruglevering de inkoopprijs, tot het jaarlijkse netverbruik. De optimizer neemt laadrendement en degradatiekosten mee. Zet ook <strong>Batterij mag terugleveren</strong> en zo nodig <strong>Netladen toestaan</strong> aan.</p>
             </div>
 
             <p class="form-note">Energiebelasting 2026: € 0,1108/kWh incl. btw; voorstel 2027: € 0,1065/kWh. De motor kiest de tabel op basis van de lokale datum, tenzij je hierboven een jaar kiest.</p>
