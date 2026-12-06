@@ -2463,7 +2463,7 @@ const ADAPTER_FIELDS = {
 };
 const ADAPTER_SECTION_TYPES = {
   algemeen: ["homewizard_p1", "dsmr_p1"],
-  batterij: ["deye"],
+  batterij: ["deye", "solis"],
   ev: ["raedian", "alfen", "ocpp"],
   warmtepomp: ["weheat", "sg_ready"],
   pv: ["modbus"],
@@ -2993,9 +2993,11 @@ function renderDeviceConnection() {
   const isAlfen = plugin.id === "alfen";
   const isDeye = plugin.id === "deye";
   const isMarstek = plugin.id === "marstek";
+  const isSolis = plugin.id === "solis";
   const isMarstekRtu = isMarstek && setup.transport === "modbus_rtu";
+  const isSolisRtu = isSolis && setup.transport === "modbus_rtu";
   const isSolarman = isDeye && setup.transport === "solarman_v5";
-  const isSerial = (isRaedian && setup.transport === "rs485") || isMarstekRtu;
+  const isSerial = (isRaedian && setup.transport === "rs485") || isMarstekRtu || isSolisRtu;
   const transportOptions = transports.map((item) => `<option value="${esc(item.id)}" ${item.id === setup.transport ? "selected" : ""}>${esc(item.label || item.id)}</option>`).join("");
   const port = setup.values.port || (transports.find((item) => item.id === setup.transport)?.default_port ?? 502);
   container.innerHTML = `
@@ -3003,7 +3005,7 @@ function renderDeviceConnection() {
     ${transports.length ? `<label><span>Verbinding</span><select id="deviceTransport">${transportOptions}</select></label>` : ""}
     ${!isSerial ? `<label><span>Poort</span><input type="number" id="devicePort" value="${esc(port)}"></label>` : ""}
     ${isSerial ? `<label><span>Seriële poort</span><input type="text" id="deviceSerialPort" value="${esc(setup.values.device || "/dev/ttyUSB0")}" placeholder="/dev/ttyUSB0"></label><label><span>Baudrate</span><input type="number" id="deviceBaudrate" value="${esc(setup.values.baudrate || 9600)}"></label>` : ""}
-    ${(isRaedian || isAlfen || isDeye || isMarstek) ? `<label><span>Unit ID</span><input type="number" id="deviceUnit" value="${esc(setup.values.unit_id || 1)}"></label>` : ""}
+    ${(isRaedian || isAlfen || isDeye || isMarstek || isSolis) ? `<label><span>Unit ID</span><input type="number" id="deviceUnit" value="${esc(setup.values.unit_id || 1)}"></label>` : ""}
     ${isRaedian ? `<label class="check-line"><input type="checkbox" id="deviceRaedianMid" ${setup.values.mid_meter !== false ? "checked" : ""}><span>MID-gecertificeerde meter (0x801E)</span></label>` : ""}
     ${isHomeWizard ? `<label><span>API-versie</span><select id="deviceApiVersion"><option value="1" ${setup.values.api_version === "1" ? "selected" : ""}>v1 · lokaal, geen token</option><option value="2" ${setup.values.api_version !== "1" ? "selected" : ""}>v2 · HTTPS + token</option></select></label>
     <label><span>API-token (v2)</span><input type="password" id="deviceToken" value="${esc(setup.values.token || "")}"></label>` : ""}
@@ -3027,6 +3029,16 @@ function renderDeviceConnection() {
       <label class="check-line"><input type="checkbox" id="deviceDeyeCt" ${setup.values.ct_as_grid_meter ? "checked" : ""}><span>Deye-CT als netmeter (alleen als de CT op de hoofdvoeding zit)</span></label>
       <label class="check-line"><input type="checkbox" id="deviceDeyeControl" ${setup.values.control_enabled ? "checked" : ""}><span>Batterijbesturing via Remote Mode (standaard uit)</span></label>
       <p class="muted small">Verwijder de WiFi-dongle wanneer je de bekabelde Modbus TCP-route gebruikt. Bij Solarman V5 is de dongle de transportlaag; zet dan de cloud uit.</p>
+      ` : ""}
+      ${isSolis ? `
+      <label class="check-line"><input type="checkbox" id="deviceSolisCt" ${setup.values.ct_as_grid_meter ? "checked" : ""}><span>Solis AC-gridpoort als netmeter (alleen als de Solis de hoofdvoeding meet)</span></label>
+      <label class="check-line"><input type="checkbox" id="deviceSolisControl" ${setup.values.control_enabled ? "checked" : ""}><span>Batterijbesturing via Remote Mode (standaard uit)</span></label>
+      <label><span>Remote-modus</span><select id="deviceSolisRemoteMode">
+        <option value="auto" ${setup.values.remote_mode !== "legacy" && setup.values.remote_mode !== "dispatch" ? "selected" : ""}>Auto — moderne Remote Dispatch (34502)</option>
+        <option value="dispatch" ${setup.values.remote_mode === "dispatch" ? "selected" : ""}>Alleen moderne Remote Dispatch</option>
+        <option value="legacy" ${setup.values.remote_mode === "legacy" ? "selected" : ""}>Legacy RC (experimenteel, oude S5)</option>
+      </select></label>
+      <p class="muted small">TCP kan via de S2-WL-ST-stick (firmware ≥ 100101B4); RS485 is robuuster voor continue sturing. De stick kan zijn cloudverbinding verliezen tijdens Modbus TCP.</p>
       ` : ""}
       ${isMarstek ? `
       <label><span>Netaansluiting regelen</span><select id="deviceGridControl">
@@ -3071,7 +3083,7 @@ function pluginSetupOptions(setup, values, includeSecrets = false) {
   }
   if (values.device_id) options.device_id = values.device_id;
   if (values.discovered) Object.assign(options, values.discovered);
-  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values) };
+  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values) };
 }
 
 function renderPreviewResult(result) {
@@ -3219,6 +3231,18 @@ function collectDeviceConnection() {
     setup.values.battery_reserve_soc_pct = optionalDeviceNumber("#deviceBatteryReserveSoc");
     setup.values.phase = Number($("#devicePhase")?.value || 0);
   }
+  if (setup.plugin?.id === "solis") {
+    setup.values.ct_as_grid_meter = Boolean($("#deviceSolisCt")?.checked);
+    setup.values.control_enabled = Boolean($("#deviceSolisControl")?.checked);
+    setup.values.remote_mode = $("#deviceSolisRemoteMode")?.value || "auto";
+    setup.values.battery_capacity_kwh = optionalDeviceNumber("#deviceBatteryKwh");
+    setup.values.battery_max_charge_w = optionalDeviceNumber("#deviceBatteryChargeW");
+    setup.values.battery_max_discharge_w = optionalDeviceNumber("#deviceBatteryDischargeW");
+    setup.values.battery_min_soc_pct = optionalDeviceNumber("#deviceBatteryMinSoc");
+    setup.values.battery_max_soc_pct = optionalDeviceNumber("#deviceBatteryMaxSoc");
+    setup.values.battery_reserve_soc_pct = optionalDeviceNumber("#deviceBatteryReserveSoc");
+    setup.values.phase = Number($("#devicePhase")?.value || 0);
+  }
   if (setup.plugin?.id === "marstek") {
     setup.values.phase = Number($("#devicePhase")?.value || 0);
     setup.values.control_enabled = Boolean($("#deviceMarstekControl")?.checked);
@@ -3259,6 +3283,26 @@ function deyeSetupOptions(setup, values) {
     control_enabled: Boolean(values.control_enabled),
     watchdog_s: 120,
     interval_s: 5,
+  };
+}
+
+function solisSetupOptions(setup, values) {
+  if (setup.plugin?.id !== "solis") return {};
+  return {
+    profile: setup.model || "auto",
+    remote_mode: values.remote_mode || "auto",
+    ct_as_grid_meter: Boolean(values.ct_as_grid_meter),
+    battery_capacity_kwh: values.battery_capacity_kwh,
+    battery_max_charge_w: values.battery_max_charge_w,
+    battery_max_discharge_w: values.battery_max_discharge_w,
+    battery_min_soc_pct: values.battery_min_soc_pct,
+    battery_max_soc_pct: values.battery_max_soc_pct,
+    battery_reserve_soc_pct: values.battery_reserve_soc_pct,
+    control_enabled: Boolean(values.control_enabled),
+    serial_port: values.device || "",
+    baudrate: Number(values.baudrate || 9600),
+    interval_s: 5,
+    timeout_s: 5,
   };
 }
 
@@ -3599,9 +3643,31 @@ async function saveDevice() {
       toast("Haal de integraties op en kies een apparaat.", "err", 7000);
       return;
     }
-  } else if (values.transport === "rs485" ? !values.device : !values.host) {
-    toast(values.transport === "rs485" ? "Vul een seriële poort in." : "Vul een IP-adres of host in.", "err");
+  } else if (["rs485", "modbus_rtu"].includes(values.transport) ? !values.device : !values.host) {
+    toast(["rs485", "modbus_rtu"].includes(values.transport) ? "Vul een seriële poort in." : "Vul een IP-adres of host in.", "err");
     return;
+  }
+  if (setup.plugin?.id === "solis") {
+    const batteryFields = [
+      "battery_capacity_kwh", "battery_max_charge_w", "battery_max_discharge_w",
+      "battery_min_soc_pct", "battery_max_soc_pct", "battery_reserve_soc_pct",
+    ];
+    if (batteryFields.some((key) => values[key] === null || values[key] === undefined)) {
+      toast("Vul alle batterijspecificaties in.", "err", 7000);
+      return;
+    }
+    if (values.battery_capacity_kwh <= 0 || values.battery_max_charge_w <= 0 || values.battery_max_discharge_w <= 0) {
+      toast("Capaciteit en laad-/ontlaadvermogen moeten groter dan 0 zijn.", "err", 7000);
+      return;
+    }
+    if (!(values.battery_min_soc_pct < values.battery_max_soc_pct)) {
+      toast("Min. SOC moet lager zijn dan max. SOC.", "err", 7000);
+      return;
+    }
+    if (values.battery_reserve_soc_pct < values.battery_min_soc_pct || values.battery_reserve_soc_pct > values.battery_max_soc_pct) {
+      toast("Reserve-SOC moet tussen min. en max. SOC liggen.", "err", 7000);
+      return;
+    }
   }
   if (setup.plugin?.id === "deye") {
     if (values.transport === "solarman_v5" && !values.logger_serial) {

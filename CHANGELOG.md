@@ -3,6 +3,27 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.89.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Solis-plugin** voor S5- en S6-hybride omvormers, 1- en 3-fase, vanaf 2020.
+- **Modbus TCP** via de S2-WL-ST WiFi/LAN-stick en **RS485** (9600 8N1)
+  via een gateway.
+- Read-only standaard; **Remote Dispatch** pas na detectie van
+  `34502 = 0xAA55` en expliciete opt-in.
+- Moderne besturing via 44100/44105 met failsafe, heartbeat, readback en
+  nette release; oude S5-RC alleen als expliciet experimenteel profiel.
+- Meetwaarden voor PV, batterij, net, temperatuur, SoC en energietellers.
+- Setupwizard, preview, diagnose en een testdocument in
+  [docs/SOLIS.md](docs/SOLIS.md).
+
+### Opmerking
+
+De plugin is nog niet op echte Solis-hardware getest. De preview en
+read-only modus zijn veilig; Remote Mode staat standaard uit tot een tester
+de 500 W-test en de failsafe-test heeft doorlopen.
+
 ## [1.88.0] — 2026-12-06
 
 ### Opnieuw ontworpen

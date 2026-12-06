@@ -420,3 +420,7 @@ nodig heeft (diagnostiek redigeert het).
 De registry vindt de map automatisch. Verwijder de map om de ondersteuning te
 verwijderen; bestaande configuraties met dat type worden dan bij het bouwen
 overgeslagen met een logregel.
+
+## Solis
+
+Zie [SOLIS.md](SOLIS.md) voor de S5/S6-plugin, Remote Dispatch en de testprocedure.
