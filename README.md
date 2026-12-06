@@ -47,6 +47,8 @@ onafhankelijk van de solver.
 - **Meerdere HA-apparaten toevoegen** aan dezelfde universele adapter.
 - **Automatische migratie** van oude `ha_bridge`-, `weheat`- en
   `ha_entity`-adapters naar de universele adapter.
+- **Weheat blijft als merk zichtbaar** in de warmtepompwizard, maar gebruikt
+  achter de schermen de universele HA-adapter.
 - **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
 - **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
 - **Meerdere PV-daken** in de voorspelling.
@@ -164,7 +166,13 @@ TLS-instelling. Die wordt gebruikt voor:
 
 - de auto-SoC;
 - de Home Assistant-entiteitpicker;
-- nieuwe Weheat/HA-koppelingen.
+- de Weheat-koppeling;
+- nieuwe universele HA-apparaten.
+
+Weheat heeft **geen eigen selfservice-API** en werkt alleen via de Home
+Assistant-integratie. Zonder HA-URL en token kan een Weheat-warmtepomp niet
+worden toegevoegd; gebruik dan een SG-Ready- of Modbus-koppeling als het model
+dat ondersteunt.
 
 Bestaande adapters bewaren nog hun eigen kopie van de credentials. De gedeelde
 waarden worden bij het laden uit die adapters gemigreerd en bij nieuwe

@@ -17,7 +17,7 @@ from ...adapters.ha_bridge import HABridgeAdapter
 from ...config import HemsConfig
 from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability
 from ...core.timeutil import DEFAULT_TZ
-from ..contract import DevicePlugin, DiscoveredDevice, PluginManifest
+from ..contract import DeviceCategory, DevicePlugin, DiscoveredDevice, PluginManifest
 from ..ha_bridge.discovery import (
     HADiscoveryError,
     candidate_urls,
@@ -49,7 +49,7 @@ class WeheatPlugin(DevicePlugin):
             "Alleen lezen: vermogen, COP, temperaturen en energie."
         ),
         kinds=(AssetKind.HEAT_PUMP,),
-        categories=(),
+        categories=(DeviceCategory.HEAT_PUMP,),
         capabilities=HEAT_PUMP_CAPABILITIES,
         discovery=False,
         setup={
@@ -62,7 +62,7 @@ class WeheatPlugin(DevicePlugin):
                     "label": "Home Assistant-URL",
                     "required": True,
                     "placeholder": "http://homeassistant.local:8123",
-                    "help": "Zonder poort probeert de app 8123 en 80. Gebruik https://… voor een reverse proxy.",
+                    "help": "Weheat werkt alleen via Home Assistant. Zonder poort probeert de app 8123 en 80. Gebruik https://… voor een reverse proxy.",
                 },
                 {
                     "key": "token",
@@ -191,15 +191,26 @@ class WeheatPlugin(DevicePlugin):
         if options.get("url"):
             options["url"] = normalize_url(str(options["url"]))
         adapter = next((item for item in config.adapters if item.id == adapter_id), None)
-        if adapter is not None and adapter.options.get("url"):
-            adapter.options["url"] = normalize_url(str(adapter.options["url"]))
+        if adapter is not None:
+            adapter.type = "homeassistant"
+            if adapter.options.get("url"):
+                adapter.options["url"] = normalize_url(str(adapter.options["url"]))
+            adapter.options["verify_tls"] = config.home_assistant.verify_tls
         own = [
             asset
             for asset in config.assets
             if asset.adapter == adapter_id and asset.kind is AssetKind.HEAT_PUMP
         ]
-        if own:
-            config.heat_pump.asset_id = own[0].id
+        for asset in own:
+            entities = dict(options.get("entities") or {})
+            if entities:
+                asset.options["entities"] = entities
+            if options.get("services"):
+                asset.options["services"] = dict(options["services"])
+            config.heat_pump.asset_id = asset.id
+        if adapter is not None and adapter.options.get("url") and adapter.options.get("token"):
+            config.home_assistant.url = str(adapter.options["url"])
+            config.home_assistant.token = str(adapter.options["token"])
 
     def build_adapter(
         self,

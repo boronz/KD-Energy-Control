@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.95.1] — 2026-12-06
+
+### Opgelost
+
+- **Weheat is weer zichtbaar als merk** in de warmtepompwizard. Nieuwe
+  Weheat-installaties gebruiken achter de schermen de universele
+  `homeassistant`-adapter en slaan de HA-credentials gedeeld op.
+- Verduidelijkt dat Weheat zonder Home Assistant niet kan worden toegevoegd;
+  SG-Ready of Modbus blijft het alternatief.
+
 ## [1.95.0] — 2026-12-06
 
 ### Toegevoegd
