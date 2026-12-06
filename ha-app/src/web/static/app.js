@@ -2098,11 +2098,32 @@ function renderSettings() {
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
   showSettingsSection(saved);
 }
+async function loadForecastAnalysis() {
+  try {
+    const data = await api("forecast/analysis?days=7");
+    const quality = data.quality || {};
+    $("#forecastMae").textContent = data.mae_w === null || data.mae_w === undefined ? "—" : `${num(data.mae_w)} W`;
+    $("#forecastComplete").textContent = quality.expected ? `${num((quality.intervals / quality.expected) * 100, 1)}%` : "—";
+    $("#forecastGaps").textContent = num(quality.gaps);
+    $("#forecastSpikes").textContent = num(quality.spikes);
+    $("#forecastHpNote").textContent = data.heat_pump_forecast_kwh === null || data.heat_pump_forecast_kwh === undefined
+      ? "Geen aparte warmtepompforecast beschikbaar."
+      : `Aparte warmtepompforecast: ${num(data.heat_pump_forecast_kwh, 2)} kWh in de komende horizon.`;
+    const body = $("#forecastCompareTable tbody");
+    body.innerHTML = data.days?.length
+      ? data.days.map((day) => `<tr><td>${esc(day.day)}</td><td class="num">${num(day.actual_kwh, 2)} kWh</td><td class="num">${num(day.predicted_kwh, 2)} kWh</td><td class="num ${day.error_pct > 10 ? "neg" : day.error_pct < -10 ? "pos" : ""}">${day.error_pct === null ? "—" : `${num(day.error_pct, 1)}%`}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="empty">Nog geen analyse.</td></tr>`;
+  } catch (error) {
+    console.error("Forecast-analyse:", error);
+  }
+}
+
 function showSettingsSection(section) {
   state.settingsSection = section;
   localStorage.setItem("hems-settings-section", section);
   $$("#configForm .settings-section").forEach((node) => node.classList.toggle("active", node.dataset.section === section));
   $$("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.settings === section));
+  if (section === "voorspelling") loadForecastAnalysis();
   if (section === "adapters") { loadDiscovery(); loadDeviceSetup(); }
   if (section === "declaratie") {
     showEreStep(state.ereStep || "connect");

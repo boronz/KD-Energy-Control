@@ -8,11 +8,11 @@ from datetime import datetime, timedelta
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
-from ...config import HemsConfig
+from ...config import HemsConfig, heat_pump_is_controllable
 from ..domain import ForecastPoint, ForecastSeries
 from ..ledger.store import LedgerStore
 from ..timeutil import UTC, ensure_utc
-from .baseload import BaseloadForecaster
+from .baseload import BaseloadForecaster, HeatPumpForecaster
 from .pv import (
     ForecastSolarProvider,
     OpenMeteoProvider,
@@ -35,6 +35,8 @@ class ForecastBundle(BaseModel):
     temperature_c: list[float]
     pv_series: ForecastSeries
     baseload_series: ForecastSeries
+    hp_w: list[float] = Field(default_factory=list)
+    hp_series: ForecastSeries | None = None
     weather_source: str = "clear_sky"
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     warnings: list[str] = Field(default_factory=list)
@@ -55,8 +57,9 @@ class ForecastBundle(BaseModel):
             ("pv_w", self.pv_w),
             ("baseload_w", self.baseload_w),
             ("temperature_c", self.temperature_c),
+            ("hp_w", self.hp_w),
         ):
-            if len(values) != count:
+            if values and len(values) != count:
                 raise ValueError(f"{name} heeft {len(values)} waarden voor {count} slots")
 
 
@@ -71,6 +74,7 @@ class ForecastService:
         self.store = store
         self.transport = transport
         self.baseload = BaseloadForecaster(config, store)
+        self.heat_pump = None if heat_pump_is_controllable(config) else HeatPumpForecaster(config, store)
         self.thermal = ThermalModel.from_config(config)
 
     async def _weather(self, start: datetime, end: datetime, warnings: list[str]) -> WeatherForecast:
@@ -141,6 +145,17 @@ class ForecastService:
             unit="W",
             quality=0.7 if baseload_source == "ml" else 0.4,
         )
+        hp_values: list[float] = [0.0 for _ in slots]
+        hp_series: ForecastSeries | None = None
+        if self.heat_pump is not None:
+            hp_values, hp_source = self.heat_pump.predict(slots, temperatures)
+            hp_series = ForecastSeries(
+                kind="heat_pump",
+                points=[ForecastPoint(ts=slot, value=round(value, 1)) for slot, value in zip(slots, hp_values, strict=True)],
+                source=hp_source,
+                unit="W",
+                quality=0.7 if hp_source == "ml" else 0.4,
+            )
         bundle = ForecastBundle(
             slots=slots,
             pv_w=pv_values,
@@ -148,6 +163,8 @@ class ForecastService:
             temperature_c=temperatures,
             pv_series=pv_series,
             baseload_series=baseload_series,
+            hp_w=hp_values,
+            hp_series=hp_series,
             weather_source=weather.source,
             warnings=warns,
         )
@@ -155,6 +172,8 @@ class ForecastService:
             try:
                 self.store.save_forecast(pv_series)
                 self.store.save_forecast(baseload_series)
+                if hp_series is not None:
+                    self.store.save_forecast(hp_series)
                 self.store.save_forecast(temperature_series)
             except Exception as exc:  # pragma: no cover - databasefout mag voorspelling niet blokkeren
                 logger.warning("Voorspelling opslaan mislukt: %s", exc)

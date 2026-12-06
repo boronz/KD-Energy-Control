@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.79.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Historische buitentemperatuur in de baseload-training**: de warmtepomp-
+  buitenmeting wordt per kwartier opgeslagen en als feature gebruikt in plaats
+  van een vaste 12 °C.
+- **Aparte warmtepompforecast** voor alleen-lezen warmtepompen, met een eigen
+  reeks en een samenvatting in de Voorspelling-tab.
+- **Modelkwaliteit** in de Voorspelling-tab: gemiddelde afwijking, volledigheid,
+  gaten, verdachte baseloadpieken en een dagelijkse vergelijking tussen
+  werkelijk en verwacht verbruik.
+
 ## [1.78.0] — 2026-12-06
 
 ### Opgelost

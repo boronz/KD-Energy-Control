@@ -8,7 +8,9 @@ wordt gebruikt voor live bedrijf en voor het later herberekenen van historie.
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import json
 import logging
 from datetime import datetime, timedelta
 from typing import Any
@@ -142,6 +144,18 @@ class LedgerRecorder:
                 AssetKind.SMART_PLUG.value,
             )
         }
+        outdoor_values: list[float] = []
+        for row in asset_rows:
+            if str(row["kind"]) != AssetKind.HEAT_PUMP.value:
+                continue
+            with contextlib.suppress(ValueError, TypeError):
+                payload = json.loads(row["extra_json"] or "{}")
+                for key in ("outdoor_temp_c", "air_in_c", "outside_temperature"):
+                    value = payload.get(key) if isinstance(payload, dict) else None
+                    if isinstance(value, (int, float)):
+                        outdoor_values.append(float(value))
+                        break
+        outdoor_temp = round(sum(outdoor_values) / len(outdoor_values), 2) if outdoor_values else None
         load_energy = {asset_id: _trapezoid(samples, start, end) for asset_id, samples in load_samples.items()}
         ev_kwh = sum(value for asset_id, value in load_energy.items() if self._kind(asset_rows, asset_id) == AssetKind.EV_CHARGER.value)
         hp_kwh = sum(value for asset_id, value in load_energy.items() if self._kind(asset_rows, asset_id) == AssetKind.HEAT_PUMP.value)
@@ -196,6 +210,7 @@ class LedgerRecorder:
                 "meter_samples": len(meter_rows),
                 "asset_samples": len(asset_rows),
                 "price_source": price.source.value if price else "fallback",
+                "outdoor_temp_c": outdoor_temp,
                 **{key: value for key, value in detail.items() if key.endswith("_kwh")},
             },
         }

@@ -8,6 +8,7 @@ een ontbrekende scikit-learn-installatie gebruikt de dienst een vast profile.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from datetime import datetime, timedelta
@@ -52,8 +53,16 @@ class BaseloadForecaster:
             kwh = self._target_kwh(row)
             if kwh <= 0:
                 continue
+            temperature = 12.0
+            try:
+                detail = json.loads(row.get("detail_json") or "{}")
+                value = detail.get("outdoor_temp_c") if isinstance(detail, dict) else None
+                if isinstance(value, (int, float)):
+                    temperature = float(value)
+            except (ValueError, TypeError):
+                pass
             age_days = max(0.0, (now - local).total_seconds() / 86400.0)
-            features.append(_features(local, 12.0))
+            features.append(_features(local, temperature))
             targets.append(kwh * 4.0 * 1000.0)
             weights.append(0.5 ** (age_days / RECENCY_HALF_LIFE_DAYS))
         if not features:
@@ -149,6 +158,13 @@ class BaseloadForecaster:
         )
 
 
+class HeatPumpForecaster(BaseloadForecaster):
+    """Voorspelt alleen het elektrische verbruik van de warmtepomp."""
+
+    def _target_kwh(self, row: dict) -> float:
+        return max(0.0, float(row.get("heat_pump_kwh") or 0.0))
+
+
 def _features(local: datetime, temperature: float) -> list[float]:
     hour = local.hour + local.minute / 60.0
     quarter = (local.hour * 4) + local.minute // 15
@@ -174,4 +190,4 @@ def default_profile_w(local: datetime) -> float:
     return base + morning + evening + night_boost
 
 
-__all__ = ["BaseloadForecaster", "default_profile_w"]
+__all__ = ["BaseloadForecaster", "HeatPumpForecaster", "default_profile_w"]

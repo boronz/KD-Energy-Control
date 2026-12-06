@@ -453,7 +453,7 @@ class ForecastPoint(DomainModel):
 
 
 class ForecastSeries(DomainModel):
-    kind: Literal["pv", "baseload", "temperature", "irradiance", "thermal", "gas"]
+    kind: Literal["pv", "baseload", "temperature", "irradiance", "thermal", "gas", "heat_pump"]
     points: list[ForecastPoint] = Field(default_factory=list)
     source: str = "unknown"
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
