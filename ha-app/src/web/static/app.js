@@ -3240,7 +3240,7 @@ function renderAccountConnection(plugin) {
   const fields = plugin.setup?.fields || [];
   const inputs = fields.map((field) => {
     const key = esc(field.key);
-    const value = field.secret ? "" : (setup.values[field.key] ?? field.default ?? "");
+    const value = setup.values[field.key] ?? field.default ?? "";
     const type = field.type === "password" ? "password" : field.type === "number" ? "number" : "text";
     const placeholder = field.secret && setup.values.logged_in
       ? "laat leeg om het bestaande token te houden"
@@ -3272,6 +3272,7 @@ function renderAccountConnection(plugin) {
       <button class="secondary-btn" type="button" id="deviceDiscoverBtn">${esc(plugin.setup?.action?.label || "Integraties ophalen")}</button>
       <span class="muted small" id="deviceLoginState">${setup.values.device_id ? "Kies indien nodig een andere integratie." : "Nog niet opgehaald."}</span>
     </div>
+    ${setup.values.ha_reused ? `<p class="muted small wide">Bestaande Home Assistant-verbinding hergebruikt${setup.values.url ? ` (${esc(setup.values.url)})` : ""}. Je kunt dit aanpassen als je een andere HA-instantie wilt gebruiken.</p>` : ""}
     ${deviceList}
     ${mapped}
     ${haMapping}
@@ -3659,6 +3660,19 @@ async function selectDevicePlugin(plugin) {
   const setupDefaults = {};
   if (plugin.setup?.mode === "discover") {
     (plugin.setup.fields || []).forEach((field) => { setupDefaults[field.key] = field.default ?? ""; });
+  }
+  if (plugin.id === "ha_entity") {
+    const existingHa = (state.config?.adapters || []).find((adapter) => (
+      ["ha_bridge", "weheat"].includes(adapter.type)
+      && adapter.enabled !== false
+      && adapter.options?.url
+      && adapter.options?.token
+    ));
+    if (existingHa) {
+      setupDefaults.url = existingHa.options.url;
+      setupDefaults.token = existingHa.options.token;
+      setupDefaults.ha_reused = true;
+    }
   }
   state.setup.values = {
     port: plugin.transports?.[0]?.default_port || 502,

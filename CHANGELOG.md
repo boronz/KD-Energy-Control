@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.92.1] — 2026-12-06
+
+### Verbeterd
+
+- De Home Assistant-entiteitpicker hergebruikt de bestaande HA-URL en het
+  token van de HA-bridge of Weheat-koppeling, bijvoorbeeld voor de auto-SoC.
+  Je hoeft die gegevens niet opnieuw in te voeren.
+
 ## [1.92.0] — 2026-12-06
 
 ### Toegevoegd
