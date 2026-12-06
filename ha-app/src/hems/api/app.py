@@ -59,6 +59,7 @@ from ..core.pricing.catalog import VERIFIED_ON, provider_payload
 from ..core.timeutil import DEFAULT_TZ, UTC, local_day_bounds, parse_datetime
 from ..plugins.contract import DeviceCategory, DiscoveredDevice
 from ..plugins.ha_bridge.discovery import fetch_states
+from ..plugins.homeassistant.plugin import asset_from_mapping as ha_asset_from_mapping
 from ..plugins.registry import plugin_for, plugin_manifests
 from ..runtime.engine import HemsRuntime
 from ..runtime.mqtt import MqttExporter
@@ -201,6 +202,16 @@ class DeyeTestRequest(BaseModel):
 
 class SetupUpdateRequest(SetupCompleteRequest):
     enabled: bool = True
+
+
+class HomeAssistantAssetRequest(BaseModel):
+    device_id: str = ""
+    name: str = ""
+    asset_kind: str = "smart_plug"
+    manufacturer: str = ""
+    model: str = ""
+    entities: dict[str, str] = Field(default_factory=dict)
+    services: dict[str, Any] = Field(default_factory=dict)
 
 
 class AddDiscoveredDeviceRequest(BaseModel):
@@ -1550,6 +1561,38 @@ def create_app(
                 for asset in assets
             ]
         }
+
+    @app.post("/api/setup/homeassistant/{adapter_id}/assets")
+    async def add_homeassistant_asset(adapter_id: str, body: HomeAssistantAssetRequest) -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        adapter = next((item for item in config.adapters if item.id == adapter_id), None)
+        if adapter is None or adapter.type != "homeassistant":
+            raise HTTPException(status_code=404, detail="Home Assistant-adapter niet gevonden")
+        if not body.entities:
+            raise HTTPException(status_code=400, detail="Kies minimaal één entiteit")
+        item = {
+            "kind": body.asset_kind or "smart_plug",
+            "name": body.name or "Home Assistant apparaat",
+            "entities": body.entities,
+            "services": body.services,
+        }
+        asset = ha_asset_from_mapping(item, len(config.assets) + 1)
+        base_id = asset.id
+        index = 2
+        while any(existing.id == asset.id for existing in config.assets):
+            asset.id = f"{base_id}_{index}"
+            index += 1
+        asset.adapter = adapter_id
+        asset.brand = body.manufacturer or "Home Assistant"
+        asset.model = body.model
+        config.assets.append(asset)
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        store.audit("setup", "homeassistant_asset_added", {"adapter_id": adapter_id, "asset_id": asset.id})
+        return {"ok": True, "asset_id": asset.id, "config": _public_config(config)}
 
     @app.post("/api/setup/complete")
     async def setup_complete(body: SetupCompleteRequest) -> dict[str, Any]:

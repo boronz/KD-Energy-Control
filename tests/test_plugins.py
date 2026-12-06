@@ -54,7 +54,7 @@ def test_plugin_registry_contains_all_builtins() -> None:
     assert manifests["ha_bridge"].categories == ()
     assert manifests["weheat"].setup["mode"] == "discover"
     assert manifests["weheat"].setup["skip_model"] is True
-    assert manifests["weheat"].categories == ("heat_pump",)
+    assert manifests["weheat"].categories == ()
     assert Capability.SET_ON_OFF not in manifests["weheat"].capabilities
 
 

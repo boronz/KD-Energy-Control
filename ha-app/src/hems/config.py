@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.94.0"
+VERSION = "1.95.0"
 
 
 # ---------------------------------------------------------------------------
@@ -753,6 +753,41 @@ class UiConfig(BaseModel):
     show_demo_banner: bool = True
 
 
+
+
+def _legacy_ha_entities(kind: AssetKind, entities: dict[str, Any]) -> dict[str, str]:
+    """Vertaal de oude HA-bridge-sleutels naar de universele adapter."""
+    source = {str(key): str(value) for key, value in entities.items() if str(value).strip()}
+    if kind is AssetKind.GRID_METER:
+        return {
+            "power": source.get("grid_power", ""),
+            "import_energy": source.get("grid_import_energy", ""),
+            "export_energy": source.get("grid_export_energy", ""),
+        }
+    if kind is AssetKind.PV_INVERTER:
+        return {"power": source.get("pv_power", "")}
+    if kind is AssetKind.SMART_PLUG:
+        return {
+            "plug_power": source.get("plug_power", ""),
+            "plug_energy": source.get("plug_energy", ""),
+            "plug_switch": source.get("plug_switch", ""),
+        }
+    if kind is AssetKind.EV_CHARGER:
+        return {
+            "ev_power": source.get("ev_power", ""),
+            "ev_soc": source.get("ev_soc", ""),
+            "ev_connected": source.get("ev_connected", ""),
+            "ev_switch": source.get("ev_switch", source.get("ev_connected", "")),
+        }
+    if kind is AssetKind.HEAT_PUMP:
+        return source
+    if kind is AssetKind.BATTERY:
+        return {
+            "battery_power": source.get("battery_power", ""),
+            "battery_soc": source.get("battery_soc", ""),
+        }
+    return source
+
 class HemsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -778,19 +813,58 @@ class HemsConfig(BaseModel):
 
     @model_validator(mode="after")
     def _migrate_home_assistant(self) -> HemsConfig:
-        if self.home_assistant.url and self.home_assistant.token:
+        legacy = [adapter for adapter in self.adapters if adapter.type in ("ha_bridge", "weheat", "ha_entity")]
+        if not self.home_assistant.url or not self.home_assistant.token:
+            for adapter in legacy:
+                url = str(adapter.options.get("url") or "").strip()
+                token = str(adapter.options.get("token") or "").strip()
+                if url and token:
+                    self.home_assistant.url = url.rstrip("/")
+                    self.home_assistant.token = token
+                    verify = str(adapter.options.get("verify_tls", "true")).strip().lower()
+                    self.home_assistant.verify_tls = verify not in ("false", "0", "no", "off")
+                    break
+        if not legacy:
             return self
-        for adapter in self.adapters:
-            if adapter.type not in ("ha_bridge", "weheat", "ha_entity"):
+        # Groepeer bestaande universele adapters op URL/token. Zo blijven
+        # bestaande installaties werken en komen oude HA-adapters zoveel
+        # mogelijk onder één verbinding.
+        universal = {
+            (str(adapter.options.get("url") or ""), str(adapter.options.get("token") or "")): adapter
+            for adapter in self.adapters
+            if adapter.type == "homeassistant"
+        }
+        removed: set[str] = set()
+        for adapter in legacy:
+            url = str(adapter.options.get("url") or self.home_assistant.url or "").strip().rstrip("/")
+            token = str(adapter.options.get("token") or self.home_assistant.token or "").strip()
+            if not url or not token:
                 continue
-            url = str(adapter.options.get("url") or "").strip()
-            token = str(adapter.options.get("token") or "").strip()
-            if url and token:
-                self.home_assistant.url = url.rstrip("/")
-                self.home_assistant.token = token
-                verify = str(adapter.options.get("verify_tls", "true")).strip().lower()
-                self.home_assistant.verify_tls = verify not in ("false", "0", "no", "off")
-                break
+            own_assets = [asset for asset in self.assets if asset.adapter == adapter.id]
+            if not own_assets:
+                continue
+            target = universal.get((url, token))
+            if target is None:
+                adapter.type = "homeassistant"
+                adapter.options = {
+                    **adapter.options,
+                    "url": url,
+                    "token": token,
+                    "verify_tls": self.home_assistant.verify_tls,
+                }
+                target = adapter
+                universal[(url, token)] = adapter
+            else:
+                removed.add(adapter.id)
+            for asset in own_assets:
+                entities = _legacy_ha_entities(asset.kind, adapter.options.get("entities") or {})
+                if entities:
+                    asset.options["entities"] = entities
+                if adapter.options.get("services"):
+                    asset.options["services"] = dict(adapter.options["services"])
+                asset.adapter = target.id
+        if removed:
+            self.adapters = [adapter for adapter in self.adapters if adapter.id not in removed]
         return self
 
     @model_validator(mode="after")

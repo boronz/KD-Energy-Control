@@ -17,7 +17,7 @@ from ...adapters.ha_bridge import HABridgeAdapter
 from ...config import HemsConfig
 from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability
 from ...core.timeutil import DEFAULT_TZ
-from ..contract import DeviceCategory, DevicePlugin, DiscoveredDevice, PluginManifest
+from ..contract import DevicePlugin, DiscoveredDevice, PluginManifest
 from ..ha_bridge.discovery import (
     HADiscoveryError,
     candidate_urls,
@@ -49,7 +49,7 @@ class WeheatPlugin(DevicePlugin):
             "Alleen lezen: vermogen, COP, temperaturen en energie."
         ),
         kinds=(AssetKind.HEAT_PUMP,),
-        categories=(DeviceCategory.HEAT_PUMP,),
+        categories=(),
         capabilities=HEAT_PUMP_CAPABILITIES,
         discovery=False,
         setup={

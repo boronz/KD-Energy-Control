@@ -15,7 +15,7 @@ from ...adapters.ha_bridge import HABridgeAdapter
 from ...config import HemsConfig
 from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability
 from ...core.timeutil import DEFAULT_TZ
-from ..contract import DeviceCategory, DevicePlugin, PluginManifest
+from ..contract import DevicePlugin, PluginManifest
 from ..ha_bridge.discovery import HADiscoveryError, discover_device, list_devices, normalize_url
 
 POWER_HINTS = ("power", "vermogen", "watt", "current_power")
@@ -78,7 +78,7 @@ class HomeAssistantEntityPlugin(DevicePlugin):
             "Tasmota en andere HA-integraties."
         ),
         kinds=(AssetKind.SMART_PLUG,),
-        categories=(DeviceCategory.SMART_PLUG,),
+        categories=(),
         models=[{"id": "ha_entity", "label": "Home Assistant-apparaat"}],
         transports=[{"id": "ha", "label": "Home Assistant REST", "default_port": 8123}],
         capabilities=(

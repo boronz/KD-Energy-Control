@@ -33,7 +33,7 @@ onafhankelijk van de solver.
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
 | **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
 
-## Belangrijkste wijzigingen in 1.91–1.94
+## Belangrijkste wijzigingen in 1.91–1.95
 
 - **Solis-plugin** voor S5/S6 hybride omvormers, 1- en 3-fase, via Modbus TCP of
   RS485. Remote Dispatch alleen na `34502 = 0xAA55`; legacy RC is experimenteel.
@@ -44,6 +44,9 @@ onafhankelijk van de solver.
 - **Geen PV-provideraanroep** meer wanneer er geen PV-dak is geconfigureerd.
 - **Universele Home Assistant-adapter** die één HA-verbinding en meerdere
   assets met eigen entitymapping kan lezen.
+- **Meerdere HA-apparaten toevoegen** aan dezelfde universele adapter.
+- **Automatische migratie** van oude `ha_bridge`-, `weheat`- en
+  `ha_entity`-adapters naar de universele adapter.
 - **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
 - **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
 - **Meerdere PV-daken** in de voorspelling.

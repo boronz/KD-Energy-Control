@@ -49,7 +49,7 @@ const state = {
   setup: {
     categories: [], plugins: [], models: [], step: "category",
     category: "", categoryLocked: false, plugin: null, model: "", transport: "", values: {}, preview: null,
-    pumps: [], devices: [], discovered: null, editingAdapterId: "", assetNames: {},
+    pumps: [], devices: [], discovered: null, editingAdapterId: "", appendAdapterId: "", assetNames: {},
   },
 };
 
@@ -2603,11 +2603,50 @@ function openDeviceSetup(category, sectionId) {
   state.setup.devices = [];
   state.setup.discovered = null;
   state.setup.editingAdapterId = "";
+  state.setup.appendAdapterId = "";
   state.setup.assetNames = {};
   state.setup.step = "brand";
   moveDeviceWizard(sectionId);
   $("#deviceWizard")?.classList.remove("hidden");
   loadDeviceBrands();
+}
+
+async function openHaAssetWizard(adapterId) {
+  const adapter = (state.config?.adapters || []).find((item) => item.id === adapterId);
+  if (!adapter) { toast("Home Assistant-adapter niet gevonden.", "err"); return; }
+  const data = await api("setup/plugins?category=smart_plug");
+  const plugin = (data.plugins || []).find((item) => item.id === "homeassistant");
+  if (!plugin) { toast("Universele Home Assistant-plugin niet gevonden.", "err"); return; }
+  state.setup = {
+    ...state.setup,
+    categories: state.setup.categories || [],
+    plugins: [],
+    plugin,
+    models: plugin.models || [],
+    model: "homeassistant",
+    category: "smart_plug",
+    categoryLocked: true,
+    skipModel: true,
+    step: "connection",
+    transport: "ha",
+    values: {
+      url: adapter.options?.url || state.config?.home_assistant?.url || "",
+      token: adapter.options?.token || state.config?.home_assistant?.token || "",
+      asset_kind: "smart_plug",
+      device_id: "",
+      discovered: null,
+    },
+    preview: null,
+    devices: [],
+    pumps: [],
+    discovered: null,
+    editingAdapterId: "",
+    appendAdapterId: adapterId,
+    assetNames: {},
+  };
+  moveDeviceWizard("algemeen");
+  $("#deviceWizard")?.classList.remove("hidden");
+  renderDeviceWizard();
 }
 
 async function openAdvancedAdapters() {
@@ -2643,6 +2682,7 @@ function renderAdapterForms() {
         <div><strong>${esc(adapter.id)}</strong><br><span>${esc(adapter.type)}</span></div>
         <div class="adapter-card-actions">
           <label class="check-line"><input type="checkbox" data-adapter="${esc(adapter.id)}" data-adapter-enabled="1" ${adapter.enabled ? "checked" : ""}><span>Actief</span></label>
+          ${adapter.type === "homeassistant" ? `<button class="secondary-btn" type="button" data-add-ha-asset="${esc(adapter.id)}">Apparaat toevoegen</button>` : ""}
           <button class="secondary-btn" type="button" data-edit-adapter="${esc(adapter.id)}">Bewerken</button>
           <button class="secondary-btn" type="button" data-diagnostics="${esc(adapter.id)}">Ruwe data</button>
           <button class="danger-btn" type="button" data-delete-adapter="${esc(adapter.id)}">Verwijderen</button>
@@ -2653,6 +2693,9 @@ function renderAdapterForms() {
   }).join("") + assetMappingHtml();
   $$("#adapterForms [data-delete-adapter]").forEach((button) => {
     button.addEventListener("click", () => deleteAdapter(button.dataset.deleteAdapter));
+  });
+  $$("#adapterForms [data-add-ha-asset]").forEach((button) => {
+    button.addEventListener("click", () => openHaAssetWizard(button.dataset.addHaAsset));
   });
   $$("#adapterForms [data-diagnostics]").forEach((button) => {
     button.addEventListener("click", () => openDiagnostics(button.dataset.diagnostics));
@@ -3183,6 +3226,9 @@ function renderDeviceConnection() {
 
 function pluginSetupOptions(setup, values, includeSecrets = false) {
   const options = {};
+  if (setup.plugin?.id === "homeassistant") {
+    setup.values.asset_kind = $("#haAssetKind")?.value || setup.values.asset_kind || "smart_plug";
+  }
   if (setup.plugin?.id === "ha_entity") {
     const mapping = { ...(setup.values.mapping || {}) };
     $$("[data-ha-entity-map]").forEach((input) => { mapping[input.dataset.haEntityMap] = input.value || ""; });
@@ -3265,9 +3311,18 @@ function renderAccountConnection(plugin) {
   const haMapping = plugin.id === "ha_entity" && setup.preview?.choices
     ? renderHaEntityMapping(setup.preview)
     : "";
+  const haKind = plugin.id === "homeassistant" && setup.appendAdapterId
+    ? `<label><span>Apparaattype</span><select id="haAssetKind">
+        <option value="smart_plug" ${setup.values.asset_kind !== "heat_pump" && setup.values.asset_kind !== "ev_charger" && setup.values.asset_kind !== "grid_meter" ? "selected" : ""}>Slimme stekker</option>
+        <option value="heat_pump" ${setup.values.asset_kind === "heat_pump" ? "selected" : ""}>Warmtepomp</option>
+        <option value="ev_charger" ${setup.values.asset_kind === "ev_charger" ? "selected" : ""}>EV-lader</option>
+        <option value="grid_meter" ${setup.values.asset_kind === "grid_meter" ? "selected" : ""}>Energiemeter</option>
+      </select></label>`
+    : "";
 
   container.innerHTML = `
     ${inputs}
+    ${haKind}
     <div class="wide account-action">
       <button class="secondary-btn" type="button" id="deviceDiscoverBtn">${esc(plugin.setup?.action?.label || "Integraties ophalen")}</button>
       <span class="muted small" id="deviceLoginState">${setup.values.device_id ? "Kies indien nodig een andere integratie." : "Nog niet opgehaald."}</span>
@@ -3279,6 +3334,12 @@ function renderAccountConnection(plugin) {
     <p class="muted small wide">${plugin.id === "ha_entity" ? "Kies het apparaat en daarna de juiste entiteiten voor vermogen, energie en schakelaar." : "Weheat wordt via de officiële Home Assistant-integratie gelezen. De app zoekt de entiteiten zelf op; je hoeft geen entity-ID's te typen."}</p>
   `;
   $("#deviceDiscoverBtn")?.addEventListener("click", runSetupDiscovery);
+  $("#haAssetKind")?.addEventListener("change", (event) => {
+    setup.values.asset_kind = event.target.value;
+    setup.preview = null;
+    setup.values.discovered = null;
+    runSetupDiscovery();
+  });
   $$('input[name="deviceSetupTarget"]').forEach((input) => input.addEventListener("change", () => {
     setup.values.device_id = input.value;
     setup.values.discovered = null;
@@ -3410,6 +3471,9 @@ function collectDeviceConnection() {
     setup.values.battery_max_soc_pct = optionalDeviceNumber("#deviceBatteryMaxSoc");
     setup.values.battery_reserve_soc_pct = optionalDeviceNumber("#deviceBatteryReserveSoc");
   }
+  if (setup.plugin?.id === "homeassistant") {
+    setup.values.asset_kind = $("#haAssetKind")?.value || setup.values.asset_kind || "smart_plug";
+  }
   if (setup.plugin?.id === "ha_entity") {
     const mapping = { ...(setup.values.mapping || {}) };
     $$("[data-ha-entity-map]").forEach((input) => { mapping[input.dataset.haEntityMap] = input.value || ""; });
@@ -3459,7 +3523,7 @@ function homeAssistantSetupOptions(setup, values) {
     url: values.url,
     token: values.token,
     device_id: values.device_id,
-    asset_kind: (setup.category || "smart_plug").split(",")[0],
+    asset_kind: values.asset_kind || (setup.category || "smart_plug").split(",")[0],
     device_name: values.discovered?.device_name || "",
     manufacturer: values.discovered?.manufacturer || "",
     model: values.discovered?.model || "",
@@ -3759,6 +3823,7 @@ async function openDeviceEdit(adapterId) {
         : (adapter.type === "homewizard_p1" ? (options.api_version === "1" ? 80 : 443) : 502));
     const assets = (state.config.assets || []).filter((asset) => asset.adapter === adapterId);
     state.setup.editingAdapterId = adapterId;
+    state.setup.appendAdapterId = "";
     state.setup.plugin = plugin;
     state.setup.models = models;
     state.setup.model = model;
@@ -3988,6 +4053,35 @@ async function saveDevice() {
   const button = $("#deviceSaveBtn");
   if (button) button.disabled = true;
   try {
+    if (setup.appendAdapterId) {
+      const options = pluginSetupOptions(setup, values);
+      const mapping = options.entities || values.discovered?.entities || {};
+      if (!Object.values(mapping).some(Boolean)) {
+        toast("Geen bruikbare entiteiten gevonden om te koppelen.", "err", 6000);
+        return;
+      }
+      await api(`setup/homeassistant/${encodeURIComponent(setup.appendAdapterId)}/assets`, {
+        method: "POST",
+        body: {
+          device_id: values.device_id || "",
+          name: options.device_name || values.discovered?.device_name || "Home Assistant apparaat",
+          asset_kind: options.asset_kind || "smart_plug",
+          manufacturer: options.manufacturer || "",
+          model: options.model || "",
+          entities: mapping,
+          services: options.services || {},
+        },
+      });
+      toast("Home Assistant-apparaat toegevoegd.", "ok", 6000);
+      await loadConfig();
+      renderSettings();
+      $("#deviceWizard")?.classList.add("hidden");
+      state.setup.appendAdapterId = "";
+      state.setup.plugin = null;
+      state.setup.preview = null;
+      state.setup.values = {};
+      return;
+    }
     const editing = Boolean(setup.editingAdapterId);
     const endpoint = editing ? `setup/devices/${encodeURIComponent(setup.editingAdapterId)}` : "setup/complete";
     const result = await api(endpoint, {

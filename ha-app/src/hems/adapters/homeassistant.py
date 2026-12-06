@@ -238,12 +238,35 @@ class HomeAssistantAdapter(Adapter):
                 extra={"plug_power_w": plug_power, "plug_energy_kwh": energy, "switch_on": switch, "state": self._text(asset, "plug_switch")},
             )
         if asset.kind is AssetKind.HEAT_PUMP:
-            hp_power = self._value(asset, "hp_power")
-            on = self._bool(asset, "hp_on")
+            hp_power_in = self._value(asset, "hp_power_in") or self._value(asset, "hp_power")
+            hp_power_out = self._value(asset, "hp_power_out")
+            cop = self._value(asset, "hp_cop")
+            if cop is None and hp_power_in and hp_power_out is not None:
+                cop = hp_power_out / hp_power_in
+            energy_electric = self._value(asset, "hp_energy_electric")
+            energy_heat = self._value(asset, "hp_energy_heat")
             return self._state(
                 asset,
-                power_w=hp_power or 0.0,
-                extra={"on": on, "power_w": hp_power, "state": self._text(asset, "hp_state")},
+                power_w=hp_power_in or 0.0,
+                extra={
+                    "on": self._bool(asset, "hp_on"),
+                    "power_w": hp_power_in,
+                    "power_out_w": hp_power_out,
+                    "cop": round(cop, 2) if cop is not None else None,
+                    "cop_seasonal": round(energy_heat / energy_electric, 2)
+                    if energy_heat is not None and energy_electric
+                    else None,
+                    "state": self._text(asset, "hp_state"),
+                    "indoor_temp_c": self._value(asset, "hp_room"),
+                    "outdoor_temp_c": self._value(asset, "hp_air_in"),
+                    "buffer_temp_c": self._value(asset, "hp_water_out"),
+                    "dhw_temp_c": self._value(asset, "hp_dhw_top"),
+                    "setpoint_c": self._value(asset, "hp_room_target"),
+                    "buffer_setpoint_c": self._value(asset, "hp_thermostat_setpoint"),
+                    "dhw_setpoint_c": self._value(asset, "hp_dhw_target"),
+                    "rpm": self._value(asset, "hp_rpm"),
+                    "compressor_pct": self._value(asset, "hp_compressor"),
+                },
             )
         return self._state(asset, online=False, detail="onbekend HA-assettype")
 

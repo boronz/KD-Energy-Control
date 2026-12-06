@@ -3,6 +3,25 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.95.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Meerdere Home Assistant-assets aan één adapter toevoegen** via
+  **Apparaat toevoegen** op de universele HA-adapterkaart.
+- **Automatische migratie** van `ha_bridge`, `weheat` en `ha_entity` naar de
+  universele `homeassistant`-adapter. Bestaande assets en entitymappings
+  blijven behouden; oude plugincategorieën worden niet meer als nieuwe
+  koppeling aangeboden.
+- De universele wizard ondersteunt slimme stekkers, warmtepompen, EV-laders
+  en energiemeters.
+
+### Nog niet af
+
+- De automatische mapping is nog niet voor elk HA-apparaat perfect; afwijkende
+  velden moeten via de configuratie worden aangepast.
+- De oude pluginmodules blijven als compatibiliteitscode aanwezig.
+
 ## [1.94.0] — 2026-12-06
 
 ### Toegevoegd

@@ -70,3 +70,41 @@ def test_homeassistant_plugin_builds_assets_from_metadata() -> None:
     assets = PLUGIN.default_assets(device)
     assert [asset.kind for asset in assets] == [AssetKind.SMART_PLUG, AssetKind.GRID_METER]
     assert assets[0].options["entities"]["plug_power"] == "sensor.p1"
+
+
+def test_legacy_ha_entity_adapter_is_migrated() -> None:
+    from hems.config import DEFAULT_CONFIG, HemsConfig
+
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["home_assistant"] = {"url": "", "token": "", "verify_tls": True}
+    data["adapters"] = [
+        {
+            "id": "ha_old",
+            "type": "ha_entity",
+            "enabled": True,
+            "options": {
+                "url": "http://ha.local:8123",
+                "token": "secret",
+                "entities": {
+                    "plug_power": "sensor.power",
+                    "plug_energy": "sensor.energy",
+                    "plug_switch": "switch.plug",
+                },
+            },
+        }
+    ]
+    data["assets"] = [
+        {
+            "id": "plug",
+            "name": "Oude stekker",
+            "kind": "smart_plug",
+            "adapter": "ha_old",
+            "capabilities": ["measure_power", "measure_energy", "set_on_off"],
+        }
+    ]
+    config = HemsConfig.model_validate(data)
+    assert config.home_assistant.url == "http://ha.local:8123"
+    assert config.home_assistant.token == "secret"
+    assert config.adapters[0].type == "homeassistant"
+    assert config.assets[0].adapter == "ha_old"
+    assert config.assets[0].options["entities"]["plug_switch"] == "switch.plug"

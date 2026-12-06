@@ -160,6 +160,11 @@ def _pick_switch(entities: list[dict[str, Any]]) -> str:
     return ""
 
 
+def asset_from_mapping(item: dict[str, Any], index: int = 1) -> AssetConfig:
+    """Maak één asset uit een HA-mapping; ook bruikbaar voor de asset-API."""
+    return _asset_from_mapping(item, index)
+
+
 def _asset_from_mapping(item: dict[str, Any], index: int) -> AssetConfig:
     kind = AssetKind(str(item.get("kind") or AssetKind.SMART_PLUG.value))
     name = str(item.get("name") or f"Home Assistant {index}")
@@ -176,3 +181,5 @@ def _asset_from_mapping(item: dict[str, Any], index: int) -> AssetConfig:
 
 
 PLUGIN = HomeAssistantPlugin()
+
+__all__ = ["PLUGIN", "asset_from_mapping"]
