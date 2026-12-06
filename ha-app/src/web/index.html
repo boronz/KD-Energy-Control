@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.77.0">
-  <script src="static/app.js?v=1.77.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.78.0">
+  <script src="static/app.js?v=1.78.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -432,6 +432,7 @@
       <div class="settings-layout">
         <nav class="settings-nav" id="settingsNav">
           <button class="active" data-settings="algemeen">Algemeen &amp; net</button>
+          <button data-settings="prioriteiten">Prioriteiten</button>
           <button data-settings="tarief">Contract &amp; tarief</button>
           <button data-settings="batterij">Batterij</button>
           <button data-settings="ev">Laadpaal</button>
@@ -442,7 +443,7 @@
           <button data-settings="pv">PV</button>
           <button data-settings="declaratie">Laadvergoeding &amp; ERE</button>
         </nav>
-        <form class="settings-form" id="configForm">
+        <form class="settings-form" id="configForm" novalidate>
           <section class="settings-section active" data-section="algemeen">
             <div class="panel-head"><div><p class="eyebrow">Installatie</p><h2>Woning en net</h2><p class="settings-lede">Basisgegevens van de woning, de netaansluiting en de veiligheidsmarges.</p></div></div>
 
@@ -483,6 +484,16 @@
               <p class="form-note">Handmatige adapters, ruwe diagnostiek en netwerkdetectie. Voor normaal gebruik voeg je apparaten via de tabs hierboven toe.</p>
               <button class="secondary-btn" type="button" id="openAdvancedAdapters">Open geavanceerd adapterbeheer</button>
             </details>
+          </section>
+
+          <section class="settings-section" data-section="prioriteiten">
+            <div class="panel-head"><div><p class="eyebrow">Prioriteiten</p><h2>Wie krijgt voorrang?</h2><p class="settings-lede">Bepaal wie als eerste wordt teruggeschroefd bij PV-overschot en zekeringbewaking.</p></div></div>
+
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Energieprioriteit</h3><p>De auto of de thuisaccu?</p></div></div>
+              <div class="form-grid"><label><span>Prioriteit</span><select data-config="ev.pv_priority"><option value="ev_first">EV eerst</option><option value="battery_first">Accu eerst</option></select></label></div>
+              <p class="form-note">Geldt voor PV-overschot en voor de voorspellende zekeringbewaking. Netladen valt hier niet onder. De veiligheidslaag blijft altijd de harde bovengrens.</p>
+            </div>
           </section><section class="settings-section" data-section="tarief">
             <div class="setup-head">
               <div>
@@ -635,7 +646,7 @@
           </section>
 
 <section class="settings-section" data-section="ev">
-            <div class="panel-head"><div><p class="eyebrow">Mobiliteit</p><h2>Laadpaal</h2><p class="settings-lede">Koppel de laadpaal en bepaal de laadgrenzen en PV-prioriteit.</p></div></div>
+            <div class="panel-head"><div><p class="eyebrow">Mobiliteit</p><h2>Laadpaal</h2><p class="settings-lede">Koppel de laadpaal en bepaal de laadgrenzen.</p></div></div>
 
             <div class="panel-head device-section-head">
               <div><h3>Apparaten</h3><p>Voeg de laadpaal toe of wijzig de koppeling.</p></div>
@@ -658,11 +669,6 @@
               <p class="form-note">Onder 6 A kan de auto niet laden. Bij 3 fase is dat ongeveer 4,1 kW, bij 1 fase 1,4 kW.</p>
             </div>
 
-            <div class="settings-group">
-              <div class="settings-group-head"><div><h3>Energieprioriteit</h3><p>Wie krijgt voorrang bij PV-overschot én zekeringbewaking: de auto of de thuisaccu?</p></div></div>
-              <div class="form-grid"><label><span>Prioriteit</span><select data-config="ev.pv_priority"><option value="ev_first">EV eerst</option><option value="battery_first">Accu eerst</option></select></label></div>
-              <p class="form-note">Dit geldt voor PV-overschot en voor de voorspellende zekeringbewaking; netladen valt hier niet onder.</p>
-            </div>
           </section><section class="settings-section" data-section="auto">
             <div class="panel-head">
               <div><p class="eyebrow">Auto's</p><h2>Auto-profielen</h2><p class="form-note">Per auto: capaciteit, doel-SoC, HA-entiteiten en een weekschema met vertrektijden.</p></div>

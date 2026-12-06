@@ -3,6 +3,21 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.78.0] — 2026-12-06
+
+### Opgelost
+
+- **De onderste “Configuratie opslaan”-knop werkte niet op veel tabbladen.**
+  De browser blokkeerde het submit-event door verborgen invoervelden; de
+  formuliervalidatie staat nu uit en beide opslaanknoppen gebruiken dezelfde
+  opslaglogica.
+
+### Toegevoegd
+
+- **Prioriteiten-tab** in de instellingen. De energieprioriteit (EV eerst /
+  Accu eerst) is verplaatst van Laadpaal naar deze tab en geldt voor
+  PV-overschot en zekeringbewaking.
+
 ## [1.77.0] — 2026-12-06
 
 ### Gewijzigd
