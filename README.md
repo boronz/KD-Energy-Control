@@ -1,12 +1,20 @@
 # KD Energy Control
 
-**Modulair Nederlands Home Energy Management System** — Docker-first en Home Assistant App-ready.
+**Modulair Nederlands Home Energy Management System** — Docker-first en Home
+Assistant App-ready.
 
 KD Energy Control plant en stuurt huishoudelijke energie elke 5–15 minuten opnieuw met
-Model Predictive Control (MPC). De optimizer minimaliseert netto euro's onder Nederlandse
-tarieven: EPEX-kwartierprijzen, energiebelasting, btw, terugleververgoeding,
-terugleverkosten en het einde van de salderingsregeling op 1 januari 2027. Een aparte
-veiligheidslus van 1 seconde bewaakt de hoofdzekering, onafhankelijk van de solver.
+Model Predictive Control (MPC). De optimizer minimaliseert netto euro's onder
+Nederlandse tarieven: EPEX-kwartierprijzen, energiebelasting, btw,
+terugleververgoeding, terugleverkosten en het einde van de salderingsregeling op
+1 januari 2027. Een aparte veiligheidslus van 1 seconde bewaakt de hoofdzekering,
+onafhankelijk van de solver.
+
+> **Realistische status:** de kern — prijzen, planning, veiligheidslus, grootboek en
+> EV-administratie — is getest. Verschillende hardwarekoppelingen zijn dat niet of
+> niet op elke firmware. De Solis-, Zigbee2MQTT- en MQTT-exportfuncties zijn nieuw en
+> nog niet op echte hardware getest. Lees [Status en beperkingen](#status-en-beperkingen)
+> voordat je dit als productiebesturing inzet.
 
 ![Overzicht van het dashboard](docs/images/overview.png)
 
@@ -15,235 +23,233 @@ veiligheidslus van 1 seconde bewaakt de hoofdzekering, onafhankelijk van de solv
 | Laag | Wat het doet |
 |---|---|
 | **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, saldering t/m 2026, terugleververgoeding en terugleverkosten. |
-| **MPC / MILP** | CVXPY + HiGHS met 96 kwartieren, batterij-SoC, EV-minimumstroom (binair), warmtepomp, zekeringgrens, curtailment en vier strategieën. Heuristische fallback als de solver faalt. |
-| **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling tegen EEPROM-slijtage, dead-man's switch en veilige OCPP/SG-Ready-terugval. |
+| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en vier strategieën. Heuristische fallback als de solver faalt. |
+| **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
 | **EV, laadvergoeding & ERE** | OCPP 1.6J-sessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
-| **Hardware** | HomeWizard P1 (lokale API v1 of v2), RAEDIAN NEO/NEX en Alfen Eve via Modbus, Deye 3-fase LV/HV hybrides via Solarman V5 of Modbus TCP, Marstek Venus-accu's via Open API (UDP) of Modbus TCP/RTU, DSMR 5.0 P1 (serieel of TCP), OCPP 1.6J Central System, Modbus TCP, Home Assistant REST-bridge en SG-Ready. De simulator is alleen voor tests. |
-| **Plugins** | Alle apparaatkoppelingen zijn pluginmodules met manifest, discovery en eigen map; toevoegen/verwijderen is een map toevoegen/verwijderen. |
-| **Inbedding** | Eén container met webinterface, `docker compose`, en dezelfde image als Home Assistant App met Ingress. |
+| **PV en voorspelling** | Meerdere PV-daken met eigen helling, oriëntatie en verlies; PVLib, Forecast.Solar en Solcast; baseloadmodel en modelkwaliteit achteraf. |
+| **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
+| **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, OCPP, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
+| **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
+| **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
+
+## Belangrijkste wijzigingen in 1.91
+
+- **Solis-plugin** voor S5/S6 hybride omvormers, 1- en 3-fase, via Modbus TCP of
+  RS485. Remote Dispatch alleen na `34502 = 0xAA55`; legacy RC is experimenteel.
+- **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
+- **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
+- **Meerdere PV-daken** in de voorspelling.
+- **Salderings- en arbitrage-instellingen** in het normale tariefscherm.
+- **Sessiedetail** met samenvatting, grafiek, fase-tabel en ingeklapte ruwe metingen.
+- **Modelkwaliteit** voor de woning-baseload en een aparte warmtepompforecast.
+
+Zie [CHANGELOG.md](CHANGELOG.md) voor de volledige historie.
 
 ## Snel starten met Docker
 
 ```bash
-git clone <deze-repo> kd-energy-control
-cd kd-energy-control
+git clone https://github.com/KDCapital/KD-Energy-Control.git
+cd KD-Energy-Control
 cp .env.example .env          # optioneel: stel HEMS_AUTH_TOKEN in
 docker compose up -d --build
 ```
 
 Open <http://localhost:8099>. De app start zonder apparaten: eerst doorloop je de
-prijsbron-wizard, daarna voeg je je HomeWizard P1-meter toe via **Apparaten &
-adapters → Apparaat toevoegen**. Zonder meter blijft de app een prijs- en
-monitoringdashboard; de simulator is alleen voor tests beschikbaar.
+prijsbron-wizard, daarna voeg je bijvoorbeeld een HomeWizard P1-meter toe via
+**Instellingen → Apparaten & adapters → Apparaat toevoegen**.
 
 ```bash
 docker compose logs -f hems
 docker compose down
 ```
 
-Gegevens staan in `./data` (`config.json`, `hems.db`, `logs/`, `exports/`). Maak hier een
-back-up van.
+Gegevens staan in `./data` (`config.json`, `hems.db`, `logs/`, `exports/`). Maak hier
+een back-up van. De simulator is alleen bedoeld voor ontwikkeling en tests.
 
 ## Home Assistant App
 
-De repository is een **self-contained Home Assistant App-repository**: er is geen
-registry-image nodig. Home Assistant bouwt de App lokaal uit `ha-app/src`, inclusief de
-volledige broncode. Zo werkt “repository toevoegen → zoeken → installeren” direct.
+De repository is een **self-contained Home Assistant App-repository**. Home Assistant
+bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
 
-### Installeren via de Add-on Store
+### Installeren
 
-1. Zorg dat de repository **publiek** op GitHub staat:
-   <https://github.com/KDCapital/KD-Energy-Control>.
-2. Open Home Assistant → **Instellingen → Add-ons → Add-on Store**.
-3. Klik rechtsboven op **⋮ → Repositories**.
-4. Voeg toe: `https://github.com/KDCapital/KD-Energy-Control`.
-5. Sluit het venster en zoek in de store naar **KD Energy Control**.
-6. Klik **Installeren**. Supervisor bouwt de image lokaal; de eerste build duurt
-   doorgaans 5–15 minuten (CVXPY, SciPy, scikit-learn, PVLib).
-7. Start de App en open hem via het zijpaneel (Ingress).
+1. Open Home Assistant → **Instellingen → Add-ons → Add-on Store**.
+2. Klik rechtsboven op **⋮ → Repositories**.
+3. Voeg toe: `https://github.com/KDCapital/KD-Energy-Control`.
+4. Zoek **KD Energy Control** en kies **Installeren**.
+5. Start de App en open hem via het zijpaneel (Ingress).
 
-De repository bevat `repository.yaml` en de App-map `ha-app/` met `config.yaml`,
-`Dockerfile` en `src/`. De App gebruikt geen `image:`-verwijzing, juist zodat Supervisor
-lokaal bouwt.
-
-> **Voorwaarde:** de GitHub-repository moet publiek zijn; een private repo kan Home
-> Assistant niet zonder extra credentials klonen. Is de repo privé, gebruik dan de
-> lokale stage-route of publiceer een image (zie
-> [`docs/INSTALL_HA_APP.md`](docs/INSTALL_HA_APP.md)).
-
-### Updaten
-
-Na een nieuwe commit op `main`:
-
-1. **Instellingen → Add-ons → Add-on Store → ⋮ → Check for updates**.
-2. Open **KD Energy Control** en kies **Bijwerken**. Supervisor bouwt de nieuwe versie.
-   `/data` blijft bewaard.
-
-### Lokale installatie zonder GitHub
-
-Vanaf een clone op de HA-host:
-
-```bash
-scripts/stage_ha_app.sh /addons/kd_energy_control
-```
-
-Daarna: **Add-on Store → ⋮ → Check for updates → Local add-ons → KD Energy Control**.
-Dit is handig voor ontwikkeling of een private fork.
-
-Een adapter of apparaat verwijderen kan met de **Verwijderen**-knop in
-**Instellingen → Apparaten & adapters**. Adapters worden direct live herladen;
-een herstart is niet nodig.
+De eerste build duurt doorgaans 5–15 minuten vanwege CVXPY, SciPy, scikit-learn en
+PVLib.
 
 ### App-opties
 
 | Optie | Betekenis |
 |---|---|
-| `auth_token` | Optionele toegangscode bovenop Ingress. |
-| `grid_operator`, `fuse_a` | Netbeheerder en hoofdzekering. |
-| Prijsbron, leverancier en interval | Stel je in via de wizard in de webinterface, niet via App-opties. |
-| `battery_*` | Capaciteit, laadvermogen, netladen (met fiscale bevestiging). |
-| `ev_*` | Doel-SoC, vertrektijd, maximumstroom. |
-| `pv_*`, `latitude`, `longitude` | PV-model en locatie. |
-| `dry_run` | Alleen plannen, niet schakelen. |
+| `log_level` | Logniveau (`debug`, `info`, `warning`, `error`). |
+| `safe_mode` | Blokkeert schrijfacties naar apparaten. |
+| `admin_password` | Optionele beheerderscode bovenop Ingress. |
 
-De App-opties worden **alleen bij de allereerste installatie** toegepast. Daarna is
-`/data/config.json` leidend: een update of herstart overschrijft je in de webinterface
-gekozen strategie, netlaadvlaggen en andere instellingen niet meer. Wijzig instellingen
-na de eerste start dus via de webinterface, niet via de Supervisor-UI.
+De App-opties worden alleen bij de eerste installatie toegepast. Daarna is
+`/data/config.json` leidend. Wijzigingen aan apparaten, tarieven en strategie doe je
+via de webinterface.
+
+### Updaten en verwijderen
+
+Na een nieuwe commit op `main`: **Add-on Store → ⋮ → Check for updates → Bijwerken**.
+`/data` blijft bewaard. Een adapter of apparaat verwijderen kan via
+**Instellingen → Apparaten & adapters**; adapters worden waar mogelijk direct live
+herladen.
 
 ## Architectuur in één oogopslag
 
-```
+```text
                          ┌────────────────────────────────────────────┐
-                         │  Home Assistant (optioneel)                │
-                         │  Ingress → webinterface · bridge → devices │
+                         │ Home Assistant (optioneel)                 │
+                         │ Ingress · MQTT · REST-bridge               │
                          └───────────────────────▲────────────────────┘
-                                                 │ REST/WS
+                                                 │ REST / MQTT
 ┌────────────────────────────────────────────────┴──────────────────────────────┐
 │ KD Energy Control container (Docker / HA App)                                │
 │                                                                               │
-│  adapters/          runtime/                 core/                            │
-│  DSMR P1 ───────►  1s veiligheidslus  ───►  pricing (2026/2027, DST)          │
-│  OCPP 1.6J ─────►  MPC-lus 15 min     ───►  forecasting (PV, baseload)        │
-│  Modbus TCP ────►  dead-man/watchdog  ───►  optimizer (CVXPY/HiGHS + fallback)│
-│  HA bridge ─────►  command gate       ───►  ledger (SQLite/Postgres)          │
-│  plugins ───────►  grootboeklus       ───►  EV/MID/ERE + CSV/PDF              │
+│  plugins/                runtime/              core/                          │
+│  P1 / DSMR ──────────►   1s veiligheidslus ──► prijzen (2026/2027, DST)       │
+│  OCPP / RAEDIAN ─────►   MPC-lus ────────────► voorspelling (PV, baseload)    │
+│  Deye / Solis ───────►   dead-man/watchdog ──► optimizer (CVXPY/HiGHS)        │
+│  Zigbee2MQTT ────────►   command gate ───────► grootboek (SQLite/Postgres)    │
+│  HA-bridge ──────────►   MQTT-export ────────► EV/MID/ERE + CSV/PDF           │
 │                                                                               │
 │  FastAPI · Nederlandstalige webinterface · /api · /ws/status                  │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Diepere uitwerking: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) en
-[`docs/ADR-001-docker-first.md`](docs/ADR-001-docker-first.md).
+Diepere uitwerking: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Waarom een losse container?
+## Hardware en integraties
 
-Een Home Assistant Custom Integration draait in het HA Core-proces en deelt diens
-Python-omgeving en musllinux-wheels. Een zware MILP-solver, een ML-model of een
-Modbus-stack hoort daar niet thuis: een vastloper of geheugenlek raakt dan de hele
-domotica. Deze app isoleert de optimalisatie, het grootboek en de veiligheidsregeling in
-een eigen container. Home Assistant blijft een optionele UI en apparatenbrug.
+| Apparaat | Protocol | Status en bijzonderheden |
+|---|---|---|
+| Slimme meter | HomeWizard P1 API v1/v2, DSMR 5.0 P1 serieel of TCP | Read-only; levert fasecurrenten voor de 1s-veiligheidslus. |
+| EV-laadpaal | OCPP 1.6J, RAEDIAN, Alfen | OCPP zonder TLS; RAEDIAN/Alfen via hun eigen koppeling. |
+| Deye hybride | Solarman V5 of Modbus TCP | 3-fase LV/HV; Remote Mode met whitelist en watchdog. |
+| Solis hybride | Modbus TCP of RS485 (9600 8N1) | S5/S6, 1- en 3-fase. Remote Dispatch alleen bij `34502 = 0xAA55`; nog niet op echte hardware getest. |
+| Marstek | Open API (UDP) of Modbus TCP/RTU | Bestaande koppeling; controleer firmware en registers per model. |
+| Warmtepomp | Weheat via HA, SG-Ready of Modbus | Weheat wordt via de HA-bridge gelezen; sturen alleen via SG-Ready/Modbus. |
+| Zigbee2MQTT | MQTT | Slimme stekkers, schakelaars en meters. Handmatige friendly name; nog niet op echte apparaten getest. |
+| Overige Modbus | Modbus TCP/RTU | Generieke adapter; registers moeten per apparaat worden ingevuld. |
+| Home Assistant | REST/WebSocket en MQTT | Bridge leest HA-integraties; MQTT-export publiceert EV-sensoren. |
 
-## Tarieven en fiscale uitgangspunten
+De Solis- en Zigbee2MQTT-plugins hebben een eigen setupwizard. Zie
+[`docs/SOLIS.md`](docs/SOLIS.md), [`docs/ZIGBEE2MQTT.md`](docs/ZIGBEE2MQTT.md) en
+[`docs/PLUGINS.md`](docs/PLUGINS.md).
 
-De standaardprijsbron is de open API van **epexprijzen.nl**. Die levert per leverancier
-een all-in consumentenprijs inclusief btw, energiebelasting en leveranciersopslag. De
-tariefmotor splitst die prijs voor de weergave weer uit, zodat niets dubbel wordt geteld.
-De installatie begint met een wizard: prijsbron → leverancier → kwartier/uur → controle.
-Handmatige invoer is alleen beschikbaar voor een vast contract.
+## Home Assistant en MQTT
 
-De tariefmotor rekent per kwartier met:
+### Van HEMS naar Home Assistant
 
+De app kan EV-sensoren publiceren via **MQTT Discovery**. Home Assistant maakt de
+entiteiten automatisch aan. Beschikbaar zijn onder meer:
+
+- EV-laadvermogen;
+- totale en dagelijkse EV-energie;
+- sessie-energie en sessiekosten;
+- SOC;
+- laadstatus;
+- beschikbaarheid.
+
+De totale energieteller is bruikbaar in het Home Assistant Energy Dashboard.
+Configuratie: **Instellingen → Home Assistant**. Zie
+[`docs/HA_MQTT.md`](docs/HA_MQTT.md).
+
+### Van Zigbee2MQTT naar de HEMS
+
+Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Algemeen & net → Slimme
+stekker → Zigbee2MQTT**. De plugin leest standaard:
+
+```text
+zigbee2mqtt/<friendly_name>
 ```
+
+met velden als `state`, `power`, `energy`, `voltage` en `current`. Afwijkende
+veldnamen zijn instelbaar. Schakelbare apparaten verschijnen op het Overzicht en
+kunnen daar aan/uit. Let op: elke adapter heeft eigen brokervelden; bij veel
+Zigbee-apparaten herhaal je de brokergegevens per apparaat.
+
+### Bestaande Home Assistant-integraties
+
+De HA-bridge leest integraties via de REST- en WebSocket-API en mapt automatisch
+Weheat-entiteiten. Dit is geen generieke motor om willekeurige HA-entiteiten te
+besturen; daarvoor moet de mapping worden uitgebreid.
+
+## Tarieven en saldering
+
+De standaardprijsbron is de open API van **epexprijzen.nl**. De tariefmotor splitst
+de all-in prijs uit in marktprijs, energiebelasting, btw, leveranciersopslag en
+teruglevercomponenten.
+
+```text
 inkoop  = (marktprijs excl. btw + leveranciersopslag + inkoopkosten
            + energiebelasting excl. btw) × (1 + btw)
 verkoop = marktprijs + terugleververgoeding − terugleverkosten
 ```
 
-* **2026:** energiebelasting stroom € 0,1108/kWh incl. btw, gas € 0,7268/m³ incl. btw.
-* **2027 (voorstel, stand november 2026):** € 0,1065/kWh en € 0,7457/m³ incl. btw.
-* **Saldering** stopt op 1 januari 2027 00:00 lokale tijd. Tot die grens krijgt
-  teruglevering bij vaste contracten de inkoopwaarde; daarna de
-  terugleververgoeding (met wettelijke minimumondergrens voor vaste contracten).
-* **Terugleverkosten** worden van de verkoopprijs afgetrokken; de optimizer ziet zo het
-  werkelijke netto verschil.
-* **Netladen** van de accu is alleen toegestaan als zowel `battery.allow_grid_charge` als
-  `battery.grid_charge_tax_ack` aan staan, vanwege niet-terugvorderbare energiebelasting
-  en btw.
-* **Dubbele energiebelasting** bij net-naar-net handel wordt niet weggepoetst; de
-  energiebelasting zit in de inkoopprijs en de verkoopprijs bevat haar niet.
+- **2026:** energiebelasting stroom € 0,1108/kWh incl. btw.
+- **2027 (voorstel):** € 0,1065/kWh.
+- **Saldering** stopt op 1 januari 2027 00:00 lokale tijd.
+- **Dynamische saldering** staat standaard aan voor nieuwe configuraties. De engine
+  benadert jaarlijkse netting per kwartier; de jaarcap wordt niet per kwartier
+  afgekapt.
+- **Terugleverkosten** worden van de verkoopprijs afgetrokken.
+- **Netladen** vereist zowel `battery.allow_grid_charge` als
+  `battery.grid_charge_tax_ack`.
 
-De tariefmotor werkt intern uitsluitend met UTC. Daardoor tellen de zomer- en
-wintertijd dagen correct 92 respectievelijk 100 kwartieren; lokale tijd wordt alleen aan
-de randen gebruikt.
-
-## Hardware
-
-| Apparaat | Protocol | Bijzonderheden |
-|---|---|---|
-| Slimme meter | HomeWizard P1 (API v2), DSMR 5.0 P1 (115200 8N1 of P1-over-IP) | Read-only; levert fasecurrenten voor de 1s-veiligheidslus. |
-| EV-laadpaal | OCPP 1.6J, poort 9000 | TxDefaultProfile als veilige terugval; RemoteStart/Stop; MeterValues. |
-| Batterij/omvormer | Modbus TCP (SunSpec of generiek) | Merkregisters moeten per installatie worden ingevuld; write-throttling en hysteresis. |
-| Warmtepomp | Weheat via de Home Assistant-integratie, SG-Ready of Modbus | Kies in de wizard het merk Weheat; de plugin leest alleen de Weheat-apparaten uit HA en mapt de entiteiten automatisch. Sturen kan alleen via SG-Ready of Modbus. |
-| Overige domotica | Home Assistant REST-bridge | Leest entiteiten en roept services aan; geen WebSocket-afhankelijkheid. |
-
-Zie [`docs/PLUGINS.md`](docs/PLUGINS.md) voor het plugincontract, discovery en de
-HomeWizard-koppeling. Zie [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) voor alle
-adaptervelden. De
-Modbus-adapter kan zonder ingevulde registers starten maar levert dan geen data; dat is
-bewust — registers raden is gevaarlijk.
-
-### OCPP beveiliging
-
-De OCPP-server luistert standaard op `0.0.0.0:9000` zonder TLS. Publiceer deze poort
-**niet** naar internet. Gebruik een apart VLAN of firewallregel, en configureer in de
-laadpaal een veilig TxDefaultProfile. De app stuurt bij boot en bij dead-man een laag
-terugvalprofiel.
+De tariefmotor werkt intern in UTC, zodat zomer- en wintertijd correct 92
+respectievelijk 100 kwartieren opleveren.
 
 ## Webinterface
 
 | Tab | Inhoud |
 |---|---|
-| Overzicht | Live kaarten, kwartierprijzen, vermogensplan, komende kwartieren, systeemstatus. |
-| Planning | Strategiekeuze, 24h-plan, solverstatistieken en volledige kwartiertabel. |
-| Kosten | Netto kosten, netafname/teruglevering, eigen zon, per-apparaatallocatie, benchmark. |
-| Laden | Laadmodi, sessies met MID-meterstanden, kostprijs, E-Flux-vergoeding en ERE-overzicht. |
-| Instellingen | Contract, net, batterij, EV, optimizer, voorspelling, adapters, laadvergoeding en ERE. |
+| Overzicht | Live kaarten, prijzen, vermogensplan en slimme stekkers/schakelaars. |
+| Planning | Strategie, horizon, solverstatistieken en kwartiertabel. |
+| Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
+| Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
+| Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
+| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
 
-De interface gebruikt relatieve paden en werkt daardoor onder HA Ingress. Er zijn geen
-externe CDN's of build-stappen nodig.
+De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
+externe CDN's of buildstappen nodig.
 
 ## API
 
 Belangrijkste endpoints (volledig overzicht in [`docs/API.md`](docs/API.md)):
 
-```
+```text
 GET  /api/health                  GET  /api/status
 GET  /api/config                  PUT  /api/config
 GET  /api/prices                  GET  /api/plan
 POST /api/plan/run                GET  /api/devices
-GET  /api/ledger/summary          GET  /api/ledger/daily
+GET  /api/ledger/summary          GET  /api/ledger/overview
 GET  /api/ev/sessions             GET  /api/ev/declaration
 GET  /api/ev/declaration.csv      GET  /api/ev/declaration.pdf
-GET  /api/backtest                POST /api/devices/{id}/command
-POST /api/safety/safe             WS   /ws/status
+POST /api/devices/{id}/command
+POST /api/mqtt/test               GET  /api/mqtt/status
+WS   /ws/status
 ```
 
-## EV-laadvergoeding en ERE
+## EV, laadvergoeding en ERE
 
-Het grootboek koppelt elke sessie aan tag/voertuig, bewaart de MID-meterstanden en
-MeterValues, en berekent de integrale kostprijs: variabele stroomkosten naar herkomst
+Het grootboek koppelt een sessie aan tag/voertuig, bewaart MID-meterstanden en
+MeterValues en berekent de integrale kostprijs: variabele stroomkosten naar herkomst
 (net/zon/batterij), energiebelasting en btw, plus een naar rato aandeel vaste kosten.
-De laadvergoeding staat als apart veld en verlaagt de kostprijs alleen bij integrale
-kostenvergoeding, niet bij een zakelijke doorleveringsafspraak tegen marktprijs.
+De laadvergoeding verlaagt de kostprijs alleen bij integrale kostenvergoeding.
 
-De ERE-koppeling met Joulo staat hier los van: die leest alleen de ERE-positie,
-openstaande verkopen en marktprijs. Er worden geen ERE-boekingen automatisch uitgevoerd.
+De ERE-koppeling met Joulo leest de ERE-positie, openstaande verkopen en marktprijs.
+Er worden geen ERE-boekingen automatisch uitgevoerd.
 
 Dit is administratieve ondersteuning, geen fiscaal advies. Controleer de actuele
-Belastingdienst-kaders (KG:204:2024:13, KG:204:2024:14, KG:204:2026:16) en de
-ERE-voorwaarden van de inboekdienst.
+Belastingdienst-kaders en de ERE-voorwaarden.
 
 ## Ontwikkelen en testen
 
@@ -254,42 +260,80 @@ uv run mypy hems
 uv run pytest
 ```
 
-De suite dekt onder meer:
-
-* 92/96/100-kwartierdagen en de salderingsgrens,
-* de 2026/2027-belastingberekening en terugleveringsondergrens,
-* MILP-accu-arbitrage, EV-minimumstroom, piekbewaking en fallback,
-* DSMR-parsing/CRC, OCPP-frames, write-throttling,
-* grootboekintegratie, EV-kostprijs, laadvergoeding, ERE-koppeling en PDF/CSV-export,
-* API-endpoints en statische bestanden.
-
 Lokale ontwikkelserver:
 
 ```bash
 HEMS_DATA_DIR=./data/dev uv run hems
 ```
 
+De testsuite dekt onder meer:
+
+- 92/96/100-kwartierdagen en de salderingsgrens;
+- 2026/2027-belastingberekening en terugleveringsondergrens;
+- MILP-accu-arbitrage, EV-minimumstroom, piekbewaking en fallback;
+- DSMR-parsing/CRC, OCPP-frames en write-throttling;
+- grootboekintegratie, EV-kostprijs, laadvergoeding, ERE en PDF/CSV-export;
+- Solis-registerdecodering en Remote-Dispatch-encoding;
+- MQTT-discovery en Zigbee2MQTT-payloads;
+- API-endpoints en statische bestanden.
+
 ## Status en beperkingen
 
-Deze versie is een productiewaardige **verticale slice**, geen afgerond consumentenproduct:
+Dit is een werkende basis, **geen volledig gevalideerd consumentenproduct**. De
+belangrijkste beperkingen:
 
-* OCPP 1.6J is ondersteund; 2.0.1 staat op de roadmap.
-* Modbus-registers zijn niet merk-specifiek voorgevuld; vul `read_points`/`write_points`
-  in volgens de fabrikant.
-* De Home Assistant-bridge gebruikt REST-polling, geen WebSocket.
-* De ERE- en Belastingdienst-regels zijn configureerbaar; wijzigingen in wet- en
-  regelgeving moeten periodiek worden bijgewerkt.
-* De salderingsjaarcap wordt niet per kwartier afgekapt; de engine ziet de volledige
-  periode tot 1 januari 2027.
-* TLS voor OCPP en gebruikersbeheer met meerdere rollen ontbreken nog.
-* De warmtepomp modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
+### Nog niet op echte hardware getest
+
+- **Solis S5/S6**: registerprofiel, Remote Dispatch, failsafe en readback zijn nog
+  niet op een echte omvormer bevestigd.
+- **Zigbee2MQTT**: nog niet met echte stekkers, schakelaars of meters getest.
+- **MQTT-export**: nog niet tegen een live Home Assistant-broker getest.
+- **Solis legacy RC**: alleen voor oude S5-firmware, experimenteel en niet aanbevolen
+  voor continue sturing.
+
+### Bewust beperkt
+
+- De MQTT-export publiceert **alleen EV-sensoren**, niet alle apparaten of kosten.
+- Zigbee2MQTT voegt **één apparaat per adapter** toe en heeft **geen automatische
+  apparaatdiscovery**; je vult de friendly name handmatig in.
+- Zigbee2MQTT ondersteunt alleen de standaard state/power/energy-velden of handmatig
+  ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
+- De HA-bridge is geen generieke entity-mapper; alleen Weheat wordt automatisch
+  gemapt.
+- Meerdere PV-daken worden volledig apart doorgerekend met PVLib. Forecast.Solar
+  levert één siteforecast; bij meerdere dakrichtingen krijg je een waarschuwing.
+  Solcast kan per dak een eigen site-id gebruiken, maar vraagt dan ook meerdere
+  Solcast-sites.
+- Solcast-resultaten worden gecacht; wijzigingen in de Solcast-site komen daardoor
+  niet direct door.
+- De warmtepomp modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
+- De salderingsjaarcap wordt niet per kwartier afgekapt. Bij een bijna volle
+  salderingsruimte of netto export kan de planning optimistischer zijn dan de
+  werkelijkheid.
+- De modelkwaliteit in de voorspelling is een **hindcast** (model versus werkelijke
+  data), niet de voorspelling die op dat moment echt is opgeslagen.
+- OCPP 2.0.1, OCPP-TLS en een volledige gebruikersrollenstructuur per HA-gebruiker
+  ontbreken. Er is wel een admin/viewer-rol via token of beheerderscode.
+- De generieke Modbus-adapter kan zonder registers starten maar levert dan geen data;
+  registers raden is bewust niet toegestaan.
+- Een externe EV die niet als actief autoprofiel bekend is, kan niet betrouwbaar aan
+  een voertuig of SoC worden gekoppeld.
+
+### Operationeel
+
+- De app is geen vervanging voor de fabrieksveiligheid van omvormer, laadpaal of
+  batterij. Gebruik safe mode en test setpoints eerst kleinschalig.
+- De OCPP-poort staat standaard open op `0.0.0.0:9000` zonder TLS. Publiceer die
+  poort niet naar internet.
+- Maak back-ups van `data/` en controleer na een update of adapters en
+  MQTT-verbindingen weer online zijn.
 
 Zie [`docs/OPERATIONS.md`](docs/OPERATIONS.md) voor back-up, logging, herstart en
 probleemoplossing.
 
 ## Changelog
 
-Zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen per versie.
+Zie [CHANGELOG.md](CHANGELOG.md).
 
 ## Licentie
 

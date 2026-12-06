@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.91.1] — 2026-12-06
+
+### Documentatie
+
+- README herschreven voor 1.91: Solis, Zigbee2MQTT, MQTT-export, meerdere
+  PV-daken, sessiedetail en de actuele installatie- en configuratieopties.
+- Status en beperkingen expliciet gemaakt, inclusief de nog niet op echte
+  hardware geteste onderdelen.
+
 ## [1.91.0] — 2026-12-06
 
 ### Toegevoegd
