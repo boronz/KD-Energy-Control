@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.91.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
+- Leest `state`, `power`, `energy`, `voltage` en `current` uit
+  `zigbee2mqtt/<friendly_name>`.
+- Schakelen via `set_on_off` met bevestiging op het state-topic.
+- Overzichtspaneel **Slimme stekkers en schakelaars** met state, vermogen,
+  energie en aan/uit-knoppen.
+- Kosten via het bestaande grootboek en de kwartierallocatie.
+
 ## [1.90.0] — 2026-12-06
 
 ### Toegevoegd

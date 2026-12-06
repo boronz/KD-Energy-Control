@@ -531,6 +531,46 @@ function renderStatus(status) {
   } else if (!visibleWarnings.length) {
     $("#alertBanner").classList.add("hidden");
   }
+  renderSmartPlugs(status);
+}
+
+function renderSmartPlugs(status) {
+  const panel = $("#smartPlugPanel");
+  if (!panel) return;
+  const assets = (status?.house?.assets || []).filter((asset) => asset.kind === "smart_plug");
+  panel.classList.toggle("hidden", assets.length === 0);
+  if (!assets.length) return;
+  const configured = new Map((state.config?.assets || []).map((asset) => [asset.id, asset]));
+  $("#smartPlugCount").textContent = `${assets.length} apparaat/apparaten`;
+  $("#smartPlugList").innerHTML = assets.map((asset) => {
+    const configAsset = configured.get(asset.asset_id);
+    const switchOn = asset.extra?.switch_on;
+    const controllable = (configAsset?.capabilities || []).includes("set_on_off");
+    return `<div class="smart-plug-row">
+      <div><strong>${esc(configAsset?.name || asset.asset_id)}</strong><span>${switchOn === true ? "aan" : switchOn === false ? "uit" : "status onbekend"} · ${num(asset.power_w)} W${asset.energy_kwh !== null && asset.energy_kwh !== undefined ? ` · ${num(asset.energy_kwh, 2)} kWh` : ""}</span></div>
+      ${controllable && switchOn !== null && switchOn !== undefined ? `<button class="secondary-btn" type="button" data-smart-plug-toggle="${esc(asset.asset_id)}" data-smart-plug-on="${switchOn ? "0" : "1"}">${switchOn ? "Uitzetten" : "Aanzetten"}</button>` : `<span class="status-pill ${asset.online ? "ok" : "warn"}">${asset.online ? "online" : "offline"}</span>`}
+    </div>`;
+  }).join("");
+  if (!panel.dataset.bound) {
+    panel.dataset.bound = "1";
+    panel.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-smart-plug-toggle]");
+      if (!button) return;
+      button.disabled = true;
+      try {
+        await api(`devices/${encodeURIComponent(button.dataset.smartPlugToggle)}/command`, {
+          method: "POST",
+          body: { action: "set_on_off", value: Number(button.dataset.smartPlugOn) },
+        });
+        await loadStatus();
+        await loadSessions?.();
+      } catch (error) {
+        toast(error.message, "err", 6000);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -2498,7 +2538,7 @@ const ADAPTER_FIELDS = {
   ],
 };
 const ADAPTER_SECTION_TYPES = {
-  algemeen: ["homewizard_p1", "dsmr_p1"],
+  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt"],
   batterij: ["deye", "solis"],
   ev: ["raedian", "alfen", "ocpp"],
   warmtepomp: ["weheat", "sg_ready"],
@@ -3013,11 +3053,40 @@ function renderDeviceWizard() {
   renderDeviceReview();
 }
 
+function renderZigbeeConnection() {
+  const setup = state.setup;
+  const container = $("#deviceConnectionFields");
+  if (!container) return;
+  const v = setup.values || {};
+  container.innerHTML = `
+    <label><span>MQTT-host</span><input type="text" id="zigbeeHost" value="${esc(v.host || "core-mosquitto")}" placeholder="core-mosquitto"></label>
+    <label><span>MQTT-poort</span><input type="number" id="zigbeePort" value="${esc(v.port || 1883)}"></label>
+    <label><span>MQTT-gebruiker</span><input type="text" id="zigbeeUser" value="${esc(v.username || "")}" autocomplete="off"></label>
+    <label><span>MQTT-wachtwoord</span><input type="password" id="zigbeePassword" value="${esc(v.password || "")}" autocomplete="off"></label>
+    <label class="check-line"><input type="checkbox" id="zigbeeTls" ${v.tls ? "checked" : ""}><span>TLS gebruiken</span></label>
+    <label><span>Basis-topic</span><input type="text" id="zigbeeBaseTopic" value="${esc(v.base_topic || "zigbee2mqtt")}"></label>
+    <label><span>Zigbee2MQTT friendly name</span><input type="text" id="zigbeeFriendly" value="${esc(v.friendly_name || "")}" placeholder="bijv. wasmachine_plug"></label>
+    <label><span>Rol</span><select id="zigbeeRole">
+      <option value="plug" ${v.role !== "switch" && v.role !== "meter" ? "selected" : ""}>Slimme stekker (meten + schakelen)</option>
+      <option value="switch" ${v.role === "switch" ? "selected" : ""}>Schakelaar (schakelen)</option>
+      <option value="meter" ${v.role === "meter" ? "selected" : ""}>Energiemeter (alleen meten)</option>
+    </select></label>
+    <label><span>State-veld</span><input type="text" id="zigbeeStateField" value="${esc(v.state_field || "state")}"></label>
+    <label><span>Vermogensveld</span><input type="text" id="zigbeePowerField" value="${esc(v.power_field || "power")}"></label>
+    <label><span>Energieveld (kWh)</span><input type="text" id="zigbeeEnergyField" value="${esc(v.energy_field || "energy")}"></label>
+    <p class="muted small wide">De broker is meestal <strong>core-mosquitto</strong> als Zigbee2MQTT als Home Assistant-add-on draait. De friendly name is de naam boven het apparaat in Zigbee2MQTT.</p>
+  `;
+}
+
 function renderDeviceConnection() {
   const setup = state.setup;
   const container = $("#deviceConnectionFields");
   if (!container || !setup.plugin) return;
   const plugin = setup.plugin;
+  if (plugin.id === "zigbee2mqtt") {
+    renderZigbeeConnection();
+    return;
+  }
   if (plugin.setup?.mode === "discover") {
     renderAccountConnection(plugin);
     return;
@@ -3119,7 +3188,7 @@ function pluginSetupOptions(setup, values, includeSecrets = false) {
   }
   if (values.device_id) options.device_id = values.device_id;
   if (values.discovered) Object.assign(options, values.discovered);
-  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values) };
+  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values), ...zigbeeSetupOptions(setup, values) };
 }
 
 function renderPreviewResult(result) {
@@ -3267,6 +3336,19 @@ function collectDeviceConnection() {
     setup.values.battery_reserve_soc_pct = optionalDeviceNumber("#deviceBatteryReserveSoc");
     setup.values.phase = Number($("#devicePhase")?.value || 0);
   }
+  if (setup.plugin?.id === "zigbee2mqtt") {
+    setup.values.host = $("#zigbeeHost")?.value?.trim() || setup.values.host || "";
+    setup.values.port = Number($("#zigbeePort")?.value || 1883);
+    setup.values.username = $("#zigbeeUser")?.value?.trim() || "";
+    setup.values.password = $("#zigbeePassword")?.value || "";
+    setup.values.tls = Boolean($("#zigbeeTls")?.checked);
+    setup.values.base_topic = $("#zigbeeBaseTopic")?.value?.trim() || "zigbee2mqtt";
+    setup.values.friendly_name = $("#zigbeeFriendly")?.value?.trim() || "";
+    setup.values.role = $("#zigbeeRole")?.value || "plug";
+    setup.values.state_field = $("#zigbeeStateField")?.value?.trim() || "state";
+    setup.values.power_field = $("#zigbeePowerField")?.value?.trim() || "power";
+    setup.values.energy_field = $("#zigbeeEnergyField")?.value?.trim() || "energy";
+  }
   if (setup.plugin?.id === "solis") {
     setup.values.ct_as_grid_meter = Boolean($("#deviceSolisCt")?.checked);
     setup.values.control_enabled = Boolean($("#deviceSolisControl")?.checked);
@@ -3319,6 +3401,24 @@ function deyeSetupOptions(setup, values) {
     control_enabled: Boolean(values.control_enabled),
     watchdog_s: 120,
     interval_s: 5,
+  };
+}
+
+function zigbeeSetupOptions(setup, values) {
+  if (setup.plugin?.id !== "zigbee2mqtt") return {};
+  return {
+    host: values.host,
+    port: values.port,
+    username: values.username,
+    password: values.password,
+    tls: Boolean(values.tls),
+    base_topic: values.base_topic || "zigbee2mqtt",
+    friendly_name: values.friendly_name,
+    role: values.role || "plug",
+    state_field: values.state_field || "state",
+    power_field: values.power_field || "power",
+    energy_field: values.energy_field || "energy",
+    stale_after_s: 300,
   };
 }
 
@@ -3403,7 +3503,7 @@ function renderDeviceReview() {
   container.innerHTML = `
     <div><span>Type</span><strong>${esc(categoryLabel)}</strong></div>
     <div><span>Merk</span><strong>${esc(plugin?.name || "—")}</strong></div>
-    <div><span>Model</span><strong>${esc(plugin?.setup?.skip_model ? "automatisch (via HA)" : (model?.name || model?.label || model?.model || "—"))}</strong></div>
+    <div><span>Model</span><strong>${esc(plugin?.id === "zigbee2mqtt" ? "Zigbee2MQTT-apparaat" : plugin?.setup?.skip_model ? "automatisch (via HA)" : (model?.name || model?.label || model?.model || "—"))}</strong></div>
     <div><span>Verbinding</span><strong>${esc(discover ? "Home Assistant" : (setup.transport || "—"))}</strong></div>
     ${discover
       ? `<div><span>HA-URL</span><strong>${esc(setup.values.url || "—")}</strong></div>
@@ -3609,6 +3709,19 @@ async function openDeviceEdit(adapterId) {
         battery_reserve_soc_pct: options.battery_reserve_soc_pct ?? "",
         phase: options.phase ?? 0,
       } : {}),
+      ...(adapter.type === "zigbee2mqtt" ? {
+        host: options.host || "",
+        port: options.port || 1883,
+        username: options.username || "",
+        password: options.password || "",
+        tls: Boolean(options.tls),
+        base_topic: options.base_topic || "zigbee2mqtt",
+        friendly_name: options.friendly_name || "",
+        role: options.role || "plug",
+        state_field: options.state_field || "state",
+        power_field: options.power_field || "power",
+        energy_field: options.energy_field || "energy",
+      } : {}),
       ...(adapter.type === "marstek" ? {
         baudrate: options.baudrate || 115200,
         phase: options.phase ?? 0,
@@ -3681,6 +3794,23 @@ async function saveDevice() {
     }
   } else if (["rs485", "modbus_rtu"].includes(values.transport) ? !values.device : !values.host) {
     toast(["rs485", "modbus_rtu"].includes(values.transport) ? "Vul een seriële poort in." : "Vul een IP-adres of host in.", "err");
+    return;
+  }
+  if (setup.plugin?.id === "zigbee2mqtt") {
+    setup.values.host = $("#zigbeeHost")?.value?.trim() || setup.values.host || "";
+    setup.values.port = Number($("#zigbeePort")?.value || 1883);
+    setup.values.username = $("#zigbeeUser")?.value?.trim() || "";
+    setup.values.password = $("#zigbeePassword")?.value || "";
+    setup.values.tls = Boolean($("#zigbeeTls")?.checked);
+    setup.values.base_topic = $("#zigbeeBaseTopic")?.value?.trim() || "zigbee2mqtt";
+    setup.values.friendly_name = $("#zigbeeFriendly")?.value?.trim() || "";
+    setup.values.role = $("#zigbeeRole")?.value || "plug";
+    setup.values.state_field = $("#zigbeeStateField")?.value?.trim() || "state";
+    setup.values.power_field = $("#zigbeePowerField")?.value?.trim() || "power";
+    setup.values.energy_field = $("#zigbeeEnergyField")?.value?.trim() || "energy";
+  }
+  if (setup.plugin?.id === "zigbee2mqtt" && (!values.host || !values.friendly_name)) {
+    toast("Vul de MQTT-host en de Zigbee2MQTT-naam in.", "err", 6000);
     return;
   }
   if (setup.plugin?.id === "solis") {

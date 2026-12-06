@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.90.0">
-  <script src="static/app.js?v=1.90.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.91.0">
+  <script src="static/app.js?v=1.91.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -173,6 +173,11 @@
           <div class="warning-list" id="warningList"></div>
         </article>
       </div>
+
+      <article class="panel hidden" id="smartPlugPanel">
+        <div class="panel-head"><div><h2>Slimme stekkers en schakelaars</h2><p>Zigbee2MQTT-apparaten: meten en schakelen.</p></div><span class="muted" id="smartPlugCount">—</span></div>
+        <div id="smartPlugList" class="smart-plug-list"></div>
+      </article>
     </section>
 
     <!-- ================= WARMTEPOMP ================= -->

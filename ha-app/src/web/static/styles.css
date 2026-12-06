@@ -849,3 +849,10 @@ canvas { width: 100%; display: block; }
 .session-raw { margin-top: 12px; }
 .session-raw summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
 .session-raw .table-wrap { margin-top: 8px; max-height: 260px; }
+
+/* ---------- Zigbee2MQTT-schakelaars ---------- */
+.smart-plug-list { display: flex; flex-direction: column; gap: 8px; }
+.smart-plug-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.smart-plug-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.smart-plug-row strong { font-size: 12.5px; }
+.smart-plug-row span { color: var(--muted); font-size: 11px; }

@@ -43,6 +43,7 @@ def test_plugin_registry_contains_all_builtins() -> None:
         "marstek",
         "weheat",
         "solis",
+        "zigbee2mqtt",
     }
     manifests = {manifest.id: manifest for manifest in plugin_manifests()}
     assert manifests["homewizard_p1"].discovery is True
