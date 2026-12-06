@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.92.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Home Assistant-entiteitpicker** voor slimme stekkers: kies een bestaand
+  HA-apparaat en map vermogen, energie en schakelaar.
+- Ondersteuning voor `SET_ON_OFF` op HA-bridge-assets van het type
+  `smart_plug`, inclusief `switch`/`light`/`fan`/`input_boolean`.
+- Nieuwe documentatie in [docs/HA_ENTITY.md](docs/HA_ENTITY.md).
+
 ## [1.91.1] — 2026-12-06
 
 ### Documentatie

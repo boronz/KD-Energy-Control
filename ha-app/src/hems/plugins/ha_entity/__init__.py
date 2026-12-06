@@ -1,0 +1,5 @@
+"""Home Assistant-entiteitplugin."""
+
+from .plugin import PLUGIN
+
+__all__ = ["PLUGIN"]

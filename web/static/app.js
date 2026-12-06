@@ -2532,13 +2532,17 @@ const ADAPTER_FIELDS = {
     { key: "url", label: "Home Assistant-URL", type: "text" },
     { key: "token", label: "Langlevend token", type: "password" },
   ],
+  ha_entity: [
+    { key: "url", label: "Home Assistant-URL", type: "text" },
+    { key: "token", label: "Langlevend token", type: "password" },
+  ],
   sg_ready: [
     { key: "relay_1_entity", label: "Relais 1-entiteit", type: "text" },
     { key: "relay_2_entity", label: "Relais 2-entiteit", type: "text" },
   ],
 };
 const ADAPTER_SECTION_TYPES = {
-  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt"],
+  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity"],
   batterij: ["deye", "solis"],
   ev: ["raedian", "alfen", "ocpp"],
   warmtepomp: ["weheat", "sg_ready"],
@@ -3179,6 +3183,18 @@ function renderDeviceConnection() {
 
 function pluginSetupOptions(setup, values, includeSecrets = false) {
   const options = {};
+  if (setup.plugin?.id === "ha_entity") {
+    const mapping = { ...(setup.values.mapping || {}) };
+    $$("[data-ha-entity-map]").forEach((input) => { mapping[input.dataset.haEntityMap] = input.value || ""; });
+    setup.values.mapping = mapping;
+    if (setup.values.discovered) {
+      setup.values.discovered.entities = mapping;
+      setup.values.discovered.services = mapping.plug_switch ? {
+        plug_turn_on: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_on", entity_id: mapping.plug_switch },
+        plug_turn_off: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_off", entity_id: mapping.plug_switch },
+      } : {};
+    }
+  }
   (setup.plugin?.setup?.fields || []).forEach((field) => {
     if (field.secret && !includeSecrets) return;
     if (values[field.key] !== undefined && values[field.key] !== null) options[field.key] = values[field.key];
@@ -3188,7 +3204,7 @@ function pluginSetupOptions(setup, values, includeSecrets = false) {
   }
   if (values.device_id) options.device_id = values.device_id;
   if (values.discovered) Object.assign(options, values.discovered);
-  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values), ...zigbeeSetupOptions(setup, values) };
+  return { ...options, ...deyeSetupOptions(setup, values), ...marstekSetupOptions(setup, values), ...solisSetupOptions(setup, values), ...zigbeeSetupOptions(setup, values), ...haEntitySetupOptions(setup, values) };
 }
 
 function renderPreviewResult(result) {
@@ -3200,6 +3216,21 @@ function renderPreviewResult(result) {
   ).join("");
   const note = result.message ? `<p class="muted small">${esc(result.message)}</p>` : "";
   box.innerHTML = `<strong>Verbinding OK · ${esc(result.model || setup.model)}</strong>${note}<div class="preview-values">${valuesHtml}</div>`;
+}
+
+function renderHaEntityMapping(preview) {
+  const setup = state.setup;
+  const choices = preview.choices || [];
+  const select = (key, label, filter) => {
+    const current = (setup.values.mapping || preview.mapping || {})[key] || "";
+    const options = choices.filter(filter).map((entity) => `<option value="${esc(entity.entity_id)}" ${entity.entity_id === current ? "selected" : ""}>${esc(entity.name)} · ${esc(entity.entity_id)}${entity.unit ? ` · ${esc(entity.unit)}` : ""}</option>`).join("");
+    return `<label><span>${esc(label)}</span><select data-ha-entity-map="${key}"><option value="">— niet gebruiken —</option>${options}</select></label>`;
+  };
+  return `<div class="wide form-grid ha-entity-mapping">
+    ${select("plug_power", "Vermogensmeting (W)", (entity) => entity.device_class === "power" || String(entity.unit || "").toLowerCase() === "w")}
+    ${select("plug_energy", "Energiemeting (kWh)", (entity) => entity.device_class === "energy" || ["kwh", "wh"].includes(String(entity.unit || "").toLowerCase()))}
+    ${select("plug_switch", "Schakelaar", (entity) => ["switch", "light", "input_boolean", "fan"].includes(String(entity.entity_id || "").split(".", 1)[0]))}
+  </div>`;
 }
 
 function renderAccountConnection(plugin) {
@@ -3231,6 +3262,9 @@ function renderAccountConnection(plugin) {
   const mapped = setup.preview?.mapped
     ? `<p class="muted small wide">${esc(setup.preview.message || "")}${setup.preview.unmapped?.length ? ` · niet gebruikt: ${esc(setup.preview.unmapped.slice(0, 6).join(", "))}` : ""}</p>`
     : "";
+  const haMapping = plugin.id === "ha_entity" && setup.preview?.choices
+    ? renderHaEntityMapping(setup.preview)
+    : "";
 
   container.innerHTML = `
     ${inputs}
@@ -3240,7 +3274,8 @@ function renderAccountConnection(plugin) {
     </div>
     ${deviceList}
     ${mapped}
-    <p class="muted small wide">Weheat wordt via de officiële Home Assistant-integratie gelezen. De app zoekt de entiteiten zelf op; je hoeft geen entity-ID's te typen.</p>
+    ${haMapping}
+    <p class="muted small wide">${plugin.id === "ha_entity" ? "Kies het apparaat en daarna de juiste entiteiten voor vermogen, energie en schakelaar." : "Weheat wordt via de officiële Home Assistant-integratie gelezen. De app zoekt de entiteiten zelf op; je hoeft geen entity-ID's te typen."}</p>
   `;
   $("#deviceDiscoverBtn")?.addEventListener("click", runSetupDiscovery);
   $$('input[name="deviceSetupTarget"]').forEach((input) => input.addEventListener("change", () => {
@@ -3287,6 +3322,7 @@ async function runSetupDiscovery() {
     setup.preview = result;
     setup.values.device_id = result.device_id || setup.values.device_id;
     setup.values.logged_in = true;
+    if (result.mapping) setup.values.mapping = { ...result.mapping };
     if (result.options) setup.values.discovered = result.options;
     const tokenField = $("#deviceField-token");
     if (tokenField) tokenField.value = "";
@@ -3373,6 +3409,18 @@ function collectDeviceConnection() {
     setup.values.battery_max_soc_pct = optionalDeviceNumber("#deviceBatteryMaxSoc");
     setup.values.battery_reserve_soc_pct = optionalDeviceNumber("#deviceBatteryReserveSoc");
   }
+  if (setup.plugin?.id === "ha_entity") {
+    const mapping = { ...(setup.values.mapping || {}) };
+    $$("[data-ha-entity-map]").forEach((input) => { mapping[input.dataset.haEntityMap] = input.value || ""; });
+    setup.values.mapping = mapping;
+    if (setup.values.discovered) {
+      setup.values.discovered.entities = mapping;
+      setup.values.discovered.services = mapping.plug_switch ? {
+        plug_turn_on: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_on", entity_id: mapping.plug_switch },
+        plug_turn_off: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_off", entity_id: mapping.plug_switch },
+      } : {};
+    }
+  }
   (setup.plugin?.setup?.fields || []).forEach((field) => {
     const input = $(`#deviceField-${field.key}`);
     if (!input) return;
@@ -3401,6 +3449,20 @@ function deyeSetupOptions(setup, values) {
     control_enabled: Boolean(values.control_enabled),
     watchdog_s: 120,
     interval_s: 5,
+  };
+}
+
+function haEntitySetupOptions(setup, values) {
+  if (setup.plugin?.id !== "ha_entity") return {};
+  return {
+    url: values.url,
+    token: values.token,
+    device_id: values.device_id,
+    device_name: values.discovered?.device_name || "",
+    manufacturer: values.discovered?.manufacturer || "",
+    model: values.discovered?.model || "",
+    entities: values.mapping || values.discovered?.entities || {},
+    services: values.discovered?.services || {},
   };
 }
 
@@ -3709,6 +3771,17 @@ async function openDeviceEdit(adapterId) {
         battery_reserve_soc_pct: options.battery_reserve_soc_pct ?? "",
         phase: options.phase ?? 0,
       } : {}),
+      ...(adapter.type === "ha_entity" ? {
+        url: options.url || "",
+        token: options.token || "",
+        device_id: options.device_id || "",
+        mapping: options.entities || {},
+        discovered: {
+          device_id: options.device_id || "",
+          entities: options.entities || {},
+          services: options.services || {},
+        },
+      } : {}),
       ...(adapter.type === "zigbee2mqtt" ? {
         host: options.host || "",
         port: options.port || 1883,
@@ -3808,6 +3881,16 @@ async function saveDevice() {
     setup.values.state_field = $("#zigbeeStateField")?.value?.trim() || "state";
     setup.values.power_field = $("#zigbeePowerField")?.value?.trim() || "power";
     setup.values.energy_field = $("#zigbeeEnergyField")?.value?.trim() || "energy";
+  }
+  if (setup.plugin?.id === "ha_entity") {
+    if (!values.device_id) {
+      toast("Kies eerst een Home Assistant-apparaat.", "err", 6000);
+      return;
+    }
+    if (!values.mapping?.plug_power && !values.mapping?.plug_switch) {
+      toast("Kies minimaal een vermogensmeting of schakelaar.", "err", 6000);
+      return;
+    }
   }
   if (setup.plugin?.id === "zigbee2mqtt" && (!values.host || !values.friendly_name)) {
     toast("Vul de MQTT-host en de Zigbee2MQTT-naam in.", "err", 6000);

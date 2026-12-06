@@ -475,6 +475,24 @@ class HABridgeAdapter(Adapter):
                 extra={"battery_power_w": battery_power, "battery_soc_pct": soc},
                 ts=self._entity_ts("battery_power", now),
             )
+        if asset.kind is AssetKind.SMART_PLUG:
+            plug_power = self._value("plug_power")
+            plug_energy = self._value("plug_energy")
+            switch_on = self._bool("plug_switch")
+            return self._state(
+                asset,
+                power_w=max(0.0, plug_power or 0.0),
+                energy_kwh=plug_energy,
+                online=online and (plug_power is not None or plug_energy is not None or switch_on is not None),
+                detail="Home Assistant stekker",
+                extra={
+                    "plug_power_w": plug_power,
+                    "plug_energy_kwh": plug_energy,
+                    "switch_on": switch_on,
+                    "state": self._text("plug_switch"),
+                },
+                ts=self._entity_ts("plug_power", now),
+            )
         if asset.kind is AssetKind.EV_CHARGER:
             ev_power = self._value("ev_power")
             soc = self._value("ev_soc")
@@ -659,6 +677,14 @@ class HABridgeAdapter(Adapter):
                     key,
                     "hp_switch",
                     default_domain_for=self._fallback_entity("hp_switch"),
+                    off=not on,
+                )
+            elif asset.kind is AssetKind.SMART_PLUG:
+                key = "plug_turn_on" if on else "plug_turn_off"
+                service = self._service_for(
+                    key,
+                    "plug_switch",
+                    default_domain_for=self._fallback_entity("plug_switch"),
                     off=not on,
                 )
             elif asset.kind is AssetKind.PV_INVERTER:

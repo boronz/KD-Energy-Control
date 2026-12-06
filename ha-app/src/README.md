@@ -33,10 +33,12 @@ onafhankelijk van de solver.
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
 | **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
 
-## Belangrijkste wijzigingen in 1.91.0
+## Belangrijkste wijzigingen in 1.91–1.92
 
 - **Solis-plugin** voor S5/S6 hybride omvormers, 1- en 3-fase, via Modbus TCP of
   RS485. Remote Dispatch alleen na `34502 = 0xAA55`; legacy RC is experimenteel.
+- **Home Assistant-entiteitpicker** voor slimme stekkers: kies een HA-apparaat en
+  map vermogen, energie en schakelaar.
 - **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
 - **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
 - **Meerdere PV-daken** in de voorspelling.
@@ -137,6 +139,7 @@ Diepere uitwerking: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | Marstek | Open API (UDP) of Modbus TCP/RTU | Bestaande koppeling; controleer firmware en registers per model. |
 | Warmtepomp | Weheat via HA, SG-Ready of Modbus | Weheat wordt via de HA-bridge gelezen; sturen alleen via SG-Ready/Modbus. |
 | Zigbee2MQTT | MQTT | Slimme stekkers, schakelaars en meters. Handmatige friendly name; nog niet op echte apparaten getest. |
+| Home Assistant entiteit | REST | Kies een HA-apparaat en map zelf vermogen, energie en schakelaar. Nieuwe plugin; nog niet op echte apparaten getest. |
 | Overige Modbus | Modbus TCP/RTU | Generieke adapter; registers moeten per apparaat worden ingevuld. |
 | Home Assistant | REST/WebSocket en MQTT | Bridge leest HA-integraties; MQTT-export publiceert EV-sensoren. |
 
@@ -161,6 +164,14 @@ entiteiten automatisch aan. Beschikbaar zijn onder meer:
 De totale energieteller is bruikbaar in het Home Assistant Energy Dashboard.
 Configuratie: **Instellingen → Home Assistant**. Zie
 [`docs/HA_MQTT.md`](docs/HA_MQTT.md).
+
+### Home Assistant-entiteitpicker
+
+Voor apparaten die al in Home Assistant zichtbaar zijn — bijvoorbeeld via
+Zigbee2MQTT — kies je **Home Assistant entiteit** in plaats van de directe
+MQTT-plugin. De wizard haalt de apparaten op en laat je de vermogens-,
+energie- en schakelaarentiteit kiezen. Zie
+[`docs/HA_ENTITY.md`](docs/HA_ENTITY.md).
 
 ### Van Zigbee2MQTT naar de HEMS
 
@@ -298,8 +309,8 @@ belangrijkste beperkingen:
   apparaatdiscovery**; je vult de friendly name handmatig in.
 - Zigbee2MQTT ondersteunt alleen de standaard state/power/energy-velden of handmatig
   ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
-- De HA-bridge is geen generieke entity-mapper; alleen Weheat wordt automatisch
-  gemapt.
+- De bestaande HA-bridge mapt alleen Weheat automatisch. Voor stekkers gebruik je
+  de aparte Home Assistant-entiteitpicker met handmatige veldkeuze.
 - Meerdere PV-daken worden volledig apart doorgerekend met PVLib. Forecast.Solar
   levert één siteforecast; bij meerdere dakrichtingen krijg je een waarschuwing.
   Solcast kan per dak een eigen site-id gebruiken, maar vraagt dan ook meerdere
