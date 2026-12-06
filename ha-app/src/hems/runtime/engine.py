@@ -1628,6 +1628,18 @@ class HemsRuntime:
 
     def _handle_event(self, event: AdapterEvent) -> None:
         try:
+            if event.kind in ("ev_session_started", "ev_meter", "ev_session_stopped"):
+                profile = self._ev_profile()
+                ev = self.house.ev
+                if profile.name and not event.data.get("vehicle"):
+                    event.data["vehicle"] = profile.name
+                if (
+                    event.kind == "ev_meter"
+                    and event.data.get("soc_pct") is None
+                    and ev is not None
+                    and ev.soc_pct is not None
+                ):
+                    event.data["soc_pct"] = float(ev.soc_pct)
             self.ledger.handle_event(event)
         except Exception:
             logger.exception("EV-event verwerken mislukt: %s", event.kind)

@@ -1728,6 +1728,8 @@ function renderSessions() {
   const sessions = state.sessions || [];
   $("#sessionCount").textContent = `${sessions.length} sessie(s)`;
   const active = sessions.find((session) => session.status === "active") || sessions[0] || null;
+  const sessionLabel = $("#evSessionLabel");
+  if (sessionLabel) sessionLabel.textContent = active ? (active.status === "active" ? "Bezig" : "Afgerond") : "Geen sessie";
   $("#evSessionEnergy").textContent = active ? `${num(active.energy_kwh, 1)} kWh` : "—";
   $("#evSessionCost").textContent = active ? euro(active.cost?.total_eur) : "—";
   $("#evSessionComp").textContent = active ? euro(active.compensation_eur) : "—";

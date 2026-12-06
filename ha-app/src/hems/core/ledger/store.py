@@ -655,13 +655,16 @@ class LedgerStore:
 
     def ev_sessions_between(self, start: datetime, end: datetime) -> list[EvSession]:
         rows = self.db.query(
-            "SELECT * FROM ev_sessions WHERE started_at >= ? AND started_at < ? ORDER BY started_at",
+            "SELECT * FROM ev_sessions WHERE started_at >= ? AND started_at < ? AND energy_kwh > 0.01 ORDER BY started_at",
             (_ts(start), _ts(end)),
         )
         return [self._ev_session(row) for row in rows]
 
     def recent_ev_sessions(self, limit: int = 50) -> list[EvSession]:
-        rows = self.db.query("SELECT * FROM ev_sessions ORDER BY started_at DESC LIMIT ?", (limit,))
+        rows = self.db.query(
+            "SELECT * FROM ev_sessions WHERE energy_kwh > 0.01 ORDER BY started_at DESC LIMIT ?",
+            (limit,),
+        )
         return [self._ev_session(row) for row in rows]
 
     def active_ev_sessions(self) -> list[EvSession]:

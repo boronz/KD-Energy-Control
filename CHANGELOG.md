@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.87.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Voertuig en auto-SoC in laadsessies.** Nieuwe sessies krijgen de naam van
+  de actieve auto en de live SoC bij elke meting; de detailtabel toont daardoor
+  de SoC per kwartier in plaats van alleen streepjes.
+
+### Gewijzigd
+
+- De sessie-KPI’s staan in een eigen paneel en lege sessies worden niet meer
+  getoond of meegeteld.
+
+## [1.86.0] — 2026-12-06
+
+### Gewijzigd
+
+- **Laadsessie-KPI's gebundeld** in een eigen paneel “Huidige en laatste
+  sessie”, zodat de Laden-pagina een rustiger en logischer verticale opbouw
+  heeft.
+- **Lege laadsessies worden niet meer getoond of meegeteld**: sessies met
+  vrijwel 0 kWh worden uit de lijst, totalen en declaraties gefilterd.
+
 ## [1.85.1] — 2026-12-06
 
 ### Gewijzigd

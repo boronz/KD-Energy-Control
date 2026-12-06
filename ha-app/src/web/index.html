@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.85.1">
-  <script src="static/app.js?v=1.85.1" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.87.0">
+  <script src="static/app.js?v=1.87.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -395,13 +395,16 @@
           <div class="metric"><span>Klaar om</span><strong id="evPlanReady">—</strong></div>
         </div>
       </article>
-      <div class="metric-row five">
-        <div class="metric"><span>Sessie-energie</span><strong id="evSessionEnergy">—</strong></div>
-        <div class="metric"><span>Sessiekosten</span><strong id="evSessionCost">—</strong></div>
-        <div class="metric"><span>E-Flux vergoeding</span><strong id="evSessionComp">—</strong></div>
-        <div class="metric"><span>Netto sessie</span><strong id="evSessionNet">—</strong></div>
-        <div class="metric"><span>ERE-certificaten</span><strong id="evEreRevenue">—</strong></div>
-      </div>
+      <article class="panel" id="evSessionSummaryPanel">
+        <div class="panel-head"><div><h2>Huidige en laatste sessie</h2><p>Samenvatting van de actieve of meest recente laadsessie.</p></div><span class="status-pill" id="evSessionLabel">—</span></div>
+        <div class="metric-row five">
+          <div class="metric"><span>Sessie-energie</span><strong id="evSessionEnergy">—</strong></div>
+          <div class="metric"><span>Sessiekosten</span><strong id="evSessionCost">—</strong></div>
+          <div class="metric"><span>E-Flux vergoeding</span><strong id="evSessionComp">—</strong></div>
+          <div class="metric"><span>Netto sessie</span><strong id="evSessionNet">—</strong></div>
+          <div class="metric"><span>ERE-certificaten</span><strong id="evEreRevenue">—</strong></div>
+        </div>
+      </article>
       <div class="split-grid wide-left">
         <article class="panel">
           <div class="panel-head"><div><h2>Laadsessies</h2><p>Klik op een sessie voor meterwaarden en kostenspecificatie</p></div><span class="muted" id="sessionCount">—</span></div>
