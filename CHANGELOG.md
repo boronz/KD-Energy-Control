@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.85.0] — 2026-12-06
+
+### Opgelost
+
+- **Solcast 429 Too Many Requests** door every MPC-run opnieuw op te vragen.
+  Solcast-resultaten worden nu **6 uur per site gecacht**; bij een 429 wordt de
+  site een uur overgeslagen en waar mogelijk de cache gebruikt.
+- Foutmeldingen van Solcast bevatten geen API-key meer; er wordt alleen nog
+  `HTTP 429` of het fouttype gemeld.
+- Bij een mislukte Solcast-site valt de voorspelling terug op het fysieke
+  PVLib-model in plaats van stil 0 W te gebruiken.
+
 ## [1.84.0] — 2026-12-06
 
 ### Toegevoegd

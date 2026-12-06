@@ -76,6 +76,8 @@ class ForecastService:
         self.baseload = BaseloadForecaster(config, store)
         self.heat_pump = None if heat_pump_is_controllable(config) else HeatPumpForecaster(config, store)
         self.thermal = ThermalModel.from_config(config)
+        self._solcast_cache: dict[str, tuple[datetime, dict[datetime, float]]] = {}
+        self._solcast_blocked_until: dict[str, datetime] = {}
 
     async def _weather(self, start: datetime, end: datetime, warnings: list[str]) -> WeatherForecast:
         provider = self.config.forecast.weather_provider
@@ -89,6 +91,39 @@ class ForecastService:
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             warnings.append(f"Weersverwachting mislukt ({exc}); clear-sky-terugval gebruikt.")
             return clear_sky_weather(self.config, start, end)
+
+    async def _solcast_site(
+        self,
+        site_id: str,
+        start: datetime,
+        end: datetime,
+        warnings: list[str],
+    ) -> dict[datetime, float] | None:
+        now = datetime.now(UTC)
+        cached = self._solcast_cache.get(site_id)
+        blocked = self._solcast_blocked_until.get(site_id)
+        if blocked is not None and now < blocked:
+            warnings.append(f"Solcast-site {site_id} tijdelijk overgeslagen wegens 429.")
+            return cached[1] if cached is not None else None
+        if cached is not None and (now - cached[0]).total_seconds() < float(self.config.forecast.solcast_cache_s):
+            return cached[1]
+        try:
+            mapping = await SolcastProvider(
+                self.config.forecast.solcast_api_key,
+                site_id,
+                transport=self.transport,
+            ).fetch(self.config, start, end)
+            self._solcast_cache[site_id] = (now, mapping)
+            self._solcast_blocked_until.pop(site_id, None)
+            return mapping
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            warnings.append(f"Solcast-site {site_id} gaf HTTP {status}; dak overgeslagen.")
+            if status == 429:
+                self._solcast_blocked_until[site_id] = now + timedelta(seconds=float(self.config.forecast.solcast_retry_s))
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            warnings.append(f"Solcast-site {site_id} mislukt ({type(exc).__name__}); dak overgeslagen.")
+        return cached[1] if cached is not None else None
 
     async def _pv(
         self,
@@ -107,17 +142,11 @@ class ForecastService:
                 if not site_id:
                     warnings.append(f"Solcast-dak {array.name!r} heeft geen site-id; overgeslagen.")
                     continue
-                try:
-                    mapping = await SolcastProvider(
-                        self.config.forecast.solcast_api_key,
-                        site_id,
-                        transport=self.transport,
-                    ).fetch(self.config, start, end)
+                mapping = await self._solcast_site(site_id, start, end, warnings)
+                if mapping is not None:
                     used += 1
                     for index, value in enumerate(apply_pv_provider_forecast(self.config, slots, mapping)):
                         solcast_values[index] += value
-                except (httpx.HTTPError, ValueError, KeyError) as exc:
-                    warnings.append(f"Solcast-dak {array.name!r} mislukt ({exc}); dak overgeslagen.")
             if used:
                 return [round(value, 1) for value in solcast_values], "solcast"
             warnings.append("Geen enkel Solcast-dak kon worden opgehaald; fysiek PV-model gebruikt.")
@@ -131,11 +160,9 @@ class ForecastService:
                     site_id = self.config.forecast.solcast_site_id
                     if self.config.forecast.arrays:
                         site_id = self.config.forecast.arrays[0].solcast_site_id or site_id
-                    mapping = await SolcastProvider(
-                        self.config.forecast.solcast_api_key,
-                        site_id,
-                        transport=self.transport,
-                    ).fetch(self.config, start, end)
+                    mapping = await self._solcast_site(site_id, start, end, warnings)
+                    if mapping is None:
+                        raise ValueError("Solcast tijdelijk niet beschikbaar")
                 if len(self.config.forecast.arrays) > 1:
                     warnings.append(
                         f"{provider} levert één siteforecast; meerdere dakoriëntaties worden hierin niet apart doorgerekend."

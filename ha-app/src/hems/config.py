@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.84.0"
+VERSION = "1.85.0"
 
 
 # ---------------------------------------------------------------------------
@@ -563,6 +563,8 @@ class ForecastConfig(BaseModel):
     arrays: list[PvArray] = Field(default_factory=list)
     solcast_api_key: str = ""
     solcast_site_id: str = ""
+    solcast_cache_s: int = 21600
+    solcast_retry_s: int = 3600
     knmi_api_key: str = ""
     forecast_solar_url: str = "https://api.forecast.solar"
     baseload_model_enabled: bool = True
