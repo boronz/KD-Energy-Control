@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.83.1"
+VERSION = "1.84.0"
 
 
 # ---------------------------------------------------------------------------
@@ -547,6 +547,7 @@ class PvArray(BaseModel):
     tilt_deg: float = Field(default=35.0, ge=0.0, le=90.0)
     azimuth_deg: float = Field(default=180.0, ge=0.0, le=360.0)
     system_loss_pct: float = Field(default=14.0, ge=0.0, le=100.0)
+    solcast_site_id: str = ""
 
 
 class ForecastConfig(BaseModel):

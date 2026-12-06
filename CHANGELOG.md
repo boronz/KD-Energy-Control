@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.84.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Solcast-site-id per PV-dak.** Meerdere daken kunnen nu elk hun eigen
+  Solcast-site gebruiken; de afzonderlijke siteforecasts worden opgeteld.
+  De Solcast-API-sleutel blijft globaal.
+
 ## [1.83.1] — 2026-12-06
 
 ### Opgelost

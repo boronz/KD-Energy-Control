@@ -2114,7 +2114,7 @@ function renderPvArrays() {
   if (!list) return;
   const arrays = state.pvArrays || [];
   list.innerHTML = arrays.length
-    ? arrays.map((array, index) => `<div class="device-card"><div class="device-card-main"><strong>${esc(array.name || `Dak ${index + 1}`)}</strong><span>${num(array.kwp, 1)} kWp · ${num(array.tilt_deg, 0)}° helling · ${num(array.azimuth_deg, 0)}° oriëntatie · ${num(array.system_loss_pct, 0)}% verlies</span></div><div class="device-card-actions"><button class="secondary-btn" type="button" data-edit-pv-array="${index}">Wijzigen</button><button class="danger-btn" type="button" data-delete-pv-array="${index}">Verwijderen</button></div></div>`).join("")
+    ? arrays.map((array, index) => `<div class="device-card"><div class="device-card-main"><strong>${esc(array.name || `Dak ${index + 1}`)}</strong><span>${num(array.kwp, 1)} kWp · ${num(array.tilt_deg, 0)}° helling · ${num(array.azimuth_deg, 0)}° oriëntatie · ${num(array.system_loss_pct, 0)}% verlies${array.solcast_site_id ? ` · Solcast ${esc(array.solcast_site_id)}` : ""}</span></div><div class="device-card-actions"><button class="secondary-btn" type="button" data-edit-pv-array="${index}">Wijzigen</button><button class="danger-btn" type="button" data-delete-pv-array="${index}">Verwijderen</button></div></div>`).join("")
     : `<p class="muted">Nog geen PV-dak toegevoegd.</p>`;
   const total = arrays.reduce((sum, array) => sum + Number(array.kwp || 0), 0);
   const totalEl = $("#pvArrayTotal");
@@ -2143,7 +2143,7 @@ function openForecastWizard(type = "pv", editing = null) {
     latitude: forecast.latitude ?? 52.3676,
     longitude: forecast.longitude ?? 4.9041,
     solcast_api_key: forecast.solcast_api_key || "",
-    solcast_site_id: forecast.solcast_site_id || "",
+    solcast_site_id: array.solcast_site_id || forecast.solcast_site_id || "",
   };
   $("#forecastWizard").classList.remove("hidden");
   renderForecastWizard();
@@ -2208,7 +2208,7 @@ function renderForecastReview() {
   const pvLabels = { open_meteo: "Open-Meteo + PVLib", forecast_solar: "Forecast.Solar", solcast: "Solcast" };
   const weatherLabels = { open_meteo: "Open-Meteo", knmi: "KNMI", manual: "Geen (clear-sky)" };
   $("#forecastReviewSummary").innerHTML = w.type === "pv"
-    ? `<div><span>Type</span><strong>PV-installatie</strong></div><div><span>Bron</span><strong>${esc(pvLabels[w.source] || w.source)}</strong></div><div><span>Dak</span><strong>${esc(w.name)} · ${num(w.kwp, 1)} kWp</strong></div><div><span>Helling / oriëntatie</span><strong>${num(w.tilt_deg, 0)}° / ${num(w.azimuth_deg, 0)}°</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>`
+    ? `<div><span>Type</span><strong>PV-installatie</strong></div><div><span>Bron</span><strong>${esc(pvLabels[w.source] || w.source)}</strong></div><div><span>Dak</span><strong>${esc(w.name)} · ${num(w.kwp, 1)} kWp</strong></div><div><span>Helling / oriëntatie</span><strong>${num(w.tilt_deg, 0)}° / ${num(w.azimuth_deg, 0)}°</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>${w.source === "solcast" ? `<div><span>Solcast site-id</span><strong>${esc(w.solcast_site_id)}</strong></div>` : ""}`
     : `<div><span>Type</span><strong>Weersvoorspelling</strong></div><div><span>Bron</span><strong>${esc(weatherLabels[w.source] || w.source)}</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>`;
 }
 
@@ -2224,13 +2224,14 @@ async function saveForecastWizard() {
   if (w.type === "pv") {
     state.config.forecast.pv_provider = w.source;
     state.config.forecast.solcast_api_key = w.solcast_api_key;
-    state.config.forecast.solcast_site_id = w.solcast_site_id;
+    if (!state.config.forecast.solcast_site_id) state.config.forecast.solcast_site_id = w.solcast_site_id;
     const array = {
       name: w.name,
       kwp: w.kwp,
       tilt_deg: w.tilt_deg,
       azimuth_deg: w.azimuth_deg,
       system_loss_pct: w.system_loss_pct,
+      solcast_site_id: w.solcast_site_id,
     };
     if (w.editing === null) state.pvArrays.push(array);
     else state.pvArrays[w.editing] = array;
@@ -2716,6 +2717,7 @@ function collectConfig() {
       tilt_deg: Number(array.tilt_deg || 0),
       azimuth_deg: Number(array.azimuth_deg || 0),
       system_loss_pct: Number(array.system_loss_pct || 0),
+      solcast_site_id: array.solcast_site_id || "",
     }));
     const total = config.forecast.arrays.reduce((sum, array) => sum + array.kwp, 0);
     if (total > 0) config.forecast.pv_kwp = total;

@@ -99,6 +99,28 @@ class ForecastService:
         warnings: list[str],
     ) -> tuple[list[float], str]:
         provider = self.config.forecast.pv_provider
+        if provider == "solcast" and len(self.config.forecast.arrays) > 1:
+            solcast_values: list[float] = [0.0 for _ in slots]
+            used = 0
+            for array in self.config.forecast.arrays:
+                site_id = array.solcast_site_id.strip() or self.config.forecast.solcast_site_id.strip()
+                if not site_id:
+                    warnings.append(f"Solcast-dak {array.name!r} heeft geen site-id; overgeslagen.")
+                    continue
+                try:
+                    mapping = await SolcastProvider(
+                        self.config.forecast.solcast_api_key,
+                        site_id,
+                        transport=self.transport,
+                    ).fetch(self.config, start, end)
+                    used += 1
+                    for index, value in enumerate(apply_pv_provider_forecast(self.config, slots, mapping)):
+                        solcast_values[index] += value
+                except (httpx.HTTPError, ValueError, KeyError) as exc:
+                    warnings.append(f"Solcast-dak {array.name!r} mislukt ({exc}); dak overgeslagen.")
+            if used:
+                return [round(value, 1) for value in solcast_values], "solcast"
+            warnings.append("Geen enkel Solcast-dak kon worden opgehaald; fysiek PV-model gebruikt.")
         if provider in ("forecast_solar", "solcast"):
             try:
                 if provider == "forecast_solar":
@@ -106,9 +128,12 @@ class ForecastService:
                         self.config.forecast.forecast_solar_url, transport=self.transport
                     ).fetch(self.config, start, end)
                 else:
+                    site_id = self.config.forecast.solcast_site_id
+                    if self.config.forecast.arrays:
+                        site_id = self.config.forecast.arrays[0].solcast_site_id or site_id
                     mapping = await SolcastProvider(
                         self.config.forecast.solcast_api_key,
-                        self.config.forecast.solcast_site_id,
+                        site_id,
                         transport=self.transport,
                     ).fetch(self.config, start, end)
                 if len(self.config.forecast.arrays) > 1:
