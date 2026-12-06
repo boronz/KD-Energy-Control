@@ -667,6 +667,11 @@ class LedgerStore:
         )
         return [self._ev_session(row) for row in rows]
 
+    def ev_energy_total_kwh(self) -> float:
+        """Cumulatieve EV-energie uit alle afgeronde en lopende grootboekintervallen."""
+        row = self.db.query_one("SELECT COALESCE(SUM(ev_kwh), 0) AS value FROM energy_intervals")
+        return float(row["value"] or 0.0) if row else 0.0
+
     def active_ev_sessions(self) -> list[EvSession]:
         rows = self.db.query("SELECT * FROM ev_sessions WHERE status = ? ORDER BY started_at", (SessionStatus.ACTIVE.value,))
         return [self._ev_session(row) for row in rows]

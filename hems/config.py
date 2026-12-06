@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.89.0"
+VERSION = "1.90.0"
 
 
 # ---------------------------------------------------------------------------
@@ -697,6 +697,41 @@ class AdapterConfig(BaseModel):
     options: dict[str, Any] = Field(default_factory=dict)
 
 
+class MqttConfig(BaseModel):
+    """MQTT-export naar Home Assistant met automatische discovery."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    host: str = "core-mosquitto"
+    port: int = 1883
+    username: str = ""
+    password: str = ""
+    tls: bool = False
+    tls_insecure: bool = False
+    topic_prefix: str = "kden"
+    discovery_prefix: str = "homeassistant"
+    interval_s: int = 15
+    device_name: str = "KD Energy Control"
+
+    @field_validator("port")
+    @classmethod
+    def _port(cls, value: int) -> int:
+        if not 1 <= int(value) <= 65535:
+            raise ValueError("MQTT-poort moet tussen 1 en 65535 liggen")
+        return int(value)
+
+    @field_validator("topic_prefix", "discovery_prefix")
+    @classmethod
+    def _prefix(cls, value: str) -> str:
+        cleaned = value.strip().strip("/")
+        return cleaned or "kden"
+
+    @field_validator("interval_s")
+    @classmethod
+    def _interval(cls, value: int) -> int:
+        return max(2, min(300, int(value)))
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     language: str = "nl"
@@ -722,6 +757,7 @@ class HemsConfig(BaseModel):
     ere: EreConfig = Field(default_factory=EreConfig)
     compensation: CompensationConfig = Field(default_factory=CompensationConfig)
     ui: UiConfig = Field(default_factory=UiConfig)
+    mqtt: MqttConfig = Field(default_factory=MqttConfig)
     adapters: list[AdapterConfig] = Field(default_factory=list)
     assets: list[AssetConfig] = Field(default_factory=list)
 

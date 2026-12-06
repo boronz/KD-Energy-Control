@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.90.0] — 2026-12-06
+
+### Toegevoegd
+
+- **MQTT-export met Home Assistant Discovery** voor EV-laadpalen:
+  vermogen, totale en dagelijkse energie, sessie-energie, sessiekosten, SOC,
+  laadstatus en beschikbaarheid.
+- Nieuwe instellingenpagina **Home Assistant** met broker, TLS, topics,
+  publicatie-interval en een verbindingstest.
+- De totale EV-energie komt uit het grootboek en is geschikt voor het
+  Home Assistant Energy Dashboard.
+
 ## [1.89.0] — 2026-12-06
 
 ### Toegevoegd

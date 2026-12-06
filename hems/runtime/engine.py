@@ -50,13 +50,14 @@ from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
-from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, slot_grid
+from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid
 from ..plugins.discovery import DiscoveryManager
 from .battery_group import BatteryGroupController, aggregate_battery_state, split_power
 from .battery_zero_export import BatteryZeroExportPolicy
 from .deadman import DeadmanSwitch
 from .ev_control import EvDecision, EvLoadpointPolicy, desired_phases
 from .manager import AdapterManager, AggregatedSnapshot, grid_state, meter_from_grid_state
+from .mqtt import MqttExporter
 from .safety import CommandGate, SafetyController
 from .vehicle_soc import VehicleSocService
 
@@ -129,6 +130,14 @@ class HemsRuntime:
         self._last_active_session_refresh = 0.0
         self.vehicle_soc = VehicleSocService()
         self._active_vehicle_override: str | None = None
+        ev_asset = next((asset for asset in config.assets if asset.kind is AssetKind.EV_CHARGER), None)
+        self.mqtt = MqttExporter(
+            config.mqtt,
+            self._mqtt_payload,
+            asset_id=config.ev.asset_id or (ev_asset.id if ev_asset else "ev_charger"),
+            asset_name=(ev_asset.name if ev_asset else "EV-laadpaal"),
+            version=VERSION,
+        )
         self._battery_plan_missing = False
         self._safe_applied = False
         self._running = False
@@ -166,10 +175,13 @@ class HemsRuntime:
         for task in self._tasks:
             task.add_done_callback(self._task_done)
         self._sync_zero_export_task()
+        await self.mqtt.start()
         logger.info("HEMS runtime gestart (demo=%s, adapters=%s)", self.demo, list(self.adapters.adapters))
 
     async def stop(self) -> None:
         self._stop.set()
+        with contextlib.suppress(Exception):
+            await self.mqtt.stop()
         for task in self._tasks:
             task.cancel()
         if self._tasks:
@@ -1775,9 +1787,46 @@ class HemsRuntime:
         self._sync_zero_export_task()
         return restart
 
+    async def _sync_mqtt(self) -> None:
+        ev_asset = next((asset for asset in self.config.assets if asset.kind is AssetKind.EV_CHARGER), None)
+        self.mqtt.asset_id = self.config.ev.asset_id or (ev_asset.id if ev_asset else "ev_charger")
+        self.mqtt.asset_name = ev_asset.name if ev_asset else "EV-laadpaal"
+        await self.mqtt.apply_config(self.config.mqtt)
+
+    def _mqtt_payload(self) -> dict[str, Any]:
+        now = datetime.now(UTC)
+        ev = self.house.ev
+        today_start, _ = local_day_bounds(now.astimezone(self.tz).date(), self.tz)
+        today_rows = self.store.energy_intervals(today_start, now)
+        today_kwh = sum(float(row.get("ev_kwh") or 0.0) for row in today_rows)
+        sessions = self.store.recent_ev_sessions(1)
+        session = sessions[0] if sessions else None
+        if ev is None:
+            status = "geen laadpaal"
+        elif ev.status_reason:
+            status = ev.status_reason
+        elif ev.charging:
+            status = "laden"
+        elif ev.connected:
+            status = "verbonden"
+        else:
+            status = "vrij"
+        return {
+            "power_w": max(0.0, float(ev.power_w)) if ev is not None else 0.0,
+            "charging": bool(ev.charging) if ev is not None else False,
+            "connected": bool(ev.connected) if ev is not None else False,
+            "soc_pct": ev.soc_pct if ev is not None else None,
+            "status": status,
+            "energy_total_kwh": self.store.ev_energy_total_kwh(),
+            "energy_today_kwh": today_kwh,
+            "session_energy_kwh": session.energy_kwh if session is not None else 0.0,
+            "session_cost_eur": session.cost.total_eur if session is not None else 0.0,
+        }
+
     async def apply_config(self, config: HemsConfig) -> bool:
         """Pas configuratie live toe en herlaad adapters zonder app-herstart."""
         needs_reload = self.update_config(config)
+        await self._sync_mqtt()
         if not needs_reload:
             return False
         try:

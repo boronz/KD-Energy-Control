@@ -32,6 +32,7 @@ from ..config import (
     VERSION,
     AdapterConfig,
     HemsConfig,
+    MqttConfig,
     Settings,
     VehicleProfile,
     heat_pump_is_controllable,
@@ -60,6 +61,7 @@ from ..plugins.contract import DeviceCategory, DiscoveredDevice
 from ..plugins.ha_bridge.discovery import fetch_states
 from ..plugins.registry import plugin_for, plugin_manifests
 from ..runtime.engine import HemsRuntime
+from ..runtime.mqtt import MqttExporter
 from ..runtime.vehicle_soc import _ha_credentials
 
 logger = logging.getLogger(__name__)
@@ -482,6 +484,14 @@ def create_app(
     @app.get("/api/status")
     async def status() -> dict[str, Any]:
         return _model(runtime.status())
+
+    @app.post("/api/mqtt/test")
+    async def mqtt_test(config: MqttConfig) -> dict[str, Any]:
+        return await MqttExporter.test_connection(config)
+
+    @app.get("/api/mqtt/status")
+    async def mqtt_status() -> dict[str, Any]:
+        return runtime.mqtt.status()
 
     @app.get("/api/config")
     async def get_config(request: Request) -> dict[str, Any]:

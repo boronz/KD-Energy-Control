@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.89.0">
-  <script src="static/app.js?v=1.89.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.90.0">
+  <script src="static/app.js?v=1.90.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -445,6 +445,7 @@
           <button data-settings="optimizer">Optimizer</button>
           <button data-settings="voorspelling">Voorspelling</button>
           <button data-settings="pv">PV</button>
+          <button data-settings="mqtt">Home Assistant</button>
           <button data-settings="declaratie">Laadvergoeding &amp; ERE</button>
         </nav>
         <form class="settings-form" id="configForm" novalidate>
@@ -974,6 +975,39 @@
             </details>
           </section>
 
+          <section class="settings-section" data-section="mqtt">
+            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>MQTT-export en discovery</h2><p class="settings-lede">Publiceer EV- en energiesensoren naar Home Assistant. Home Assistant maakt de entiteiten automatisch aan.</p></div></div>
+
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Broker</h3><p>Bij de Home Assistant Mosquitto-add-on is de host meestal <strong>core-mosquitto</strong>.</p></div></div>
+              <div class="form-grid">
+                <label class="check-line"><input type="checkbox" data-config="mqtt.enabled"><span>MQTT-export aan</span></label>
+                <label><span>Host</span><input type="text" data-config="mqtt.host" placeholder="core-mosquitto"></label>
+                <label><span>Poort</span><input type="number" step="1" data-config="mqtt.port"></label>
+                <label><span>Gebruikersnaam</span><input type="text" data-config="mqtt.username" autocomplete="off"></label>
+                <label><span>Wachtwoord</span><input type="password" data-config="mqtt.password" autocomplete="off"></label>
+                <label class="check-line"><input type="checkbox" data-config="mqtt.tls"><span>TLS gebruiken</span></label>
+                <label class="check-line"><input type="checkbox" data-config="mqtt.tls_insecure"><span>TLS-certificaat niet valideren (alleen testen)</span></label>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Publicatie</h3><p>Onderwerpen en interval.</p></div></div>
+              <div class="form-grid">
+                <label><span>Topicprefix</span><input type="text" data-config="mqtt.topic_prefix"></label>
+                <label><span>Discovery-prefix</span><input type="text" data-config="mqtt.discovery_prefix"></label>
+                <label><span>Publicatie-interval (s)</span><input type="number" step="1" min="2" max="300" data-config="mqtt.interval_s"></label>
+                <label><span>Apparaatnaam</span><input type="text" data-config="mqtt.device_name"></label>
+              </div>
+              <p class="form-note">De export publiceert EV-laadvermogen, totale en dagelijkse energie, sessie-energie, sessiekosten, SOC, laadstatus en beschikbaarheid. De totale energieteller is geschikt voor het Home Assistant Energy Dashboard.</p>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Verbinding testen</h3><p>Test de broker met de huidige velden. De configuratie hoeft nog niet opgeslagen te zijn.</p></div></div>
+              <div class="head-actions"><button class="secondary-btn" type="button" id="mqttTestBtn">Verbinding testen</button><span class="status-pill" id="mqttTestStatus">—</span></div>
+              <p class="form-note" id="mqttLiveStatus">—</p>
+            </div>
+          </section>
           <section class="settings-section" data-section="declaratie">
             <div class="panel-head">
               <div>

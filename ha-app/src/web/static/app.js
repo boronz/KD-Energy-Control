@@ -2394,12 +2394,48 @@ async function loadForecastAnalysis() {
   }
 }
 
+async function loadMqttStatus() {
+  try {
+    const data = await api("mqtt/status");
+    const el = $("#mqttLiveStatus");
+    if (el) {
+      el.textContent = data.enabled
+        ? `${data.connected ? "Verbonden" : "Niet verbonden"} · ${data.broker || "geen broker"}${data.last_publish ? ` · laatste publicatie ${timeLabel(data.last_publish)}` : ""}${data.last_error ? ` · ${data.last_error}` : ""}`
+        : "MQTT-export staat uit.";
+    }
+  } catch (error) {
+    console.warn("MQTT-status:", error);
+  }
+}
+
+async function testMqtt() {
+  const button = $("#mqttTestBtn");
+  const status = $("#mqttTestStatus");
+  if (button) button.disabled = true;
+  if (status) { status.textContent = "Testen…"; status.className = "status-pill"; }
+  try {
+    const config = collectConfig();
+    const result = await api("mqtt/test", { method: "POST", body: config.mqtt });
+    if (status) {
+      status.textContent = result.ok ? "Verbonden" : "Mislukt";
+      status.className = `status-pill ${result.ok ? "ok" : "warn"}`;
+    }
+    toast(result.message || (result.ok ? "MQTT verbonden." : "MQTT-test mislukt."), result.ok ? "ok" : "err", 6000);
+  } catch (error) {
+    if (status) { status.textContent = "Mislukt"; status.className = "status-pill warn"; }
+    toast(`MQTT-test: ${error.message}`, "err", 6000);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 function showSettingsSection(section) {
   state.settingsSection = section;
   localStorage.setItem("hems-settings-section", section);
   $$("#configForm .settings-section").forEach((node) => node.classList.toggle("active", node.dataset.section === section));
   $$("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.settings === section));
   if (section === "voorspelling") loadForecastAnalysis();
+  if (section === "mqtt") loadMqttStatus();
   if (section === "adapters") { loadDiscovery(); loadDeviceSetup(); }
   if (section === "declaratie") {
     showEreStep(state.ereStep || "connect");
@@ -4288,6 +4324,7 @@ function initSettings() {
   $("#configForm").addEventListener("submit", saveConfig);
   $("#configForm [data-config=\"battery.dynamic_target\"]")?.addEventListener("change", updateBatteryTargetVisibility);
   $("#saveConfigBtn").addEventListener("click", saveConfig);
+  $("#mqttTestBtn")?.addEventListener("click", testMqtt);
   $("#forecastAddPv")?.addEventListener("click", () => openForecastWizard("pv"));
   $("#forecastAddPv2")?.addEventListener("click", () => openForecastWizard("pv"));
   $("#forecastAddWeather")?.addEventListener("click", () => openForecastWizard("weather"));
