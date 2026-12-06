@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta
+from typing import Any
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
@@ -202,6 +203,7 @@ def pv_power_from_weather(
     weather: WeatherForecast,
     slots: list[datetime],
     config: HemsConfig,
+    array: Any | None = None,
 ) -> list[float]:
     """Bereken PV-vermogen per kwartier met pvlib; valt terug op een eenvoudig model."""
     try:
@@ -214,18 +216,22 @@ def pv_power_from_weather(
         ghi = pd.Series([point.ghi_w_m2 for point in points], index=times)
         dni = pd.Series([point.dni_w_m2 for point in points], index=times)
         dhi = pd.Series([point.dhi_w_m2 for point in points], index=times)
+        tilt = float(getattr(array, "tilt_deg", config.forecast.tilt_deg))
+        azimuth = float(getattr(array, "azimuth_deg", config.forecast.azimuth_deg))
+        kwp = float(getattr(array, "kwp", config.forecast.pv_kwp))
+        loss = float(getattr(array, "system_loss_pct", config.forecast.system_loss_pct))
         poa = pvlib.irradiance.get_total_irradiance(
-            surface_tilt=config.forecast.tilt_deg,
-            surface_azimuth=config.forecast.azimuth_deg,
+            surface_tilt=tilt,
+            surface_azimuth=azimuth,
             solar_zenith=solar_position["apparent_zenith"],
             solar_azimuth=solar_position["azimuth"],
             dni=dni,
             ghi=ghi,
             dhi=dhi,
         )["poa_global"]
-        factor = (1.0 - config.forecast.system_loss_pct / 100.0) * config.forecast.pv_kwp
+        factor = (1.0 - loss / 100.0) * kwp
         values = [max(0.0, float(value) * factor) for value in poa.fillna(0.0).tolist()]
-        limit = config.forecast.pv_kwp * 1100.0
+        limit = kwp * 1100.0
         return [min(limit, round(value, 1)) for value in values]
     except Exception:
         values = []
@@ -235,8 +241,11 @@ def pv_power_from_weather(
             if elevation <= 0:
                 values.append(0.0)
                 continue
-            plane = max(0.0, math.cos(math.radians(elevation - (90.0 - config.forecast.tilt_deg))))
-            power = point.ghi_w_m2 * config.forecast.pv_kwp * (1.0 - config.forecast.system_loss_pct / 100.0) * (0.55 + 0.45 * plane)
+            tilt = float(getattr(array, "tilt_deg", config.forecast.tilt_deg))
+            kwp = float(getattr(array, "kwp", config.forecast.pv_kwp))
+            loss = float(getattr(array, "system_loss_pct", config.forecast.system_loss_pct))
+            plane = max(0.0, math.cos(math.radians(elevation - (90.0 - tilt))))
+            power = point.ghi_w_m2 * kwp * (1.0 - loss / 100.0) * (0.55 + 0.45 * plane)
             values.append(max(0.0, round(power, 1)))
         return values
 

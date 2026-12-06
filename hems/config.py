@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.79.0"
+VERSION = "1.80.0"
 
 
 # ---------------------------------------------------------------------------
@@ -540,6 +540,15 @@ class OptimizerConfig(BaseModel):
         return value
 
 
+class PvArray(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = "Dak"
+    kwp: float = Field(default=4.0, ge=0.0, le=1000.0)
+    tilt_deg: float = Field(default=35.0, ge=0.0, le=90.0)
+    azimuth_deg: float = Field(default=180.0, ge=0.0, le=360.0)
+    system_loss_pct: float = Field(default=14.0, ge=0.0, le=100.0)
+
+
 class ForecastConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pv_provider: Literal["open_meteo", "forecast_solar", "solcast", "knmi", "manual"] = "open_meteo"
@@ -550,12 +559,31 @@ class ForecastConfig(BaseModel):
     tilt_deg: float = 35.0
     azimuth_deg: float = 180.0
     system_loss_pct: float = 14.0
+    arrays: list[PvArray] = Field(default_factory=list)
     solcast_api_key: str = ""
     solcast_site_id: str = ""
     knmi_api_key: str = ""
     forecast_solar_url: str = "https://api.forecast.solar"
     baseload_model_enabled: bool = True
     thermal_model_enabled: bool = True
+
+    @model_validator(mode="after")
+    def _ensure_array(self) -> ForecastConfig:
+        if not self.arrays:
+            self.arrays = [
+                PvArray(
+                    name="Dak 1",
+                    kwp=self.pv_kwp,
+                    tilt_deg=self.tilt_deg,
+                    azimuth_deg=self.azimuth_deg,
+                    system_loss_pct=self.system_loss_pct,
+                )
+            ]
+        return self
+
+    @property
+    def total_kwp(self) -> float:
+        return round(sum(max(0.0, array.kwp) for array in self.arrays), 3)
 
 
 class SafetyConfig(BaseModel):

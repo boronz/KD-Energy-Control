@@ -18,6 +18,8 @@ const state = {
   costAnchor: new Date(),
   costMetric: "total_eur",
   costDetailDay: "",
+  pvArrays: [],
+  pvArrayEditing: null,
   sessions: [],
   tab: "overzicht",
   settingsSection: "algemeen",
@@ -225,6 +227,7 @@ async function loadMeta() { state.meta = await api("meta"); }
 async function loadConfig() {
   const data = await api("config");
   state.config = data.config;
+  state.pvArrays = Array.isArray(data.config.forecast?.arrays) ? JSON.parse(JSON.stringify(data.config.forecast.arrays)) : [];
   state.restartRequired = data.restart_required;
   state.setupCompleted = Boolean(data.config.setup_completed);
   state.wizardEditing = false;
@@ -2087,12 +2090,60 @@ function initWizard() {
   $("#setupSave").addEventListener("click", () => saveConfig(null, { completeSetup: true }));
 }
 
+function renderPvArrays() {
+  const list = $("#pvArrayList");
+  if (!list) return;
+  const arrays = state.pvArrays || [];
+  list.innerHTML = arrays.length
+    ? arrays.map((array, index) => `<div class="device-card"><div class="device-card-main"><strong>${esc(array.name || `Dak ${index + 1}`)}</strong><span>${num(array.kwp, 1)} kWp · ${num(array.tilt_deg, 0)}° helling · ${num(array.azimuth_deg, 0)}° oriëntatie · ${num(array.system_loss_pct, 0)}% verlies</span></div><div class="device-card-actions"><button class="secondary-btn" type="button" data-edit-pv-array="${index}">Wijzigen</button><button class="danger-btn" type="button" data-delete-pv-array="${index}">Verwijderen</button></div></div>`).join("")
+    : `<p class="muted">Nog geen PV-dak toegevoegd.</p>`;
+  const total = arrays.reduce((sum, array) => sum + Number(array.kwp || 0), 0);
+  $("#pvArrayTotal").textContent = arrays.length ? `${arrays.length} dak(ken) · samen ${num(total, 1)} kWp` : "Nog geen PV-dak toegevoegd.";
+}
+
+function openPvArrayWizard(index = null) {
+  state.pvArrayEditing = index;
+  const array = index === null ? { name: "", kwp: 4, tilt_deg: 35, azimuth_deg: 180, system_loss_pct: 14 } : (state.pvArrays[index] || {});
+  $("#pvArrayWizardTitle").textContent = index === null ? "Dak toevoegen" : "Dak wijzigen";
+  $("#pvArrayWizardBadge").textContent = index === null ? "Nieuw" : `Dak ${index + 1}`;
+  $("#pvArrayName").value = array.name || "";
+  $("#pvArrayKwp").value = array.kwp ?? 4;
+  $("#pvArrayTilt").value = array.tilt_deg ?? 35;
+  $("#pvArrayAzimuth").value = array.azimuth_deg ?? 180;
+  $("#pvArrayLoss").value = array.system_loss_pct ?? 14;
+  $("#pvArrayWizard").classList.remove("hidden");
+}
+
+function closePvArrayWizard() {
+  state.pvArrayEditing = null;
+  $("#pvArrayWizard").classList.add("hidden");
+}
+
+function savePvArray() {
+  const name = ($("#pvArrayName").value || "").trim();
+  const kwp = Number($("#pvArrayKwp").value || 0);
+  if (!name || kwp <= 0) { toast("Vul een naam en een positief kWp in.", "err"); return; }
+  const array = {
+    name,
+    kwp,
+    tilt_deg: Number($("#pvArrayTilt").value || 0),
+    azimuth_deg: Number($("#pvArrayAzimuth").value || 180),
+    system_loss_pct: Number($("#pvArrayLoss").value || 0),
+  };
+  if (state.pvArrayEditing === null) state.pvArrays.push(array);
+  else state.pvArrays[state.pvArrayEditing] = array;
+  closePvArrayWizard();
+  renderPvArrays();
+  toast("Dak bijgewerkt. Vergeet niet de configuratie op te slaan.", "ok", 5000);
+}
+
 function renderSettings() {
   renderVehicles();
   renderDeviceSections();
   if (!state.config) return;
   fillConfigInputs();
   updateBatteryTargetVisibility();
+  renderPvArrays();
   renderAdapterForms();
   renderWizard();
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
@@ -2552,6 +2603,22 @@ function collectConfig() {
     const enabled = $(`#adapterForms [data-asset-enabled="${CSS.escape(asset.id)}"]`);
     if (enabled) asset.enabled = enabled.checked;
   });
+  if (config.forecast) {
+    config.forecast.arrays = (state.pvArrays || []).map((array) => ({
+      name: array.name,
+      kwp: Number(array.kwp || 0),
+      tilt_deg: Number(array.tilt_deg || 0),
+      azimuth_deg: Number(array.azimuth_deg || 0),
+      system_loss_pct: Number(array.system_loss_pct || 0),
+    }));
+    const total = config.forecast.arrays.reduce((sum, array) => sum + array.kwp, 0);
+    if (total > 0) config.forecast.pv_kwp = total;
+    if (config.forecast.arrays[0]) {
+      config.forecast.tilt_deg = config.forecast.arrays[0].tilt_deg;
+      config.forecast.azimuth_deg = config.forecast.arrays[0].azimuth_deg;
+      config.forecast.system_loss_pct = config.forecast.arrays[0].system_loss_pct;
+    }
+  }
   return config;
 }
 async function saveConfig(event, options = {}) {
@@ -3929,6 +3996,19 @@ function initSettings() {
   $("#configForm").addEventListener("submit", saveConfig);
   $("#configForm [data-config=\"battery.dynamic_target\"]")?.addEventListener("change", updateBatteryTargetVisibility);
   $("#saveConfigBtn").addEventListener("click", saveConfig);
+  $("#pvArrayAddBtn")?.addEventListener("click", () => openPvArrayWizard());
+  $("#pvArraySave")?.addEventListener("click", savePvArray);
+  $("#pvArrayCancel")?.addEventListener("click", closePvArrayWizard);
+  $("#pvArrayList")?.addEventListener("click", (event) => {
+    const edit = event.target.closest("[data-edit-pv-array]");
+    if (edit) { openPvArrayWizard(Number(edit.dataset.editPvArray)); return; }
+    const remove = event.target.closest("[data-delete-pv-array]");
+    if (remove && confirm("Dit PV-dak verwijderen?")) {
+      state.pvArrays.splice(Number(remove.dataset.deletePvArray), 1);
+      renderPvArrays();
+      toast("Dak verwijderd. Vergeet niet de configuratie op te slaan.", "ok");
+    }
+  });
   $$("#configForm [data-add-device]").forEach((button) => button.addEventListener("click", () => openDeviceSetup(button.dataset.addDevice, button.dataset.deviceSection)));
   $("#openAdvancedAdapters")?.addEventListener("click", openAdvancedAdapters);
   $("#vehicleAddBtn")?.addEventListener("click", () => openVehicleWizard());

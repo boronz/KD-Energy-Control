@@ -111,12 +111,20 @@ class ForecastService:
                         self.config.forecast.solcast_site_id,
                         transport=self.transport,
                     ).fetch(self.config, start, end)
+                if len(self.config.forecast.arrays) > 1:
+                    warnings.append(
+                        f"{provider} levert één siteforecast; meerdere dakoriëntaties worden hierin niet apart doorgerekend."
+                    )
                 return apply_pv_provider_forecast(self.config, slots, mapping), provider
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 warnings.append(f"PV-bron {provider} mislukt ({exc}); fysiek model gebruikt.")
         if provider == "knmi":
             warnings.append("KNMI-PV-bron valt terug op het fysieke PVLib-model met Open-Meteo-straling.")
-        return pv_power_from_weather(weather, slots, self.config), "pvlib"
+        values: list[float] = [0.0 for _ in slots]
+        for array in self.config.forecast.arrays:
+            for index, value in enumerate(pv_power_from_weather(weather, slots, self.config, array)):
+                values[index] += value
+        return [round(value, 1) for value in values], "pvlib"
 
     async def build(self, now: datetime, slots: list[datetime]) -> ForecastBundle:
         now = ensure_utc(now)

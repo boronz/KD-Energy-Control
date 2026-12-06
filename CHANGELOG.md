@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.80.0] — 2026-12-06
+
+### Opnieuw gebouwd
+
+- **Voorspellingspagina met PV-installaties**: elk dak of elke dakrichting
+  krijgt een eigen kaart met naam, kWp, helling, oriëntatie en systeemverlies.
+  Dakken kunnen via een wizard worden toegevoegd, gewijzigd en verwijderd.
+- De PVLib-voorspelling telt de aparte daken op; bij een provider die maar één
+  siteforecast levert, wordt een waarschuwing getoond.
+- **Modelkwaliteit** toont de gemiddelde afwijking, volledigheid, gaten,
+  verdachte pieken en een dagelijkse vergelijking tussen werkelijk en verwacht.
+- **Historische buitentemperatuur** uit de warmtepomp wordt als feature
+  gebruikt; voor alleen-lezen pompen is er een aparte warmtepompforecast.
+
 ## [1.79.0] — 2026-12-06
 
 ### Toegevoegd

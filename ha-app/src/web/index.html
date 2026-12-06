@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.79.0">
-  <script src="static/app.js?v=1.79.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.80.0">
+  <script src="static/app.js?v=1.80.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -780,12 +780,22 @@
             </div>
 
             <div class="settings-group">
-              <div class="settings-group-head"><div><h3>PV-systeem</h3><p>Afmetingen en oriëntatie van de panelen.</p></div></div>
-              <div class="form-grid">
-                <label><span>PV-piekvermogen (kWp)</span><input type="number" step="0.1" data-config="forecast.pv_kwp"></label>
-                <label><span>Dakhelling (°)</span><input type="number" step="1" data-config="forecast.tilt_deg"></label>
-                <label><span>Oriëntatie (°, 180 = zuid)</span><input type="number" step="1" data-config="forecast.azimuth_deg"></label>
-                <label><span>Systeemverlies (%)</span><input type="number" step="1" data-config="forecast.system_loss_pct"></label>
+              <div class="settings-group-head"><div><h3>PV-installaties</h3><p>Voeg elk dak of elke dakrichting apart toe; de voorspelling telt ze op.</p></div><button class="secondary-btn" type="button" id="pvArrayAddBtn">Dak toevoegen</button></div>
+              <div id="pvArrayList" class="device-card-list"></div>
+              <p class="form-note" id="pvArrayTotal">—</p>
+              <div class="wizard hidden" id="pvArrayWizard">
+                <div class="setup-head"><div><span class="eyebrow">PV-installatie</span><h3 id="pvArrayWizardTitle">Dak toevoegen</h3></div><span class="status-pill" id="pvArrayWizardBadge">Dak</span></div>
+                <div class="form-grid">
+                  <label><span>Naam</span><input type="text" id="pvArrayName" placeholder="Voor- of achterdak"></label>
+                  <label><span>Piekvermogen (kWp)</span><input type="number" id="pvArrayKwp" step="0.1" min="0"></label>
+                  <label><span>Dakhelling (°)</span><input type="number" id="pvArrayTilt" step="1" min="0" max="90"></label>
+                  <label><span>Oriëntatie (°, 180 = zuid)</span><input type="number" id="pvArrayAzimuth" step="1" min="0" max="360"></label>
+                  <label><span>Systeemverlies (%)</span><input type="number" id="pvArrayLoss" step="1" min="0" max="100"></label>
+                </div>
+                <div class="wizard-actions" style="margin-top: 12px;">
+                  <button class="secondary-btn" type="button" id="pvArrayCancel">Annuleren</button>
+                  <button class="primary-btn" type="button" id="pvArraySave">Dak opslaan</button>
+                </div>
               </div>
             </div>
 
