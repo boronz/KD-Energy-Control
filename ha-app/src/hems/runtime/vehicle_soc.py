@@ -213,6 +213,9 @@ def _entity_number(response: httpx.Response) -> float | None:
 
 
 def _ha_credentials(config: HemsConfig) -> tuple[str, str, bool] | None:
+    shared = config.home_assistant
+    if shared.url and shared.token:
+        return shared.url, shared.token, shared.verify_tls
     for adapter in config.adapters:
         if not adapter.enabled:
             continue

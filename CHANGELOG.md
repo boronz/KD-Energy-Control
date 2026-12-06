@@ -3,6 +3,21 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.93.0] — 2026-12-06
+
+### Toegevoegd
+
+- **Gedeelde Home Assistant-credentials** (`home_assistant.url`, `token`,
+  `verify_tls`) voor auto-SoC, Weheat en de entiteitpicker. Bestaande
+  adaptercredentials worden bij het laden gemigreerd en in de wizard
+  vooringevuld.
+
+### Opgelost
+
+- **Geen PV-forecastaanroep zonder PV-dak.** Als alle dakprofielen ontbreken,
+  worden providers zoals Solcast niet meer aangeroepen. Dat voorkomt
+  nutteloze 429-fouten na het verwijderen van daken.
+
 ## [1.92.1] — 2026-12-06
 
 ### Verbeterd

@@ -33,12 +33,15 @@ onafhankelijk van de solver.
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
 | **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
 
-## Belangrijkste wijzigingen in 1.91–1.92
+## Belangrijkste wijzigingen in 1.91–1.93
 
 - **Solis-plugin** voor S5/S6 hybride omvormers, 1- en 3-fase, via Modbus TCP of
   RS485. Remote Dispatch alleen na `34502 = 0xAA55`; legacy RC is experimenteel.
 - **Home Assistant-entiteitpicker** voor slimme stekkers: kies een HA-apparaat en
   map vermogen, energie en schakelaar.
+- **Gedeelde Home Assistant-verbinding** met één URL en token voor auto-SoC,
+  Weheat en de entiteitpicker.
+- **Geen PV-provideraanroep** meer wanneer er geen PV-dak is geconfigureerd.
 - **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
 - **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
 - **Meerdere PV-daken** in de voorspelling.
@@ -148,6 +151,20 @@ De Solis- en Zigbee2MQTT-plugins hebben een eigen setupwizard. Zie
 [`docs/PLUGINS.md`](docs/PLUGINS.md).
 
 ## Home Assistant en MQTT
+
+### Gedeelde Home Assistant-verbinding
+
+Onder **Instellingen → Home Assistant** staat één gedeelde HA-URL, token en
+TLS-instelling. Die wordt gebruikt voor:
+
+- de auto-SoC;
+- de Home Assistant-entiteitpicker;
+- nieuwe Weheat/HA-koppelingen.
+
+Bestaande adapters bewaren nog hun eigen kopie van de credentials. De gedeelde
+waarden worden bij het laden uit die adapters gemigreerd en bij nieuwe
+koppelingen vooringevuld. Volledige omzetting naar één universele HA-adapter
+is nog niet uitgevoerd.
 
 ### Van HEMS naar Home Assistant
 

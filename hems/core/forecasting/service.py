@@ -134,6 +134,11 @@ class ForecastService:
         warnings: list[str],
     ) -> tuple[list[float], str]:
         provider = self.config.forecast.pv_provider
+        if not self.config.forecast.arrays or self.config.forecast.total_kwp <= 0:
+            # Geen PV-dak geconfigureerd: nooit een provider aanroepen. Dit
+            # voorkomt onder meer nutteloze Solcast-429's na het verwijderen
+            # van alle dakprofielen.
+            return [0.0 for _ in slots], "none"
         if provider == "solcast" and len(self.config.forecast.arrays) > 1:
             solcast_values: list[float] = [0.0 for _ in slots]
             used = 0

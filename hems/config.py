@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.92.1"
+VERSION = "1.93.0"
 
 
 # ---------------------------------------------------------------------------
@@ -697,6 +697,20 @@ class AdapterConfig(BaseModel):
     options: dict[str, Any] = Field(default_factory=dict)
 
 
+class HomeAssistantConfig(BaseModel):
+    """Gedeelde Home Assistant-verbinding voor alle HA-gebaseerde onderdelen."""
+
+    model_config = ConfigDict(extra="forbid")
+    url: str = ""
+    token: str = ""
+    verify_tls: bool = True
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+
 class MqttConfig(BaseModel):
     """MQTT-export naar Home Assistant met automatische discovery."""
 
@@ -757,9 +771,27 @@ class HemsConfig(BaseModel):
     ere: EreConfig = Field(default_factory=EreConfig)
     compensation: CompensationConfig = Field(default_factory=CompensationConfig)
     ui: UiConfig = Field(default_factory=UiConfig)
+    home_assistant: HomeAssistantConfig = Field(default_factory=HomeAssistantConfig)
     mqtt: MqttConfig = Field(default_factory=MqttConfig)
     adapters: list[AdapterConfig] = Field(default_factory=list)
     assets: list[AssetConfig] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _migrate_home_assistant(self) -> HemsConfig:
+        if self.home_assistant.url and self.home_assistant.token:
+            return self
+        for adapter in self.adapters:
+            if adapter.type not in ("ha_bridge", "weheat", "ha_entity"):
+                continue
+            url = str(adapter.options.get("url") or "").strip()
+            token = str(adapter.options.get("token") or "").strip()
+            if url and token:
+                self.home_assistant.url = url.rstrip("/")
+                self.home_assistant.token = token
+                verify = str(adapter.options.get("verify_tls", "true")).strip().lower()
+                self.home_assistant.verify_tls = verify not in ("false", "0", "no", "off")
+                break
+        return self
 
     @model_validator(mode="after")
     def _check_references(self) -> HemsConfig:

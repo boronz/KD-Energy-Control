@@ -173,3 +173,23 @@ def test_read_only_heat_pump_counts_towards_baseload() -> None:
     config.assets[-1].capabilities = [Capability.SET_ON_OFF]
     controllable = BaseloadForecaster(config)
     assert controllable._target_kwh(row) == pytest.approx(1.0)
+
+
+@pytest.mark.asyncio
+async def test_forecast_skips_pv_provider_without_roofs() -> None:
+    slots = slots_for(date(2027, 6, 21))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.forecast.arrays = []
+    config.forecast.pv_provider = "solcast"
+    config.forecast.solcast_api_key = "test-key"
+    config.forecast.solcast_site_id = "test-site"
+    config.forecast.weather_provider = "manual"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"provider mag niet worden aangeroepen: {request.url}")
+
+    service = ForecastService(config, transport=httpx.MockTransport(handler))
+    bundle = await service.build(slots[0], slots)
+    assert bundle.pv_series.source == "none"
+    assert all(value == 0.0 for value in bundle.pv_w)
+    assert not any("Solcast" in warning for warning in bundle.warnings)

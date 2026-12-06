@@ -3661,17 +3661,25 @@ async function selectDevicePlugin(plugin) {
   if (plugin.setup?.mode === "discover") {
     (plugin.setup.fields || []).forEach((field) => { setupDefaults[field.key] = field.default ?? ""; });
   }
-  if (plugin.id === "ha_entity") {
-    const existingHa = (state.config?.adapters || []).find((adapter) => (
-      ["ha_bridge", "weheat"].includes(adapter.type)
-      && adapter.enabled !== false
-      && adapter.options?.url
-      && adapter.options?.token
-    ));
-    if (existingHa) {
-      setupDefaults.url = existingHa.options.url;
-      setupDefaults.token = existingHa.options.token;
+  if (plugin.setup?.mode === "discover" && ["ha_entity", "ha_bridge", "weheat"].includes(plugin.id)) {
+    const shared = state.config?.home_assistant;
+    if (shared?.url && shared?.token) {
+      setupDefaults.url = shared.url;
+      setupDefaults.token = shared.token;
+      setupDefaults.verify_tls = shared.verify_tls !== false;
       setupDefaults.ha_reused = true;
+    } else {
+      const existingHa = (state.config?.adapters || []).find((adapter) => (
+        ["ha_bridge", "weheat", "ha_entity"].includes(adapter.type)
+        && adapter.enabled !== false
+        && adapter.options?.url
+        && adapter.options?.token
+      ));
+      if (existingHa) {
+        setupDefaults.url = existingHa.options.url;
+        setupDefaults.token = existingHa.options.token;
+        setupDefaults.ha_reused = true;
+      }
     }
   }
   state.setup.values = {

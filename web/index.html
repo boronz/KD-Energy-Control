@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.92.1">
-  <script src="static/app.js?v=1.92.1" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.93.0">
+  <script src="static/app.js?v=1.93.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -981,7 +981,17 @@
           </section>
 
           <section class="settings-section" data-section="mqtt">
-            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>MQTT-export en discovery</h2><p class="settings-lede">Publiceer EV- en energiesensoren naar Home Assistant. Home Assistant maakt de entiteiten automatisch aan.</p></div></div>
+            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>Verbinding en MQTT-export</h2><p class="settings-lede">Publiceer EV- en energiesensoren naar Home Assistant. Home Assistant maakt de entiteiten automatisch aan.</p></div></div>
+
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Home Assistant-verbinding</h3><p>Één gedeelde URL en token voor de auto-SoC, Weheat, de entiteitpicker en MQTT-export.</p></div></div>
+              <div class="form-grid">
+                <label><span>Home Assistant-URL</span><input type="text" data-config="home_assistant.url" placeholder="http://homeassistant.local:8123" autocomplete="off"></label>
+                <label><span>Langlevend token</span><input type="password" data-config="home_assistant.token" autocomplete="off"></label>
+                <label class="check-line"><input type="checkbox" data-config="home_assistant.verify_tls"><span>TLS-certificaat valideren</span></label>
+              </div>
+              <p class="form-note">Deze verbinding wordt gebruikt voor de auto-SoC, de Home Assistant-entiteitpicker en de bestaande HA/Weheat-koppelingen. De MQTT-broker hieronder is een aparte verbinding.</p>
+            </div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Broker</h3><p>Bij de Home Assistant Mosquitto-add-on is de host meestal <strong>core-mosquitto</strong>.</p></div></div>
