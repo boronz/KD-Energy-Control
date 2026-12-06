@@ -98,7 +98,7 @@ class SafetyController:
 
     @property
     def fuse_limit_a(self) -> float:
-        return max(1.0, self.config.grid.fuse_a - self.config.safety.fuse_margin_a)
+        return max(1.0, self.config.grid.fuse_a - self.config.grid.safety_margin_a)
 
     @property
     def effective_limit_a(self) -> float:

@@ -47,6 +47,7 @@ from ..core.domain import (
 from ..core.forecasting.baseload import default_profile_w
 from ..core.forecasting.service import ForecastBundle, ForecastService
 from ..core.ledger import LedgerRecorder, LedgerStore
+from ..core.limits import effective_grid_limit_a
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, slot_grid
@@ -851,6 +852,31 @@ class HemsRuntime:
             return
         await self._apply_slot(plan, slot)
 
+    def _fuse_limited_ev_current(self, slot: PlanSlot) -> float:
+        """Begrens de geplande EV-stroom vóór het batterijladen begint.
+
+        De DLB grijpt normaal pas in op de gemeten stroom. Door de geplande
+        batterijlaadstroom al mee te nemen, kan de EV vóór de piek worden
+        teruggeschroefd in plaats van pas erna.
+        """
+        if self.config.ev.mode != "smart" or not self.house.ev or not self.house.ev.connected:
+            return slot.ev_current_a
+        phases = max(1, int(self.config.grid.phases))
+        voltage = max(1.0, float(self.config.grid.voltage_v))
+        limit_w = effective_grid_limit_a(self.config) * phases * voltage
+        other_w = (
+            max(0.0, float(slot.baseload_w))
+            + max(0.0, float(slot.battery_charge_w))
+            + max(0.0, float(slot.hp_power_w))
+            - max(0.0, float(slot.pv_w))
+        )
+        available_w = max(0.0, limit_w - other_w)
+        ev_phases = max(1, int(self.config.ev.phases))
+        max_current = available_w / (voltage * ev_phases)
+        if max_current + 1e-9 < float(self.config.ev.min_current_a):
+            return 0.0
+        return min(float(slot.ev_current_a), max_current)
+
     async def _apply_slot(self, plan: Plan, slot: PlanSlot, *, force: bool = False) -> None:
         now = datetime.now(UTC)
         commands: list[ControlCommand] = []
@@ -864,9 +890,9 @@ class HemsRuntime:
                 ControlCommand(
                     asset_id=self.config.ev.asset_id,
                     action=CommandAction.SET_CURRENT,
-                    value=round(slot.ev_current_a, 1),
+                    value=round(self._fuse_limited_ev_current(slot), 1),
                     source=ControlSource.OPTIMIZER,
-                    reason=f"MPC {plan.strategy.value}",
+                    reason=f"MPC {plan.strategy.value} · zekeringbewaking",
                     created_at=now,
                     valid_until=slot.end,
                 )
@@ -1096,6 +1122,37 @@ class HemsRuntime:
         self._manual_battery_task.add_done_callback(self._task_done)
         return mode
 
+    async def _limit_ev_for_battery(self, battery_w: float) -> None:
+        ev = self.house.ev
+        if not self.config.ev.enabled or not ev or not ev.connected:
+            return
+        if Capability.SET_CURRENT not in self._asset_capabilities(self.config.ev.asset_id):
+            return
+        phases = max(1, int(self.config.grid.phases))
+        voltage = max(1.0, float(self.config.grid.voltage_v))
+        limit_w = effective_grid_limit_a(self.config) * phases * voltage
+        hp_w = self.house.thermal.power_w if self.house.thermal else 0.0
+        other_w = self.house.baseload_w + max(0.0, battery_w) + max(0.0, hp_w) - self.house.pv_power_w
+        available_w = max(0.0, limit_w - max(0.0, other_w))
+        ev_phases = max(1, int(self.config.ev.phases))
+        max_current = available_w / (voltage * ev_phases)
+        if max_current + 1e-9 < float(self.config.ev.min_current_a):
+            max_current = 0.0
+        if ev.current_a <= max_current + 0.1:
+            return
+        now = datetime.now(UTC)
+        await self.adapters.apply(
+            ControlCommand(
+                asset_id=self.config.ev.asset_id,
+                action=CommandAction.SET_CURRENT,
+                value=round(max_current, 1),
+                source=ControlSource.USER,
+                reason="Zekeringbewaking vóór handmatig batterijladen",
+                created_at=now,
+                valid_until=now + timedelta(seconds=20),
+            )
+        )
+
     async def _manual_battery_loop(self) -> None:
         while not self._stop.is_set() and self.manual_battery_mode != "auto":
             try:
@@ -1128,6 +1185,8 @@ class HemsRuntime:
             self.warnings.append("Handmatig ontladen gestopt: reserve-SOC bereikt.")
             return
         target = float(cfg.max_charge_w) if mode == "charge" else -float(cfg.max_discharge_w)
+        if mode == "charge":
+            await self._limit_ev_for_battery(target)
         now = datetime.now(UTC)
         command = ControlCommand(
             asset_id=cfg.asset_id,

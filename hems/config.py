@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.75.0"
+VERSION = "1.76.0"
 
 
 # ---------------------------------------------------------------------------
@@ -562,7 +562,6 @@ class SafetyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     interval_s: float = 1.0
     dlb_enabled: bool = True
-    fuse_margin_a: float = 1.0
     emergency_margin_a: float = 0.0
     deadman_timeout_s: int = 300
     write_throttle_s: float = 30.0
@@ -570,6 +569,14 @@ class SafetyConfig(BaseModel):
     ev_throttle_grace_s: float = 8.0
     max_ev_pause_s: int = 900
     watchdog_enabled: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_legacy_margin(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "fuse_margin_a" in data:
+            data = dict(data)
+            data.pop("fuse_margin_a", None)
+        return data
 
     @field_validator("interval_s")
     @classmethod

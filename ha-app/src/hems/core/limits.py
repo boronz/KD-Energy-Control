@@ -12,7 +12,7 @@ from typing import Any
 
 def effective_grid_limit_a(config: Any) -> float:
     """Per-fase netlimiet van de aansluiting, minus de veiligheidsmarge."""
-    return max(1.0, float(config.grid.fuse_a) - float(config.safety.fuse_margin_a))
+    return max(1.0, float(config.grid.fuse_a) - float(config.grid.safety_margin_a))
 
 
 def effective_grid_limit_w(config: Any) -> float:

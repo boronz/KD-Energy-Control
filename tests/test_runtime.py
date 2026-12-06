@@ -382,3 +382,41 @@ def test_horizon_stops_at_last_known_price(tmp_path) -> None:
     horizon = runtime._horizon_slots(start)
     assert len(horizon) == 8
     assert horizon[-1].end == slots[7].end
+
+
+def test_grid_margin_zero_uses_full_fuse(tmp_path) -> None:
+    from hems.core.limits import effective_grid_limit_a
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25
+    config.grid.safety_margin_a = 0
+    assert effective_grid_limit_a(config) == 25
+    controller = SafetyController(config)
+    assert controller.fuse_limit_a == 25
+    assert controller.effective_limit_a == 25
+
+
+def test_planned_battery_charge_pre_throttles_ev(tmp_path) -> None:
+    from hems.core.domain import EvState
+
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'guard.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25
+    config.grid.safety_margin_a = 0
+    config.ev.enabled = True
+    config.ev.max_current_a = 16
+    config.ev.phases = 3
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house.ev = EvState(asset_id="ev_charger", connected=True, current_a=16, phases=3)
+    slot = PlanSlot(
+        start=datetime.now(UTC),
+        end=datetime.now(UTC) + timedelta(minutes=15),
+        ev_current_a=16,
+        ev_power_w=11040,
+        battery_charge_w=11000,
+        baseload_w=1000,
+    )
+    limited = runtime._fuse_limited_ev_current(slot)
+    assert 0 < limited < 16

@@ -265,7 +265,7 @@ bepaalt de veilige stand als de HEMS wegvalt: `idle`, `auto_ct` of
 `zero_export_per_phase` staat standaard op `false`. Zero-export regelt dan op het
 totale netvermogen; tussen fasen salderen is toegestaan. De harde grens blijft
 per fase: de veiligheidslus en de setpointverdeler rekenen met
-`fuse_a − safety.fuse_margin_a` per fase. Zet de optie alleen aan als je bewust
+`fuse_a − grid.safety_margin_a` per fase. Zet de optie alleen aan als je bewust
 elke fase apart op nul wilt regelen.
 
 `local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren

@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.76.0] — 2026-12-06
+
+### Opgelost
+
+- **De veiligheidsmarge in de instellingen werd genegeerd.** De veiligheidslus
+  gebruikte `safety.fuse_margin_a` in plaats van `grid.safety_margin_a`; bij
+  een ingestelde marge van 0 bleef de grens dus 24 A. Nu is één marge leidend
+  en geldt bij 25 A en marge 0 ook echt 25 A.
+- **EV en batterij konden samen de zekering overschrijden voordat de DLB
+  reageerde.** De EV-stroom wordt nu vóór het batterijladen begrensd op basis
+  van het geplande batterijvermogen, verwacht huisverbruik en PV. Zo wordt de
+  EV al teruggeschroefd voordat de batterij op vol vermogen begint.
+
 ## [1.75.0] — 2026-12-05
 
 ### Toegevoegd
