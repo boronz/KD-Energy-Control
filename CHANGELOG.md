@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.105.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Per-woning baseloadmodel**: de planner leert uit het grootboek een
+  mediaanprofiel per weekdag/weekend en kwartier (192 bins), met coverage,
+  confidence, validatie-MAE en de status `insufficient`, `preliminary` of
+  `ready`.
+- Het model wordt versieerd opgeslagen in de `settings`-tabel; de vorige
+  versie blijft bewaard voor rollback. Zonder voldoende data valt de planner
+  terug op het vaste huishoudprofiel of de bestaande 14-daagse meting.
+- De dev-API toont het actieve model in `/api/dev/snapshot`.
+
+### Gewijzigd
+
+- De planner ververst het per-woning model maximaal eens per 24 uur; een
+  trainingsfout laat de planner veilig terugvallen.
+
+### Toegevoegd aan tests
+
+- Training, persistentie, rollback, onvoldoende data en runtimegebruik van het
+  per-woning model.
+
 ## [1.104.0] — 2026-12-07
 
 ### Gewijzigd

@@ -52,7 +52,7 @@ curl -H "Authorization: Bearer $HEMS_AUTH_TOKEN" \
 | Methode | Pad | Omschrijving |
 |---|---|---|
 | GET | `/api/dev/openapi.json` | OpenAPI 3-specificatie van de draaiende app. |
-| GET | `/api/dev/snapshot` | Compacte momentopname: runtime, optimizer, plan, config en grootboek. |
+| GET | `/api/dev/snapshot` | Compacte momentopname: runtime, optimizer, per-woning model, plan, config en grootboek. |
 | GET | `/api/dev/plan` | Laatste plan met alle kwartierslots. |
 | GET | `/api/dev/plan/history?limit=20` | Metadata van recente plannen. |
 | GET | `/api/dev/ledger?days=1` | Kwartierintervallen en toerekeningen. |

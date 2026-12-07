@@ -45,6 +45,7 @@ from ..core.domain import (
     ThermalState,
     TimeSlot,
 )
+from ..core.home_model import HomeModel, HomeModelStore, train_home_model
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.load_profile import default_profile_w
@@ -137,6 +138,8 @@ class HemsRuntime:
         )
         self._battery_plan_missing = False
         self._battery_export_guard = False
+        self.home_model: HomeModel | None = None
+        self._home_model_attempt_at = 0.0
         self._safe_applied = False
         self._running = False
 
@@ -455,9 +458,36 @@ class HemsRuntime:
             baseload[0] = measured_baseload
         return pv, baseload, [12.0 for _ in slots]
 
+    def _ensure_home_model(self) -> None:
+        """Laad of train het per-woning model; faal nooit hard."""
+        now = datetime.now(UTC)
+        if self.home_model is not None and now - self.home_model.trained_at < timedelta(hours=24):
+            return
+        if time.monotonic() - self._home_model_attempt_at < 3600.0:
+            return
+        self._home_model_attempt_at = time.monotonic()
+        try:
+            model = HomeModelStore.load(self.store)
+            if model is None or now - model.trained_at >= timedelta(hours=24):
+                model = train_home_model(self.store, self.tz, now=now)
+                HomeModelStore.save(self.store, model)
+            self.home_model = model
+        except Exception:
+            logger.warning("Thuismodel laden/trainen mislukt; fallback gebruikt.", exc_info=True)
+
+    def refresh_home_model(self) -> HomeModel:
+        """Forceer een nieuwe training en opslag (voor diagnostics/tests)."""
+        model = train_home_model(self.store, self.tz)
+        HomeModelStore.save(self.store, model)
+        self.home_model = model
+        return model
+
     def _historical_baseload_w(self, slots: list[TimeSlot]) -> list[float]:
         """Gemiddeld gemeten baseloadprofiel per weekdag/weekend en kwartier."""
         fallback = [default_profile_w(slot.start.astimezone(self.tz)) for slot in slots]
+        self._ensure_home_model()
+        if self.home_model is not None and self.home_model.status != "insufficient":
+            return [self.home_model.baseload_w(slot.start, self.tz) for slot in slots]
         if self.store is None or not slots:
             return fallback
         end = datetime.now(UTC)

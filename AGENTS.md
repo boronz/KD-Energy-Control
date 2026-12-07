@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.104.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.105.0**.
 
 ### Afgerond
 
@@ -150,11 +150,14 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.104.0**.
 - fase 2 (deel 2a) van ADR-002: dynamische exportondergrens en
   belastingcorrectie-guard tegen net→batterij→net;
 - fase 2 (deel 2b) van ADR-002: per-fase zekeringbewaking voor bekende
-  enkelfase-apparaten.
+  enkelfase-apparaten;
+- fase 3 (deel 1) van ADR-002: per-woning baseloadmodel met 192 bins,
+  coverage/confidence/MAE, persistente versie en rollback.
 
 ### Volgende stappen
 
-- per-woning model en leerloop ontwerpen en implementeren;
+- fase 3 (deel 2) van ADR-002: PV-bias, thermiek, batterij en EV-patronen leren;
+- modelregistry en evaluatie verder uitbouwen;
 - forecastlaag achter feature flag bouwen en in shadow mode valideren;
 - presets voor kosten, eigen zon, zelfvoorzienend, piek, comfort en back-up;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;

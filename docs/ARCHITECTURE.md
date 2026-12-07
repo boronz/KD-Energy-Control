@@ -169,6 +169,20 @@ De dead-man's switch controleert of de veiligheidslus recent heeft gedraaid. Bij
 OCPP-laadstroom naar 0 A, batterij passief, SG-Ready stand 2 (Normaal).
 Daarnaast heeft de laadpaal zelf een lokaal veilig terugvalprofiel.
 
+## Per-woning model
+
+De planner leert uit het grootboek een baseloadprofiel per woning:
+
+* 192 bins: weekdag/weekend × 96 kwartieren;
+* mediaan per bin, zodat uitschieters weinig invloed hebben;
+* coverage, confidence en validatie-MAE op de laatste 20% van de periode;
+* status `insufficient`, `preliminary` of `ready`;
+* opgeslagen in de `settings`-tabel, met de vorige versie voor rollback;
+* zonder voldoende data: het vaste huishoudprofiel of de 14-daagse meting.
+
+Het model wordt maximaal eens per 24 uur ververst. Een trainingsfout laat de
+planner terugvallen op de bestaande meting of het vaste profiel.
+
 ## Grootboek en allocatie
 
 Per afgesloten kwartier worden opgeslagen:

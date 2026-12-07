@@ -124,6 +124,7 @@ def build_dev_router(
                 "battery_control": status.battery_control,
             },
             "optimizer": _jsonable(status.optimizer),
+            "home_model": _jsonable(runtime.home_model) if runtime.home_model else None,
             "plan": _plan_payload(runtime.latest_plan()) if include_plan else None,
             "config": redact(_jsonable(runtime.config)) if include_config else None,
             "ledger": ledger,

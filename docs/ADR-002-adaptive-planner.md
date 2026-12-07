@@ -243,7 +243,8 @@ niet. Pas na aantoonbare verbetering en veilige fallbacks gaat hij sturen.
    belastingcorrectie-guard. **Afgerond in 1.104.0:** per-fase
    zekeringbewaking voor bekende enkelfase-apparaten.
 3. **Leren:** baseload, PV-bias, thermiek, batterij en EV; modelregistry en
-   evaluatie.
+   evaluatie. **Gestart in 1.105.0:** per-woning baseloadmodel met 192 bins,
+   coverage/confidence/MAE, persistente versie en rollback.
 4. **Forecast:** optionele laag met fallback, kwaliteitsmeting en shadow mode.
 5. **Presets:** kosten, eigen zon, zelfvoorzienend, piek, comfort, back-up.
 6. **Later:** CO2, accu sparen, handel, robuuste MPC en V2G.
