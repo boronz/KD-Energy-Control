@@ -936,8 +936,9 @@ function drawPriceChart() {
   const sorted = [...(knownValues.length ? knownValues : values)].sort((a, b) => a - b);
   const q33 = sorted[Math.floor(sorted.length * 0.33)] ?? 0;
   const q66 = sorted[Math.floor(sorted.length * 0.66)] ?? 0;
-  const min = Math.min(0, ...values);
-  const max = Math.max(0.01, ...values);
+  const priceBounds = planPriceBounds(values);
+  const min = priceBounds.min;
+  const max = priceBounds.max;
   const range = max - min || 1;
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
@@ -1094,6 +1095,21 @@ function bindPlanTooltip(canvas, tooltipId, slotsGetter, pad, plotW) {
   canvas.addEventListener("mouseleave", () => $(tooltipId)?.classList.add("hidden"));
 }
 
+function planPowerBounds(series) {
+  const values = series.flat();
+  const maxAbs = Math.max(0, ...values.map((value) => Math.abs(Number(value) || 0)));
+  const bound = Math.max(17, Math.ceil(maxAbs));
+  return { min: -bound, max: bound };
+}
+
+function planPriceBounds(prices) {
+  const values = prices.map((value) => Number(value) || 0);
+  return {
+    min: Math.min(0, ...values),
+    max: Math.max(50, Math.ceil(Math.max(0, ...values))),
+  };
+}
+
 function drawPlanChart() {
   const canvas = $("#planChart");
   const setup = setupCanvas(canvas);
@@ -1110,12 +1126,13 @@ function drawPlanChart() {
     soc: slots.map((slot) => Number(slot.soc_pct || 0)),
     price: slots.map((slot) => Number(slot.price_import_eur_kwh || 0) * 100),
   };
-  const all = [...series.net, ...series.ev, ...series.battery, ...series.pv, 0];
-  const min = Math.min(...all);
-  const max = Math.max(...all);
+  const bounds = planPowerBounds([series.net, series.ev, series.battery, series.pv]);
+  const min = bounds.min;
+  const max = bounds.max;
   const range = max - min || 1;
-  const priceMin = Math.min(...series.price);
-  const priceMax = Math.max(...series.price);
+  const priceBounds = planPriceBounds(series.price);
+  const priceMin = priceBounds.min;
+  const priceMax = priceBounds.max;
   const priceRange = priceMax - priceMin || 1;
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
@@ -1180,9 +1197,10 @@ function drawFullPlan() {
   const pv = slots.map((slot) => Number(slot.pv_w || 0) / 1000);
   const soc = slots.map((slot) => Number(slot.soc_pct || 0));
   const price = slots.map((slot) => Number(slot.price_import_eur_kwh || 0) * 100);
-  const all = [...net, ...ev, ...battery, ...pv, 0];
-  const min = Math.min(...all), max = Math.max(...all), range = max - min || 1;
-  const priceMin = Math.min(...price), priceMax = Math.max(...price), priceRange = priceMax - priceMin || 1;
+  const bounds = planPowerBounds([net, ev, battery, pv]);
+  const min = bounds.min, max = bounds.max, range = max - min || 1;
+  const priceBounds = planPriceBounds(price);
+  const priceMin = priceBounds.min, priceMax = priceBounds.max, priceRange = priceMax - priceMin || 1;
   const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
   const y = (value) => pad.top + plotH * (1 - (value - min) / range);
   const ySoc = (value) => pad.top + plotH * (1 - value / 100);

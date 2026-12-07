@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.96.3] — 2026-12-07
+
+### Gewijzigd
+
+- De gecombineerde vermogensgrafiek gebruikt een vaste symmetrische
+  vermogensas van **−17 tot +17 kW**. Alleen als een werkelijke waarde boven
+  17 kW komt, schaalt de as verder mee.
+- De prijsas start altijd op **0 ct** en heeft standaard een maximum van
+  **50 ct**. Komt de duurste prijs boven 50 ct, dan schaalt het maximum mee.
+
 ## [1.96.2] — 2026-12-07
 
 ### Opgelost
