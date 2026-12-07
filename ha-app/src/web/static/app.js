@@ -1388,6 +1388,9 @@ function renderPlanSummary() {
   $("#planTarget").textContent = target
     ? `${num(target.target_soc_pct, 0)}% (${num(target.target_kwh, 1)} kWh) om ${target.start_label}`
     : "—";
+  $("#planTarget").title = target
+    ? `Doel ${num(target.target_soc_pct, 1)}% · gevraagd ${num(target.requested_soc_pct, 1)}% · start ${target.start_label}–${target.end_label}${target.feasible === false ? ` · ${target.reason || "doel verlaagd"}` : ""}`
+    : "";
   $("#planSlotCount").textContent = plan ? `${plan.slots.length} kwartieren · ${plan.feasible ? "haalbaar" : "aandacht"}` : "—";
   $$(".strategy-card").forEach((card) => card.classList.toggle("active", card.dataset.strategy === (state.status?.strategy || "")));
 }

@@ -1,4 +1,9 @@
-## [Unreleased]
+# Changelog
+
+Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
+[Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
+
+## [1.97.0] — 2026-12-07
 
 ### Gewijzigd
 
@@ -6,11 +11,8 @@
   haalbaarheidscheck vóór de solve, harde SOC-doelconditie in de MILP en
   automatische verlaging met reden als het doel niet haalbaar is.
 - De UI toont het gevraagde en het eventueel verlaagde doel, inclusief de reden.
-
-# Changelog
-
-Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
-[Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
+- **AGENTS.md**: de actuele planstatus en versie mogen automatisch worden
+  bijgewerkt; wijzigingen aan de spelregels blijven goedkeuring vereisen.
 
 ## [1.96.5] — 2026-12-07
 

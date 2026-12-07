@@ -70,14 +70,18 @@ docs en changelog bij.
 
 ### Wijzigingen aan AGENTS.md
 
-- **Dit bestand mag nooit autonoom door een AI-agent worden aangepast.**
-- Een agent die meent dat `AGENTS.md` moet veranderen, moet eerst:
-  1. uitleggen welke regel of planstatus verouderd is;
+- **Sectie 3 (Actuele planstatus), inclusief datum en versie, mag automatisch
+  worden bijgewerkt** wanneer de code, een fase of een bekende beperking
+  verandert.
+- **Alle andere secties zijn spelregels en mogen niet autonoom worden
+  aangepast.** Voor een wijziging aan veiligheidsregels, architectuurregels,
+  pluginregels, het wijzigingsproces of de Definition of Done moet de agent:
+  1. uitleggen welke regel verouderd is;
   2. een concreet voorstel/diff tonen;
   3. expliciete goedkeuring van de gebruiker afwachten.
-- Zonder die goedkeuring blijft `AGENTS.md` ongewijzigd, ook als daardoor een
-  versiecheck tijdelijk faalt. Meld dat dan als blokkade.
-- Een goedgekeurde wijziging wordt in dezelfde commit als de bijbehorende
+- Zonder die goedkeuring blijven de spelregels ongewijzigd. De agent meldt dat
+  als blokkade.
+- Een goedgekeurde regelwijziging wordt in dezelfde commit als de bijbehorende
   planwijziging opgenomen.
 
 ### Code en UI
@@ -94,7 +98,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.96.5**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.97.0**.
 
 ### Afgerond
 
@@ -110,7 +114,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.96.5**.
 - extra HA-assets toevoegen aan dezelfde universele adapter;
 - vaste vermogensas ±17 kW en prijsas 0–50 ct (dynamisch hoger indien nodig);
 - forecast volledig uit de codebase verwijderd, inclusief providers, tests en
-  PVLib/scikit-learn-dependencies.
+  PVLib/scikit-learn-dependencies;
+- dynamisch laaddoel opnieuw opgebouwd met harde SOC-conditie,
+  haalbaarheidscheck en vensterkeuze op vermeden kosten.
 
 ### Volgende stappen
 
@@ -191,28 +197,27 @@ Bij iedere wijziging:
 2. Bepaal of de wijziging veiligheid, architectuur, configuratie of plan raakt.
 3. Pas code en tests aan.
 4. Werk README/docs bij.
-5. Stel een wijziging van **de actuele planstatus in dit bestand** voor als het
-   plan, een fase, de architectuur of een belangrijke beperking verandert.
-   Wacht op expliciete goedkeuring voordat je dit bestand aanpast.
+5. Werk **de actuele planstatus in dit bestand** automatisch bij als het plan,
+   een fase of een belangrijke beperking verandert. Wijzig spelregels alleen
+   na expliciete goedkeuring.
 6. Werk `CHANGELOG.md` bij en verhoog de versie volgens het bestaande beleid.
 7. Draai de checks.
 8. Synchroniseer `ha-app/src` en controleer de diff.
 
-### Verplicht voorstel, geen automatische wijziging
+### Automatische planstatus, regels alleen na goedkeuring
 
-Een agent moet een wijziging van `AGENTS.md` **voorstellen** wanneer:
+De agent werkt **sectie 3 automatisch** bij wanneer:
 
 - een fase of roadmapitem start of klaar is;
 - een feature bewust wordt verwijderd of uitgeschakeld;
 - de gedeelde configuratie/credentials wijzigen;
 - een nieuwe plugin of integratie wordt toegevoegd;
-- veiligheidsregels of standaardgedrag wijzigen;
 - een bekende beperking verdwijnt of ontstaat;
 - de versie in de planstatus niet meer klopt.
 
-De agent past het bestand pas aan **na expliciete goedkeuring van de gebruiker**.
-Zonder goedkeuring blijft het bestand staan en meldt de agent dat de planstatus
-of versie mogelijk verouderd is.
+De agent past **spelregels buiten sectie 3** pas aan na expliciete goedkeuring
+van de gebruiker. Zonder goedkeuring blijven die regels staan en meldt de agent
+dat de spelregels mogelijk verouderd zijn.
 
 ## 8. Definition of done
 
@@ -222,7 +227,8 @@ Een taak is pas klaar als:
 - [ ] veiligheidsgedrag expliciet is overdacht;
 - [ ] tests en checks groen zijn;
 - [ ] README/docs zijn bijgewerkt;
-- [ ] een benodigde `AGENTS.md`-wijziging is voorgelegd en goedgekeurd;
+- [ ] de planstatus in `AGENTS.md` is automatisch bijgewerkt;
+- [ ] een wijziging aan de spelregels is voorgelegd en goedgekeurd;
 - [ ] `CHANGELOG.md` en versie zijn bijgewerkt;
 - [ ] de HA App-bron is gesynchroniseerd;
 - [ ] de uiteindelijke diff is gecontroleerd.

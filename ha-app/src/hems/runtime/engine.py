@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 import time
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -439,14 +440,23 @@ class HemsRuntime:
     # -- MPC ------------------------------------------------------------------
 
     def _apply_dynamic_target(self, data: OptimizationInput) -> None:
-        """Bereken een zacht laaddoel voor de duurste aaneengesloten periode."""
+        """Kies een duur venster en zet een haalbaar, hard SOC-doel.
+
+        Het venster wordt gekozen op *vermeden kosten* (prijs x verwachte
+        netto afname), niet alleen op de hoogste gemiddelde prijs. Vóór de
+        solve wordt gecontroleerd of het doel met de huidige SOC, laadtijd,
+        efficiëntie en toegestane netlading haalbaar is. Als dat niet zo is,
+        wordt het doel verlaagd en wordt de reden in de planstatus gezet.
+        """
         self._battery_target_info = None
         cfg = self.config.battery
-        dynamic_target = bool(cfg.dynamic_target)
-        if not dynamic_target or data.battery is None or not data.params.battery_enabled:
+        if not bool(cfg.dynamic_target) or data.battery is None or not data.params.battery_enabled:
+            return
+        if not bool(data.params.use_milp):
+            self._battery_target_info = {"feasible": False, "reason": "Harde doelstelling vereist de MILP-optimizer."}
             return
         count = len(data.slots)
-        if count == 0:
+        if count < 2:
             return
         window = max(1, min(count, round(cfg.target_window_h * 4)))
         capacity = max(0.1, float(data.battery.capacity_kwh))
@@ -455,100 +465,132 @@ class HemsRuntime:
         reserve_soc = min(max_soc, max(min_soc, float(data.params.battery_reserve_soc_pct)))
         max_kwh = capacity * max_soc / 100.0
         reserve_kwh = capacity * reserve_soc / 100.0
-        stored_kwh = max(0.0, float(data.battery.soc_pct) / 100.0 * capacity)
+        stored_kwh = max(0.0, min(max_kwh, float(data.battery.soc_pct) / 100.0 * capacity))
         max_charge_w = max(0.0, float(data.battery.max_charge_w))
-        # Een doel dat over enkele minuten begint is onhaalbaar: eerst moet de
-        # accu nog volgeladen worden. Kies alleen vensters waarvoor voldoende
-        # laadtijd vóór de start beschikbaar is.
-        lead_slots = (
-            max(4, int((max(0.0, max_kwh - stored_kwh) / max(0.1, max_charge_w * 0.9) * 4.0) + 0.999))
-            if max_charge_w > 0
-            else count
+        efficiency = max(0.05, min(1.0, float(data.battery.efficiency)))
+        eta_charge = float(math.sqrt(efficiency))
+        max_charge_price = max(0.0, float(data.params.battery_max_charge_price_eur_kwh))
+        grid_charge_allowed = bool(
+            data.params.battery_allow_grid_charge and data.params.battery_grid_charge_tax_ack
         )
-        start = 0
-        if count > window:
-            candidate_range = range(max(1, lead_slots), count - window + 1)
-            best_average: float | None = None
-            for candidate in candidate_range:
-                average = sum(
-                    price.import_eur_kwh
-                    for price in data.prices[candidate : candidate + window]
-                ) / window
-                if best_average is None or average > best_average:
-                    best_average = average
-                    start = candidate
-            if best_average is None:
-                return
-        elif count <= window:
-            return
-        end = start + window
-        window_slots = data.slots[start:end]
-        baseload_kwh = sum(
-            data.baseload_w[index] * slot.duration_h
-            for index, slot in zip(range(start, end), window_slots, strict=True)
-        )
-        pv_kwh = sum(
-            data.pv_w[index] * slot.duration_h
-            for index, slot in zip(range(start, end), window_slots, strict=True)
-        )
-        heat_pump_w = self._historical_heat_pump_w(
-            window_slots, include=data.params.heat_pump_enabled
-        )
-        heat_pump_kwh = sum(
-            power * slot.duration_h for power, slot in zip(heat_pump_w, window_slots, strict=True)
-        )
-        ev_kwh = 0.0
-        ev = data.ev
-        if cfg.target_include_ev and ev is not None and ev.connected and ev.energy_needed_kwh:
-            departure = ensure_utc(ev.departure) if ev.departure is not None else None
-            if departure is not None and window_slots[0].start <= departure <= window_slots[-1].end:
-                ev_kwh = float(ev.energy_needed_kwh)
-        load_kwh = baseload_kwh + heat_pump_kwh + ev_kwh
-        need_kwh = max(0.0, load_kwh - pv_kwh) * (1.0 + cfg.target_margin_pct / 100.0)
-        target_kwh = min(max_kwh, need_kwh + reserve_kwh)
-        if target_kwh <= reserve_kwh + 0.1:
-            return
-        data.params.battery_target_kwh = round(target_kwh, 4)
-        data.params.battery_target_index = start
-        # Begrens het laden tot de goedkoopste kwartieren die nodig zijn om het
-        # doel te halen. Zo kan een hoog target niet tegen 90-100 ct worden
-        # gevuld terwijl er goedkopere uren beschikbaar zijn.
-        needed_kwh = max(0.0, target_kwh - stored_kwh)
-        price_candidates = sorted(
-            (
-                (float(price.import_eur_kwh), slot)
-                for price, slot in zip(data.prices[:start], data.slots[:start], strict=False)
-            ),
-            key=lambda item: item[0],
-        )
-        remaining = needed_kwh
-        target_max_price = 0.0
-        for price, slot in price_candidates:
-            energy = max_charge_w * float(slot.duration_h) / 1000.0
-            if energy <= 0.0:
+
+        def charge_energy_before(target_index: int) -> float:
+            """Maximaal opslagbare energie uit toegestane laads slots vóór het doel."""
+            if target_index <= 0 or max_charge_w <= 0:
+                return 0.0
+            total = 0.0
+            for index in range(target_index):
+                slot = data.slots[index]
+                pv_w = max(0.0, float(data.pv_w[index]))
+                price = float(data.prices[index].import_eur_kwh)
+                grid_allowed_here = grid_charge_allowed and (max_charge_price <= 0.0 or price <= max_charge_price + 1e-9)
+                if grid_allowed_here:
+                    total += max_charge_w * eta_charge * float(slot.duration_h) / 1000.0
+                elif pv_w > 0.0:
+                    total += pv_w * eta_charge * float(slot.duration_h) / 1000.0
+                if total >= max(0.0, max_kwh - stored_kwh):
+                    break
+            return max(0.0, total)
+
+        def window_energy(start_index: int, end_index: int) -> tuple[float, float, float, float, float]:
+            window_slots = data.slots[start_index:end_index]
+            baseload_kwh = sum(
+                max(0.0, float(data.baseload_w[index])) * float(slot.duration_h)
+                for index, slot in zip(range(start_index, end_index), window_slots, strict=True)
+            )
+            pv_kwh = sum(
+                max(0.0, float(data.pv_w[index])) * float(slot.duration_h)
+                for index, slot in zip(range(start_index, end_index), window_slots, strict=True)
+            )
+            heat_pump_w = self._historical_heat_pump_w(
+                window_slots, include=data.params.heat_pump_enabled
+            )
+            heat_pump_kwh = sum(
+                power * float(slot.duration_h)
+                for power, slot in zip(heat_pump_w, window_slots, strict=True)
+            )
+            ev_kwh = 0.0
+            ev = data.ev
+            if cfg.target_include_ev and ev is not None and ev.connected and ev.energy_needed_kwh:
+                departure = ensure_utc(ev.departure) if ev.departure is not None else None
+                if departure is not None and window_slots[0].start <= departure <= window_slots[-1].end:
+                    ev_kwh = float(ev.energy_needed_kwh)
+            return baseload_kwh, pv_kwh, heat_pump_kwh, ev_kwh, baseload_kwh + heat_pump_kwh + ev_kwh - pv_kwh
+
+        best: dict[str, float] | None = None
+        for start_index in range(1, count - window + 1):
+            end_index = start_index + window
+            baseload_kwh, pv_kwh, heat_pump_kwh, ev_kwh, net_kwh = window_energy(start_index, end_index)
+            if net_kwh <= 0.0:
                 continue
-            target_max_price = price
-            remaining -= energy
-            if remaining <= 0.0:
-                break
-        data.params.battery_target_max_price_eur_kwh = max(0.0, target_max_price)
-        local_start = window_slots[0].start.astimezone(self.tz)
-        local_end = window_slots[-1].end.astimezone(self.tz)
+            requested_kwh = min(max_kwh, reserve_kwh + net_kwh * (1.0 + cfg.target_margin_pct / 100.0))
+            if requested_kwh <= reserve_kwh + 0.1:
+                continue
+            available_kwh = charge_energy_before(start_index)
+            feasible_kwh = min(requested_kwh, max_kwh, stored_kwh + available_kwh)
+            if feasible_kwh < reserve_kwh + 0.1:
+                continue
+            average_price = sum(
+                max(0.0, float(data.prices[index].import_eur_kwh))
+                for index in range(start_index, end_index)
+            ) / window
+            avoided_eur = average_price * max(0.0, net_kwh)
+            # Een volledig haalbaar doel is meer waard dan een hogere prijs
+            # waarvan het doel noodgedwongen moet worden verlaagd.
+            coverage = feasible_kwh / requested_kwh if requested_kwh > 0.0 else 0.0
+            score = avoided_eur * coverage
+            if best is None or score > best["score"] + 1e-9:
+                best = {
+                    "start": float(start_index),
+                    "end": float(end_index),
+                    "score": score,
+                    "requested_kwh": requested_kwh,
+                    "target_kwh": feasible_kwh,
+                    "available_kwh": available_kwh,
+                    "baseload_kwh": baseload_kwh,
+                    "pv_kwh": pv_kwh,
+                    "heat_pump_kwh": heat_pump_kwh,
+                    "ev_kwh": ev_kwh,
+                    "net_kwh": net_kwh,
+                }
+        if best is None:
+            return
+        start = int(best["start"])
+        target_kwh = round(float(best["target_kwh"]), 4)
+        requested_kwh = round(float(best["requested_kwh"]), 4)
+        data.params.battery_target_kwh = target_kwh
+        data.params.battery_target_index = start
+        data.params.battery_target_hard = True
+        # De harde SOC-conditie is leidend. De prijscap wordt al in de
+        # haalbaarheidscheck toegepast; een tweede, afgeleide cap zou het doel
+        # onbedoeld onhaalbaar maken.
+        data.params.battery_target_max_price_eur_kwh = 0.0
+        local_start = data.slots[start].start.astimezone(self.tz)
+        local_end = data.slots[int(best["end"]) - 1].end.astimezone(self.tz)
+        shortfall = max(0.0, requested_kwh - target_kwh)
         self._battery_target_info = {
             "target_kwh": round(target_kwh, 2),
+            "requested_kwh": round(requested_kwh, 2),
             "target_soc_pct": round(target_kwh / capacity * 100.0, 1),
+            "requested_soc_pct": round(requested_kwh / capacity * 100.0, 1),
             "index": start,
             "start": local_start.isoformat(),
             "end": local_end.isoformat(),
             "start_label": local_start.strftime("%H:%M"),
             "end_label": local_end.strftime("%H:%M"),
             "window_h": round(window / 4.0, 2),
-            "baseload_kwh": round(baseload_kwh, 2),
-            "heat_pump_kwh": round(heat_pump_kwh, 2),
-            "ev_kwh": round(ev_kwh, 2),
-            "pv_kwh": round(pv_kwh, 2),
-            "need_kwh": round(need_kwh, 2),
+            "baseload_kwh": round(float(best["baseload_kwh"]), 2),
+            "heat_pump_kwh": round(float(best["heat_pump_kwh"]), 2),
+            "ev_kwh": round(float(best["ev_kwh"]), 2),
+            "pv_kwh": round(float(best["pv_kwh"]), 2),
+            "net_kwh": round(float(best["net_kwh"]), 2),
+            "need_kwh": round(float(best["net_kwh"]) * (1.0 + cfg.target_margin_pct / 100.0), 2),
             "reserve_kwh": round(reserve_kwh, 2),
+            "available_kwh": round(float(best["available_kwh"]), 2),
+            "shortfall_kwh": round(shortfall, 3),
+            "feasible": shortfall <= 1e-6,
+            "score_eur": round(float(best["score"]), 4),
+            "reason": "" if shortfall <= 1e-6 else "Doel verlaagd: onvoldoende laadtijd of goedkope/toegestane laadcapaciteit vóór het venster.",
         }
 
     def _historical_heat_pump_w(
@@ -590,8 +632,19 @@ class HemsRuntime:
 
     def _warn_target_shortfall(self, plan: Plan, data: OptimizationInput) -> None:
         info = self._battery_target_info
-        if info is None or data.battery is None:
+        if info is None:
             return
+        if "target_soc_pct" not in info:
+            reason = str(info.get("reason") or "Dynamisch laaddoel niet toegepast.")
+            if reason not in plan.warnings:
+                plan.warnings.append(reason)
+            return
+        if data.battery is None:
+            return
+        if float(info.get("shortfall_kwh") or 0.0) > 0.0:
+            reason = str(info.get("reason") or "Doel verlaagd wegens onvoldoende laadcapaciteit.")
+            if reason not in plan.warnings:
+                plan.warnings.append(reason)
         target_soc = float(info["target_soc_pct"])
         index = int(info["index"])
         if index > 0:
