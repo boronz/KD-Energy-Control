@@ -3,6 +3,23 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.114.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Zeven presets**: kosten, eigen zon, zelfvoorzienend, piek, comfort,
+  back-up en accu sparen. Ze gebruiken dezelfde MILP-kern met een ander
+  profiel.
+- **Zelfvoorzienend** met een importboete; **back-up** met een reservevloer en
+  geen batterij-export; **accu sparen** met vijfvoudige degradatiekosten.
+- **Presetvergelijking**: `/api/plan/presets?days=1` draait alle presets op
+  dezelfde historie en de UI toont een vergelijkingstabel.
+
+### Gewijzigd
+
+- De strategiekeuze in de UI en de API-labels zijn uitgebreid naar zeven
+  presets.
+
 ## [1.113.0] — 2026-12-07
 
 ### Toegevoegd

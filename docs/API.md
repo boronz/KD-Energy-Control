@@ -55,6 +55,7 @@ waarschuwing in de status.
 | GET | `/api/plan` | Laatste plan en optimizerstatus. |
 | GET | `/api/plan/history?limit=20` | Planmetadata. |
 | GET | `/api/plan/evaluation` | Plan-versus-werkelijkheid van het laatste plan: energie, kosten, MAE en coverage. |
+| GET | `/api/plan/presets?days=1` | Vergelijk alle presets op dezelfde historie (perfect-foresight backtest). |
 | GET | `/api/model-health` | Per-woning modelstatus, confidence/MAE, vorige versie en evaluatie. |
 | POST | `/api/model/rollback` | Zet de vorige modelversie terug. |
 | POST | `/api/plan/run` | Voert direct een MPC-cyclus uit. |

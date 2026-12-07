@@ -37,7 +37,7 @@ from ..config import (
     VehicleProfile,
     save_config,
 )
-from ..core.backtest import run_backtest
+from ..core.backtest import compare_presets, run_backtest
 from ..core.domain import (
     AssetConfig,
     AssetKind,
@@ -902,6 +902,30 @@ def create_app(
         return {
             "available": evaluation is not None,
             "evaluation": _model(evaluation) if evaluation is not None else None,
+        }
+
+    @app.get("/api/plan/presets")
+    async def plan_presets(days: int = Query(1, ge=1, le=14)) -> dict[str, Any]:
+        end = datetime.now(UTC)
+        start = end - timedelta(days=days)
+        results = await asyncio.to_thread(
+            compare_presets,
+            store,
+            runtime.config,
+            start,
+            end,
+        )
+        return {
+            "period": {"start": start.isoformat(), "end": end.isoformat()},
+            "actual_cost_eur": results[0][1].actual_cost_eur if results else 0.0,
+            "results": [
+                {
+                    "strategy": name.value,
+                    "label": _strategy_label(name),
+                    **_model(result),
+                }
+                for name, result in results
+            ],
         }
 
     @app.get("/api/model-health")
@@ -1920,10 +1944,13 @@ def _is_trusted_ingress_ws(websocket: WebSocket, settings: Settings) -> bool:
 
 def _strategy_label(strategy: StrategyName) -> str:
     return {
-        StrategyName.COST_MINIMIZATION: "Kostenminimalisatie (dynamisch)",
-        StrategyName.MAX_SELF_CONSUMPTION: "Maximale zelfconsumptie",
-        StrategyName.PEAK_GUARD: "Piekbewaking en netbescherming",
+        StrategyName.COST_MINIMIZATION: "Kostenminimalisatie",
+        StrategyName.MAX_SELF_CONSUMPTION: "Eigen zon",
+        StrategyName.SELF_SUFFICIENCY: "Zelfvoorzienend",
+        StrategyName.PEAK_GUARD: "Piekbewaking",
         StrategyName.COMFORT: "Comfort en vertrektijd",
+        StrategyName.BACKUP: "Back-up",
+        StrategyName.BATTERY_HEALTH: "Accu sparen",
     }[strategy]
 
 

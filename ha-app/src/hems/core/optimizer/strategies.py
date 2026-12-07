@@ -32,6 +32,7 @@ class StrategyProfile:
 
     name: StrategyName
     import_price_factor: float = 1.0
+    import_penalty_eur_kwh: float = 0.0
     export_price_factor: float = 1.0
     export_penalty_eur_kwh: float = 0.0
     peak_penalty_eur_kw: float = 0.0
@@ -42,8 +43,10 @@ class StrategyProfile:
     comfort_band_c: float = 1.0
     thermal_soft_penalty_eur_k_dt: float = 50.0
     terminal_soc_mode: TerminalSocMode = "reserve"
+    reserve_floor_pct: float | None = None
     economy_weight: float = 1.0
     battery_no_export: bool = False
+    degradation_multiplier: float = 1.0
 
 
 class Strategy:
@@ -94,6 +97,21 @@ class MaxSelfConsumptionStrategy(Strategy):
         )
 
 
+class SelfSufficiencyStrategy(Strategy):
+    """Minimaliseer netimport in plaats van alleen de energierekening.
+
+    Een vaste importboete van 1 EUR/kWh domineert de normale kwartierprijzen.
+    Daardoor gaat de batterij vóór op eigen verbruik, ook als een kleine
+    prijsprikkel haar zou laten wachten. De exportprijs blijft gewoon tellen.
+    """
+
+    name = StrategyName.SELF_SUFFICIENCY
+
+    def profile(self, params: OptimizationParams) -> StrategyProfile:
+        base = super().profile(params)
+        return replace(base, import_penalty_eur_kwh=1.0)
+
+
 class PeakGuardStrategy(Strategy):
     """Beperk de netpiek met een piekvariabele en een zware boete.
 
@@ -113,6 +131,31 @@ class PeakGuardStrategy(Strategy):
             base,
             peak_penalty_eur_kw=max(float(params.peak_penalty_eur_kw), 0.5),
         )
+
+
+class BackupStrategy(Strategy):
+    """Houd de accu op een veilige reserve voor stroomuitval."""
+
+    name = StrategyName.BACKUP
+
+    def profile(self, params: OptimizationParams) -> StrategyProfile:
+        base = super().profile(params)
+        return replace(
+            base,
+            terminal_soc_mode="start",
+            reserve_floor_pct=50.0,
+            battery_no_export=True,
+        )
+
+
+class BatteryHealthStrategy(Strategy):
+    """Reken met een hogere degradatieprijs en dus minder cycli."""
+
+    name = StrategyName.BATTERY_HEALTH
+
+    def profile(self, params: OptimizationParams) -> StrategyProfile:
+        base = super().profile(params)
+        return replace(base, degradation_multiplier=5.0)
 
 
 class ComfortStrategy(Strategy):
@@ -140,14 +183,20 @@ class ComfortStrategy(Strategy):
 
 COST_MINIMIZATION = CostMinimizationStrategy()
 MAX_SELF_CONSUMPTION = MaxSelfConsumptionStrategy()
+SELF_SUFFICIENCY = SelfSufficiencyStrategy()
 PEAK_GUARD = PeakGuardStrategy()
 COMFORT = ComfortStrategy()
+BACKUP = BackupStrategy()
+BATTERY_HEALTH = BatteryHealthStrategy()
 
 STRATEGIES: dict[StrategyName, Strategy] = {
     StrategyName.COST_MINIMIZATION: COST_MINIMIZATION,
     StrategyName.MAX_SELF_CONSUMPTION: MAX_SELF_CONSUMPTION,
+    StrategyName.SELF_SUFFICIENCY: SELF_SUFFICIENCY,
     StrategyName.PEAK_GUARD: PEAK_GUARD,
     StrategyName.COMFORT: COMFORT,
+    StrategyName.BACKUP: BACKUP,
+    StrategyName.BATTERY_HEALTH: BATTERY_HEALTH,
 }
 
 

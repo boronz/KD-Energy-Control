@@ -383,6 +383,10 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
         max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
         soc_start_pct = _clamp(float(battery.soc_pct), min_pct, max_pct)
+        if profile.reserve_floor_pct is not None:
+            floor_pct = _clamp(float(profile.reserve_floor_pct), min_pct, max_pct)
+            # Een back-upreserve mag de bestaande SoC niet onhaalbaar maken.
+            min_pct = min(max(min_pct, min(floor_pct, soc_start_pct)), max_pct)
         terminal_pct = _battery_terminal_pct(params, soc_start_pct, profile)
         soc_min_kwh = min_pct / 100.0 * capacity
         soc_max_kwh = max_pct / 100.0 * capacity
@@ -662,8 +666,18 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     export_penalty = cp.sum(
         cp.multiply(kwh_factor * profile.export_penalty_eur_kwh, grid_export)
     )
-    degradation = cp.sum(cp.multiply(kwh_factor * degradation_cost, battery_discharge))
-    energy_objective = import_cost - export_revenue + export_penalty + degradation
+    import_penalty = cp.sum(
+        cp.multiply(kwh_factor * max(0.0, profile.import_penalty_eur_kwh), grid_import)
+    )
+    degradation = cp.sum(
+        cp.multiply(
+            kwh_factor * degradation_cost * max(0.0, profile.degradation_multiplier),
+            battery_discharge,
+        )
+    )
+    energy_objective = (
+        import_cost - export_revenue + export_penalty + import_penalty + degradation
+    )
     objective = profile.economy_weight * energy_objective
     if terminal_kwh is not None and terminal_value_eur_kwh > 0.0:
         objective -= profile.economy_weight * terminal_value_eur_kwh * terminal_kwh

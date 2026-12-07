@@ -18,6 +18,7 @@ from .domain import (
     OptimizationInput,
     OptimizationParams,
     PriceSlot,
+    StrategyName,
     TimeSlot,
 )
 from .ledger.store import LedgerStore
@@ -121,4 +122,20 @@ def run_backtest(store: LedgerStore, config: HemsConfig, start: datetime, end: d
     return result
 
 
-__all__ = ["run_backtest"]
+def compare_presets(
+    store: LedgerStore,
+    config: HemsConfig,
+    start: datetime,
+    end: datetime,
+    strategies: list[StrategyName] | None = None,
+) -> list[tuple[StrategyName, BacktestResult]]:
+    """Draai dezelfde historie door alle presets voor een eerlijke vergelijking."""
+    results: list[tuple[StrategyName, BacktestResult]] = []
+    for name in strategies or list(StrategyName):
+        candidate = config.model_copy(deep=True)
+        candidate.optimizer.strategy = name
+        results.append((name, run_backtest(store, candidate, start, end)))
+    return results
+
+
+__all__ = ["compare_presets", "run_backtest"]

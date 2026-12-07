@@ -71,8 +71,11 @@ class CommandAction(StrEnum):
 class StrategyName(StrEnum):
     COST_MINIMIZATION = "cost_minimization"
     MAX_SELF_CONSUMPTION = "max_self_consumption"
+    SELF_SUFFICIENCY = "self_sufficiency"
     PEAK_GUARD = "peak_guard"
     COMFORT = "comfort"
+    BACKUP = "backup"
+    BATTERY_HEALTH = "battery_health"
 
 
 class ContractType(StrEnum):

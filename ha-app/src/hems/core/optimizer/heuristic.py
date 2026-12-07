@@ -409,7 +409,12 @@ def heuristic_plan(
         if profile.terminal_soc_mode == "start":
             terminal_pct = max(terminal_pct, _clamp(start_pct, soc_min_pct, soc_max_pct))
         floor_pct = _clamp(terminal_pct, soc_min_pct, soc_max_pct)
-        soc_min_kwh = soc_min_pct / 100.0 * capacity
+        if profile.reserve_floor_pct is not None:
+            floor_pct = max(
+                floor_pct,
+                min(_clamp(float(profile.reserve_floor_pct), soc_min_pct, soc_max_pct), start_pct),
+            )
+        soc_min_kwh = floor_pct / 100.0 * capacity
         soc_max_kwh = soc_max_pct / 100.0 * capacity
         floor_kwh = floor_pct / 100.0 * capacity
         soc_kwh = _clamp(start_pct, soc_min_pct, soc_max_pct) / 100.0 * capacity

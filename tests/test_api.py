@@ -102,6 +102,24 @@ def test_plan_evaluation_endpoint_without_plan(tmp_path) -> None:
         assert response.json()["available"] is False
 
 
+def test_preset_comparison_endpoint(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        response = client.get("/api/plan/presets?days=1")
+        assert response.status_code == 200
+        payload = response.json()
+        assert len(payload["results"]) == 7
+        assert {item["strategy"] for item in payload["results"]} == {
+            "cost_minimization",
+            "max_self_consumption",
+            "self_sufficiency",
+            "peak_guard",
+            "comfort",
+            "backup",
+            "battery_health",
+        }
+
+
 def test_model_health_without_model(tmp_path) -> None:
     client, _, _ = make_client(tmp_path)
     with client:

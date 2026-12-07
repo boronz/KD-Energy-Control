@@ -63,9 +63,12 @@
             <span>Strategie</span>
             <select id="strategySelect" aria-label="Strategie">
               <option value="cost_minimization">Kostenminimalisatie</option>
-              <option value="max_self_consumption">Maximale zelfconsumptie</option>
+              <option value="max_self_consumption">Eigen zon</option>
+              <option value="self_sufficiency">Zelfvoorzienend</option>
               <option value="peak_guard">Piekbewaking</option>
               <option value="comfort">Comfort &amp; vertrektijd</option>
+              <option value="backup">Back-up</option>
+              <option value="battery_health">Accu sparen</option>
             </select>
           </label>
           <button class="primary-btn" id="runPlanBtn">Nu optimaliseren</button>
@@ -259,10 +262,13 @@
         <div class="head-actions"><button class="primary-btn" id="runPlanBtn2">Opnieuw oplossen</button></div>
       </div>
       <div class="strategy-grid" id="strategyGrid">
-        <button class="strategy-card" data-strategy="cost_minimization"><strong>Kostenminimalisatie</strong><span>Minimaliseert netto euro's over alle kwartieren, inclusief accu-slijtage.</span></button>
-        <button class="strategy-card" data-strategy="max_self_consumption"><strong>Maximale zelfconsumptie</strong><span>Houdt eigen zon achter de meter; verlaagt teruglevering.</span></button>
-        <button class="strategy-card" data-strategy="peak_guard"><strong>Piekbewaking</strong><span>Spreidt lasten en blijft onder de hoofdzekering.</span></button>
+        <button class="strategy-card" data-strategy="cost_minimization"><strong>Kosten</strong><span>Minimaliseert netto euro's over alle kwartieren, inclusief accu-slijtage.</span></button>
+        <button class="strategy-card" data-strategy="max_self_consumption"><strong>Eigen zon</strong><span>Houdt eigen zon achter de meter; verlaagt teruglevering.</span></button>
+        <button class="strategy-card" data-strategy="self_sufficiency"><strong>Zelfvoorzienend</strong><span>Minimaliseert netimport, ook als dat niet de goedkoopste kwartieren zijn.</span></button>
+        <button class="strategy-card" data-strategy="peak_guard"><strong>Piek</strong><span>Spreidt lasten en blijft onder de hoofdzekering.</span></button>
         <button class="strategy-card" data-strategy="comfort"><strong>Comfort</strong><span>Harde vertrektijd en temperatuurband; economie is ondergeschikt.</span></button>
+        <button class="strategy-card" data-strategy="backup"><strong>Back-up</strong><span>Houdt een reserve voor stroomuitval en exporteert niet uit de accu.</span></button>
+        <button class="strategy-card" data-strategy="battery_health"><strong>Accu sparen</strong><span>Rekent met vijfvoudige degradatiekosten en dus minder cycli.</span></button>
       </div>
       <div class="battery-manual">
         <div><p class="eyebrow">Handmatige batterijmodus</p><p class="form-note">Tijdelijk de planner overrulen. Stopt automatisch op de SOC-grenzen.</p></div>
@@ -297,6 +303,13 @@
           <div class="metric"><span>Kostenverschil</span><strong id="planEvaluationDelta">—</strong></div>
         </div>
         <p class="form-note" id="modelHealthNotes">Nog geen modelgegevens beschikbaar.</p>
+      </article>
+      <article class="panel">
+        <div class="panel-head">
+          <div><p class="eyebrow">Spoor A · presets</p><h2>Presets vergelijken</h2><p>Zelfde historie, alle strategieën naast elkaar.</p></div>
+          <button class="secondary-btn" type="button" id="comparePresetsBtn">Vergelijk 1 dag</button>
+        </div>
+        <div id="presetComparison"><p class="muted">Nog geen vergelijking.</p></div>
       </article>
       <article class="panel chart-panel">
         <div class="panel-head"><div><h2>Net-, batterij- en EV-vermogen</h2><p>Positief = verbruik/laden, negatief = opwek/ontladen</p></div><div class="legend chart-legend" data-chart="fullPlanChart">
@@ -796,7 +809,7 @@
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Strategie</h3><p>De standaardafweging voor elk plan.</p></div></div>
-              <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kostenminimalisatie</option><option value="max_self_consumption">Maximale zelfconsumptie</option><option value="peak_guard">Piekbewaking</option><option value="comfort">Comfort</option></select></label></div>
+              <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kosten</option><option value="max_self_consumption">Eigen zon</option><option value="self_sufficiency">Zelfvoorzienend</option><option value="peak_guard">Piek</option><option value="comfort">Comfort</option><option value="backup">Back-up</option><option value="battery_health">Accu sparen</option></select></label></div>
             </div>
 
             <div class="settings-group">

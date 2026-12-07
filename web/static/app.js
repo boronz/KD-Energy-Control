@@ -1486,6 +1486,39 @@ function renderModelHealth() {
   if (rollback) rollback.disabled = !(state.role === "admin" && health?.previous_available);
 }
 
+async function comparePresets() {
+  const button = $("#comparePresetsBtn");
+  const container = $("#presetComparison");
+  if (!button || !container) return;
+  button.disabled = true;
+  container.innerHTML = `<p class="muted">Alle presets doorrekenen op dezelfde historie…</p>`;
+  try {
+    const data = await api("plan/presets?days=1");
+    const results = data.results || [];
+    if (!results.length) {
+      container.innerHTML = `<p class="muted">Geen afgesloten kwartieren om te vergelijken.</p>`;
+      return;
+    }
+    container.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>Preset</th><th>Optimum</th><th>Besparing</th><th>Oplosser</th></tr></thead>
+          <tbody>${results.map((row) => `<tr>
+            <td>${esc(row.label)}</td>
+            <td>${euro(row.optimized_cost_eur)}</td>
+            <td class="${Number(row.savings_eur) >= 0 ? "pos" : "neg"}">${euro(row.savings_eur)}</td>
+            <td>${esc(row.solver || "—")}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+      </div>
+      <p class="form-note">Perfect-foresight vergelijking op ${num(data.actual_cost_eur, 2)} EUR werkelijke kosten. EV en warmtepomp zijn als vaste last meegenomen.</p>`;
+  } catch (error) {
+    container.innerHTML = `<p class="muted">${esc(error.message)}</p>`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderPlanSummary() {
   const plan = state.plan;
   const optimizer = state.optimizer;
@@ -1580,6 +1613,7 @@ function initPlanning() {
   };
   $("#runPlanBtn").addEventListener("click", run);
   $("#runPlanBtn2").addEventListener("click", run);
+  $("#comparePresetsBtn")?.addEventListener("click", comparePresets);
   $("#modelRollbackBtn").addEventListener("click", async () => {
     if (!confirm("Vorige modelversie terugzetten? De planner gebruikt daarna het vorige baseload-/PV-model.")) return;
     try {

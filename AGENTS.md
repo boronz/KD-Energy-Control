@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.113.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.114.0**.
 
 ### Afgerond
 
@@ -170,7 +170,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.113.0**.
   kostenverschil, plus `/api/plan/evaluation` en `/api/dev/evaluation`;
 - spoor A (modelgezondheid): `/api/model-health`, rollback-API en
   plannergezondheidspaneel met modelstatus, confidence, MAE, plancoverage en
-  kostenverschil.
+  kostenverschil;
+- spoor A (presets): zeven presets, presetkeuze in de UI, presetvergelijking
+  via `/api/plan/presets` en een vergelijkingstabel.
 
 ### Volgende stappen
 
@@ -178,7 +180,6 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.113.0**.
 - modelregistry en evaluatie verder uitbouwen;
 - echte data via `/api/dev/samples` en `/api/dev/ev-sessions` verzamelen;
 - forecastlaag achter feature flag bouwen en in shadow mode valideren;
-- presets voor kosten, eigen zon, zelfvoorzienend, piek, comfort en back-up;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
 - OCPP 2.0.1/TLS en verdere operationele hardening.

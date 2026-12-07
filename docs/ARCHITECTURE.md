@@ -140,8 +140,11 @@ heuristiek. Die levert altijd een veilig plan en markeert
 |---|---|
 | `cost_minimization` | Ongewijzigde netto kosten. |
 | `max_self_consumption` | Export wordt extra ontmoedigd; eigen verbruik krijgt een voorkeurswaarde. |
+| `self_sufficiency` | Import krijgt een zware boete; netimport minimaliseren gaat vóór prijs. |
 | `peak_guard` | Piekvariabele met harde zekeringgrens en zware boete. |
 | `comfort` | EV-doel en temperatuurband worden hard; economie is ondergeschikt. |
+| `backup` | Houdt een reserve van 50% (of de bestaande SoC) en exporteert niet uit de accu. |
+| `battery_health` | Vijfvoudige degradatiekosten; minder cycli en meer gespaarde accu. |
 
 De strategie verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is één
 MILP-kern.
