@@ -91,6 +91,14 @@ def test_devices_ledger_and_declaration_exports(tmp_path) -> None:
         assert client.get("/api/backtest?days=1").status_code == 200
 
 
+def test_plan_evaluation_endpoint_without_plan(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        response = client.get("/api/plan/evaluation")
+        assert response.status_code == 200
+        assert response.json()["available"] is False
+
+
 def test_web_dir_resolution_and_env_override(tmp_path, monkeypatch) -> None:
     from hems.api import app as app_module
     from hems.api.app import _resolve_web_dir

@@ -107,3 +107,6 @@ def test_dev_plan_and_ledger_endpoints(tmp_path) -> None:
         sessions = client.get("/api/dev/ev-sessions", headers=BEARER)
         assert sessions.status_code == 200
         assert sessions.json()["sessions"] == []
+        evaluation = client.get("/api/dev/evaluation", headers=BEARER)
+        assert evaluation.status_code == 200
+        assert evaluation.json()["available"] is False

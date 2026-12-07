@@ -51,6 +51,7 @@ from ..core.domain import (
     StrategyName,
 )
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
+from ..core.evaluation import evaluate_latest_plan
 from ..core.ledger import LedgerStore, declaration_to_csv, declaration_to_pdf, period_bounds
 from ..core.ledger.compensation import average_rate
 from ..core.ledger.overview import build_overview
@@ -893,6 +894,14 @@ def create_app(
     @app.get("/api/plan/history")
     async def plan_history(limit: int = Query(20, ge=1, le=100)) -> dict[str, Any]:
         return {"plans": store.plan_history(limit)}
+
+    @app.get("/api/plan/evaluation")
+    async def plan_evaluation() -> dict[str, Any]:
+        evaluation = await asyncio.to_thread(evaluate_latest_plan, store)
+        return {
+            "available": evaluation is not None,
+            "evaluation": _model(evaluation) if evaluation is not None else None,
+        }
 
     @app.post("/api/plan/run")
     async def run_plan() -> dict[str, Any]:

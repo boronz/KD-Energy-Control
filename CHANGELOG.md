@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.112.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Plan-versus-werkelijkheid evaluatie**: vergelijkt per kwartier de geplande
+  en werkelijke import, export, batterijstromen en kosten. Inclusief coverage,
+  MAE per stroom en een kostenverschil.
+- **API**: `/api/plan/evaluation` en `/api/dev/evaluation` voor het laatste
+  opgeslagen plan.
+- **Tests** voor volledige en gedeeltelijke evaluatie.
+
 ## [1.111.0] — 2026-12-07
 
 ### Toegevoegd

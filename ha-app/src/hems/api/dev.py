@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from ..config import VERSION
+from ..core.evaluation import evaluate_latest_plan
 from ..core.timeutil import UTC, parse_datetime
 
 if TYPE_CHECKING:
@@ -139,6 +140,15 @@ def build_dev_router(
     def plan_history(limit: int = Query(20, ge=1, le=100)) -> dict[str, Any]:
         """Metadata van recente plannen."""
         return {"plans": store.plan_history(limit)}
+
+    @router.get("/evaluation")
+    def evaluation() -> dict[str, Any]:
+        """Plan-versus-werkelijkheid van het laatste plan."""
+        result = evaluate_latest_plan(store)
+        return {
+            "available": result is not None,
+            "evaluation": _jsonable(result) if result is not None else None,
+        }
 
     @router.get("/ledger")
     def ledger(

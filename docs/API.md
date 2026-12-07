@@ -54,6 +54,7 @@ waarschuwing in de status.
 | GET | `/api/prices?hours=48` | Prijsreeks, huidige prijs, aantal negatieve kwartieren. |
 | GET | `/api/plan` | Laatste plan en optimizerstatus. |
 | GET | `/api/plan/history?limit=20` | Planmetadata. |
+| GET | `/api/plan/evaluation` | Plan-versus-werkelijkheid van het laatste plan: energie, kosten, MAE en coverage. |
 | POST | `/api/plan/run` | Voert direct een MPC-cyclus uit. |
 
 ## Device-setup

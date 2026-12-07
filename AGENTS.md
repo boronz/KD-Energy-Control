@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.111.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.112.0**.
 
 ### Afgerond
 
@@ -165,7 +165,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.111.0**.
 - configureerbare aansluitfase voor een enkelfase-EV (`ev.phase`) met UI-veld,
   zodat per-fase bewaking de EV op de juiste fase meeneemt;
 - RAEDIAN detecteert de enkelfase-aansluiting automatisch uit de fasestromen;
-  handmatige `ev.phase` heeft voorrang.
+  handmatige `ev.phase` heeft voorrang;
+- spoor A gestart: plan-versus-werkelijkheid evaluatie met coverage, MAE en
+  kostenverschil, plus `/api/plan/evaluation` en `/api/dev/evaluation`.
 
 ### Volgende stappen
 
