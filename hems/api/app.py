@@ -52,6 +52,7 @@ from ..core.domain import (
 )
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
 from ..core.evaluation import evaluate_latest_plan
+from ..core.home_model import HomeModelStore
 from ..core.ledger import LedgerStore, declaration_to_csv, declaration_to_pdf, period_bounds
 from ..core.ledger.compensation import average_rate
 from ..core.ledger.overview import build_overview
@@ -902,6 +903,26 @@ def create_app(
             "available": evaluation is not None,
             "evaluation": _model(evaluation) if evaluation is not None else None,
         }
+
+    @app.get("/api/model-health")
+    async def model_health() -> dict[str, Any]:
+        model = await asyncio.to_thread(HomeModelStore.load, store)
+        evaluation = await asyncio.to_thread(evaluate_latest_plan, store)
+        return {
+            "available": model is not None,
+            "model": _model(model) if model is not None else None,
+            "previous_available": bool(store.get_setting(HomeModelStore.PREVIOUS_KEY)),
+            "evaluation": _model(evaluation) if evaluation is not None else None,
+        }
+
+    @app.post("/api/model/rollback")
+    async def model_rollback() -> dict[str, Any]:
+        model = await asyncio.to_thread(HomeModelStore.rollback, store)
+        if model is None:
+            raise HTTPException(status_code=404, detail="Geen vorige modelversie beschikbaar")
+        runtime.home_model = model
+        store.audit("ui", "home_model_rollback", {"trained_at": model.trained_at.isoformat()})
+        return {"ok": True, "model": _model(model)}
 
     @app.post("/api/plan/run")
     async def run_plan() -> dict[str, Any]:

@@ -284,6 +284,20 @@
         <button class="plan-warning-close" type="button" id="planWarningsClose" title="Waarschuwing accepteren">×</button>
         <div id="planWarningsItems"></div>
       </div>
+      <article class="panel" id="modelHealthPanel">
+        <div class="panel-head">
+          <div><p class="eyebrow">Spoor A · leren en evalueren</p><h2>Plannergezondheid</h2><p>Modelconfidence, plancoverage en plan versus werkelijkheid.</p></div>
+          <button class="secondary-btn" type="button" id="modelRollbackBtn" disabled>Model terugrollen</button>
+        </div>
+        <div class="metric-row five">
+          <div class="metric"><span>Modelstatus</span><strong id="modelHealthStatus">—</strong></div>
+          <div class="metric"><span>Confidence</span><strong id="modelHealthConfidence">—</strong></div>
+          <div class="metric"><span>Baseload-MAE</span><strong id="modelHealthMae">—</strong></div>
+          <div class="metric"><span>Plancoverage</span><strong id="planEvaluationCoverage">—</strong></div>
+          <div class="metric"><span>Kostenverschil</span><strong id="planEvaluationDelta">—</strong></div>
+        </div>
+        <p class="form-note" id="modelHealthNotes">Nog geen modelgegevens beschikbaar.</p>
+      </article>
       <article class="panel chart-panel">
         <div class="panel-head"><div><h2>Net-, batterij- en EV-vermogen</h2><p>Positief = verbruik/laden, negatief = opwek/ontladen</p></div><div class="legend chart-legend" data-chart="fullPlanChart">
               <button type="button" class="legend-toggle" data-series="net"><span class="legend-dot blue"></span>net</button>

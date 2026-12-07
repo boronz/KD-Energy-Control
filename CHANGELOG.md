@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.113.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Plannergezondheid in de UI**: modelstatus, confidence, baseload-MAE,
+  plancoverage en kostenverschil op de Planning-pagina.
+- **Model-API**: `GET /api/model-health` en `POST /api/model/rollback`.
+- **Rollbackknop** in de plannergezondheid; alleen zichtbaar/actief voor
+  beheerders en wanneer er een vorige modelversie is.
+
+### Gewijzigd
+
+- De planning-UI laadt na elk plan ook de modelgezondheid en evaluatie.
+
 ## [1.112.0] — 2026-12-07
 
 ### Toegevoegd

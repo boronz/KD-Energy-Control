@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.112.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.113.0**.
 
 ### Afgerond
 
@@ -167,7 +167,10 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.112.0**.
 - RAEDIAN detecteert de enkelfase-aansluiting automatisch uit de fasestromen;
   handmatige `ev.phase` heeft voorrang;
 - spoor A gestart: plan-versus-werkelijkheid evaluatie met coverage, MAE en
-  kostenverschil, plus `/api/plan/evaluation` en `/api/dev/evaluation`.
+  kostenverschil, plus `/api/plan/evaluation` en `/api/dev/evaluation`;
+- spoor A (modelgezondheid): `/api/model-health`, rollback-API en
+  plannergezondheidspaneel met modelstatus, confidence, MAE, plancoverage en
+  kostenverschil.
 
 ### Volgende stappen
 

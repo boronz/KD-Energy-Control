@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from hems.api.app import create_app
 from hems.config import DEFAULT_CONFIG, VERSION, Settings
+from hems.core.home_model import HomeModel, HomeModelStore
 from hems.core.ledger import LedgerStore
+from hems.core.timeutil import UTC
 from hems.runtime.engine import HemsRuntime
 from hems.storage.database import Database
 
@@ -97,6 +100,41 @@ def test_plan_evaluation_endpoint_without_plan(tmp_path) -> None:
         response = client.get("/api/plan/evaluation")
         assert response.status_code == 200
         assert response.json()["available"] is False
+
+
+def test_model_health_without_model(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        response = client.get("/api/model-health")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["available"] is False
+        assert payload["previous_available"] is False
+        assert payload["evaluation"] is None
+
+
+def test_model_rollback_without_previous_version(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        assert client.post("/api/model/rollback").status_code == 404
+
+
+def test_model_health_and_rollback_with_versions(tmp_path) -> None:
+    client, _, store = make_client(tmp_path)
+    with client:
+        first = HomeModel(trained_at=datetime.now(UTC), status="preliminary", sample_days=3)
+        second = HomeModel(trained_at=datetime.now(UTC), status="ready", sample_days=8)
+        HomeModelStore.save(store, first)
+        HomeModelStore.save(store, second)
+
+        health = client.get("/api/model-health").json()
+        assert health["available"] is True
+        assert health["model"]["status"] == "ready"
+        assert health["previous_available"] is True
+
+        rollback = client.post("/api/model/rollback")
+        assert rollback.status_code == 200
+        assert rollback.json()["model"]["status"] == "preliminary"
 
 
 def test_web_dir_resolution_and_env_override(tmp_path, monkeypatch) -> None:

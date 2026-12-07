@@ -148,7 +148,7 @@ function applyRole() {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
   }
-  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn"];
+  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#modelRollbackBtn"];
   controls.forEach((selector) => {
     const button = $(selector);
     if (button) { button.disabled = !admin; button.title = admin ? "" : "Alleen beheerders kunnen dit uitvoeren"; }
@@ -246,6 +246,14 @@ async function loadPrices() {
   try { drawPriceChart(); } catch (error) { console.error("Prijsgrafiek:", error); }
   try { renderTariffBreakdown(); } catch (error) { console.error("Tariefopbouw:", error); }
 }
+async function loadModelHealth() {
+  try {
+    state.modelHealth = await api("model-health");
+    renderModelHealth();
+  } catch (error) {
+    console.warn("Modelgezondheid:", error);
+  }
+}
 async function loadPlan() {
   const data = await api("plan");
   state.plan = data.plan;
@@ -258,6 +266,7 @@ async function loadPlan() {
   renderPlanTable();
   renderEvPlan();
   renderPlannerStatus();
+  await loadModelHealth();
 }
 async function refreshAll(showToast = false) {
   if (state.pending) return;
@@ -1441,6 +1450,42 @@ function renderBatteryManual() {
   }
 }
 
+function renderModelHealth() {
+  const health = state.modelHealth;
+  const model = health?.model;
+  const evaluation = health?.evaluation;
+  const status = model?.status || "geen model";
+  const statusLabel = { ready: "gereed", preliminary: "voorlopig", insufficient: "onvoldoende data", "geen model": "geen model" }[status] || status;
+  $("#modelHealthStatus").textContent = statusLabel;
+  $("#modelHealthConfidence").textContent = model ? `${num(Number(model.confidence || 0) * 100, 0)}%` : "—";
+  $("#modelHealthMae").textContent = model?.mae_w !== null && model?.mae_w !== undefined ? `${num(model.mae_w, 0)} W` : "—";
+  $("#planEvaluationCoverage").textContent = evaluation ? `${num(evaluation.coverage_pct, 0)}%` : "—";
+  const delta = Number(evaluation?.cost_delta_eur || 0);
+  const deltaEl = $("#planEvaluationDelta");
+  if (evaluation) {
+    deltaEl.textContent = `${delta > 0 ? "+" : ""}${euro(delta)}`;
+    deltaEl.className = delta > 0 ? "neg" : delta < 0 ? "pos" : "";
+  } else {
+    deltaEl.textContent = "—";
+    deltaEl.className = "";
+  }
+  const notes = [];
+  if (model) {
+    notes.push(`${num(model.sample_days, 0)} dagen · ${num(Number(model.coverage || 0) * 100, 0)}% bins · ${num(model.sample_intervals, 0)} kwartieren.`);
+    if (model.notes?.length) notes.push(...model.notes.slice(0, 2));
+  } else {
+    notes.push("Nog geen per-woning model; de planner gebruikt het vaste of 14-daagse profiel.");
+  }
+  if (evaluation) {
+    notes.push(`${num(evaluation.evaluated_slots, 0)}/${num(evaluation.total_slots, 0)} kwartieren geëvalueerd · import-MAE ${num(evaluation.import_mae_kwh, 3)} kWh.`);
+  } else {
+    notes.push("Nog geen afgesloten plan om te evalueren.");
+  }
+  $("#modelHealthNotes").textContent = notes.join(" ");
+  const rollback = $("#modelRollbackBtn");
+  if (rollback) rollback.disabled = !(state.role === "admin" && health?.previous_available);
+}
+
 function renderPlanSummary() {
   const plan = state.plan;
   const optimizer = state.optimizer;
@@ -1535,6 +1580,17 @@ function initPlanning() {
   };
   $("#runPlanBtn").addEventListener("click", run);
   $("#runPlanBtn2").addEventListener("click", run);
+  $("#modelRollbackBtn").addEventListener("click", async () => {
+    if (!confirm("Vorige modelversie terugzetten? De planner gebruikt daarna het vorige baseload-/PV-model.")) return;
+    try {
+      await api("model/rollback", { method: "POST" });
+      toast("Vorige modelversie teruggezet.", "ok");
+      await loadModelHealth();
+      await loadPlan();
+    } catch (error) {
+      toast(error.message, "err");
+    }
+  });
   $$("#batteryManualModes [data-battery-manual]").forEach((button) => {
     button.addEventListener("click", async () => {
       const mode = button.dataset.batteryManual;
