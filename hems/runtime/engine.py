@@ -136,6 +136,7 @@ class HemsRuntime:
             version=VERSION,
         )
         self._battery_plan_missing = False
+        self._battery_export_guard = False
         self._safe_applied = False
         self._running = False
 
@@ -782,6 +783,15 @@ class HemsRuntime:
         except Exception:
             logger.warning("Plan opslaan mislukt", exc_info=True)
         self._warn_target_shortfall(plan, data)
+        if self._battery_export_guard:
+            message = (
+                "Batterij-export uitgeschakeld: er is geen belastingcorrectie "
+                "voor netstroom in de batterij geconfigureerd."
+            )
+            if message not in plan.warnings:
+                plan.warnings.append(message)
+            if message not in self.warnings:
+                self.warnings.append(message)
         if self.config.battery.enabled and not data.params.battery_enabled:
             message = (
                 "Batterij niet in plan: besturing (SET_POWER) is niet beschikbaar "
@@ -851,6 +861,17 @@ class HemsRuntime:
             # Tibber/externe slimladers laden in de praktijk op vol vermogen.
             # Laat de planning daarom geen lager EV-vermogen voorstellen.
             ev_min_current = ev_max_current
+        battery_allow_export = bool(cfg.battery.allow_export)
+        self._battery_export_guard = bool(
+            battery_allow_export
+            and cfg.battery.allow_grid_charge
+            and cfg.battery.grid_charge_tax_ack
+            and cfg.tariffs.tax_correction == "none"
+        )
+        if self._battery_export_guard:
+            # Zonder aantoonbare belastingcorrectie mag netstroom die in de
+            # batterij zit niet als batterij-export naar het net terug.
+            battery_allow_export = False
         return OptimizationParams(
             strategy=cfg.optimizer.strategy,
             battery_enabled=(
@@ -863,7 +884,7 @@ class HemsRuntime:
             battery_reserve_soc_pct=cfg.battery.reserve_soc_pct,
             battery_degradation_eur_kwh=cfg.battery.degradation_cost_eur_kwh,
             battery_terminal_value_eur_kwh=cfg.battery.terminal_value_eur_kwh,
-            battery_allow_export=cfg.battery.allow_export,
+            battery_allow_export=battery_allow_export,
             battery_allow_grid_charge=cfg.battery.allow_grid_charge,
             battery_grid_charge_tax_ack=cfg.battery.grid_charge_tax_ack,
             battery_max_charge_price_eur_kwh=cfg.battery.max_charge_price_eur_kwh,

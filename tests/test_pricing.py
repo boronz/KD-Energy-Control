@@ -104,6 +104,17 @@ def test_fixed_export_floor_fifty_percent_after_saldering() -> None:
     assert slot.export_eur_kwh == pytest.approx(expected, abs=1e-6)
 
 
+def test_dynamic_export_floor_fifty_percent_after_saldering() -> None:
+    engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2027))
+    slot = engine.price_for(
+        datetime(2027, 3, 1, 12, tzinfo=UTC),
+        datetime(2027, 3, 1, 12, 15, tzinfo=UTC),
+        0.01,
+    )
+    # supply = 0,01 markt + 0,02 opslag; de wettelijke ondergrens is 50%.
+    assert slot.export_eur_kwh == pytest.approx(0.015, abs=1e-6)
+
+
 def test_negative_market_price_passes_through() -> None:
     engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2027))
     slot = engine.price_for(datetime(2027, 4, 1, 12, tzinfo=UTC), datetime(2027, 4, 1, 12, 15, tzinfo=UTC), -0.40)

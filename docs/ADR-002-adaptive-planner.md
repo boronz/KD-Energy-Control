@@ -238,8 +238,9 @@ niet. Pas na aantoonbare verbetering en veilige fallbacks gaat hij sturen.
 1. **Fundament:** dev-API, diagnostics, invoer van actuele PV/baseload,
    solverbudget en tests. **Afgerond in 1.101.0.**
 2. **Model:** terminal value, per-fase, rendement, contract- en exportmodel.
-   **Gestart in 1.102.0:** terminalewaarde en aparte laad-/ontlaadrendementen;
-   per-fase en contract-/exportmodel volgen.
+   **Gestart in 1.102.0:** terminalewaarde en aparte laad-/ontlaadrendementen.
+   **Deels afgerond in 1.103.0:** dynamische exportondergrens en
+   belastingcorrectie-guard; per-fase constraints volgen.
 3. **Leren:** baseload, PV-bias, thermiek, batterij en EV; modelregistry en
    evaluatie.
 4. **Forecast:** optionele laag met fallback, kwaliteitsmeting en shadow mode.

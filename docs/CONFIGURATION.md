@@ -83,8 +83,9 @@ tegen je eigen tariefkaart.
 | `fixed_import_eur_kwh` / `fixed_export_eur_kwh` | All-in tarieven bij handmatig/vast. |
 | `tax_year` | `2026`, `2027` of `null` (automatisch per lokale datum). |
 | `saldering_enabled` | Saldering toepassen tot 1 januari 2027 00:00 lokaal. |
-| `enforce_export_minimum` | Wettelijke minimumondergrens toepassen. |
+| `enforce_export_minimum` | Wettelijke minimumondergrens toepassen, ook op dynamische contracten. Bij negatieve marktprijzen blijft het teken ongewijzigd. |
 | `saldering_applies_dynamic` | Saldering ook op dynamische contracten toepassen. In 2026 is salderen jaarlijks; de app benadert dit per kwartier. Zet dit aan als je per saldo meer afneemt dan teruglevert; bij netto export kan de app de waarde overschatten. |
+| `tax_correction` | `none`, `supplier` of `unknown`. Zonder `supplier` schakelt de planner batterij-export uit zodra netladen aanstaat, om net→batterij→net zonder correctie te voorkomen. |
 | `standing_charge_eur_day` | Optionele vaste dagvergoeding. |
 
 De motor kiest de belastingtabel per lokaal jaar. Een override voor energiebelasting en

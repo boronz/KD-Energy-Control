@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.102.0"
+VERSION = "1.103.0"
 
 
 # ---------------------------------------------------------------------------
@@ -226,6 +226,9 @@ class TariffConfig(BaseModel):
     saldering_remaining_kwh: float | None = None
     enforce_export_minimum: bool = True
     saldering_applies_dynamic: bool = True
+    #: Heeft de leverancier de dubbele-energiebelastingcorrectie voor
+    #: thuisbatterijen geaccepteerd? ``none`` blokkeert net->batterij->net.
+    tax_correction: Literal["none", "supplier", "unknown"] = "none"
 
     energy_tax_override_eur_kwh_incl_vat: float | None = None
     vat_override_pct: float | None = None

@@ -100,6 +100,11 @@ class TariffEngine:
             export_gross = market_excl + tariffs.export_fee_eur_kwh
             if tariffs.export_fee_pct_of_supply is not None:
                 export_gross = max(export_gross, tariffs.export_fee_pct_of_supply * supply)
+            if tariffs.enforce_export_minimum and supply > 0.0:
+                export_gross = max(
+                    export_gross,
+                    tariffs.export_fee_min_pct_of_supply * supply,
+                )
             export_price = export_gross - tariffs.teruglever_kosten_eur_kwh
             vat_amount = import_price - (market_excl + charge_excl + tax_excl)
             components = {
@@ -121,6 +126,13 @@ class TariffEngine:
         export_gross = market_eur_kwh + tariffs.export_fee_eur_kwh
         if tariffs.export_fee_pct_of_supply is not None:
             export_gross = max(export_gross, tariffs.export_fee_pct_of_supply * supply)
+        # De wettelijke ondergrens geldt voor positieve leveringstarieven;
+        # bij negatieve marktprijzen moet het teken ongewijzigd doorgaan.
+        if tariffs.enforce_export_minimum and supply > 0.0:
+            export_gross = max(
+                export_gross,
+                tariffs.export_fee_min_pct_of_supply * supply,
+            )
         export_price = export_gross - tariffs.teruglever_kosten_eur_kwh
 
         vat_amount = import_price - (supply + tax_excl)

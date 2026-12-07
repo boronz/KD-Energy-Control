@@ -3,6 +3,22 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.103.0] — 2026-12-07
+
+### Gewijzigd
+
+- **Dynamische exportondergrens**: de wettelijke minimumvergoeding van 50% van
+  het kale leveringstarief geldt nu ook voor dynamische contracten. Bij
+  negatieve marktprijzen blijft het teken ongewijzigd.
+- **Belastingcorrectie-guard**: zonder `tariffs.tax_correction = "supplier"`
+  schakelt de planner batterij-export uit zodra netladen aanstaat. Zo wordt
+  net→batterij→net zonder correctie voorkomen; het plan bevat een waarschuwing.
+
+### Toegevoegd
+
+- Tests voor de dynamische exportondergrens en voor de
+  belastingcorrectie-guard.
+
 ## [1.102.0] — 2026-12-07
 
 ### Gewijzigd

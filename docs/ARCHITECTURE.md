@@ -60,7 +60,7 @@ heffingen**. Daarna:
 
 ```
 dynamic_import = (market + supplier_markup + purchase_fee + energy_tax_excl) * (1 + vat)
-dynamic_export = market + export_fee - teruglever_kosten
+dynamic_export = max(market + export_fee, minimum_pct * kale_leveringsprijs) - teruglever_kosten
 fixed_import   = geconfigureerd all-in tarief
 fixed_export   = max(fixed_export, minimum_pct * kale_leveringsprijs) - teruglever_kosten
 ```
@@ -68,8 +68,14 @@ fixed_export   = max(fixed_export, minimum_pct * kale_leveringsprijs) - teruglev
 Tijdens de salderingsperiode (tot 1 januari 2027 00:00 lokaal) is de verkoopwaarde voor
 vaste contracten gelijk aan de inkoopwaarde. Voor dynamische contracten gebeurt dat
 alleen als `saldering_applies_dynamic` aan staat; de jaarlijkse netting wordt dan per
-kwartier benaderd. Daarna geldt de terugleververgoeding. De wettelijke minimumondergrens van 50% van het kale
-leveringstarief is configureerbaar (`enforce_export_minimum`).
+kwartier benaderd. Daarna geldt de terugleververgoeding. De wettelijke
+minimumondergrens van 50% van het kale leveringstarief is configureerbaar
+(`enforce_export_minimum`) en geldt ook voor dynamische contracten; bij
+negatieve marktprijzen blijft het teken ongewijzigd.
+
+Zonder `tariffs.tax_correction = "supplier"` schakelt de planner
+batterij-export uit zodra netladen aanstaat. Zo kan er geen
+net→batterij→net-stroom zonder belastingcorrectie ontstaan.
 
 Uurcontracten worden ondersteund door per lokaal klokuur de vier kwartierprijzen te
 middelen; de rest van de keten blijft op 15 minuten werken. Zo blijven 96 tijdstippen
