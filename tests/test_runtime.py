@@ -308,12 +308,14 @@ def test_dynamic_target_picks_most_expensive_window(tmp_path) -> None:
         pv_w=[0.0] * 96,
         baseload_w=[500.0] * 96,
         battery=BatteryState(soc_pct=50.0, capacity_kwh=10.0, efficiency=0.95),
-        params=OptimizationParams(),
+        params=OptimizationParams(battery_allow_grid_charge=True, battery_grid_charge_tax_ack=True),
     )
     runtime._apply_dynamic_target(data)
     assert data.params.battery_target_index == 68
     assert data.params.battery_target_kwh > 3.0
+    assert data.params.battery_target_hard is True
     assert runtime._battery_target_info is not None
+    assert runtime._battery_target_info["feasible"] is True
     assert runtime._battery_target_info["start_label"] == slots[68].start.astimezone(runtime.tz).strftime("%H:%M")
 
 
@@ -450,3 +452,38 @@ def test_dlb_holds_throttle_before_restoring_ev() -> None:
 
     status_after, _ = controller.evaluate(safe, ev, plan, now=now + timedelta(seconds=40))
     assert status_after.dlb_active is False
+
+
+def test_dynamic_target_lowers_unreachable_target(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'target-unreachable.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.dynamic_target = True
+    config.battery.target_window_h = 4.0
+    config.battery.target_margin_pct = 15.0
+    runtime = HemsRuntime(settings, config, store)
+    start = floor_to(datetime.now(UTC), 15)
+    slots = [
+        TimeSlot(start=start + timedelta(minutes=15 * index), end=start + timedelta(minutes=15 * (index + 1)))
+        for index in range(40)
+    ]
+    prices = [
+        PriceSlot(start=slot.start, end=slot.end, import_eur_kwh=0.60 if 24 <= index < 40 else 0.10, export_eur_kwh=0.05)
+        for index, slot in enumerate(slots)
+    ]
+    data = OptimizationInput(
+        now=start,
+        slots=slots,
+        prices=prices,
+        pv_w=[0.0] * 40,
+        baseload_w=[2000.0] * 40,
+        battery=BatteryState(soc_pct=50.0, capacity_kwh=10.0, efficiency=0.95),
+        params=OptimizationParams(battery_allow_grid_charge=False, battery_grid_charge_tax_ack=False),
+    )
+    runtime._apply_dynamic_target(data)
+    info = runtime._battery_target_info
+    assert info is not None
+    assert info["feasible"] is False
+    assert info["shortfall_kwh"] > 0.0
+    assert data.params.battery_target_hard is True
+    assert data.params.battery_target_kwh == pytest.approx(5.0, abs=0.01)

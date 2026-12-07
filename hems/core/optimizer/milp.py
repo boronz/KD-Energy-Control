@@ -511,8 +511,11 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         and params.battery_target_index is not None
     ):
         target_index = int(min(max(0, int(params.battery_target_index)), count))
-        target_slack = cp.Variable(nonneg=True)
-        constraints.append(soc_kwh[target_index] + target_slack >= float(params.battery_target_kwh))
+        if bool(params.battery_target_hard):
+            constraints.append(soc_kwh[target_index] >= float(params.battery_target_kwh))
+        else:
+            target_slack = cp.Variable(nonneg=True)
+            constraints.append(soc_kwh[target_index] + target_slack >= float(params.battery_target_kwh))
 
     # --- doelfunctie (volledig lineair) --------------------------------
     kwh_factor = dt_h / 1000.0

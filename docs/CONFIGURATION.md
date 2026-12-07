@@ -277,14 +277,20 @@ huisverbruik volgt in plaats van een voorspeld wattage. Voorwaarde is dat de
 omvormer lokaal op zero export/self-consumption staat. De planner blijft de
 laad- en exportvensters bepalen.
 
-`dynamic_target` berekent elke MPC-run een zacht laaddoel voor de duurste
-aaneengesloten periode van `target_window_h` uur (standaard 4). Het doel dekt de
-verwachte baseload, de warmtepomp (als die door de optimizer bestuurbaar is) en
-optioneel de EV (`target_include_ev`, standaard uit), minus de verwachte PV. De
-veiligheidsmarge is `target_margin_pct` (standaard 15%). Het doel wordt als
-slack in de MILP opgenomen; `max_charge_price_eur_kwh` begrenst netladen
-(0 = geen grens). Als het doel niet haalbaar is, verschijnt een waarschuwing met
-het tekort.
+`dynamic_target` kiest elke MPC-run een toekomstig venster van
+`target_window_h` uur (standaard 4) op basis van **vermeden kosten**:
+prijs × verwachte netto afname. Het doel dekt de verwachte baseload, de
+warmtepomp (als die door de optimizer bestuurbaar is) en optioneel de EV
+(`target_include_ev`, standaard uit), minus de verwachte PV. De veiligheidsmarge
+is `target_margin_pct` (standaard 15%).
+
+Vóór de solve controleert de engine of dat doel haalbaar is met de huidige SOC,
+het laadvermogen, het rendement, de resterende tijd en de toegestane
+netlaadprijs. Als dat niet kan, wordt het doel verlaagd en wordt de reden
+gemeld. Een haalbaar doel wordt als **harde SOC-conditie** aan de MILP
+opgelegd. `max_charge_price_eur_kwh` begrenst netladen (0 = geen grens); als
+daardoor onvoldoende laadruimte overblijft, wordt het doel dus vooraf verlaagd
+in plaats van achteraf gemist.
 
 ## EV en auto's
 

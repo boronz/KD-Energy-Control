@@ -1,3 +1,12 @@
+## [Unreleased]
+
+### Gewijzigd
+
+- **Dynamisch laaddoel opnieuw opgebouwd**: vensterkeuze op vermeden kosten,
+  haalbaarheidscheck vóór de solve, harde SOC-doelconditie in de MILP en
+  automatische verlaging met reden als het doel niet haalbaar is.
+- De UI toont het gevraagde en het eventueel verlaagde doel, inclusief de reden.
+
 # Changelog
 
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens

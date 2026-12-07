@@ -443,3 +443,17 @@ def test_engine_module_api_and_async() -> None:
         _assert_valid_plan(plan, data)
         assert plan.feasible
     assert len({plan_direct.plan_id, plan_engine.plan_id, plan_async.plan_id}) == 3
+
+
+def test_hard_dynamic_target_is_enforced() -> None:
+    data = _build_case(battery=True, pv_scale=0.0, export_price=0.06)
+    data.params.battery_allow_grid_charge = True
+    data.params.battery_grid_charge_tax_ack = True
+    data.params.battery_target_kwh = 8.0
+    data.params.battery_target_index = 68
+    data.params.battery_target_hard = True
+    plan = optimize(data)
+    _assert_valid_plan(plan, data)
+    assert plan.feasible
+    assert plan.slots[67].soc_pct is not None
+    assert plan.slots[67].soc_pct >= 79.0
