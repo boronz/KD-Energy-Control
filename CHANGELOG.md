@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.98.2] — 2026-12-07
+
+### Gewijzigd
+
+- Het **laadplan** toont nu de volledige resterende EV-sessie in plaats van
+  alleen het eerstvolgende aaneengesloten laadblok: alle toekomstige
+  EV-kwartieren, totale energie, kosten, opbrengst en het laatste tijdstip.
+- In **Extern slim** staat expliciet dat dit een schatting is en dat Tibber of
+  de externe lader de uitvoering bepaalt.
+
 ## [1.98.0] — 2026-12-07
 
 ### Toegevoegd
@@ -11,7 +21,7 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
   De planner modelleert nog steeds het EV-verbruik, de goedkoopste
   laadmomenten en de kosten, maar de HEMS stuurt geen laadstroom. De
   veiligheidslus/DLB mag wel ingrijpen.
-- De Laadpaal-pagina heeft de knop **Extern** naast **Slim**.
+- De Laadpaal-pagina heeft de knop **Extern slim** naast **Slim**.
 
 ## [1.97.0] — 2026-12-07
 
