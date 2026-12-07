@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.109.0] — 2026-12-07
+
+### Gewijzigd
+
+- **Deye/Solis 3-fase setup**: de wizard vraagt geen fasekeuze meer voor een
+  3-fase omvormer. In plaats daarvan toont hij "3-fase (symmetrisch)"; bij
+  Solis gebeurt dat zodra de preview een 3-fase model herkent.
+- De fasekeuze voor Marstek blijft beschikbaar en heeft nu een duidelijke
+  "Onbekend / niet gekozen"-optie; voor een 1-fase Solis heet het veld
+  "Fase (alleen 1-fase)".
+
 ## [1.108.0] — 2026-12-07
 
 ### Toegevoegd

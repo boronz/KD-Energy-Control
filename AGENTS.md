@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.108.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.109.0**.
 
 ### Afgerond
 
@@ -159,7 +159,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.108.0**.
 - fase 3 (deel 2): per-woning PV-profiel en EV-patronen leren, optioneel
   PV-profielgebruik en UI-veld voor belastingcorrectie;
 - fiscale guard is datumafhankelijk: in 2026 blijft batterij-export via
-  saldering toegestaan; daarna geldt de correctie-eis.
+  saldering toegestaan; daarna geldt de correctie-eis;
+- 3-fase Deye/Solis-installatiewizard vraagt geen fasekeuze meer en toont
+  "3-fase (symmetrisch)".
 
 ### Volgende stappen
 

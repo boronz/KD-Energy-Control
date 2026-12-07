@@ -3038,6 +3038,9 @@ function renderDeviceConnection() {
   const isSolis = plugin.id === "solis";
   const isMarstekRtu = isMarstek && setup.transport === "modbus_rtu";
   const isSolisRtu = isSolis && setup.transport === "modbus_rtu";
+  const symmetricalThreePhase = isDeye || (isSolis && Number(setup.preview?.phases) === 3);
+  const phaseLabel = isMarstek ? "Fase (1/2/3)" : "Fase (alleen 1-fase)";
+  const phaseZeroLabel = isMarstek ? "Onbekend / niet gekozen" : "3-fase / symmetrisch";
   const isSolarman = isDeye && setup.transport === "solarman_v5";
   const isSerial = (isRaedian && setup.transport === "rs485") || isMarstekRtu || isSolisRtu;
   const transportOptions = transports.map((item) => `<option value="${esc(item.id)}" ${item.id === setup.transport ? "selected" : ""}>${esc(item.label || item.id)}</option>`).join("");
@@ -3060,14 +3063,15 @@ function renderDeviceConnection() {
         <label><span>Min. SOC (%)</span><input type="number" step="1" id="deviceBatteryMinSoc" value="${esc(setup.values.battery_min_soc_pct ?? "")}" placeholder="Bijv. 10"></label>
         <label><span>Max. SOC (%)</span><input type="number" step="1" id="deviceBatteryMaxSoc" value="${esc(setup.values.battery_max_soc_pct ?? "")}" placeholder="Bijv. 100"></label>
         <label><span>Reserve-SOC (%)</span><input type="number" step="1" id="deviceBatteryReserveSoc" value="${esc(setup.values.battery_reserve_soc_pct ?? "")}" placeholder="Bijv. 10"></label>
-        <label><span>Fase (1/2/3)</span><select id="devicePhase">
-          <option value="0" ${!setup.values.phase ? "selected" : ""}>Onbekend / symmetrisch</option>
+        ${symmetricalThreePhase ? `<label><span>Fase</span><input type="text" value="3-fase (symmetrisch)" disabled></label>` : `<label><span>${phaseLabel}</span><select id="devicePhase">
+          <option value="0" ${!setup.values.phase ? "selected" : ""}>${phaseZeroLabel}</option>
           <option value="1" ${Number(setup.values.phase) === 1 ? "selected" : ""}>L1</option>
           <option value="2" ${Number(setup.values.phase) === 2 ? "selected" : ""}>L2</option>
           <option value="3" ${Number(setup.values.phase) === 3 ? "selected" : ""}>L3</option>
-        </select></label>
+        </select></label>`}
       </div>
       ${isDeye ? `
+      <p class="muted small wide">Deye 3-fase omvormer: de batterij wordt symmetrisch over de fasen verdeeld; een fasekeuze is niet nodig.</p>
       <label class="check-line"><input type="checkbox" id="deviceDeyeCt" ${setup.values.ct_as_grid_meter ? "checked" : ""}><span>Deye-CT als netmeter (alleen als de CT op de hoofdvoeding zit)</span></label>
       <label class="check-line"><input type="checkbox" id="deviceDeyeControl" ${setup.values.control_enabled ? "checked" : ""}><span>Batterijbesturing via Remote Mode (standaard uit)</span></label>
       <p class="muted small">Verwijder de WiFi-dongle wanneer je de bekabelde Modbus TCP-route gebruikt. Bij Solarman V5 is de dongle de transportlaag; zet dan de cloud uit.</p>
