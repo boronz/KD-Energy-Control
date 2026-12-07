@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.97.0"
+VERSION = "1.98.1"
 
 
 # ---------------------------------------------------------------------------
@@ -395,7 +395,7 @@ class EvConfig(BaseModel):
     charge_efficiency: float = 0.92
     vehicle: str = ""
     tag: str = ""
-    mode: Literal["off", "pv", "min_pv", "fast", "smart"] = "smart"
+    mode: Literal["off", "pv", "min_pv", "fast", "smart", "external"] = "smart"
     pv_priority: Literal["ev_first", "battery_first"] = "ev_first"
     control_interval_s: float = 5.0
     soc_source: Literal["charger", "home_assistant"] = "charger"

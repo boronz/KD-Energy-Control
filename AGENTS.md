@@ -98,7 +98,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.97.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.98.1**.
 
 ### Afgerond
 
@@ -116,7 +116,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.97.0**.
 - forecast volledig uit de codebase verwijderd, inclusief providers, tests en
   PVLib/scikit-learn-dependencies;
 - dynamisch laaddoel opnieuw opgebouwd met harde SOC-conditie,
-  haalbaarheidscheck en vensterkeuze op vermeden kosten.
+  haalbaarheidscheck en vensterkeuze op vermeden kosten;
+- externe EV-laadmodus (`external`, “Extern slim”) voor Tibber/externe slimme laders: de
+  planner schat het EV-verbruik en de kosten, maar stuurt de laadstroom niet.
 
 ### Volgende stappen
 

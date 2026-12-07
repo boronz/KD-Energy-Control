@@ -567,7 +567,7 @@ function renderSmartPlugs(status) {
 /* ------------------------------------------------------------------ */
 /* EV-laadmodus                                                      */
 /* ------------------------------------------------------------------ */
-const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim" };
+const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim", external: "Extern slim" };
 
 function renderEvControl() {
   const buttons = $$("#evModeButtons [data-ev-mode]");
@@ -664,7 +664,7 @@ async function setEvMode(mode) {
     await api("ev/mode", { method: "PUT", body: { mode } });
     if (state.config?.ev) state.config.ev.mode = mode;
     toast(`Laadmodus: ${EV_MODE_LABELS[mode] || mode}`, "ok");
-    if (mode === "smart") {
+    if (mode === "smart" || mode === "external") {
       await api("plan/run", { method: "POST" });
       await loadPlan();
     }

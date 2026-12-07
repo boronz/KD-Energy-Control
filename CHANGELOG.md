@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.98.0] — 2026-12-07
+
+### Toegevoegd
+
+- **EV-laadmodus `external` / “Extern slim”** voor extern beheerde slimme laders zoals Tibber.
+  De planner modelleert nog steeds het EV-verbruik, de goedkoopste
+  laadmomenten en de kosten, maar de HEMS stuurt geen laadstroom. De
+  veiligheidslus/DLB mag wel ingrijpen.
+- De Laadpaal-pagina heeft de knop **Extern** naast **Slim**.
+
 ## [1.97.0] — 2026-12-07
 
 ### Gewijzigd

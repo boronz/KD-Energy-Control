@@ -817,10 +817,10 @@ class HemsRuntime:
             battery_max_charge_price_eur_kwh=cfg.battery.max_charge_price_eur_kwh,
             ev_enabled=(
                 cfg.ev.enabled
-                and cfg.ev.mode == "smart"
+                and cfg.ev.mode in ("smart", "external")
                 and ev is not None
                 and ev.connected
-                and Capability.SET_CURRENT in ev_caps
+                and (cfg.ev.mode == "external" or Capability.SET_CURRENT in ev_caps)
             ),
             ev_min_current_a=cfg.ev.min_current_a,
             ev_max_current_a=cfg.ev.max_current_a,
@@ -1456,6 +1456,10 @@ class HemsRuntime:
             self._ev_status_reason = "dry-run"
             return
         mode = self.config.ev.mode
+        if mode == "external":
+            self._ev_policy.reset()
+            self._ev_status_reason = "extern slim beheerd (Tibber); HEMS schat alleen de planning"
+            return
         if mode == "smart":
             self._ev_policy.reset()
             self._ev_status_reason = "planning"
