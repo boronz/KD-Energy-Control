@@ -2248,6 +2248,41 @@ function renderSettings() {
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
   showSettingsSection(saved);
 }
+async function loadMqttStatus() {
+  try {
+    const data = await api("mqtt/status");
+    const el = $("#mqttLiveStatus");
+    if (el) {
+      el.textContent = data.enabled
+        ? `${data.connected ? "Verbonden" : "Niet verbonden"} · ${data.broker || "geen broker"}${data.last_publish ? ` · laatste publicatie ${timeLabel(data.last_publish)}` : ""}${data.last_error ? ` · ${data.last_error}` : ""}`
+        : "MQTT-export staat uit.";
+    }
+  } catch (error) {
+    console.warn("MQTT-status:", error);
+  }
+}
+
+async function testMqtt() {
+  const button = $("#mqttTestBtn");
+  const status = $("#mqttTestStatus");
+  if (button) button.disabled = true;
+  if (status) { status.textContent = "Testen…"; status.className = "status-pill"; }
+  try {
+    const config = collectConfig();
+    const result = await api("mqtt/test", { method: "POST", body: config.mqtt });
+    if (status) {
+      status.textContent = result.ok ? "Verbonden" : "Mislukt";
+      status.className = `status-pill ${result.ok ? "ok" : "warn"}`;
+    }
+    toast(result.message || (result.ok ? "MQTT verbonden." : "MQTT-test mislukt."), result.ok ? "ok" : "err", 6000);
+  } catch (error) {
+    if (status) { status.textContent = "Mislukt"; status.className = "status-pill warn"; }
+    toast(`MQTT-test: ${error.message}`, "err", 6000);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 function showSettingsSection(section) {
   state.settingsSection = section;
   localStorage.setItem("hems-settings-section", section);

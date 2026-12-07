@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.96.2] — 2026-12-07
+
+### Opgelost
+
+- De MQTT-status- en testfuncties waren per ongeluk mee verwijderd met de oude
+  forecastcode. Daardoor stopte de webinterface met een JavaScript-fout en
+  bleef het dashboard op “Verbinden…” staan. Beide functies zijn hersteld.
+
 ## [1.96.1] — 2026-12-07
 
 ### Verwijderd
