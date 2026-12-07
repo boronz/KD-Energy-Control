@@ -46,13 +46,23 @@ docs en changelog bij.
 
 ### Voorspelling
 
-- **PV-, weer- en temperatuurvoorspellingen zijn bewust verwijderd.** Voeg ze
-  niet opnieuw toe zonder expliciete opdracht.
-- Er mogen geen calls naar Open-Meteo, Forecast.Solar, Solcast of PVLib
-  terugkomen.
-- De planner gebruikt voorlopig 0 W PV en een vast baseloadprofiel via
+- PV-, weer- en temperatuurvoorspellingen zijn een **optionele** laag, geen
+  voorwaarde voor de planner.
+- De planner moet altijd blijven werken zonder forecast: val terug op actuele
+  metingen, persistence of het vaste profiel via
   `hems/core/load_profile.py`.
-- Actuele PV-metingen van een apparaat blijven wel toegestaan.
+- Forecasts zijn nooit onderdeel van de veiligheidslaag en mogen de runtime
+  nooit blokkeren. Een providerfout, time-out of stale data mag nooit tot een
+  crash of een onveilig commando leiden.
+- Providers zijn vervangbaar en worden alleen actief na expliciete
+  configuratie. Voeg geen tweede bron van waarheid toe voor dezelfde
+  voorspelling.
+- Forecastkwaliteit wordt gemeten. Bij slechte kwaliteit, ontbrekende data of
+  een verouderde cache valt de planner terug en verschijnt een waarschuwing.
+- Nieuwe forecastcode heeft tests voor providerfouten, stale data, DST,
+  ontbrekende data en de fallback zonder forecast.
+- Documentatie staat in `docs/`; de feature is achter een feature flag
+  beschikbaar en heeft geen harde afhankelijkheid van een specifieke provider.
 
 ### Architectuur
 
@@ -98,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.98.2**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.99.1**.
 
 ### Afgerond
 
@@ -120,7 +130,10 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.98.2**.
 - externe EV-laadmodus (`external`, “Extern slim”) voor Tibber/externe slimme laders: de
   planner schat het EV-verbruik en de kosten, maar stuurt de laadstroom niet;
 - het EV-laadplan toont de volledige resterende sessie, niet alleen het eerste
-  aaneengesloten laadblok.
+  aaneengesloten laadblok;
+- laadvergoeding en ERE-koppeling kunnen expliciet worden verwijderd;
+- laadvergoeding en ERE-koppeling kunnen tijdelijk worden uitgeschakeld zonder
+  tarieven of token te wissen.
 
 ### Volgende stappen
 

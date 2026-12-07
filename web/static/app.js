@@ -1959,6 +1959,13 @@ async function loadEreSummary(force = false) {
   const box = $("#ereSummary");
   if (!box) return;
   const cfg = state.config?.ere;
+  if (cfg?.enabled === false) {
+    state.ereSummary = null;
+    box.textContent = "ERE-koppeling staat tijdelijk uit.";
+    const revenue = $("#evEreRevenue");
+    if (revenue) revenue.textContent = "—";
+    return;
+  }
   if (!cfg?.api_token_set) {
     state.ereSummary = null;
     box.textContent = "Joulo is niet gekoppeld. Koppel ERE via Instellingen → Laadvergoeding & ERE.";
@@ -4129,6 +4136,7 @@ async function loadEre(force = false) {
   const box = $("#ereStatus");
   if (!box) return;
   const cfg = state.config?.ere;
+  if (cfg?.enabled === false) { box.textContent = "ERE-koppeling staat tijdelijk uit."; return; }
   if (!cfg?.api_token_set) { box.textContent = "Vul een Joulo API-token in en sla de configuratie op."; return; }
   box.textContent = force ? "ERE verversen…" : "ERE laden…";
   try {
@@ -4218,20 +4226,83 @@ function renderCompensationSummary() {
   }
 }
 
+async function removeCompensation() {
+  if (!confirm("Laadvergoeding verwijderen? Bestaande sessies en rapporten blijven staan.")) return;
+  try {
+    const result = await api("compensation/remove", { method: "POST" });
+    state.config = result.config;
+    state.compensationEditing = false;
+    renderCompensationState();
+    renderSettings();
+    toast("Laadvergoeding verwijderd.", "ok");
+  } catch (error) {
+    toast(`Verwijderen mislukt: ${error.message}`, "err", 6000);
+  }
+}
+
+async function removeEre() {
+  if (!confirm("ERE-koppeling verwijderen? De Joulo-token wordt gewist; bestaande rapporten blijven staan.")) return;
+  try {
+    await api("ere/disconnect", { method: "POST" });
+    state.ereEditing = false;
+    await loadConfig();
+    renderEreState();
+    renderSettings();
+    toast("ERE-koppeling verwijderd.", "ok");
+  } catch (error) {
+    toast(`Verwijderen mislukt: ${error.message}`, "err", 6000);
+  }
+}
+
+async function setCompensationEnabled(enabled) {
+  try {
+    const result = await api("compensation/enabled", { method: "POST", body: { enabled } });
+    state.config = result.config;
+    state.compensationEditing = false;
+    renderCompensationState();
+    renderSettings();
+    toast(enabled ? "Laadvergoeding ingeschakeld." : "Laadvergoeding tijdelijk uitgezet.", "ok");
+  } catch (error) {
+    toast(`Wijzigen mislukt: ${error.message}`, "err", 6000);
+  }
+}
+
+async function setEreEnabled(enabled) {
+  try {
+    await api("ere/enabled", { method: "POST", body: { enabled } });
+    state.ereEditing = false;
+    await loadConfig();
+    renderEreState();
+    renderSettings();
+    toast(enabled ? "ERE-koppeling ingeschakeld." : "ERE-koppeling tijdelijk uitgezet.", "ok");
+  } catch (error) {
+    toast(`Wijzigen mislukt: ${error.message}`, "err", 6000);
+  }
+}
+
 function renderEreState() {
   const cfg = state.config?.ere;
   const configured = Boolean(cfg?.api_token_set);
+  const enabled = cfg?.active !== false;
   const badge = $("#ereWizardState");
   if (badge) {
-    badge.textContent = configured ? "Gekoppeld" : "Token nodig";
-    badge.className = `status-pill ${configured ? "ok" : "warn"}`;
+    badge.textContent = !enabled ? "Uit" : configured ? "Gekoppeld" : "Token nodig";
+    badge.className = `status-pill ${!enabled ? "warn" : configured ? "ok" : "warn"}`;
   }
-  $("#ereCurrent")?.classList.toggle("hidden", !configured || state.ereEditing);
-  $("#ereWizard")?.classList.toggle("hidden", configured && !state.ereEditing);
+  $("#ereCurrent")?.classList.toggle("hidden", (!configured && enabled) || state.ereEditing);
+  $("#ereWizard")?.classList.toggle("hidden", (configured || !enabled) && !state.ereEditing);
   const title = $("#ereCurrentTitle");
   const sub = $("#ereCurrentSub");
   if (title) title.textContent = "Joulo";
-  if (sub) sub.textContent = configured ? `API-token gekoppeld · boekjaar automatisch (${new Date().getFullYear()})` : "Nog geen token";
+  if (sub) {
+    sub.textContent = !enabled
+      ? "Tijdelijk uitgeschakeld; token en instellingen blijven bewaard."
+      : configured
+        ? `API-token gekoppeld · boekjaar automatisch (${new Date().getFullYear()})`
+        : "Nog geen token";
+  }
+  const toggle = $("#ereToggleBtn");
+  if (toggle) toggle.textContent = enabled ? "Tijdelijk uitzetten" : "Inschakelen";
   renderCompensationModel();
   renderCompensationState();
 }
@@ -4239,27 +4310,32 @@ function renderEreState() {
 function renderCompensationState() {
   const cfg = state.config?.compensation;
   const mode = cfg?.mode || "fixed";
+  const enabled = cfg?.active !== false;
   const configured = mode === "dynamic"
     ? Number(cfg?.dynamic_surcharge_eur_kwh || 0) > 0 || Number(cfg?.backup_rate_eur_kwh || 0) > 0
     : Number(cfg?.rate_eur_kwh || 0) > 0;
   const badge = $("#compensationWizardState");
   if (badge) {
-    badge.textContent = configured ? (mode === "dynamic" ? "Dynamisch" : "Vast") : "Niet ingesteld";
-    badge.className = `status-pill ${configured ? "ok" : "warn"}`;
+    badge.textContent = !enabled ? "Uit" : configured ? (mode === "dynamic" ? "Dynamisch" : "Vast") : "Niet ingesteld";
+    badge.className = `status-pill ${enabled && configured ? "ok" : "warn"}`;
   }
-  $("#compensationCurrent")?.classList.toggle("hidden", !configured || state.compensationEditing);
-  $("#compensationWizard")?.classList.toggle("hidden", configured && !state.compensationEditing);
+  $("#compensationCurrent")?.classList.toggle("hidden", (!configured && enabled) || state.compensationEditing);
+  $("#compensationWizard")?.classList.toggle("hidden", (configured || !enabled) && !state.compensationEditing);
   const title = $("#compensationCurrentTitle");
   const sub = $("#compensationCurrentSub");
   if (title) title.textContent = mode === "dynamic" ? "Dynamische vergoeding" : "Vaste vergoeding";
   if (sub) {
-    if (mode === "dynamic") {
+    if (!enabled) {
+      sub.textContent = "Tijdelijk uitgeschakeld; tarieven blijven bewaard.";
+    } else if (mode === "dynamic") {
       const interval = cfg?.dynamic_interval === "quarter" ? "kwartier" : "uur";
       sub.textContent = `Per ${interval} · vaste toeslag € ${Number(cfg?.dynamic_surcharge_eur_kwh || 0).toFixed(3)}/kWh · toeslagpercentage ${Number(cfg?.dynamic_surcharge_pct || 0).toFixed(0)}% · back-up € ${Number(cfg?.backup_rate_eur_kwh || 0).toFixed(3)}/kWh`;
     } else {
       sub.textContent = `€ ${Number(cfg?.rate_eur_kwh || 0).toFixed(3)}/kWh`;
     }
   }
+  const toggle = $("#compensationToggleBtn");
+  if (toggle) toggle.textContent = enabled ? "Tijdelijk uitzetten" : "Inschakelen";
 }
 
 function showEreStep(step, editing = false) {
@@ -4544,9 +4620,13 @@ function initSettings() {
     catch (error) { toast(error.message, "err"); }
   });
   $("#ereEditBtn")?.addEventListener("click", () => { state.ereEditing = true; showEreStep("connect", true); });
+  $("#ereRemoveBtn")?.addEventListener("click", removeEre);
+  $("#ereToggleBtn")?.addEventListener("click", () => setEreEnabled(state.config?.ere?.active === false));
   $("#ereRefreshBtn")?.addEventListener("click", async () => { if (await saveConfig()) await loadEre(true); });
   $("#ereSaveBtn")?.addEventListener("click", async () => { await saveConfig(); });
   $("#compensationEditBtn")?.addEventListener("click", () => { state.compensationEditing = true; showCompensationStep("model", true); });
+  $("#compensationRemoveBtn")?.addEventListener("click", removeCompensation);
+  $("#compensationToggleBtn")?.addEventListener("click", () => setCompensationEnabled(state.config?.compensation?.enabled === false));
   $("#compensationSaveBtn")?.addEventListener("click", async () => { await saveConfig(); });
   $("#compensationWizard")?.addEventListener("click", (event) => {
     const next = event.target.closest("[data-compensation-next]");

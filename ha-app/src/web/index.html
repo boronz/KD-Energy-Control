@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.98.2">
-  <script src="static/app.js?v=1.98.2" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.99.1">
+  <script src="static/app.js?v=1.99.1" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -956,7 +956,11 @@
                 <strong id="compensationCurrentTitle">Vergoeding</strong>
                 <span class="muted" id="compensationCurrentSub">—</span>
               </div>
-              <button class="secondary-btn" type="button" id="compensationEditBtn">Wijzig vergoeding</button>
+              <div class="head-actions">
+                <button class="secondary-btn" type="button" id="compensationToggleBtn">Tijdelijk uitzetten</button>
+                <button class="secondary-btn" type="button" id="compensationRemoveBtn">Verwijderen</button>
+                <button class="secondary-btn" type="button" id="compensationEditBtn">Wijzig vergoeding</button>
+              </div>
             </div>
             <div class="wizard" id="compensationWizard">
               <ol class="wizard-steps" aria-label="Vergoedingsstappen">
@@ -1008,7 +1012,11 @@
                 <strong id="ereCurrentTitle">Joulo</strong>
                 <span class="muted" id="ereCurrentSub">—</span>
               </div>
-              <button class="secondary-btn" type="button" id="ereEditBtn">Wijzig setup</button>
+              <div class="head-actions">
+                <button class="secondary-btn" type="button" id="ereToggleBtn">Tijdelijk uitzetten</button>
+                <button class="secondary-btn" type="button" id="ereRemoveBtn">Verwijderen</button>
+                <button class="secondary-btn" type="button" id="ereEditBtn">Wijzig setup</button>
+              </div>
             </div>
             <div class="wizard" id="ereWizard">
               <ol class="wizard-steps" aria-label="ERE-stappen">

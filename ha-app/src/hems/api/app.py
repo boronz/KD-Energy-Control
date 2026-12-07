@@ -111,6 +111,10 @@ class EvModeRequest(BaseModel):
     mode: Literal["off", "pv", "min_pv", "fast", "smart", "external"]
 
 
+class EnabledRequest(BaseModel):
+    enabled: bool
+
+
 class BatteryManualRequest(BaseModel):
     mode: Literal["auto", "charge", "discharge"]
 
@@ -529,6 +533,8 @@ def create_app(
 
     async def _ere_client() -> JouloClient:
         cfg = runtime.config.ere
+        if not cfg.active:
+            raise HTTPException(status_code=400, detail="ERE-koppeling staat uit")
         if cfg.provider.strip().lower() not in ("", "joulo"):
             raise HTTPException(status_code=400, detail="Alleen de Joulo-provider is geconfigureerd")
         if not cfg.api_token:
@@ -537,6 +543,8 @@ def create_app(
 
     async def _ere_payload(force: bool = False) -> dict[str, Any]:
         cfg = runtime.config.ere
+        if not cfg.active:
+            return {"enabled": False, "configured": bool(cfg.api_token), "provider": cfg.provider, "position": None, "price": None}
         if not cfg.api_token:
             return {"enabled": True, "configured": False, "provider": cfg.provider, "position": None, "price": None}
         now = time.monotonic()
@@ -579,6 +587,35 @@ def create_app(
     async def ere_status() -> dict[str, Any]:
         return await _ere_payload(False)
 
+    @app.post("/api/ere/enabled")
+    async def ere_set_enabled(body: EnabledRequest) -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        config.ere.active = body.enabled
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        _clear_ere_cache()
+        store.audit("ui", "ere_enabled_changed", {"enabled": body.enabled})
+        return {"ok": True, "enabled": body.enabled}
+
+    @app.post("/api/ere/disconnect")
+    async def ere_disconnect() -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        config.ere.active = False
+        config.ere.api_token = ""
+        config.ere.api_token_set = False
+        config.ere.provider = "joulo"
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        _clear_ere_cache()
+        store.audit("ui", "ere_disconnected", {})
+        return {"ok": True}
+
     @app.post("/api/ere/refresh")
     async def ere_refresh() -> dict[str, Any]:
         return await _ere_payload(True)
@@ -596,6 +633,39 @@ def create_app(
         ere_cache["price"] = price
         ere_cache["price_at"] = now
         return {"ok": True, "price": price}
+
+    @app.post("/api/compensation/enabled")
+    async def compensation_set_enabled(body: EnabledRequest) -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        config.compensation.enabled = body.enabled
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        store.audit("ui", "compensation_enabled_changed", {"enabled": body.enabled})
+        return {"ok": True, "enabled": body.enabled, "config": _public_config(config)}
+
+    @app.post("/api/compensation/remove")
+    async def compensation_remove() -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        config.compensation = config.compensation.model_copy(
+            update={
+                "enabled": False,
+                "mode": "fixed",
+                "rate_eur_kwh": 0.0,
+                "dynamic_surcharge_eur_kwh": 0.0,
+                "dynamic_surcharge_pct": 0.0,
+                "backup_rate_eur_kwh": 0.0,
+            }
+        )
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        store.audit("ui", "compensation_removed", {})
+        return {"ok": True, "config": _public_config(config)}
 
     @app.post("/api/compensation/preview")
     async def compensation_preview(body: CompensationPreviewRequest) -> dict[str, Any]:

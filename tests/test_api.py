@@ -199,3 +199,30 @@ def test_vehicle_profiles_api(tmp_path) -> None:
         entities = client.get("/api/vehicles/ha-entities")
         assert entities.status_code == 200
         assert entities.json()["entities"] == []
+
+
+def test_compensation_and_ere_can_be_disabled_and_removed(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        disabled = client.post("/api/compensation/enabled", json={"enabled": False})
+        assert disabled.status_code == 200
+        assert runtime.config.compensation.enabled is False
+
+        enabled = client.post("/api/compensation/enabled", json={"enabled": True})
+        assert enabled.status_code == 200
+        assert runtime.config.compensation.enabled is True
+
+        removed = client.post("/api/compensation/remove")
+        assert removed.status_code == 200
+        assert runtime.config.compensation.enabled is False
+        assert runtime.config.compensation.rate_eur_kwh == 0.0
+
+        ere_disabled = client.post("/api/ere/enabled", json={"enabled": False})
+        assert ere_disabled.status_code == 200
+        assert runtime.config.ere.active is False
+        assert client.get("/api/ere").json()["enabled"] is False
+
+        disconnected = client.post("/api/ere/disconnect")
+        assert disconnected.status_code == 200
+        assert runtime.config.ere.api_token == ""
+        assert runtime.config.ere.active is False

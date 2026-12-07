@@ -3,6 +3,25 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.99.1] — 2026-12-07
+
+### Toegevoegd
+
+- **Laadvergoeding tijdelijk uitzetten/inschakelen** zonder de tarieven te
+  wissen.
+- **ERE-koppeling tijdelijk uitzetten/inschakelen** zonder de Joulo-token te
+  wissen. In uitgezette toestand worden geen ERE-API-calls gedaan.
+
+## [1.99.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Laadvergoeding verwijderen** via de declaratie-instellingen. De vergoeding
+  wordt uitgeschakeld en de tariefvelden worden gewist; bestaande sessies en
+  rapporten blijven bewaard.
+- **ERE-koppeling verwijderen** via de declaratie-instellingen. De Joulo-token
+  wordt gewist en de koppeling wordt losgekoppeld.
+
 ## [1.98.2] — 2026-12-07
 
 ### Gewijzigd

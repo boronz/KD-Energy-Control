@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.98.2"
+VERSION = "1.99.1"
 
 
 # ---------------------------------------------------------------------------
@@ -612,6 +612,7 @@ class EreConfig(BaseModel):
     """Joulo-koppeling voor de ERE-positie; staat los van de laadvergoeding."""
 
     model_config = ConfigDict(extra="forbid")
+    active: bool = True
     provider: str = "joulo"
     api_token: str = ""
     api_token_set: bool = Field(default=False, exclude=True)
