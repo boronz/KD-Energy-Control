@@ -1,0 +1,214 @@
+# AGENTS.md — KD Energy Control
+
+Dit bestand is de **operationele gids voor AI-agents** die aan deze repository
+werken. Het bevat de regels, valkuilen en de actuele planstatus. Lees dit bestand
+volledig voordat je code wijzigt.
+
+## 1. Wat is dit project?
+
+KD Energy Control is een modulair Nederlands Home Energy Management System:
+
+- Python 3.12, FastAPI, pydantic v2, asyncio;
+- MPC/MILP-planner (CVXPY + HiGHS) voor batterij, EV en warmtepomp;
+- 1s-veiligheidslus en DLB bovenop de planner;
+- grootboek (SQLite/PostgreSQL), kosten en EV-declaratie;
+- pluginarchitectuur voor hardware;
+- Nederlandstalige webinterface;
+- Docker-container en Home Assistant App met Ingress.
+
+De **bron van waarheid** is:
+
+1. deze `AGENTS.md` voor regels en agentgedrag;
+2. [`README.md`](README.md) voor gebruikersdocumentatie;
+3. [`CHANGELOG.md`](CHANGELOG.md) voor releases;
+4. [`docs/`](docs/) voor detaildocumentatie;
+5. de code en tests voor exact gedrag.
+
+Bij tegenstrijdigheid: veiligheid en `AGENTS.md` gaan vóór. Werk daarna README,
+docs en changelog bij.
+
+## 2. Onverhandelbare regels
+
+### Veiligheid
+
+- Schrijf nooit naar hardware zonder expliciete opt-in en veiligheidsgrenzen.
+- Nieuwe hardwareplugins starten **read-only**; Remote Mode/control staat
+  standaard uit.
+- Geen registers raden. Een plugin moet support detecteren, readback doen en
+  veilig terugvallen.
+- Geen flash/EEPROM-registers in een periodieke regel/us; alleen RAM-veilige
+  paden.
+- Houd `safe_mode`, SOC-grenzen, zekeringgrenzen, watchdog en dead-man's switch
+  intact.
+- Een mislukte meting of API-call mag nooit de hele runtime laten crashen.
+- Geheimen (tokens, wachtwoorden, API-keys) nooit loggen, in foutmeldingen
+  zetten of naar de UI lekken buiten de beheerdercontext.
+
+### Voorspelling
+
+- **PV-, weer- en temperatuurvoorspellingen zijn bewust verwijderd.** Voeg ze
+  niet opnieuw toe zonder expliciete opdracht.
+- Er mogen geen calls naar Open-Meteo, Forecast.Solar, Solcast of PVLib
+  terugkomen.
+- De planner gebruikt voorlopig 0 W PV en een vast baseloadprofiel via
+  `hems/core/load_profile.py`.
+- Actuele PV-metingen van een apparaat blijven wel toegestaan.
+
+### Architectuur
+
+- Adapters praten alleen via `AdapterSnapshot`, `AdapterEvent` en
+  `CommandResult`; ze importeren nooit `hems.runtime` of `hems.api`.
+- Nieuwe apparaten horen in `hems/plugins/<naam>/` met een eigen manifest,
+  setup/preview, adapter en tests.
+- De kern kent geen merkspecifieke registers of protocollen.
+- Home Assistant-koppelingen lopen via de universele
+  `homeassistant`-adapter. Oude `ha_bridge`/`weheat`/`ha_entity`-types blijven
+  alleen als compatibiliteit en migratie bestaan.
+- De planner en veiligheidslaag blijven onafhankelijk van elkaar.
+- Geen tweede bron van waarheid voor dezelfde configuratie; geen dubbele
+  URL/tokenvelden toevoegen als de gedeelde HA-verbinding bestaat.
+
+### Code en UI
+
+- UI-teksten zijn Nederlands; identifiers, klassen en code zijn Engels.
+- Houd wijzigingen minimaal en lokaal. Geen ongebruikte abstracties toevoegen.
+- Verwijder dode code als je een feature verwijdert; laat geen verborgen
+  implementatie achter.
+- Geen secrets of absolute paden in de repository.
+- Behoud backward compatibility voor bestaande `config.json`-bestanden; voeg
+  een migratie toe in plaats van een harde breuk.
+- Een nieuwe plugin of feature is pas af als README/docs en tests zijn
+  bijgewerkt.
+
+## 3. Actuele planstatus
+
+Laatst bijgewerkt: **2026-12-07**, versie **1.96.4**.
+
+### Afgerond
+
+- kernplanner, veiligheidslus, grootboek en EV-administratie;
+- Deye Remote Mode;
+- Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC;
+- Zigbee2MQTT-plugin voor stekkers, schakelaars en meters;
+- MQTT-export met Home Assistant Discovery voor EV-sensoren;
+- meerdere PV-daken zijn verwijderd samen met de volledige forecast;
+- gedeelde Home Assistant-credentials;
+- universele HA-adapter met meerdere assets;
+- automatische migratie van oude HA/Weheat/entity-adapters;
+- extra HA-assets toevoegen aan dezelfde universele adapter;
+- vaste vermogensas ±17 kW en prijsas 0–50 ct (dynamisch hoger indien nodig);
+- forecast volledig uit de codebase verwijderd, inclusief providers, tests en
+  PVLib/scikit-learn-dependencies.
+
+### Volgende stappen
+
+- hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
+- UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
+- forecast later opnieuw ontwerpen en implementeren;
+- OCPP 2.0.1/TLS en verdere operationele hardening.
+
+## 4. Repositorykaart
+
+```text
+hems/
+  api/            FastAPI, routes, auth, static serving
+  config.py       pydantic-config en migraties
+  core/
+    domain.py     canonieke modellen
+    load_profile.py  vast baseloadprofiel
+    optimizer/    MILP, strategieën, heuristic fallback
+    pricing/      tarieven, saldering, providers
+    ledger/       grootboek, allocatie, EV-kosten
+    limits.py     zekeringgrenzen
+  runtime/        engine, veiligheidslus, adapters, MQTT-export
+  adapters/       gedeelde adapterbasis en HA-bridge
+  plugins/        hardwareplugins met eigen manifest en setup
+web/
+  index.html      Nederlandstalige UI
+  static/app.js   UI-logica en grafieken
+  static/styles.css
+tests/            pytest-suite
+docs/             detaildocumentatie
+ha-app/           Home Assistant App-bron
+```
+
+## 5. Veelgebruikte checks
+
+```bash
+uv sync --extra dev
+uv run ruff check hems tests
+uv run mypy hems
+uv run pytest
+node --check web/static/app.js
+./scripts/sync_ha_app_src.sh
+./scripts/sync_ha_app_src.sh --check
+```
+
+Bij wijzigingen in de HA App-bron altijd:
+
+```bash
+./scripts/sync_ha_app_src.sh
+./scripts/sync_ha_app_src.sh --check
+```
+
+## 6. Pluginregels
+
+Een plugin bevat minimaal:
+
+- `plugin.py` met `PluginManifest` en `PLUGIN`;
+- `preview()` voor de setupwizard;
+- `default_assets()` en `configure_config()`;
+- `build_adapter()`;
+- een adapter die `read()` en eventueel `apply()` implementeert;
+- tests voor decode/commands/foutpaden.
+
+Verplichte eigenschappen:
+
+- read-only tenzij controle expliciet is aangezet;
+- duidelijke capabilities;
+- veilige limieten;
+- zinvolle waarschuwingen;
+- geen aannames over firmware/registers zonder readback;
+- documentatie in `docs/`.
+
+## 7. Wijzigingsproces
+
+Bij iedere wijziging:
+
+1. Lees `AGENTS.md`, README en relevante docs.
+2. Bepaal of de wijziging veiligheid, architectuur, configuratie of plan raakt.
+3. Pas code en tests aan.
+4. Werk README/docs bij.
+5. Werk **de actuele planstatus in dit bestand** bij als het plan, een fase,
+   de architectuur of een belangrijke beperking verandert.
+6. Werk `CHANGELOG.md` bij en verhoog de versie volgens het bestaande beleid.
+7. Draai de checks.
+8. Synchroniseer `ha-app/src` en controleer de diff.
+
+### Verplichte update van dit bestand
+
+`AGENTS.md` **moet** worden bijgewerkt wanneer:
+
+- een fase of roadmapitem start of klaar is;
+- een feature bewust wordt verwijderd of uitgeschakeld;
+- de gedeelde configuratie/credentials wijzigen;
+- een nieuwe plugin of integratie wordt toegevoegd;
+- veiligheidsregels of standaardgedrag wijzigen;
+- een bekende beperking verdwijnt of ontstaat;
+- de versie in de planstatus niet meer klopt.
+
+Als je twijfelt: liever één regel te veel bijwerken dan een verouderde
+agentinstructie achterlaten.
+
+## 8. Definition of done
+
+Een taak is pas klaar als:
+
+- [ ] de gevraagde functionaliteit werkt;
+- [ ] veiligheidsgedrag expliciet is overdacht;
+- [ ] tests en checks groen zijn;
+- [ ] README/docs zijn bijgewerkt;
+- [ ] `AGENTS.md` is bijgewerkt als het plan of de regels wijzigden;
+- [ ] `CHANGELOG.md` en versie zijn bijgewerkt;
+- [ ] de HA App-bron is gesynchroniseerd;
+- [ ] de uiteindelijke diff is gecontroleerd.

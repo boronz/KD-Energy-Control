@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.96.4] — 2026-12-07
+
+### Documentatie
+
+- **AGENTS.md** toegevoegd met veiligheidsregels, architectuur, pluginregels,
+  de actuele planstatus en een verplicht updateproces voor AI-agents.
+- Een test bewaakt dat de versie in AGENTS.md gelijk blijft aan de applicatie.
+
 ## [1.96.3] — 2026-12-07
 
 ### Gewijzigd
