@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.99.1**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.99.2**.
 
 ### Afgerond
 
@@ -133,7 +133,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.99.1**.
   aaneengesloten laadblok;
 - laadvergoeding en ERE-koppeling kunnen expliciet worden verwijderd;
 - laadvergoeding en ERE-koppeling kunnen tijdelijk worden uitgeschakeld zonder
-  tarieven of token te wissen.
+  tarieven of token te wissen;
+- Extern slim plant met vol EV-vermogen en herberekent binnen circa 60 seconden
+  tijdens een aangesloten externe laadsessie.
 
 ### Volgende stappen
 

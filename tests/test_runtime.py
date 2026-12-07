@@ -14,6 +14,7 @@ from hems.core.domain import (
     CommandAction,
     ControlCommand,
     ControlSource,
+    EvState,
     MeterReading,
     OptimizationInput,
     OptimizationParams,
@@ -487,3 +488,25 @@ def test_dynamic_target_lowers_unreachable_target(tmp_path) -> None:
     assert info["shortfall_kwh"] > 0.0
     assert data.params.battery_target_hard is True
     assert data.params.battery_target_kwh == pytest.approx(5.0, abs=0.01)
+
+
+def test_external_ev_planning_uses_full_charge_power(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-ev.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "external"
+    config.ev.min_current_a = 6.0
+    config.ev.max_current_a = 16.0
+    runtime = HemsRuntime(settings, config, store)
+    ev = EvState(
+        connected=True,
+        soc_pct=50.0,
+        target_soc_pct=80.0,
+        power_w=0.0,
+        battery_capacity_kwh=60.0,
+    )
+    params = runtime._optimizer_params(ev)
+    assert params.ev_enabled is True
+    assert params.ev_min_current_a == 16.0
+    assert params.ev_max_current_a == 16.0

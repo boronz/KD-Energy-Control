@@ -329,7 +329,7 @@ De optimizer kan niet onder 6 A laden: bij 3 fase is dat ongeveer 4,14 kW, bij 1
 De vijf modi:
 
 - `smart` — de MILP plant de goedkoopste kwartieren tot doel-SoC vóór vertrek en de HEMS stuurt de laadstroom;
-- `external` (**Extern slim**) — de MILP plant en schat de EV-kosten op de goedkoopste momenten, maar de laadstroom wordt extern beheerd (bijvoorbeeld Tibber). Alleen de veiligheidslus mag nog ingrijpen;
+- `external` (**Extern slim**) — de MILP plant en schat de EV-kosten op de goedkoopste momenten, maar de laadstroom wordt extern beheerd (bijvoorbeeld Tibber). De planning rekent met vol EV-laadvermogen, omdat externe slimladers doorgaans niet moduleren. Alleen de veiligheidslus mag nog ingrijpen. Tijdens een aangesloten externe sessie wordt de schatting binnen circa 60 seconden herberekend;
 - `pv` — alleen PV-overschot, met start/stop-hysterese;
 - `min_pv` — minimumlaadstroom uit het net plus al het PV-overschot;
 - `fast` — maximale laadstroom tot doel-SoC;

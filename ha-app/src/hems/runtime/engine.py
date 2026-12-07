@@ -800,6 +800,12 @@ class HemsRuntime:
             for asset in cfg.assets
             if asset.kind is AssetKind.PV_INVERTER
         )
+        ev_min_current = cfg.ev.min_current_a
+        ev_max_current = cfg.ev.max_current_a
+        if cfg.ev.mode == "external":
+            # Tibber/externe slimladers laden in de praktijk op vol vermogen.
+            # Laat de planning daarom geen lager EV-vermogen voorstellen.
+            ev_min_current = ev_max_current
         return OptimizationParams(
             strategy=cfg.optimizer.strategy,
             battery_enabled=(
@@ -822,8 +828,8 @@ class HemsRuntime:
                 and ev.connected
                 and (cfg.ev.mode == "external" or Capability.SET_CURRENT in ev_caps)
             ),
-            ev_min_current_a=cfg.ev.min_current_a,
-            ev_max_current_a=cfg.ev.max_current_a,
+            ev_min_current_a=ev_min_current,
+            ev_max_current_a=ev_max_current,
             ev_phases=cfg.ev.phases,
             ev_voltage_v=cfg.ev.voltage_v,
             ev_target_soc_pct=ev.target_soc_pct if ev else self._ev_profile().target_soc_pct,
@@ -1630,6 +1636,14 @@ class HemsRuntime:
                 wait = min(60.0, wait)
             if any(getattr(slot.source, "value", slot.source) == "fallback" for slot in self.prices.slots):
                 wait = min(wait, 300.0)
+            if (
+                self.config.ev.mode == "external"
+                and self.house.ev is not None
+                and self.house.ev.connected
+            ):
+                # Tibber kan op elk moment starten/stoppen. Houd de schatting
+                # actueel zonder de optimizer onbeperkt te laten draaien.
+                wait = min(wait, 60.0)
             self._next_mpc_at = datetime.now(UTC) + timedelta(seconds=wait)
             self.optimizer_status.next_run = self._next_mpc_at
             with contextlib.suppress(TimeoutError):

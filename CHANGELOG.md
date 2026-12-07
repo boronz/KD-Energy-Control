@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.99.2] — 2026-12-07
+
+### Gewijzigd
+
+- **Extern slim** rekent in de planning met het volledige EV-laadvermogen in
+  plaats van een lager, regelbaar vermogen. Dit sluit aan op Tibber en
+  vergelijkbare externe slimladers.
+- Tijdens een aangesloten externe EV-sessie herberekent de planner de
+  schatting binnen circa 60 seconden, zodat een externe start/stop of
+  SOC-wijziging snel wordt meegenomen.
+
 ## [1.99.1] — 2026-12-07
 
 ### Toegevoegd
