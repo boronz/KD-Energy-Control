@@ -68,6 +68,18 @@ docs en changelog bij.
 - Geen tweede bron van waarheid voor dezelfde configuratie; geen dubbele
   URL/tokenvelden toevoegen als de gedeelde HA-verbinding bestaat.
 
+### Wijzigingen aan AGENTS.md
+
+- **Dit bestand mag nooit autonoom door een AI-agent worden aangepast.**
+- Een agent die meent dat `AGENTS.md` moet veranderen, moet eerst:
+  1. uitleggen welke regel of planstatus verouderd is;
+  2. een concreet voorstel/diff tonen;
+  3. expliciete goedkeuring van de gebruiker afwachten.
+- Zonder die goedkeuring blijft `AGENTS.md` ongewijzigd, ook als daardoor een
+  versiecheck tijdelijk faalt. Meld dat dan als blokkade.
+- Een goedgekeurde wijziging wordt in dezelfde commit als de bijbehorende
+  planwijziging opgenomen.
+
 ### Code en UI
 
 - UI-teksten zijn Nederlands; identifiers, klassen en code zijn Engels.
@@ -82,7 +94,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.96.4**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.96.5**.
 
 ### Afgerond
 
@@ -179,15 +191,16 @@ Bij iedere wijziging:
 2. Bepaal of de wijziging veiligheid, architectuur, configuratie of plan raakt.
 3. Pas code en tests aan.
 4. Werk README/docs bij.
-5. Werk **de actuele planstatus in dit bestand** bij als het plan, een fase,
-   de architectuur of een belangrijke beperking verandert.
+5. Stel een wijziging van **de actuele planstatus in dit bestand** voor als het
+   plan, een fase, de architectuur of een belangrijke beperking verandert.
+   Wacht op expliciete goedkeuring voordat je dit bestand aanpast.
 6. Werk `CHANGELOG.md` bij en verhoog de versie volgens het bestaande beleid.
 7. Draai de checks.
 8. Synchroniseer `ha-app/src` en controleer de diff.
 
-### Verplichte update van dit bestand
+### Verplicht voorstel, geen automatische wijziging
 
-`AGENTS.md` **moet** worden bijgewerkt wanneer:
+Een agent moet een wijziging van `AGENTS.md` **voorstellen** wanneer:
 
 - een fase of roadmapitem start of klaar is;
 - een feature bewust wordt verwijderd of uitgeschakeld;
@@ -197,8 +210,9 @@ Bij iedere wijziging:
 - een bekende beperking verdwijnt of ontstaat;
 - de versie in de planstatus niet meer klopt.
 
-Als je twijfelt: liever één regel te veel bijwerken dan een verouderde
-agentinstructie achterlaten.
+De agent past het bestand pas aan **na expliciete goedkeuring van de gebruiker**.
+Zonder goedkeuring blijft het bestand staan en meldt de agent dat de planstatus
+of versie mogelijk verouderd is.
 
 ## 8. Definition of done
 
@@ -208,7 +222,7 @@ Een taak is pas klaar als:
 - [ ] veiligheidsgedrag expliciet is overdacht;
 - [ ] tests en checks groen zijn;
 - [ ] README/docs zijn bijgewerkt;
-- [ ] `AGENTS.md` is bijgewerkt als het plan of de regels wijzigden;
+- [ ] een benodigde `AGENTS.md`-wijziging is voorgelegd en goedgekeurd;
 - [ ] `CHANGELOG.md` en versie zijn bijgewerkt;
 - [ ] de HA App-bron is gesynchroniseerd;
 - [ ] de uiteindelijke diff is gecontroleerd.

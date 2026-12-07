@@ -1,0 +1,454 @@
+Rework-architectuur voor de
+KD-Energy-Control Planner
+(2027-ready)
+Een volledige rework van de Planner in KD-Energy-Control vereist per 1 januari 2027 een
+overstap van klassieke uursturing en salderingslogica naar een fiscaal bewuste 15-minuten
+optimalisatie-engine op een voortschrijdende tijdshorizon. Omdat de opgegeven repository op
+GitHub (github.com/KDCapital/KD-Energy-Control) tijdens het opstellen van dit advies
+technisch niet kon worden uitgelezen, zijn de gebruikte programmeertaal, huidige
+modusnamen en specifieke omvormer-API's in de broncode niet geïnspecteerd. Het
+onderstaande ontwerp is daarom opgezet als een hardware-onafhankelijke blauwdruk voor de
+nieuwe beslislaag, alle bijbehorende modussen en de datavoorbereiding.
+De herstructurering speelt direct in op drie marktveranderingen: het in één keer stoppen van
+de salderingsregeling op 1 januari 20271, de overstap naar EPEX-kwartierprijzen3 en het
+kabinetsbesluit van 7 december 2026 waarmee energieleveranciers vanaf 2027 dubbele
+energiebelasting op thuisbatterijen mogen voorkomen4. Omdat jouw omvormer op dit moment
+nog niet door een energieleverancier wordt ondersteund, kun je in 2027 nog geen
+belastingcorrectie op handelsstroom claimen6. De nieuwe Planner vangt dat op door met
+virtuele herkomstregistratie elke verlieslatende Net -> Batterij -> Net-cyclus automatisch te
+blokkeren, terwijl een gestandaardiseerde 15-minuten meetlaag en schaduwsimulator de app
+alvast voorbereiden op toekomstige ondersteuning door leveranciers of externe submeters6.
+
+Het Nederlandse energiekader vanaf 1 januari 2027
+Tot en met 31 december 2026 mag teruggeleverde zonnestroom nog op jaarbasis worden
+weggestreept tegen afgenomen stroom, inclusief energiebelasting en btw9. Vanaf 1 januari
+2027 eindigt deze salderingsregeling in één keer en rekenen leveranciers afname en
+teruglevering strikt gescheiden af1. Voor elke afgenomen kWh betaal je de volledige
+leveringsprijs plus energiebelasting en btw, terwijl teruggeleverde stroom bij vaste en variabele
+contracten nog slechts een terugleververgoeding oplevert van minimaal 50% van het kale
+leveringstarief (tot 2030), minus eventuele terugleverkosten per kWh1. Volgens
+voorbeeldberekeningen van energieadviseur Bolk Energy wordt zelf verbruiken van
+zonnestroom daarmee ruim vier keer zoveel waard als terugleveren1.
+Tegelijkertijd veranderen de fiscale en markttechnische parameters waarmee een
+batterijplanner rekent. In het Belastingplan 2027 — dat op 12 november 2026 door de Tweede
+Kamer is aangenomen en half december 2026 door de Eerste Kamer wordt behandeld — daalt
+het energiebelastingtarief op elektriciteit tot 10.000 kWh (onder voorbehoud van definitieve
+instemming) licht van €0,09161 naar €0,08802 per kWh exclusief btw, oftewel van €0,1108 naar
+€0,1065 per kWh inclusief 21% btw2. Daarnaast handelt de Europese stroombeurs EPEX Spot
+sinds 30 september 2025 met kwartierprijzen (96 prijsblokken per dag)3. Energieleveranciers
+verwerken die kwartierprijzen verschillend: Frank Energie laat klanten per kalendermaand
+kiezen tussen uur- of kwartierprijzen10, Zonneplan rekent op basis van de actuele kwartierprijs16
+en NextEnergy toont en rekent via het uurgemiddelde van de vier onderliggende kwartieren3.
+Een toekomstbestendige Planner moet daarom intern altijd op 15-minuten resolutie
+optimaliseren en via een contractprofiel kunnen schakelen tussen kwartier- en uurverrekening.
+
+
+ Parameter in             Situatie t/m 31         Situatie vanaf 1        Consequentie
+ Contractprofiel          december 2026           januari 2027            voor
+                                                                          Planner-logica
+
+
+ Salderingsregeling       Jaarlijks               Definitief beëindigd    Strikte scheiding
+                          wegstrepen incl.        in één keer1            tussen vermeden
+                          energiebelasting en                             inkoopprijs en
+                          btw9                                            exportwaarde per
+                                                                          tijdslot10
+
+ Energiebelasting         €0,09161 excl. /        €0,08802 excl. /        Round-trip
+ stroom (schijf 1 en      €0,1108 incl. btw11     €0,1065 incl. btw       verliezen bij
+ 2, tot 10.000 kWh)                               (voorstel; Eerste       netladen kosten
+                                                  Kamer dec 2026)2        direct 10,65
+                                                                          cent/kWh aan
+                                                                          belasting12
+
+ Terugleververgoedi       Wegstrepen tot          Minimaal 50% kaal       Maximale prioriteit
+ ng en -kosten            jaarverbruik9           leveringstarief (tot    op eigen PV-opslag
+                                                  2030) minus             (Zon -> Batterij ->
+                                                  terugleverkosten1       Huis)19
+
+ EPEX-marktresoluti       Kwartierprijzen         96 kwartieren/dag;      Interne solver-stap
+ e                        sinds sept 20253        leverancierskeuze       verplicht naar 15
+                                                  tussen 15m en           minuten6
+                                                  60m3
+
+ Leveranciersbonuss       Neveneffect bij         Sommige bonussen        Aparte
+ en                       dynamisch               (bijv. 50%              exportprijzen voor
+                                                  Zonnebonus              directe PV-export
+                                                  NextEnergy) sluiten     en batterij-export
+                                                  batterijstroom uit21    nodig
+
+
+ Netbeheerkosten          Vaste                   Hogere                  Tijdsafhankelijke
+ en transport             aansluitkosten (+        2027-tarieven op 27      nettariefvector
+                          voorstel €89/jaar        nov 2026                 (GridTariffVector)
+                          extra in 2027)11         vastgesteld22;           alvast inbouwen
+                                                   ACM-voorstel 2029
+                                                   maakt 67%
+                                                   tijd-/verbruiksafhan
+                                                   kelijk24
+
+Dubbele energiebelasting 2027: wat kan de app
+ermee?
+Het kabinet maakte op 7 december 2026 bekend dat energieleveranciers vanaf 1 januari 2027
+dubbele energiebelasting bij thuisbatterijen mogen voorkomen zonder dat daarvoor een
+wetswijziging nodig is4. Deze aanpak — gebaseerd op de zogenoemde Zonneplan-methode,
+juridisch onderbouwd door Loyens & Loeff en technisch geanalyseerd door TNO — laat de
+Belastingdienst een correctie toestaan via wetsinterpretatie6. De energieleverancier moet
+daarbij aantonen welk deel van de van het net afgenomen stroom uitsluitend in de thuisbatterij
+is opgeslagen en vervolgens via hetzelfde leveringspunt weer aan het net is teruggeleverd6.
+Voor elektrische auto's en bidirectioneel laden (V2G) geldt deze regeling in 2027 nog niet,
+omdat verplaatsende batterijen en uiteenlopende laadpunttarieven fiscaal complexer zijn; het
+ministerie van Financiën informeert de Tweede Kamer daar begin 2027 nader over6.
+Voor jouw situatie met een niet-ondersteunde omvormer zijn de juridische en technische
+beperkingen van deze regeling cruciaal. Er komt geen algemene teruggaveregeling bij de
+Belastingdienst zelf en geen uniforme landelijke rekenmethode6. Energieleveranciers beslissen
+zelf of en wanneer zij de correctie aanbieden; volgens de onderliggende beslisnota van
+Financiën wordt de dubbele belasting daardoor niet meteen en mogelijk ook in de toekomst
+niet bij alle klanten voorkomen6. Om misbruik tegen te gaan zijn zowel een slimme meter als
+een adequate meting van het laden en ontladen van de batterij vereist op een tijdsinterval van
+maximaal 15 minuten, inclusief anomalie- en fraudedetectie door de leverancier (onder meer
+tegen nepmeters)6. TNO beschrijft hierbij een opzet met een slimme meter en een aparte
+submeter met kwaliteitseisen, al zijn specifieke certificeringsnormen (zoals eventuele
+MID-eisen) en omvormer-telemetriestandaarden in de openbare berichtgeving van 7
+december 2026 nog niet nader gespecificeerd8.
+Zolang geen enkele energieleverancier jouw omvormer (of een geaccepteerde submeter)
+uitleest en corrigeert6, kan KD-Energy-Control de belastingteruggave dus niet zelf op je
+jaarrekening afdwingen. Toch kan de Planner direct op twee manieren maximaal inspelen op
+deze realiteit.
+De eerste en meest winstgevende stap is actieve belastingvermijding. De overheid
+onderscheidt vier stromen: Zon -> Batterij -> Huis (0 keer belasting), Net -> Batterij -> Huis (1
+keer belasting), Zon -> Batterij -> Net (1 keer belasting bij de volgende afnemer, 0 keer bij jou)
+en Net -> Batterij -> Net (2 keer belasting zonder correctie)18. Aanbieder Solarwatt raamt dat
+actief handelen met dagelijks 3 tot 5 kWh netstroom zonder correctie al snel €120 tot €200 per
+jaar aan weggelekte belasting kost20. Tegelijkertijd blijkt uit een doorrekening van 24
+huishoudprofielen door het onafhankelijke kennisplatform Eerlijk over Thuisbatterijen dat bij 18
+van de 24 huishoudens het verschil tussen wel en geen dubbele-heffingscorrectie €5 of minder
+per jaar bedraagt, mits de batterij slim is ingesteld en netstroom alleen laadt voor eigen
+verbruik in huis18. Door in de Planner via een vlag (tax_correction_enabled = false) te
+voorkomen dat netstroom wordt terugverkocht, verlies je vrijwel niets van het jaarlijkse
+batterijrendement18.
+De tweede stap is voorbereiding op leveranciersondersteuning en dataportabiliteit.
+Zonneplan geeft aan gefaseerd andere batterijmerken toe te voegen aan de
+Zonneplan-methode via een aanmeldportaal26, terwijl brancheorganisaties Holland Solar en
+Energy Storage NL aandringen op duidelijke criteria zodat diverse batterijtypen worden
+ondersteund en consumenten zonder lock-in kunnen overstappen6. Bovendien heeft ook de
+Autoriteit Consument & Markt (ACM) aandacht gevraagd voor mogelijke klant-lock-in bij
+energieleveranciers6. Door in KD-Energy-Control nu al strikte 15-minuten meetlogging te
+bouwen en een pluggable submeter-interface te ondersteunen naast je omvormer-API, staat
+jouw historische data klaar en kan de applicatie direct schakelen zodra jouw omvormer wordt
+ondersteund of een losse submeter volstaat6.
+
+Wiskundige optimalisatie en herkomstregistratie
+Traditionele planners behandelen de laadtoestand (SoC) van de batterij als één anonieme
+voorraad energie. Zodra salderen stopt1 en dubbele energiebelasting speelt18, heeft elke kWh in
+de batterij echter een andere fiscale kostprijs afhankelijk van de herkomst18. De vernieuwde
+Planner moet daarom virtuele herkomstregistratie (Energy Provenance Tracking) bijhouden
+door de totale batterij-inhoud           op te splitsen in opgeslagen zonnestroom
+(belastingvrij geladen) en opgeslagen netstroom              (geladen met energiebelasting)18.
+
+Bij PV-overschot groeit   ; bij netladen groeit        . Bij ontlading voor eigen verbruik in
+huis mogen beide bronnen worden verbruikt, terwijl ontlading richting het net (Net -> Batterij ->
+Net) vanuit        strikt wordt begrensd zolang tax_correction_enabled = false staat.
+
+Voor elk kwartier binnen een voortschrijdende horizon van 24 tot 36 uur (zodra rond 15:00 de
+EPEX-prijzen voor de volgende dag beschikbaar komen28) hanteert de optimizer vier
+
+economische drempelvoorwaarden. Hierin staat                     voor het round-trip rendement
+van het batterijsysteem (in marktberekeningen vaak op 0,80 gesteld18),         voor de
+
+configureerbare batterijslijtage in euro per doorgelaten kWh,       voor de energiebelasting
+(€0,1065 per kWh inclusief btw in 202712),         voor de kale inkoopprijs (EPEX plus
+
+leveranciersopslag en btw over levering) en        voor de netto terugleververgoeding.
+1. Netstroom laden voor eigen verbruik (Net -> Batterij -> Huis)
+Bij het laden vanaf het net betaal je ook energiebelasting over de energie die tijdens laden en
+ontladen verloren gaat. Om 1 kWh bruikbare energie in huis vrij te maken bij round-trip
+rendement          , moet       kWh worden ingekocht. Netladen in dal-kwartier         om verbruik
+in piek-kwartier            af te dekken, is alleen rendabel als:
+
+
+
+
+Bij een round-trip rendement van 80% (                ) bedraagt alleen de extra
+energiebelasting over het omzetverlies al 0,25 × €0,1065 = €0,0266 per kWh. Voeg je daar de
+verliesopslag over de kale marktprijs en        aan toe, dan voorkomt deze formule dat de
+batterij gaat cycleren op te krappe prijsspreads.
+2. Eigen zonnestroom opslaan (Zon -> Batterij -> Huis) versus direct terugleveren (Zon ->
+Net)
+Zonnestroom opslaan verdient vanaf 2027 vrijwel altijd de voorkeur boven directe export,
+behalve wanneer de batterij vol raakt of de terugleververgoeding uitzonderlijk hoog piekt.
+Opslaan is financieel superieur zolang de waarde van uitgespaarde toekomstige afname
+(inclusief energiebelasting) minus rendement- en degradatieverlies hoger is dan de directe
+terugleveropbrengst:
+
+
+
+3. Uitgesteld terugleveren van zonnestroom (Zon -> Batterij -> Net)
+Wanneer de PV-opwek groter is dan het resterende avond- en nachtverbruik, mag de Planner
+resterende capaciteit benutten om middag-zonnestroom bij lage of negatieve prijzen vast te
+houden en tijdens de avondspits te exporteren10. De benodigde voorwaarde is:
+
+
+
+
+De aparte variabele                is essentieel omdat contractuele bonussen niet altijd gelden
+voor batterij-ontlading. Zo sluit NextEnergy zijn 50% Zonnebonus uitdrukkelijk uit voor stroom
+uit een thuisbatterij21, terwijl de 10%-bonus van Zonneplan alleen geldt tussen zonsopgang en
+zonsondergang tegen een positieve prijs16. Het contractprofiel in KD-Energy-Control moet dat
+onderscheid per leverancier exact kunnen modelleren.
+4. Zuivere net-arbitrage (Net -> Batterij -> Net)
+Voor net-arbitrage stuurt de boolean                           (gebaseerd op tax_correction_enabled)
+de verkoopdrempel:
+
+
+
+
+In berekeningen van Eerlijk over Thuisbatterijen (uitgaande van laden tegen 5 cent marktprijs en
+80% batterijrendement) komt de kostprijs per ontladen kWh met het 2027-tarief op 24,2 cent
+uit (tegenover 24,7 cent bij het 2026-tarief en 10,9 cent zonder dubbele heffing)18. Zonder
+
+correctie (          ) wordt netverkoop volgens die analyse pas bij een kale marktprijs boven
+ongeveer 26 cent (2026-tarief) winstgevend — een prijsniveau dat op veruit de meeste dagen
+niet voorkomt — terwijl de drempel met correctie (          ) rond 12 cent ligt18.
+Om alle randvoorwaarden (capaciteitslimieten, maximaal laad- en ontlaadvermogen,
+omvormerlimieten en prognoses van verbruik en zonopwek) gelijktijdig mee te nemen, verdient
+het aanbeveling om losse regelgebaseerde scripts te vervangen door één deterministische
+Mixed-Integer Linear Programming (MILP) solver of Dynamic Programming (DP) solver op 96
+kwartierstappen. In een voortschrijdend Model Predictive Control (MPC)-schema berekent de
+Planner periodiek opnieuw het optimale pad op basis van de werkelijke SoC en actuele P1-data,
+zodat weersveranderingen of onverwacht huishoudelijk verbruik direct worden opgevangen.
+Volledige rework van de Planner-modussen
+Een scherpe optimalisatie vereist dat modussen die uitgaan van salderen, vaste kloktijden of
+blinde handel uit de app verdwijnen, en dat nieuwe modussen strikt rond kostfuncties en
+beleidsregels worden opgebouwd.
+Te verwijderen en te vervangen modussen
+
+De klassieke Vaste Tijdslot-modus (op vaste uren laden of ontladen) moet volledig worden
+geschrapt. Onder EPEX-kwartierprijzen3 verspilt een statisch tijdschema geld op dagen met
+afwijkende wind- of zonpieken; een dynamisch berekend laadplan vervangt dit zonder dat de
+gebruiker kloktijden hoeft te onderhouden. Ook de Onbegrensde Handelsmodus (laden op
+basis van alleen het kale prijsverschil) verdwijnt, omdat deze zonder fiscale EB-drempel en
+herkomstregistratie in 2027 structureel verlies lijdt op dubbele belasting18. Ten slotte moet elke
+vorm van Blinde Export / Terugleverdruk worden verwijderd, aangezien ongefilterde
+teruglevering bij negatieve dynamische prijzen geld kost16 en bij vaste contracten tot
+vermijdbare terugleverkosten leidt1.
+De nieuwe geoptimaliseerde modus-architectuur
+
+De nieuwe Planner bestaat uit drie kernmodussen (gekoppeld aan het contracttype) en drie
+composabele beleidsmodussen die daar als veiligheids- en koppelingslaag bovenop werken.
+
+
+ Modusnaam                Type & doelgroep         Primaire                 Belangrijkste
+                                                   doelfunctie              optimalisatielogic
+                                                                            a vanaf 2027
+
+
+ Zelfconsumptie+          Kernmodus voor           Maximaliseer             Gebruikt PV- en
+                          vaste en variabele                  en            verbruiksprognose
+                          contracten1              minimaliseer             voor delayed
+                                                                            charging: vult de
+                                                            batterij niet te vroeg
+                                                            naar 100%, maar
+                                                            spaart laadruimte
+                                                            voor het
+                                                            middagpiekuur om
+                                                            aftopping bij 253 V
+                                                            netspanning30 en
+                                                            terugleverkosten1
+                                                            te minimaliseren.
+
+Dynamisch         Kernmodus voor    Minimaliseer netto      Combineert Zon ->
+Optimaal          dynamische        elektriciteitsrekenin   Batterij -> Huis, Net
+                  contracten        g over 24–36 uur        -> Batterij -> Huis
+                  (standaard in     per kwartier            (via formule 1) en
+                  2027)10                                   Zon -> Batterij ->
+                                                            Net (via formule 3);
+                                                            blokkeert Net ->
+                                                            Batterij -> Net zodra
+                                                            tax_correction_ena
+                                                            bled = false.
+
+
+Arbitrage &       Kernmodus voor    Maximaliseer            Schakelt Net ->
+Netsturing        dynamische        handelsmarge            Batterij -> Net vrij
+                  contracten mét    bovenop eigen           met correctiefactor
+                  EB-correctie of   verbruiksdekking              (formule 4);
+                  extreme spreads
+                                                            houdt         en
+                                                                    gescheiden;
+                                                            valt automatisch
+                                                            terug op
+                                                            Dynamisch
+                                                            Optimaal als
+                                                            spreads onder de
+                                                            drempel blijven.
+
+
+Negatieve-Prijs   Composabele       Voorkom netto           Stuurt omvormer
+Schild            veiligheidslaag   betalen voor            naar zero-export /
+                  (aanbevolen bij   teruglevering bij       PV-curtailment30
+                  dynamisch)16                    16        zodra netto
+                                                            exportprijs negatief
+                                                            is; plant op basis
+                                                                      van prognose
+                                                                      laadruimte vrij vlak
+                                                                      vóór het diepste
+                                                                      negatieve venster;
+                                                                      koopt netstroom
+                                                                      alleen als negatieve
+                                                                      inkoopprijs hoger
+                                                                      uitvalt dan
+                                                                                   .
+
+ Reserve &              Composabele            Garandeer back-up      Reserveert een
+ Piekbewaking           beschermingslaag       en demp netpieken      configureerbare
+                        voor alle contracten                          minimum
+                                                                      SoC_reserve voor
+                                                                      noodstroom;
+                                                                      begrenst
+                                                                      netafname en
+                                                                      teruglevering via
+                                                                      peak-shaving als
+                                                                      voorbereiding op
+                                                                      tijdsafhankelijke
+                                                                      nettarieven vanaf
+                                                                      202924.
+
+ Sector-Koppeling       Composabele            Voorkom dubbele        Blokkeert ontladen
+ (EV &                  coördinatielaag        omzetverliezen         van de thuisbatterij
+ Warmtepomp)            voor woningen met      tussen flexibele       richting EV-laadpaal
+                        grote verbruikers      apparaten              (of zet batterij op
+                                                                      Hold tijdens
+                                                                      goedkoop
+                                                                      EV-laden); wijst
+                                                                      PV-overschot toe
+                                                                      aan warmtepomp,
+                                                                      EV of batterij op
+                                                                      basis van hoogste
+                                                                      marginale
+                                                                      opbrengst; houdt
+                                                                      EV buiten
+                                                                      dubbele-belasting-
+                                                                      arbitrage6.
+
+De meerwaarde van deze opzet zit in de wisselwerking tussen de lagen. In Zelfconsumptie+
+voorkomt prognosegestuurd laden (delayed charging) dat een batterij bij zonnig weer
+halverwege de ochtend al vol is, waarna tijdens de middagpiek de omvormer bij een
+netspanning boven 253 V uitschakelt30 en kostbare zonnestroom verloren gaat. In
+Sector-Koppeling voorkomt de Planner dat stroom met round-trip omzetverliezen van de
+thuisbatterij (typisch rond 20%18) plus laadverliezen van de auto vanuit de thuisbatterij in een EV
+belandt, terwijl de belastingvrijstelling voor bidirectioneel EV-laden in 2027 bovendien nog niet
+bestaat6.
+
+Implementatieplan en voorbereiding op
+2027-ondersteuning
+Om KD-Energy-Control zonder risico om te bouwen voor 2027 en klaar te zetten voor het
+moment waarop jouw omvormer (of een gekoppelde submeter) door een leverancier wordt
+ondersteund, kun je de rework in vijf stappen doorvoeren:
+  1.​ Synchroniseer telemetrie strikt op 15-minuten kwartiergrenzen: Log exact op :00,
+      :15, :30 en :45 zowel cumulatieve meterstanden als kwartierdelta's (in Wh) voor vier
+      gescheiden stromen: slimme meter afname, slimme meter teruglevering, batterij laden
+      en batterij ontladen. Daarmee voldoet de lokale datastructuur zowel aan de
+      EPEX-kwartiermarkt3 als aan de 15-minuten meeteis uit het kabinetsbesluit van 7
+      december 20266.
+  2.​ Bouw een abstracte MeterSource- en TariffProfile-laag: Ontkoppel de meting van
+      een specifieke omvormer-API zodat naast P1- en omvormerregisters ook een externe
+      kWh-submeter kan worden ingelezen. TNO noemt expliciet een submeter naast de
+      slimme meter met nog nader vast te stellen kwaliteitseisen8; een pluggable MeterSource
+      maakt de app direct klaar als leveranciers hiervoor een open hardware-route
+      ondersteunen. Voorzie TariffProfile van de velden eb_incl_btw (€0,1065 voor 202712),
+      tax_correction_enabled, price_resolution (15m of 60m3), feed_in_fee_per_kwh,
+      bonus_applies_to_battery en grid_time_tariff_vector (voor het 2029-nettarief24).
+  3.​ Vervang losse modusscripts door één centrale Rolling-Horizon solver: Implementeer
+      de vier economische kostfuncties inclusief de herkomstvariabelen          en         in
+      één centrale 96-kwartieren optimizer, waarbij elke modus alleen nog bestaat als een
+      vooraf gevalideerde set gewichten en constraints.
+  4.​ Voeg een snelle lokale curtailment-lus toe aan het Negatieve-Prijs Schild: Koppel de
+      15-minuten Planner aan een snelle lokale regellus die bij negatieve EPEX-prijzen (wanneer
+      de batterij vol is of buiten het geplande laadvenster valt) het PV-vermogen direct
+      terugregelt naar het actuele eigen huisverbruik, zodat onvoordelige netexport wordt
+      geblokkeerd10.
+  5.​ Implementeer een "What-If EB-Correctie" schaduwsimulator: Laat een
+      achtergrondtaak wekelijks op basis van je werkelijke kwartierhistorie doorrekenen
+      hoeveel extra marge de Planner had verdiend met tax_correction_enabled = true. Zo zie
+      je met eigen praktijkdata precies wat ondersteuning door een leverancier als Zonneplan
+      of een concurrent met een eigen correctiemethode jou in euro's per maand zou
+    opleveren7, en kun je gefundeerd besluiten of het bijplaatsen van een gekeurde submeter
+    of een overstap van leverancier financieel loont7.
+
+Geciteerd werk
+
+ 1.​ Salderen stopt 1 januari 2027: wat verandert er? | Bolk,
+      https://bolk.energy/blog/salderingsregeling-stopt/
+ 2.​ Wijzigingen energiebelasting 2027 en daarna - ENGIE,
+      https://www.engie.nl/zakelijk/klantenservice/energiebelasting/wijzigingen
+ 3.​ Dynamische kwartierprijzen uitgelegd. - NextEnergy,
+      https://www.nextenergy.nl/artikelen/dynamische-kwartierprijzen-uitgelegd
+ 4.​ Dubbele belasting thuisbatterijen te voorkomen vanaf 2027,
+      https://www.rijksoverheid.nl/actueel/nieuws/2026/12/07/dubbele-belasting-thuisb
+      atterijen-te-voorkomen-vanaf-2027
+ 5.​ Energieleveranciers kunnen vanaf 2027 dubbele belasting,
+      https://tweakers.net/nieuws/255342/energieleveranciers-kunnen-vanaf-2027-dub
+      bele-belasting-thuisbatterij-voorkomen.html
+ 6.​ Dubbele energiebelasting op thuisbatterij verdwijnt tegelijk met,
+      https://solarmagazine.nl/nieuws-zonne-energie/i45528/dubbele-energiebelasting
+      -op-thuisbatterij-verdwijnt-tegelijk-met-salderingsregeling-maar-alleen-als-ener
+      gieleverancier-meewerkt
+ 7.​ Dubbele energiebelasting thuisbatterij 2027 | WVE,
+      https://wve.nl/blog/dubbele-energiebelasting-thuisbatterij-2027-oplossing
+ 8.​ https://www.tno.nl/nl/newsroom/2026/12/kabinet-correctiemethode-thuisbatterije
+      n/
+ 9.​ Salderen stopt in 2027: terugleververgoeding & terugleverkosten,
+      https://vtelektrotechniek.nl/kennisbank/thuisbatterij/salderen-2027-terugleverver
+      goeding/
+ 10.​Dynamisch energiecontract terugleveren - Frank Energie,
+      https://www.frankenergie.nl/nl/kennisbank/dynamisch-energiecontract/dynamisc
+      h-energie-contract-terugleveren
+ 11.​ Energierekening 2027: dit verandert er - Solarfast,
+      https://www.solarfast.nl/blog/energierekening-2027
+ 12.​Energiebelasting 2027: wat levert eigen zonnestroom op?,
+      https://www.zonnepanelen.net/nieuws/energiebelasting-zonnestroom/
+ 13.​Dynamisch contract met zonnepanelen: terugleveren na 2027,
+      https://duurzaamvooruitzicht.nl/kennisbank/dynamisch-energiecontract-de-goud
+      en-combinatie-met-zonnepanelen/
+ 14.​Thuisladen in 2027: wat kost een kWh voor je elektrische auto,
+      https://www.auto-correct.nl/kennisbank/thuisladen-kosten-2027.html
+ 15.​Actuele dynamische energieprijzen - Frank Energie,
+      https://www.frankenergie.nl/nl/dynamisch-energiecontract/dynamische-energiep
+      rijzen
+ 16.​Dynamisch energiecontract met zonnepanelen: slim vanaf 2027?,
+      https://www.zonneplan.nl/energie/dynamische-energie-en-zonnepanelen
+17.​Actuele energieprijzen - Dynamische contracten in 2026 - NextEnergy,
+    https://www.nextenergy.nl/actuele-energieprijzen
+18.​Dubbele energiebelasting thuisbatterij 2027: wat kost het?,
+    https://www.eerlijkoverthuisbatterijen.nl/kennisbank/dubbele-energiebelasting-th
+    uisbatterij/
+19.​Dubbele energiebelasting thuisbatterij: oplossing in zicht (2026),
+    https://samenstromen.nl/blog/dubbele-energiebelasting-thuisbatterij/
+20.​Dubbele energiebelasting op een thuisbatterij voorkomen - Solarwatt,
+    https://solarwatt.nl/kennisbank/voorkom-dubbele-energiebelasting-thuisbatterij/
+21.​Dynamisch energiecontract vergelijken: 25 aanbieders (2026),
+    https://stroomvoorspeller.nl/aanbieders
+22.​Nettarieven 2027 en je thuisbatterij | Duurzaam Nederland,
+    https://duurzaamnederland.net/nettarieven-2027-thuisbatterij/
+23.​Tijdsafhankelijke nettarieven: wat verandert er in 2027 en 2029?,
+    https://batterijenvoordeel.nl/pages/tijdsafhankelijke-nettarieven
+24.​Tijdsafhankelijke nettarieven vanaf 2029 en je thuisbatterij,
+    https://thuisbatterijcheck.com/blog/artikelen/tijdsafhankelijke-nettarieven-thuisba
+    tterij-2029/
+25.​einde dubbele energiebelasting voor thuisbatterijen na salderen,
+    https://www.duurzaam-ondernemen.nl/kabinet-neemt-methode-zonneplan-over
+    -einde-dubbele-energiebelasting-voor-thuisbatterijen-na-salderen/
+26.​Zonneplan methode, https://www.zonneplan.nl/thuisbatterij/zonneplan-methode
+27.​Dubbele energiebelasting | Zonneplan,
+    https://www.zonneplan.nl/thuisbatterij/dubbele-energiebelasting
+28.​Dynamisch Energiecontract: Zo Bespaar je in 2026 - Frank Energie,
+    https://www.frankenergie.nl/nl/dynamisch-energiecontract
+29.​Terugleverkosten 2027: regels, bedragen en tips - Rebor B.V.,
+    https://www.shop-rebor.com/blogs/nieuws/terugleverkosten-zonnepanelen-2027
+30.​Handleiding van jouw Zonneplan One omvormer,
+    https://www.zonneplan.nl/zonnepanelen/one-handleiding
+31.​Dynamisch energiecontract met zonnepanelen: zo werkt het,
+    https://www.frankenergie.nl/nl/dynamisch-energiecontract/dynamisch-energieco
+    ntract-zonnepanelen
+

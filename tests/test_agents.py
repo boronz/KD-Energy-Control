@@ -10,5 +10,7 @@ def test_agents_file_matches_current_version_and_has_governance_sections() -> No
     assert f"versie **{VERSION}**" in text
     assert "## 2. Onverhandelbare regels" in text
     assert "## 3. Actuele planstatus" in text
-    assert "### Verplichte update van dit bestand" in text
+    assert "### Verplicht voorstel, geen automatische wijziging" in text
     assert "## 8. Definition of done" in text
+    assert "nooit autonoom" in text
+    assert "expliciete goedkeuring" in text

@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.96.5] — 2026-12-07
+
+### Gewijzigd
+
+- **AGENTS.md mag niet meer autonoom worden aangepast.** Een agent moet een
+  concrete wijziging voorstellen en expliciet wachten op goedkeuring van de
+  gebruiker. Zonder goedkeuring blijft het bestand ongewijzigd.
+
 ## [1.96.4] — 2026-12-07
 
 ### Documentatie
