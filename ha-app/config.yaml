@@ -1,5 +1,5 @@
 name: KD Energy Control
-version: "1.106.0"
+version: "1.107.0"
 slug: kd_energy_control
 description: Modulair Nederlands Home Energy Management System met MPC/MILP, kwartierprijzen, batterij- en EV-sturing, grootboek en EV-declaratie.
 url: https://github.com/KDCapital/KD-Energy-Control
@@ -22,7 +22,9 @@ options:
   log_level: info
   safe_mode: false
   admin_password: ""
+  dev_api: false
 schema:
   log_level: list(debug|info|warning|error)
   safe_mode: bool
   admin_password: password
+  dev_api: bool

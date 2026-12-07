@@ -163,6 +163,11 @@ worden.
 
 ## Veilige modus
 
+Onder **Configuratie → dev_api** kan tijdelijk de read-only dev-API met
+OpenAPI-specificatie worden aangezet. Stel daarvoor ook **admin_password** in;
+de API is alleen bedoeld voor ontwikkeling en data-inspectie. Zet de optie na
+gebruik weer uit.
+
 Onder **Configuratie → safe_mode** kan de App in alleen-lezen modus starten. De
 App leest en plant dan wel, maar blokkeert alle schrijfcommando's, inclusief
 Remote Mode, EV-sturing en diagnosetests. Dit is bedoeld om een probleem te

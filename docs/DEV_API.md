@@ -27,6 +27,10 @@ De API is alleen actief als **beide** gelden:
 Zonder token start de dev-API niet; de app logt een waarschuwing. Dit voorkomt
 dat de API per ongeluk open op een netwerk staat.
 
+In de Home Assistant App zet je hiervoor de optie **dev_api** aan en stel je
+**admin_password** in; de App geeft die waarden door aan `HEMS_DEV_API` en
+`HEMS_AUTH_TOKEN`.
+
 ```bash
 HEMS_DEV_API=1 \
 HEMS_AUTH_TOKEN=kies-een-lang-token \

@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.107.0] — 2026-12-07
+
+### Toegevoegd
+
+- **HA App-optie `dev_api`** om de tijdelijke read-only dev-API met
+  OpenAPI-specificatie veilig in te schakelen. De optie staat standaard uit en
+  vereist een ingesteld `admin_password`; de App mapt dit naar `HEMS_DEV_API`
+  en `HEMS_AUTH_TOKEN`.
+
+### Gewijzigd
+
+- De HA App-opties worden bij het starten doorgegeven aan `Settings.dev_api`.
+
 ## [1.106.0] — 2026-12-07
 
 ### Toegevoegd

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.106.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.107.0**.
 
 ### Afgerond
 
@@ -154,7 +154,8 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.106.0**.
 - fase 3 (deel 1) van ADR-002: per-woning baseloadmodel met 192 bins,
   coverage/confidence/MAE, persistente versie en rollback;
 - fase 3 (deel 2, databasis): dev-API-endpoints voor ruwe apparaatmetingen en
-  EV-sessies, nodig om batterij, thermiek en EV per woning te kalibreren.
+  EV-sessies, nodig om batterij, thermiek en EV per woning te kalibreren;
+- HA App-optie `dev_api` om de tijdelijke dev-API veilig in te schakelen.
 
 ### Volgende stappen
 
