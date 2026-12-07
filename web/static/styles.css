@@ -268,6 +268,14 @@ select option { background: var(--panel-solid); color: var(--text); }
 .panel-head p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .legend { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10.5px; flex-wrap: wrap; justify-content: flex-end; }
 .legend-dot { width: 8px; height: 8px; border-radius: 3px; display: inline-block; margin-left: 5px; }
+.legend-toggle {
+  display: inline-flex; align-items: center; gap: 1px; border: 0; padding: 1px 2px;
+  background: transparent; color: inherit; font: inherit; font-size: 10.5px; cursor: pointer;
+  border-radius: 4px;
+}
+.legend-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--panel-solid) 70%, transparent); }
+.legend-toggle:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.legend-toggle.off { opacity: .35; text-decoration: line-through; }
 .legend-dot.green { background: var(--accent); }
 .legend-dot.red { background: var(--danger); }
 .legend-dot.purple { background: var(--purple); }

@@ -139,7 +139,14 @@
         <article class="panel chart-panel">
           <div class="panel-head">
             <div><h2>Vermogensplan</h2><p>Volledige horizon · net, batterij en EV</p></div>
-            <div class="legend"><span class="legend-dot blue"></span>net <span class="legend-dot green"></span>EV <span class="legend-dot amber"></span>batterij <span class="legend-dot solar"></span>zon <span class="legend-dot purple"></span>SoC <span class="legend-dot price"></span>prijs</div>
+            <div class="legend chart-legend" data-chart="planChart">
+              <button type="button" class="legend-toggle" data-series="net"><span class="legend-dot blue"></span>net</button>
+              <button type="button" class="legend-toggle" data-series="ev"><span class="legend-dot green"></span>EV</button>
+              <button type="button" class="legend-toggle" data-series="battery"><span class="legend-dot amber"></span>batterij</button>
+              <button type="button" class="legend-toggle" data-series="pv"><span class="legend-dot solar"></span>zon</button>
+              <button type="button" class="legend-toggle" data-series="soc"><span class="legend-dot purple"></span>SoC</button>
+              <button type="button" class="legend-toggle" data-series="price"><span class="legend-dot price"></span>prijs</button>
+            </div>
           </div>
           <div class="chart-wrap"><canvas id="planChart" height="260" aria-label="Vermogensplan"></canvas><div class="chart-tooltip hidden" id="planTooltip"></div></div>
         </article>
@@ -278,7 +285,14 @@
         <div id="planWarningsItems"></div>
       </div>
       <article class="panel chart-panel">
-        <div class="panel-head"><div><h2>Net-, batterij- en EV-vermogen</h2><p>Positief = verbruik/laden, negatief = opwek/ontladen</p></div><div class="legend"><span class="legend-dot blue"></span>net <span class="legend-dot amber"></span>batterij <span class="legend-dot green"></span>EV <span class="legend-dot solar"></span>zon <span class="legend-dot purple"></span>SoC <span class="legend-dot price"></span>prijs</div></div>
+        <div class="panel-head"><div><h2>Net-, batterij- en EV-vermogen</h2><p>Positief = verbruik/laden, negatief = opwek/ontladen</p></div><div class="legend chart-legend" data-chart="fullPlanChart">
+              <button type="button" class="legend-toggle" data-series="net"><span class="legend-dot blue"></span>net</button>
+              <button type="button" class="legend-toggle" data-series="battery"><span class="legend-dot amber"></span>batterij</button>
+              <button type="button" class="legend-toggle" data-series="ev"><span class="legend-dot green"></span>EV</button>
+              <button type="button" class="legend-toggle" data-series="pv"><span class="legend-dot solar"></span>zon</button>
+              <button type="button" class="legend-toggle" data-series="soc"><span class="legend-dot purple"></span>SoC</button>
+              <button type="button" class="legend-toggle" data-series="price"><span class="legend-dot price"></span>prijs</button>
+            </div></div>
         <div class="chart-wrap"><canvas id="fullPlanChart" height="320"></canvas><div class="chart-tooltip hidden" id="fullPlanTooltip"></div></div>
       </article>
       <article class="panel">

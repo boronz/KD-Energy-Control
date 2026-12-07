@@ -1098,6 +1098,51 @@ function bindPlanTooltip(canvas, tooltipId, slotsGetter, pad, plotW) {
   canvas.addEventListener("mouseleave", () => $(tooltipId)?.classList.add("hidden"));
 }
 
+const CHART_HIDDEN_KEY = "hems-hidden-chart-series";
+
+function chartHiddenMap() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHART_HIDDEN_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function chartSeriesHidden(chart, series) {
+  return (chartHiddenMap()[chart] || []).includes(series);
+}
+
+function updateChartLegendStates() {
+  $$(".chart-legend [data-series]").forEach((button) => {
+    const chart = button.closest(".chart-legend")?.dataset.chart;
+    const hidden = chart ? chartSeriesHidden(chart, button.dataset.series) : false;
+    const label = button.textContent.trim();
+    button.classList.toggle("off", hidden);
+    button.setAttribute("aria-pressed", String(!hidden));
+    button.title = hidden ? `${label} weer tonen` : `${label} verbergen`;
+  });
+}
+
+function initChartLegends() {
+  $$(".chart-legend [data-series]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const chart = button.closest(".chart-legend")?.dataset.chart;
+      if (!chart) return;
+      const hidden = chartHiddenMap();
+      const values = new Set(hidden[chart] || []);
+      if (values.has(button.dataset.series)) values.delete(button.dataset.series);
+      else values.add(button.dataset.series);
+      hidden[chart] = [...values];
+      try { localStorage.setItem(CHART_HIDDEN_KEY, JSON.stringify(hidden)); } catch { /* private mode */ }
+      updateChartLegendStates();
+      if (chart === "planChart") drawPlanChart();
+      else if (chart === "fullPlanChart") drawFullPlan();
+    });
+  });
+  updateChartLegendStates();
+}
+
 function planPowerBounds(series) {
   const values = series.flat();
   const maxAbs = Math.max(0, ...values.map((value) => Math.abs(Number(value) || 0)));
@@ -1129,7 +1174,10 @@ function drawPlanChart() {
     soc: slots.map((slot) => Number(slot.soc_pct || 0)),
     price: slots.map((slot) => Number(slot.price_import_eur_kwh || 0) * 100),
   };
-  const bounds = planPowerBounds([series.net, series.ev, series.battery, series.pv]);
+  const powerSeries = ["net", "ev", "battery", "pv"]
+    .filter((name) => !chartSeriesHidden("planChart", name))
+    .map((name) => series[name]);
+  const bounds = planPowerBounds(powerSeries.length ? powerSeries : [[]]);
   const min = bounds.min;
   const max = bounds.max;
   const range = max - min || 1;
@@ -1155,25 +1203,29 @@ function drawPlanChart() {
     });
     ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.globalAlpha = 0.92; ctx.stroke(); ctx.globalAlpha = 1;
   };
-  drawLine(series.soc, cssVar("--purple"), 1.4, ySoc);
-  drawLine(series.pv, cssVar("--solar"), 1.8);
-  drawLine(series.battery, cssVar("--amber"), 2);
-  drawLine(series.ev, cssVar("--accent"), 2);
-  drawLine(series.net, cssVar("--blue"), 2.2);
-  ctx.save();
-  ctx.setLineDash([4, 3]); ctx.strokeStyle = cssVar("--muted-2"); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.8;
-  ctx.beginPath();
-  series.price.forEach((value, index) => {
-    const x = pad.left + (plotW * index) / (series.price.length - 1 || 1);
-    if (index === 0) ctx.moveTo(x, yPrice(value)); else ctx.lineTo(x, yPrice(value));
-  });
-  ctx.stroke(); ctx.restore();
-  ctx.fillStyle = cssVar("--muted-2"); ctx.font = "9px " + cssVar("--font"); ctx.textAlign = "right";
-  ctx.fillText(`${Math.round(priceMax)} ct`, width - 4, pad.top + 4);
-  ctx.fillText(`${Math.round(priceMin)} ct`, width - 4, pad.top + plotH);
-  ctx.textAlign = "left"; ctx.fillStyle = cssVar("--purple");
-  ctx.fillText(`SoC ${Math.round(series.soc[0])}%`, pad.left + 3, Math.max(pad.top + 9, ySoc(series.soc[0]) - 4));
-  ctx.fillText(`SoC ${Math.round(series.soc[series.soc.length - 1])}%`, pad.left + 3, Math.min(pad.top + plotH - 4, ySoc(series.soc[series.soc.length - 1]) + 12));
+  if (!chartSeriesHidden("planChart", "soc")) drawLine(series.soc, cssVar("--purple"), 1.4, ySoc);
+  if (!chartSeriesHidden("planChart", "pv")) drawLine(series.pv, cssVar("--solar"), 1.8);
+  if (!chartSeriesHidden("planChart", "battery")) drawLine(series.battery, cssVar("--amber"), 2);
+  if (!chartSeriesHidden("planChart", "ev")) drawLine(series.ev, cssVar("--accent"), 2);
+  if (!chartSeriesHidden("planChart", "net")) drawLine(series.net, cssVar("--blue"), 2.2);
+  if (!chartSeriesHidden("planChart", "price")) {
+    ctx.save();
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = cssVar("--muted-2"); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    series.price.forEach((value, index) => {
+      const x = pad.left + (plotW * index) / (series.price.length - 1 || 1);
+      if (index === 0) ctx.moveTo(x, yPrice(value)); else ctx.lineTo(x, yPrice(value));
+    });
+    ctx.stroke(); ctx.restore();
+    ctx.fillStyle = cssVar("--muted-2"); ctx.font = "9px " + cssVar("--font"); ctx.textAlign = "right";
+    ctx.fillText(`${Math.round(priceMax)} ct`, width - 4, pad.top + 4);
+    ctx.fillText(`${Math.round(priceMin)} ct`, width - 4, pad.top + plotH);
+  }
+  if (!chartSeriesHidden("planChart", "soc")) {
+    ctx.textAlign = "left"; ctx.fillStyle = cssVar("--purple");
+    ctx.fillText(`SoC ${Math.round(series.soc[0])}%`, pad.left + 3, Math.max(pad.top + 9, ySoc(series.soc[0]) - 4));
+    ctx.fillText(`SoC ${Math.round(series.soc[series.soc.length - 1])}%`, pad.left + 3, Math.min(pad.top + plotH - 4, ySoc(series.soc[series.soc.length - 1]) + 12));
+  }
 
   ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font"); ctx.textAlign = "center";
   const step = Math.ceil(slots.length / 8);
@@ -1200,7 +1252,10 @@ function drawFullPlan() {
   const pv = slots.map((slot) => Number(slot.pv_w || 0) / 1000);
   const soc = slots.map((slot) => Number(slot.soc_pct || 0));
   const price = slots.map((slot) => Number(slot.price_import_eur_kwh || 0) * 100);
-  const bounds = planPowerBounds([net, ev, battery, pv]);
+  const fullPowerSeries = [["net", net], ["ev", ev], ["battery", battery], ["pv", pv]]
+    .filter(([name]) => !chartSeriesHidden("fullPlanChart", name))
+    .map(([, values]) => values);
+  const bounds = planPowerBounds(fullPowerSeries.length ? fullPowerSeries : [[]]);
   const min = bounds.min, max = bounds.max, range = max - min || 1;
   const priceBounds = planPriceBounds(price);
   const priceMin = priceBounds.min, priceMax = priceBounds.max, priceRange = priceMax - priceMin || 1;
@@ -1220,26 +1275,30 @@ function drawFullPlan() {
     });
     ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.stroke();
   };
-  // vlak onder netlijn
-  ctx.beginPath();
-  ctx.moveTo(pad.left, y(0));
-  net.forEach((value, index) => ctx.lineTo(pad.left + (plotW * index) / (net.length - 1 || 1), y(value)));
-  ctx.lineTo(width - pad.right, y(0)); ctx.closePath();
-  ctx.fillStyle = "rgba(74,168,255,.10)"; ctx.fill();
+  if (!chartSeriesHidden("fullPlanChart", "net")) {
+    // vlak onder netlijn
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y(0));
+    net.forEach((value, index) => ctx.lineTo(pad.left + (plotW * index) / (net.length - 1 || 1), y(value)));
+    ctx.lineTo(width - pad.right, y(0)); ctx.closePath();
+    ctx.fillStyle = "rgba(74,168,255,.10)"; ctx.fill();
+  }
 
-  drawLine(soc, cssVar("--purple"), ySoc, 1.4);
-  drawLine(pv, cssVar("--solar"), y, 1.8);
-  drawLine(battery, cssVar("--amber"), y, 1.9);
-  drawLine(ev, cssVar("--accent"), y, 2);
-  drawLine(net, cssVar("--blue"), y, 2.3);
-  ctx.save();
-  ctx.setLineDash([4, 3]); ctx.strokeStyle = cssVar("--muted-2"); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85;
-  ctx.beginPath();
-  price.forEach((value, index) => {
-    const x = pad.left + (plotW * index) / (price.length - 1 || 1);
-    if (index === 0) ctx.moveTo(x, yPrice(value)); else ctx.lineTo(x, yPrice(value));
-  });
-  ctx.stroke(); ctx.restore();
+  if (!chartSeriesHidden("fullPlanChart", "soc")) drawLine(soc, cssVar("--purple"), ySoc, 1.4);
+  if (!chartSeriesHidden("fullPlanChart", "pv")) drawLine(pv, cssVar("--solar"), y, 1.8);
+  if (!chartSeriesHidden("fullPlanChart", "battery")) drawLine(battery, cssVar("--amber"), y, 1.9);
+  if (!chartSeriesHidden("fullPlanChart", "ev")) drawLine(ev, cssVar("--accent"), y, 2);
+  if (!chartSeriesHidden("fullPlanChart", "net")) drawLine(net, cssVar("--blue"), y, 2.3);
+  if (!chartSeriesHidden("fullPlanChart", "price")) {
+    ctx.save();
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = cssVar("--muted-2"); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    price.forEach((value, index) => {
+      const x = pad.left + (plotW * index) / (price.length - 1 || 1);
+      if (index === 0) ctx.moveTo(x, yPrice(value)); else ctx.lineTo(x, yPrice(value));
+    });
+    ctx.stroke(); ctx.restore();
+  }
 
   ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font");
   ctx.textAlign = "center";
@@ -1248,13 +1307,17 @@ function drawFullPlan() {
     if (index % step) return;
     ctx.fillText(timeLabel(slot.start), pad.left + (plotW * index) / (slots.length - 1 || 1), height - 8);
   });
-  ctx.textAlign = "left"; ctx.fillStyle = cssVar("--purple");
-  ctx.fillText(`SoC ${Math.round(soc[0])}%`, pad.left + 4, Math.max(pad.top + 10, ySoc(soc[0]) - 4));
-  ctx.fillText(`SoC ${Math.round(soc[soc.length - 1])}%`, pad.left + 4, Math.min(pad.top + plotH - 4, ySoc(soc[soc.length - 1]) + 12));
-  ctx.textAlign = "right"; ctx.fillStyle = cssVar("--muted-2");
-  ctx.fillText(`${Math.round(priceMax)} ct`, width - 6, pad.top + 4);
-  ctx.fillText(`${Math.round(priceMin)} ct`, width - 6, pad.top + plotH);
-  ctx.fillText("prijs", width - 6, pad.top + plotH / 2);
+  if (!chartSeriesHidden("fullPlanChart", "soc")) {
+    ctx.textAlign = "left"; ctx.fillStyle = cssVar("--purple");
+    ctx.fillText(`SoC ${Math.round(soc[0])}%`, pad.left + 4, Math.max(pad.top + 10, ySoc(soc[0]) - 4));
+    ctx.fillText(`SoC ${Math.round(soc[soc.length - 1])}%`, pad.left + 4, Math.min(pad.top + plotH - 4, ySoc(soc[soc.length - 1]) + 12));
+  }
+  if (!chartSeriesHidden("fullPlanChart", "price")) {
+    ctx.textAlign = "right"; ctx.fillStyle = cssVar("--muted-2");
+    ctx.fillText(`${Math.round(priceMax)} ct`, width - 6, pad.top + 4);
+    ctx.fillText(`${Math.round(priceMin)} ct`, width - 6, pad.top + plotH);
+    ctx.fillText("prijs", width - 6, pad.top + plotH / 2);
+  }
   bindPlanTooltip(canvas, "#fullPlanTooltip", () => state.plan?.slots || [], pad, plotW);
 }
 
@@ -4699,6 +4762,7 @@ async function boot() {
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initNav();
+  initChartLegends();
   initPlanning();
   initCosts();
   initEv();
