@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.109.0"
+VERSION = "1.110.0"
 
 
 # ---------------------------------------------------------------------------
@@ -411,6 +411,8 @@ class EvConfig(BaseModel):
     min_current_a: float = 6.0
     max_current_a: float = 16.0
     phases: int = 3
+    #: Aansluitfase bij een enkelfase-laadpunt; 0 = onbekend/symmetrisch.
+    phase: int = 0
     auto_phases: bool = False
     voltage_v: float = 230.0
     battery_capacity_kwh: float = 60.0
@@ -433,6 +435,13 @@ class EvConfig(BaseModel):
     active_vehicle: str = ""
     default_mode: Literal["price", "solar", "off"] = "price"
     battery_discharge_floor_pct: float = 70.0
+
+    @field_validator("phase")
+    @classmethod
+    def _phase(cls, value: int) -> int:
+        if value not in (0, 1, 2, 3):
+            raise ValueError("fase moet 0, 1, 2 of 3 zijn")
+        return value
 
     @model_validator(mode="after")
     def _ensure_vehicle(self) -> EvConfig:

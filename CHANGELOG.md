@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.110.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Aansluitfase voor een enkelfase-laadpunt** (`ev.phase`): kies L1, L2, L3
+  of onbekend. Hiermee kan de per-fase zekeringbewaking de EV op de juiste fase
+  meenemen en verdwijnt de waarschuwing "fase van enkelfase-EV onbekend".
+- Het veld staat onder **Instellingen → Laadpaal → Aansluitfase (bij 1-fase)**.
+
 ## [1.109.0] — 2026-12-07
 
 ### Gewijzigd

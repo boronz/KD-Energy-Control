@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.109.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.110.0**.
 
 ### Afgerond
 
@@ -161,7 +161,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.109.0**.
 - fiscale guard is datumafhankelijk: in 2026 blijft batterij-export via
   saldering toegestaan; daarna geldt de correctie-eis;
 - 3-fase Deye/Solis-installatiewizard vraagt geen fasekeuze meer en toont
-  "3-fase (symmetrisch)".
+  "3-fase (symmetrisch)";
+- configureerbare aansluitfase voor een enkelfase-EV (`ev.phase`) met UI-veld,
+  zodat per-fase bewaking de EV op de juiste fase meeneemt.
 
 ### Volgende stappen
 

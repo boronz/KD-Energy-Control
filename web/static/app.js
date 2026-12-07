@@ -2836,7 +2836,7 @@ function collectConfig() {
     let value = input.type === "checkbox" ? input.checked : input.value;
     if (input.type === "number") value = value === "" ? null : Number(value);
     if (input.dataset.config === "tariffs.tax_year") value = value === "" ? null : Number(value);
-    if (input.dataset.config === "grid.phases" || input.dataset.config === "ev.phases") value = Number(value);
+    if (input.dataset.config === "grid.phases" || input.dataset.config === "ev.phases" || input.dataset.config === "ev.phase") value = Number(value);
     setPath(config, input.dataset.config, value);
   });
   (config.adapters || []).forEach((adapter) => {

@@ -329,6 +329,7 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 |---|---|
 | `min_current_a` / `max_current_a` | Fysieke laadgrenzen; minimum is doorgaans 6 A. |
 | `phases` | 1 of 3 (handmatige/fallback-fase). |
+| `phase` | Aansluitfase bij een 1-fase lader: 0 (onbekend), 1, 2 of 3. Nodig voor per-fase zekeringbewaking. |
 | `auto_phases` | Automatisch 1/3-fase wisselen in PV, PV+min en Snel. |
 | `charge_efficiency` | Laadverlies. |
 | `mode` | `off`, `pv`, `min_pv`, `fast` of `smart` (standaard `smart`). |

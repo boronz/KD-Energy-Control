@@ -696,6 +696,7 @@
                 <label><span>Min. laadstroom (A)</span><input type="number" step="1" data-config="ev.min_current_a"></label>
                 <label><span>Max. laadstroom (A)</span><input type="number" step="1" data-config="ev.max_current_a"></label>
                 <label><span>Fasen (handmatig)</span><select data-config="ev.phases"><option value="1">1-fase</option><option value="3">3-fase</option></select></label>
+                <label><span>Aansluitfase (bij 1-fase)</span><select data-config="ev.phase"><option value="0">Onbekend / symmetrisch</option><option value="1">L1</option><option value="2">L2</option><option value="3">L3</option></select></label>
                 <label class="check-line"><input type="checkbox" data-config="ev.auto_phases"><span>Automatisch 1/3-fase (PV, PV+min, Snel)</span></label>
                 <label><span>Batterij-ontlaadvloer voor EV (%)</span><input type="number" step="1" min="0" max="100" data-config="ev.battery_discharge_floor_pct"></label>
                 <label><span>Laadrendement</span><input type="number" step="0.01" data-config="ev.charge_efficiency"></label>

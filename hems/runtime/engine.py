@@ -314,7 +314,13 @@ class HemsRuntime:
                 soc_updated_at = external.updated_at
                 soc_stale = True
         phases = int(extra.get("phases", self.config.ev.phases))
-        ev_phase = self._asset_phase(self.config.ev.asset_id) if phases == 1 else None
+        configured_phase = int(self.config.ev.phase)
+        ev_phase = (
+            configured_phase
+            or self._asset_phase(self.config.ev.asset_id)
+            if phases == 1
+            else None
+        )
         ev = EvState(
             asset_id=state.asset_id,
             connected=connected,
