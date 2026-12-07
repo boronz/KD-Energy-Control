@@ -310,6 +310,8 @@ class HemsRuntime:
                 soc_source = "home_assistant"
                 soc_updated_at = external.updated_at
                 soc_stale = True
+        phases = int(extra.get("phases", self.config.ev.phases))
+        ev_phase = self._asset_phase(self.config.ev.asset_id) if phases == 1 else None
         ev = EvState(
             asset_id=state.asset_id,
             connected=connected,
@@ -321,7 +323,8 @@ class HemsRuntime:
             deadline_hard=profile.deadline_hard,
             power_w=state.power_w,
             current_a=float(state.current_a or 0.0),
-            phases=int(extra.get("phases", self.config.ev.phases)),
+            phases=phases,
+            phase=ev_phase,
             vehicle=str(extra.get("vehicle", self.config.ev.vehicle)),
             tag=str(extra.get("tag", self.config.ev.tag)),
             session_id=str(extra["session_id"]) if extra.get("session_id") else None,
@@ -355,6 +358,7 @@ class HemsRuntime:
             on=bool(extra.get("on", state.power_w > 0)),
             power_w=state.power_w,
             sg_ready_state=int(extra.get("sg_ready_state", 2)),
+            phase=self._asset_phase(self.config.heat_pump.asset_id),
         )
 
     def _ev_profile(self):
@@ -818,6 +822,10 @@ class HemsRuntime:
         from ..core.optimizer import optimize
 
         return optimize(data)
+
+    def _asset_phase(self, asset_id: str) -> int | None:
+        asset = self.config.asset(asset_id)
+        return asset.phase if asset is not None else None
 
     def _asset_capabilities(self, asset_id: str) -> set[Capability]:
         """Capabilities die de adapter nu echt kan (niet alleen de config)."""

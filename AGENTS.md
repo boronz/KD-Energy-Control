@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.103.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.104.0**.
 
 ### Afgerond
 
@@ -148,11 +148,12 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.103.0**.
 - fase 2 (deel 1) van ADR-002: terminalewaarde en optionele aparte
   laad-/ontlaadrendementen, inclusief backtest en tests;
 - fase 2 (deel 2a) van ADR-002: dynamische exportondergrens en
-  belastingcorrectie-guard tegen net→batterij→net.
+  belastingcorrectie-guard tegen net→batterij→net;
+- fase 2 (deel 2b) van ADR-002: per-fase zekeringbewaking voor bekende
+  enkelfase-apparaten.
 
 ### Volgende stappen
 
-- fase 2 (deel 2b) van ADR-002: per-fase constraints;
 - per-woning model en leerloop ontwerpen en implementeren;
 - forecastlaag achter feature flag bouwen en in shadow mode valideren;
 - presets voor kosten, eigen zon, zelfvoorzienend, piek, comfort en back-up;

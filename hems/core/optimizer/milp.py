@@ -74,6 +74,21 @@ def _limits(params: Any) -> _Limits:
     return _Limits(max_import_w=max_import, max_export_w=max_export, fuse_w=fuse_w)
 
 
+def _phase_allocations(
+    power: cp.Expression,
+    *,
+    phase: int | None,
+    phases: int,
+    grid_phases: int,
+) -> list[Any]:
+    """Verdeel een vermogen over fasen; onbekend/3-fase wordt gelijkmatig verdeeld."""
+    if grid_phases <= 1:
+        return [power]
+    if phase is not None and phases == 1 and 1 <= phase <= grid_phases:
+        return [power if index == phase - 1 else 0.0 for index in range(grid_phases)]
+    return [power / grid_phases for _ in range(grid_phases)]
+
+
 def _battery_terminal_pct(params: Any, soc_start_pct: float, profile: StrategyProfile) -> float:
     min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
     max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
@@ -563,6 +578,66 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 thermal_penalty = profile.thermal_soft_penalty_eur_k_dt
     else:
         constraints.extend([hp_power == 0, hp_on == 0])
+
+    # --- per-fase zekeringbewaking --------------------------------------
+    if params.grid_phases > 1:
+        phase_fuse_w = max(
+            0.0,
+            (float(params.grid_fuse_a) - float(params.grid_safety_margin_a))
+            * float(params.grid_voltage_v),
+        )
+        phase_import_limit = min(phase_fuse_w, limits.max_import_w)
+        phase_export_limit = min(phase_fuse_w, limits.max_export_w)
+        phase_base = baseload_w / params.grid_phases
+        phase_pv = (pv_w - curtail) / params.grid_phases
+        phase_ok = True
+        ev_allocations: list[Any] = [0.0 for _ in range(params.grid_phases)]
+        if use_ev and ev is not None:
+            ev_phases = max(1, int(ev.phases))
+            if ev_phases == 1 and ev.phase is None:
+                phase_ok = False
+                warnings.append(
+                    "Per-fase optimalisatie overgeslagen: fase van enkelfase-EV onbekend."
+                )
+            else:
+                ev_allocations = _phase_allocations(
+                    ev_power,
+                    phase=ev.phase,
+                    phases=ev_phases,
+                    grid_phases=params.grid_phases,
+                )
+        if phase_ok:
+            battery_phase = data.battery.phase if use_battery and data.battery is not None else None
+            battery_allocations = _phase_allocations(
+                battery_charge,
+                phase=battery_phase,
+                phases=1 if battery_phase is not None else params.grid_phases,
+                grid_phases=params.grid_phases,
+            )
+            discharge_allocations = _phase_allocations(
+                battery_discharge,
+                phase=battery_phase,
+                phases=1 if battery_phase is not None else params.grid_phases,
+                grid_phases=params.grid_phases,
+            )
+            hp_phase = data.thermal.phase if use_hp and data.thermal is not None else None
+            hp_allocations = _phase_allocations(
+                hp_power,
+                phase=hp_phase,
+                phases=1 if hp_phase is not None else params.grid_phases,
+                grid_phases=params.grid_phases,
+            )
+            for index in range(params.grid_phases):
+                phase_net = (
+                    phase_base[index]
+                    + ev_allocations[index]
+                    + hp_allocations[index]
+                    + battery_allocations[index]
+                    - phase_pv[index]
+                    - discharge_allocations[index]
+                )
+                constraints.append(phase_net <= phase_import_limit)
+                constraints.append(phase_net >= -phase_export_limit)
 
     target_slack: cp.Variable | None = None
     if (

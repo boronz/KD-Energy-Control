@@ -120,6 +120,9 @@ Belangrijkste variabelen en randvoorwaarden:
 * EV: 0 of minimaal 6 A × fase × 230 V, maximumstroom, doel-SoC vóór vertrek;
 * warmtepomp: min/max vermogen, minimale aan/uit-tijden, RC-temperatuurband;
 * net: netto import onder de hoofdzekering minus veiligheidsmarge;
+* per-fase: bekende enkelfase-batterij/EV/WP-belasting wordt op de juiste fase
+  opgeteld; bij een onbekende enkelfase-EV-fase wordt de per-fase optimalisatie
+  overgeslagen met een waarschuwing;
 * curtailment alleen tot de PV-productie.
 
 HiGHS via CVXPY ondersteunt geen gemengd-integer kwadratische doelfunctie. Alle hulpvariabelen

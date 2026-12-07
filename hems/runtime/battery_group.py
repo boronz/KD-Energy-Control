@@ -124,6 +124,7 @@ def aggregate_battery_state(
             state = next((item for item in states if item.kind is AssetKind.BATTERY), None)
         if state is None:
             return None
+        asset = config.asset(state.asset_id)
         return BatteryState(
             asset_id=state.asset_id,
             soc_pct=state.soc_pct if state.soc_pct is not None else 50.0,
@@ -137,6 +138,7 @@ def aggregate_battery_state(
             efficiency=config.battery.efficiency,
             charge_efficiency=config.battery.charge_efficiency,
             discharge_efficiency=config.battery.discharge_efficiency,
+            phase=asset.phase if asset is not None else None,
             cycles_total=float(state.extra.get("cycles_total", 0.0)),
         )
 
@@ -173,6 +175,8 @@ def aggregate_battery_state(
         if unit.state is not None and unit.state.temperature_c is not None
     ]
     cycles = sum(float(unit.state.extra.get("cycles_total", 0.0)) for unit in units if unit.state)
+    unit_phases = {unit.phase for unit in online_units if unit.phase is not None}
+    battery_phase = next(iter(unit_phases)) if len(unit_phases) == 1 else None
 
     return BatteryState(
         asset_id=config.battery.asset_id,
@@ -187,6 +191,7 @@ def aggregate_battery_state(
         efficiency=config.battery.efficiency,
         charge_efficiency=config.battery.charge_efficiency,
         discharge_efficiency=config.battery.discharge_efficiency,
+        phase=battery_phase,
         cycles_total=cycles,
     )
 

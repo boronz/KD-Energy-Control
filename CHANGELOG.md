@@ -3,6 +3,23 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.104.0] — 2026-12-07
+
+### Gewijzigd
+
+- **Per-fase zekeringbewaking** in het MILP: een bekende enkelfase-batterij,
+  -EV of -warmtepomp wordt op de juiste fase opgeteld, zodat het plan één fase
+  niet kan overbelasten terwijl het totaal binnen de hoofdzekering blijft.
+  Onbekende enkelfase-EV-fases slaan de per-fase optimalisatie veilig over met
+  een waarschuwing.
+- Fase-informatie wordt vanuit de assets naar `BatteryState`, `EvState` en
+  `ThermalState` doorgegeven.
+
+### Toegevoegd
+
+- Tests voor een enkelfase-batterij op één fase en voor de
+  onbekende-fasefallback.
+
 ## [1.103.0] — 2026-12-07
 
 ### Gewijzigd

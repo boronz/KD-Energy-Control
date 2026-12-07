@@ -269,6 +269,9 @@ accu verkopen.
 Leeg betekent: alle batterij-assets. Bij meerdere units worden capaciteit en
 vermogen gesommeerd en wordt de SOC met capaciteit gewogen. De setpointverdeler
 respecteert per unit de SOC-ruimte, het maximale vermogen en het faseplafond.
+De optimizer gebruikt `asset.phase` voor enkelfase-units; `null` betekent
+3-fase of onbekend en wordt gelijkmatig over de fasen verdeeld. Zonder bekende
+EV-fase wordt de per-fase optimalisatie overgeslagen met een waarschuwing.
 
 `grid_control` bepaalt wie de netaansluiting regelt: `hems` (de P1-lus,
 aanbevolen), `marstek_ct` (de CT van de accu; HEMS stuurt geen setpoints) of

@@ -457,6 +457,8 @@ class BatteryState(DomainModel):
     #: ``sqrt(efficiency)``, zoals voorheen.
     charge_efficiency: float | None = None
     discharge_efficiency: float | None = None
+    #: Fase voor een enkelfase-batterij; ``None`` betekent 3-fase/onbekend.
+    phase: int | None = None
     cycles_total: float = 0.0
 
 
@@ -478,6 +480,8 @@ class EvState(DomainModel):
     session_id: str | None = None
     mode: str = "smart"
     status_reason: str = ""
+    #: Fase voor een enkelfase-laadpunt; ``None`` bij 3-fase/onbekend.
+    phase: int | None = None
     soc_source: str = "charger"
     soc_updated_at: datetime | None = None
     soc_stale: bool = False
@@ -508,6 +512,8 @@ class ThermalState(DomainModel):
     on: bool = False
     power_w: float = 0.0
     sg_ready_state: int = 2
+    #: Fase voor een enkelfase-warmtepomp; ``None`` bij 3-fase/onbekend.
+    phase: int | None = None
 
 
 class HouseState(DomainModel):
