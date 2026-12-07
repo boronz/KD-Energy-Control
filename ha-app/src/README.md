@@ -27,13 +27,13 @@ onafhankelijk van de solver.
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
 | **EV, laadvergoeding & ERE** | OCPP 1.6J-sessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
-| **PV en voorspelling** | Meerdere PV-daken met eigen helling, oriëntatie en verlies; PVLib, Forecast.Solar en Solcast; baseloadmodel en modelkwaliteit achteraf. |
+| **PV en voorspelling** | Tijdelijk verwijderd. Er worden geen PV-, weer- of temperatuurvoorspellingen opgehaald; de planner gebruikt een vaste baseloadfallback en 0 W PV. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
 | **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, OCPP, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
 | **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
 
-## Belangrijkste wijzigingen in 1.91–1.95
+## Belangrijkste wijzigingen in 1.91–1.96
 
 - **Solis-plugin** voor S5/S6 hybride omvormers, 1- en 3-fase, via Modbus TCP of
   RS485. Remote Dispatch alleen na `34502 = 0xAA55`; legacy RC is experimenteel.
@@ -51,10 +51,10 @@ onafhankelijk van de solver.
   achter de schermen de universele HA-adapter.
 - **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
 - **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
-- **Meerdere PV-daken** in de voorspelling.
+- **PV-, weer- en temperatuurvoorspellingen zijn tijdelijk uit de app gehaald.**
 - **Salderings- en arbitrage-instellingen** in het normale tariefscherm.
 - **Sessiedetail** met samenvatting, grafiek, fase-tabel en ingeklapte ruwe metingen.
-- **Modelkwaliteit** voor de woning-baseload en een aparte warmtepompforecast.
+- De voorspelling-tab is een lege plaatshouder; modelkwaliteit en warmtepompforecast zijn verwijderd.
 
 Zie [CHANGELOG.md](CHANGELOG.md) voor de volledige historie.
 
@@ -127,7 +127,7 @@ herladen.
 │                                                                               │
 │  plugins/                runtime/              core/                          │
 │  P1 / DSMR ──────────►   1s veiligheidslus ──► prijzen (2026/2027, DST)       │
-│  OCPP / RAEDIAN ─────►   MPC-lus ────────────► voorspelling (PV, baseload)    │
+│  OCPP / RAEDIAN ─────►   MPC-lus ────────────► vaste last / geen forecast     │
 │  Deye / Solis ───────►   dead-man/watchdog ──► optimizer (CVXPY/HiGHS)        │
 │  Zigbee2MQTT ────────►   command gate ───────► grootboek (SQLite/Postgres)    │
 │  HA-bridge ──────────►   MQTT-export ────────► EV/MID/ERE + CSV/PDF           │
@@ -257,7 +257,7 @@ respectievelijk 100 kwartieren opleveren.
 | Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
 | Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
 | Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
-| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
+| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling (plaatshouder), PV, Home Assistant en declaraties. |
 
 De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
 externe CDN's of buildstappen nodig.
@@ -318,6 +318,9 @@ De testsuite dekt onder meer:
 - MQTT-discovery en Zigbee2MQTT-payloads;
 - API-endpoints en statische bestanden.
 
+De oude forecastingmodules en hun tests staan nog in de repository, maar worden
+niet meer door de runtime gebruikt.
+
 ## Status en beperkingen
 
 Dit is een werkende basis, **geen volledig gevalideerd consumentenproduct**. De
@@ -341,18 +344,16 @@ belangrijkste beperkingen:
   ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
 - De bestaande HA-bridge mapt alleen Weheat automatisch. Voor stekkers gebruik je
   de aparte Home Assistant-entiteitpicker met handmatige veldkeuze.
-- Meerdere PV-daken worden volledig apart doorgerekend met PVLib. Forecast.Solar
-  levert één siteforecast; bij meerdere dakrichtingen krijg je een waarschuwing.
-  Solcast kan per dak een eigen site-id gebruiken, maar vraagt dan ook meerdere
-  Solcast-sites.
-- Solcast-resultaten worden gecacht; wijzigingen in de Solcast-site komen daardoor
-  niet direct door.
+- **PV-, weer- en temperatuurvoorspellingen zijn volledig uit de gebruikersinterface
+  en runtime gehaald.** De voorspelling-tab is een plaatshouder. Er worden geen
+  externe forecastproviders meer aangeroepen.
+- De planner gebruikt daardoor **0 W PV** en een vast baseloadprofiel. Zodra de
+  voorspelling opnieuw wordt toegevoegd, moet de PV/baseload/weerpijplijn weer
+  worden aangesloten.
 - De warmtepomp modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
 - De salderingsjaarcap wordt niet per kwartier afgekapt. Bij een bijna volle
   salderingsruimte of netto export kan de planning optimistischer zijn dan de
   werkelijkheid.
-- De modelkwaliteit in de voorspelling is een **hindcast** (model versus werkelijke
-  data), niet de voorspelling die op dat moment echt is opgeslagen.
 - OCPP 2.0.1, OCPP-TLS en een volledige gebruikersrollenstructuur per HA-gebruiker
   ontbreken. Er is wel een admin/viewer-rol via token of beheerderscode.
 - De generieke Modbus-adapter kan zonder registers starten maar levert dan geen data;

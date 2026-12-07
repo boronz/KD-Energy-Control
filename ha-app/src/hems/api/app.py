@@ -35,7 +35,6 @@ from ..config import (
     MqttConfig,
     Settings,
     VehicleProfile,
-    heat_pump_is_controllable,
     save_config,
 )
 from ..core.backtest import run_backtest
@@ -793,91 +792,6 @@ def create_app(
             "series": _model(series),
             "current": _model(store.price_at(now)) if store.price_at(now) else None,
             "negative_slots": sum(1 for slot in series.slots if slot.import_eur_kwh < 0),
-        }
-
-    @app.get("/api/forecast")
-    async def forecast() -> dict[str, Any]:
-        if runtime.forecast is not None:
-            return _model(runtime.forecast)
-        pv = store.latest_forecast("pv")
-        baseload = store.latest_forecast("baseload")
-        temperature = store.latest_forecast("temperature")
-        return {
-            "pv_series": _model(pv) if pv else None,
-            "baseload_series": _model(baseload) if baseload else None,
-            "temperature_series": _model(temperature) if temperature else None,
-        }
-
-    @app.get("/api/forecast/analysis")
-    async def forecast_analysis(days: int = Query(7, ge=1, le=30)) -> dict[str, Any]:
-        now = datetime.now(UTC)
-        start = now - timedelta(days=days)
-        rows = store.energy_intervals(start, now)
-        if not rows:
-            return {"days": [], "quality": {"intervals": 0, "expected": 0, "missing": 0, "gaps": 0, "spikes": 0}, "mae_w": None}
-        starts: list[datetime] = []
-        actual: list[float] = []
-        temperatures: list[float] = []
-        for row in rows:
-            try:
-                moment = parse_datetime(str(row["interval_start"]))
-            except ValueError:
-                continue
-            starts.append(moment)
-            value = float(row["baseload_kwh"] or 0.0)
-            if not heat_pump_is_controllable(runtime.config):
-                value += float(row["heat_pump_kwh"] or 0.0)
-            actual.append(value * 4000.0)
-            temperature = 12.0
-            with contextlib.suppress(ValueError, TypeError):
-                detail = json.loads(row.get("detail_json") or "{}")
-                if isinstance(detail, dict) and isinstance(detail.get("outdoor_temp_c"), (int, float)):
-                    temperature = float(detail["outdoor_temp_c"])
-            temperatures.append(temperature)
-        predicted, source = runtime.forecast_service.baseload.predict(starts, temperatures)
-        errors = [abs(p - a) for p, a in zip(predicted, actual, strict=False)]
-        mae = round(sum(errors) / len(errors), 1) if errors else None
-        by_day: dict[str, dict[str, float]] = {}
-        for moment, real, guess in zip(starts, actual, predicted, strict=False):
-            local = moment.astimezone(runtime.tz)
-            key = local.date().isoformat()
-            entry = by_day.setdefault(key, {"actual_kwh": 0.0, "predicted_kwh": 0.0, "intervals": 0.0})
-            entry["actual_kwh"] += real * 0.25 / 1000.0
-            entry["predicted_kwh"] += guess * 0.25 / 1000.0
-            entry["intervals"] += 1.0
-        daily = [
-            {
-                "day": key,
-                "actual_kwh": round(value["actual_kwh"], 2),
-                "predicted_kwh": round(value["predicted_kwh"], 2),
-                "error_pct": round((value["predicted_kwh"] - value["actual_kwh"]) / value["actual_kwh"] * 100.0, 1)
-                if value["actual_kwh"] > 0
-                else None,
-            }
-            for key, value in sorted(by_day.items())
-        ]
-        baseload_values = [float(row["baseload_kwh"] or 0.0) for row in rows]
-        median = sorted(baseload_values)[len(baseload_values) // 2] if baseload_values else 0.0
-        spikes = sum(1 for value in baseload_values if median > 0 and value > median * 5.0)
-        gaps = 0
-        for previous, current in itertools.pairwise(starts):
-            if (current - previous).total_seconds() > 20 * 60:
-                gaps += 1
-        expected = max(0, int((now - start).total_seconds() / 900.0))
-        return {
-            "source": source,
-            "days": daily,
-            "mae_w": mae,
-            "quality": {
-                "intervals": len(rows),
-                "expected": expected,
-                "missing": max(0, expected - len(rows)),
-                "gaps": gaps,
-                "spikes": spikes,
-            },
-            "heat_pump_forecast_kwh": round(sum(runtime.forecast.hp_w) * 0.25 / 1000.0, 2)
-            if runtime.forecast is not None and runtime.forecast.hp_w
-            else None,
         }
 
     @app.get("/api/plan")

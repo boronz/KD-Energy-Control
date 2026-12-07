@@ -12,15 +12,11 @@ const state = {
   meta: null,
   prices: null,
   plan: null,
-  forecast: null,
   costs: null,
   costMode: "month",
   costAnchor: new Date(),
   costMetric: "total_eur",
   costDetailDay: "",
-  pvArrays: [],
-  forecastWizard: { type: "pv", source: "open_meteo", step: "type", editing: null },
-  pvArrayEditing: null,
   sessions: [],
   tab: "overzicht",
   settingsSection: "algemeen",
@@ -228,7 +224,6 @@ async function loadMeta() { state.meta = await api("meta"); }
 async function loadConfig() {
   const data = await api("config");
   state.config = data.config;
-  state.pvArrays = Array.isArray(data.config.forecast?.arrays) ? JSON.parse(JSON.stringify(data.config.forecast.arrays)) : [];
   state.restartRequired = data.restart_required;
   state.setupCompleted = Boolean(data.config.setup_completed);
   state.wizardEditing = false;
@@ -264,10 +259,6 @@ async function loadPlan() {
   renderEvPlan();
   renderPlannerStatus();
 }
-async function loadForecast() {
-  try { state.forecast = await api("forecast"); } catch { state.forecast = null; }
-}
-
 async function refreshAll(showToast = false) {
   if (state.pending) return;
   state.pending = true;
@@ -707,15 +698,7 @@ async function loadHeatPump() {
   }
   renderHeatPump();
   try { drawHeatPumpChart(); } catch (error) { console.error("Warmtepompgrafiek:", error); }
-  try { await loadHeatPumpForecast(); } catch (error) { console.warn("Warmtepompforecast:", error); }
   if (state.status) renderStatus(state.status);
-}
-
-async function loadHeatPumpForecast() {
-  const data = await api("forecast/analysis?days=7");
-  const value = data.heat_pump_forecast_kwh;
-  const el = $("#hpForecastKwh");
-  if (el) el.textContent = value === null || value === undefined ? "—" : `${num(value, 2)} kWh`;
 }
 
 function renderHeatPump() {
@@ -2254,227 +2237,22 @@ function initWizard() {
   $("#setupSave").addEventListener("click", () => saveConfig(null, { completeSetup: true }));
 }
 
-function renderForecastTab() {
-  const arrays = state.pvArrays || [];
-  const configured = arrays.length > 0;
-  $("#forecastEmpty")?.classList.toggle("hidden", configured);
-  $("#forecastConfigured")?.classList.toggle("hidden", !configured);
-  if (!configured) return;
-  const forecast = state.config?.forecast || {};
-  const pvLabels = { open_meteo: "Open-Meteo + PVLib", forecast_solar: "Forecast.Solar", solcast: "Solcast", knmi: "KNMI", manual: "Handmatig" };
-  const weatherLabels = { open_meteo: "Open-Meteo", knmi: "KNMI", manual: "Geen (clear-sky)" };
-  const weather = $("#forecastWeatherCard");
-  if (weather) {
-    weather.innerHTML = `<strong>Weer en locatie</strong><span>${esc(weatherLabels[forecast.weather_provider] || forecast.weather_provider || "—")} · ${num(forecast.latitude, 4)}, ${num(forecast.longitude, 4)}</span><span>PV-bron: ${esc(pvLabels[forecast.pv_provider] || forecast.pv_provider || "—")}</span>`;
-  }
-  renderPvArrays();
-}
-
-function renderPvArrays() {
-  const list = $("#pvArrayList");
-  if (!list) return;
-  const arrays = state.pvArrays || [];
-  list.innerHTML = arrays.length
-    ? arrays.map((array, index) => `<div class="device-card"><div class="device-card-main"><strong>${esc(array.name || `Dak ${index + 1}`)}</strong><span>${num(array.kwp, 1)} kWp · ${num(array.tilt_deg, 0)}° helling · ${num(array.azimuth_deg, 0)}° oriëntatie · ${num(array.system_loss_pct, 0)}% verlies${array.solcast_site_id ? ` · Solcast ${esc(array.solcast_site_id)}` : ""}</span></div><div class="device-card-actions"><button class="secondary-btn" type="button" data-edit-pv-array="${index}">Wijzigen</button><button class="danger-btn" type="button" data-delete-pv-array="${index}">Verwijderen</button></div></div>`).join("")
-    : `<p class="muted">Nog geen PV-dak toegevoegd.</p>`;
-  const total = arrays.reduce((sum, array) => sum + Number(array.kwp || 0), 0);
-  const totalEl = $("#pvArrayTotal");
-  if (totalEl) totalEl.textContent = arrays.length ? `${arrays.length} dak(ken) · samen ${num(total, 1)} kWp` : "—";
-}
-
-function forecastSourceOptions(type) {
-  return type === "weather"
-    ? [["open_meteo", "Open-Meteo"], ["knmi", "KNMI"], ["manual", "Geen (clear-sky)"]]
-    : [["open_meteo", "Open-Meteo + PVLib"], ["forecast_solar", "Forecast.Solar"], ["solcast", "Solcast"]];
-}
-
-function openForecastWizard(type = "pv", editing = null) {
-  const forecast = state.config?.forecast || {};
-  const array = editing === null ? {} : (state.pvArrays[editing] || {});
-  state.forecastWizard = {
-    type,
-    editing,
-    step: "type",
-    source: type === "weather" ? (forecast.weather_provider || "open_meteo") : (forecast.pv_provider || "open_meteo"),
-    name: array.name || "",
-    kwp: array.kwp ?? 4,
-    tilt_deg: array.tilt_deg ?? 35,
-    azimuth_deg: array.azimuth_deg ?? 180,
-    system_loss_pct: array.system_loss_pct ?? 14,
-    latitude: forecast.latitude ?? 52.3676,
-    longitude: forecast.longitude ?? 4.9041,
-    solcast_api_key: forecast.solcast_api_key || "",
-    solcast_site_id: array.solcast_site_id || forecast.solcast_site_id || "",
-  };
-  $("#forecastWizard").classList.remove("hidden");
-  renderForecastWizard();
-}
-
-function closeForecastWizard() { $("#forecastWizard").classList.add("hidden"); }
-
-function renderForecastWizard() {
-  const w = state.forecastWizard;
-  if (!w) return;
-  $("#forecastWizardTitle").textContent = w.editing === null
-    ? (w.type === "pv" ? "PV-installatie toevoegen" : "Weersvoorspelling instellen")
-    : "PV-installatie wijzigen";
-  $("#forecastWizardBadge").textContent = `Stap ${["type", "source", "settings", "review"].indexOf(w.step) + 1}`;
-  $$("#forecastWizard [data-forecast-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.forecastPanel === w.step));
-  $$("#forecastWizard [data-forecast-indicator]").forEach((item) => {
-    const order = ["type", "source", "settings", "review"];
-    const index = order.indexOf(item.dataset.forecastIndicator);
-    item.classList.toggle("active", item.dataset.forecastIndicator === w.step);
-    item.classList.toggle("complete", index < order.indexOf(w.step));
-  });
-  $$("#forecastWizard [data-forecast-type]").forEach((button) => button.classList.toggle("active", button.dataset.forecastType === w.type));
-  const select = $("#forecastSourceSelect");
-  select.innerHTML = forecastSourceOptions(w.type).map(([value, label]) => `<option value="${value}" ${value === w.source ? "selected" : ""}>${label}</option>`).join("");
-  $("#forecastSourceNote").textContent = w.type === "pv"
-    ? "Kies hoe de zonne-opbrengst wordt voorspeld."
-    : "Kies de bron voor temperatuur en weer.";
-  const solcast = w.type === "pv" && w.source === "solcast";
-  $("#forecastPvSettings").classList.toggle("hidden", w.type !== "pv");
-  $("#forecastRoofFields").classList.toggle("hidden", solcast);
-  $("#forecastLocationFields").classList.toggle("hidden", solcast);
-  $("#forecastSolcastNote").classList.toggle("hidden", !solcast);
-  $("#forecastSolcastKeyRow").classList.toggle("hidden", !solcast);
-  $("#forecastSolcastSiteRow").classList.toggle("hidden", !solcast);
-  $("#forecastPvName").value = w.name || "";
-  $("#forecastPvKwp").value = w.kwp;
-  $("#forecastPvTilt").value = w.tilt_deg;
-  $("#forecastPvAzimuth").value = w.azimuth_deg;
-  $("#forecastPvLoss").value = w.system_loss_pct;
-  $("#forecastLatitude").value = w.latitude;
-  $("#forecastLongitude").value = w.longitude;
-  $("#forecastSolcastKey").value = w.solcast_api_key || "";
-  $("#forecastSolcastSite").value = w.solcast_site_id || "";
-  if (w.step === "review") renderForecastReview();
-}
-
-function readForecastWizardFields() {
-  const w = state.forecastWizard;
-  w.name = ($("#forecastPvName").value || "").trim();
-  w.kwp = Number($("#forecastPvKwp").value || 0);
-  w.tilt_deg = Number($("#forecastPvTilt").value || 0);
-  w.azimuth_deg = Number($("#forecastPvAzimuth").value || 180);
-  w.system_loss_pct = Number($("#forecastPvLoss").value || 0);
-  w.latitude = Number($("#forecastLatitude").value || 52.3676);
-  w.longitude = Number($("#forecastLongitude").value || 4.9041);
-  w.solcast_api_key = $("#forecastSolcastKey").value || "";
-  w.solcast_site_id = $("#forecastSolcastSite").value || "";
-}
-
-function renderForecastReview() {
-  const w = state.forecastWizard;
-  const pvLabels = { open_meteo: "Open-Meteo + PVLib", forecast_solar: "Forecast.Solar", solcast: "Solcast" };
-  const weatherLabels = { open_meteo: "Open-Meteo", knmi: "KNMI", manual: "Geen (clear-sky)" };
-  $("#forecastReviewSummary").innerHTML = w.type === "pv"
-    ? `<div><span>Type</span><strong>PV-installatie</strong></div><div><span>Bron</span><strong>${esc(pvLabels[w.source] || w.source)}</strong></div><div><span>Dak</span><strong>${esc(w.name)} · ${num(w.kwp, 1)} kWp</strong></div><div><span>Helling / oriëntatie</span><strong>${num(w.tilt_deg, 0)}° / ${num(w.azimuth_deg, 0)}°</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>${w.source === "solcast" ? `<div><span>Solcast site-id</span><strong>${esc(w.solcast_site_id)}</strong></div>` : ""}`
-    : `<div><span>Type</span><strong>Weersvoorspelling</strong></div><div><span>Bron</span><strong>${esc(weatherLabels[w.source] || w.source)}</strong></div><div><span>Locatie</span><strong>${num(w.latitude, 4)}, ${num(w.longitude, 4)}</strong></div>`;
-}
-
-async function saveForecastWizard() {
-  const w = state.forecastWizard;
-  readForecastWizardFields();
-  if (w.type === "pv" && (!w.name || (w.source !== "solcast" && w.kwp <= 0))) {
-    toast("Vul een naam en een positief kWp in.", "err");
-    return;
-  }
-  state.config.forecast.latitude = w.latitude;
-  state.config.forecast.longitude = w.longitude;
-  if (w.type === "pv") {
-    state.config.forecast.pv_provider = w.source;
-    state.config.forecast.solcast_api_key = w.solcast_api_key;
-    if (!state.config.forecast.solcast_site_id) state.config.forecast.solcast_site_id = w.solcast_site_id;
-    const array = {
-      name: w.name,
-      kwp: w.kwp,
-      tilt_deg: w.tilt_deg,
-      azimuth_deg: w.azimuth_deg,
-      system_loss_pct: w.system_loss_pct,
-      solcast_site_id: w.solcast_site_id,
-    };
-    if (w.editing === null) state.pvArrays.push(array);
-    else state.pvArrays[w.editing] = array;
-  } else {
-    state.config.forecast.weather_provider = w.source;
-  }
-  closeForecastWizard();
-  renderForecastTab();
-  toast("Voorspelling opgeslagen.", "ok", 5000);
-  await saveConfig();
-}
-
 function renderSettings() {
   renderVehicles();
   renderDeviceSections();
   if (!state.config) return;
   fillConfigInputs();
   updateBatteryTargetVisibility();
-  renderForecastTab();
   renderAdapterForms();
   renderWizard();
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
   showSettingsSection(saved);
 }
-async function loadForecastAnalysis() {
-  try {
-    const data = await api("forecast/analysis?days=7");
-    const quality = data.quality || {};
-    $("#forecastMae").textContent = data.mae_w === null || data.mae_w === undefined ? "—" : `${num(data.mae_w)} W`;
-    $("#forecastComplete").textContent = quality.expected ? `${num((quality.intervals / quality.expected) * 100, 1)}%` : "—";
-    $("#forecastGaps").textContent = num(quality.gaps);
-    $("#forecastSpikes").textContent = num(quality.spikes);
-    const body = $("#forecastCompareTable tbody");
-    body.innerHTML = data.days?.length
-      ? data.days.map((day) => `<tr><td>${esc(day.day)}</td><td class="num">${num(day.actual_kwh, 2)} kWh</td><td class="num">${num(day.predicted_kwh, 2)} kWh</td><td class="num ${day.error_pct > 10 ? "neg" : day.error_pct < -10 ? "pos" : ""}">${day.error_pct === null ? "—" : `${num(day.error_pct, 1)}%`}</td></tr>`).join("")
-      : `<tr><td colspan="4" class="empty">Nog geen analyse.</td></tr>`;
-  } catch (error) {
-    console.error("Forecast-analyse:", error);
-  }
-}
-
-async function loadMqttStatus() {
-  try {
-    const data = await api("mqtt/status");
-    const el = $("#mqttLiveStatus");
-    if (el) {
-      el.textContent = data.enabled
-        ? `${data.connected ? "Verbonden" : "Niet verbonden"} · ${data.broker || "geen broker"}${data.last_publish ? ` · laatste publicatie ${timeLabel(data.last_publish)}` : ""}${data.last_error ? ` · ${data.last_error}` : ""}`
-        : "MQTT-export staat uit.";
-    }
-  } catch (error) {
-    console.warn("MQTT-status:", error);
-  }
-}
-
-async function testMqtt() {
-  const button = $("#mqttTestBtn");
-  const status = $("#mqttTestStatus");
-  if (button) button.disabled = true;
-  if (status) { status.textContent = "Testen…"; status.className = "status-pill"; }
-  try {
-    const config = collectConfig();
-    const result = await api("mqtt/test", { method: "POST", body: config.mqtt });
-    if (status) {
-      status.textContent = result.ok ? "Verbonden" : "Mislukt";
-      status.className = `status-pill ${result.ok ? "ok" : "warn"}`;
-    }
-    toast(result.message || (result.ok ? "MQTT verbonden." : "MQTT-test mislukt."), result.ok ? "ok" : "err", 6000);
-  } catch (error) {
-    if (status) { status.textContent = "Mislukt"; status.className = "status-pill warn"; }
-    toast(`MQTT-test: ${error.message}`, "err", 6000);
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
 function showSettingsSection(section) {
   state.settingsSection = section;
   localStorage.setItem("hems-settings-section", section);
   $$("#configForm .settings-section").forEach((node) => node.classList.toggle("active", node.dataset.section === section));
   $$("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.settings === section));
-  if (section === "voorspelling") loadForecastAnalysis();
   if (section === "mqtt") loadMqttStatus();
   if (section === "adapters") { loadDiscovery(); loadDeviceSetup(); }
   if (section === "declaratie") {
@@ -2951,23 +2729,6 @@ function collectConfig() {
     const enabled = $(`#adapterForms [data-asset-enabled="${CSS.escape(asset.id)}"]`);
     if (enabled) asset.enabled = enabled.checked;
   });
-  if (config.forecast) {
-    config.forecast.arrays = (state.pvArrays || []).map((array) => ({
-      name: array.name,
-      kwp: Number(array.kwp || 0),
-      tilt_deg: Number(array.tilt_deg || 0),
-      azimuth_deg: Number(array.azimuth_deg || 0),
-      system_loss_pct: Number(array.system_loss_pct || 0),
-      solcast_site_id: array.solcast_site_id || "",
-    }));
-    const total = config.forecast.arrays.reduce((sum, array) => sum + array.kwp, 0);
-    if (total > 0) config.forecast.pv_kwp = total;
-    if (config.forecast.arrays[0]) {
-      config.forecast.tilt_deg = config.forecast.arrays[0].tilt_deg;
-      config.forecast.azimuth_deg = config.forecast.arrays[0].azimuth_deg;
-      config.forecast.system_loss_pct = config.forecast.arrays[0].system_loss_pct;
-    }
-  }
   return config;
 }
 async function saveConfig(event, options = {}) {
@@ -4669,47 +4430,6 @@ function initSettings() {
   $("#configForm [data-config=\"battery.dynamic_target\"]")?.addEventListener("change", updateBatteryTargetVisibility);
   $("#saveConfigBtn").addEventListener("click", saveConfig);
   $("#mqttTestBtn")?.addEventListener("click", testMqtt);
-  $("#forecastAddPv")?.addEventListener("click", () => openForecastWizard("pv"));
-  $("#forecastAddPv2")?.addEventListener("click", () => openForecastWizard("pv"));
-  $("#forecastAddWeather")?.addEventListener("click", () => openForecastWizard("weather"));
-  $("#forecastEditWeather")?.addEventListener("click", () => openForecastWizard("weather"));
-  $("#forecastSaveBtn")?.addEventListener("click", saveForecastWizard);
-  $("#forecastSourceSelect")?.addEventListener("change", (event) => {
-    state.forecastWizard.source = event.target.value;
-    renderForecastWizard();
-  });
-  $("#forecastWizard")?.addEventListener("click", (event) => {
-    const type = event.target.closest("[data-forecast-type]");
-    if (type) {
-      state.forecastWizard.type = type.dataset.forecastType;
-      state.forecastWizard.source = type.dataset.forecastType === "weather" ? "open_meteo" : "open_meteo";
-      state.forecastWizard.step = "source";
-      renderForecastWizard();
-      return;
-    }
-    const next = event.target.closest("[data-forecast-next]");
-    if (next) {
-      if (state.forecastWizard.step === "settings") readForecastWizardFields();
-      state.forecastWizard.step = next.dataset.forecastNext;
-      renderForecastWizard();
-      return;
-    }
-    const back = event.target.closest("[data-forecast-back]");
-    if (back) {
-      state.forecastWizard.step = back.dataset.forecastBack;
-      renderForecastWizard();
-    }
-  });
-  $("#pvArrayList")?.addEventListener("click", (event) => {
-    const edit = event.target.closest("[data-edit-pv-array]");
-    if (edit) { openForecastWizard("pv", Number(edit.dataset.editPvArray)); return; }
-    const remove = event.target.closest("[data-delete-pv-array]");
-    if (remove && confirm("Dit PV-dak verwijderen?")) {
-      state.pvArrays.splice(Number(remove.dataset.deletePvArray), 1);
-      renderForecastTab();
-      toast("Dak verwijderd. Vergeet niet de configuratie op te slaan.", "ok");
-    }
-  });
   $$("#configForm [data-add-device]").forEach((button) => button.addEventListener("click", () => openDeviceSetup(button.dataset.addDevice, button.dataset.deviceSection)));
   $("#openAdvancedAdapters")?.addEventListener("click", openAdvancedAdapters);
   $("#vehicleAddBtn")?.addEventListener("click", () => openVehicleWizard());
@@ -4811,7 +4531,7 @@ async function boot() {
   }
   const steps = [
     ["meta", loadMeta], ["config", loadConfig], ["status", loadStatus],
-    ["prijzen", loadPrices], ["plan", loadPlan], ["voorspelling", loadForecast],
+    ["prijzen", loadPrices], ["plan", loadPlan],
   ];
   for (const [label, fn] of steps) {
     try { await fn(); } catch (error) { console.error(label, error); }

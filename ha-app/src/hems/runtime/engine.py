@@ -45,7 +45,6 @@ from ..core.domain import (
     TimeSlot,
 )
 from ..core.forecasting.baseload import default_profile_w
-from ..core.forecasting.service import ForecastBundle, ForecastService
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.pricing.engine import PriceService, TariffEngine
@@ -78,7 +77,6 @@ class HemsRuntime:
         self.discovery = DiscoveryManager()
         self.discovered_at: datetime | None = None
         self.price_service = PriceService(config, self.tz)
-        self.forecast_service = ForecastService(config, store)
         self.safety = SafetyController(config)
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
@@ -102,7 +100,6 @@ class HemsRuntime:
         self._snapshot = AggregatedSnapshot()
         self.house = HouseState(now=self.started_at)
         self.prices = PriceSeries(slots=[])
-        self.forecast: ForecastBundle | None = None
         self.plan: Plan | None = None
         self.optimizer_status = OptimizerStatus(strategy=config.optimizer.strategy)
         self.safety_status = self.safety.evaluate(None, None, None)[0]
@@ -112,7 +109,6 @@ class HemsRuntime:
         self.restart_required = False
         self._last_house_read = 0.0
         self._last_sample = 0.0
-        self._last_forecast_at: datetime | None = None
         self._last_price_refresh = 0.0
         self._next_mpc_at: datetime | None = None
         self._last_dispatch_quarter: datetime | None = None
@@ -422,18 +418,6 @@ class HemsRuntime:
             self.prices = series
         return series
 
-    async def refresh_forecast(self, slots: list[TimeSlot]) -> ForecastBundle | None:
-        try:
-            bundle = await self.forecast_service.build(datetime.now(UTC), [slot.start for slot in slots])
-            self.forecast = bundle
-            self._last_forecast_at = datetime.now(UTC)
-            self.warnings.extend(bundle.warnings[-3:])
-            return bundle
-        except Exception as exc:
-            logger.warning("Voorspelling maken mislukt: %s", exc)
-            self.warnings.append(f"Voorspelling maken mislukt: {exc}")
-            return self.forecast
-
     def _prices_for_slots(self, slots: list[TimeSlot], now: datetime) -> list[PriceSlot]:
         lookup = {slot.start: slot for slot in self.prices.slots}
         engine = TariffEngine(self.config, self.tz)
@@ -446,18 +430,11 @@ class HemsRuntime:
             result.append(price)
         return result
 
-    def _forecast_arrays(self, slots: list[TimeSlot]) -> tuple[list[float], list[float], list[float]]:
-        if self.forecast is None:
-            values = [0.0 for _ in slots]
-            baseload = [default_profile_w(slot.start.astimezone(self.tz)) for slot in slots]
-            return values, baseload, [12.0 for _ in slots]
-        lookup_pv = {point.ts: point.value for point in self.forecast.pv_series.points}
-        lookup_base = {point.ts: point.value for point in self.forecast.baseload_series.points}
-        lookup_temp = dict(zip(self.forecast.slots, self.forecast.temperature_c, strict=False))
-        pv = [lookup_pv.get(slot.start, 0.0) for slot in slots]
-        baseload = [lookup_base.get(slot.start, default_profile_w(slot.start.astimezone(self.tz))) for slot in slots]
-        temps = [lookup_temp.get(slot.start, 12.0) for slot in slots]
-        return pv, baseload, temps
+    def _load_arrays(self, slots: list[TimeSlot]) -> tuple[list[float], list[float], list[float]]:
+        """Geen externe voorspelling: nul PV en een vast baseloadprofiel."""
+        pv = [0.0 for _ in slots]
+        baseload = [default_profile_w(slot.start.astimezone(self.tz)) for slot in slots]
+        return pv, baseload, [12.0 for _ in slots]
 
     # -- MPC ------------------------------------------------------------------
 
@@ -655,8 +632,7 @@ class HemsRuntime:
             return None
         slots = self._horizon_slots(now)
         prices = self._prices_for_slots(slots, now)
-        await self.refresh_forecast(slots)
-        pv, baseload, _ = self._forecast_arrays(slots)
+        pv, baseload, _ = self._load_arrays(slots)
         ev = self.house.ev
         if ev is not None and not ev.connected:
             ev = ev.model_copy(update={"departure": None, "energy_needed_kwh": 0.0})
@@ -1778,7 +1754,6 @@ class HemsRuntime:
         self.battery_group.config = config
         self.tz = ZoneInfo(config.site.timezone or DEFAULT_TZ.key)
         self.price_service = PriceService(config, self.tz)
-        self.forecast_service = ForecastService(config, self.store)
         self.safety = SafetyController(config)
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config

@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.96.0] — 2026-12-07
+
+### Verwijderd
+
+- **PV-, weer- en temperatuurvoorspellingen** zijn uit de runtime en uit de
+  instellingen gehaald. De voorspelling-tab is nu een lege plaatshouder met
+  uitleg.
+- Geen Open-Meteo-, Forecast.Solar- of Solcast-aanroepen meer.
+- Geen modelkwaliteit- of warmtepompforecast meer in de interface.
+- De planner gebruikt voorlopig **0 W PV** en een vast baseloadprofiel.
+
+De oude forecastingmodules en tests staan nog in de repository, maar worden
+niet meer door de app gebruikt.
+
 ## [1.95.1] — 2026-12-06
 
 ### Opgelost
