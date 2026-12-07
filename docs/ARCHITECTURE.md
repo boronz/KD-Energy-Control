@@ -4,6 +4,9 @@ KD Energy Control is één gecontaineriseerde service met vier strikt gescheiden
 De scheiding is niet cosmetisch: de veiligheidsregeling moet blijven werken als de
 optimizer vastloopt, en de tariefmotor moet los testbaar blijven van netwerk en hardware.
 
+De adaptieve planner, per-woning kalibratie en de optionele forecastlaag zijn
+uitgewerkt in [ADR-002](ADR-002-adaptive-planner.md).
+
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ 1. Edge control (adapters + runtime)                                         │
@@ -28,8 +31,10 @@ optimizer vastloopt, en de tariefmotor moet los testbaar blijven van netwerk en 
 2. De **veiligheidslus** leest elke seconde de P1-fasestromen. Bij overschrijding van de
    hoofdzekering verlaagt zij de EV-laadstroom, schakelt niet-kritieke lasten uit en
    gebruikt als laatste redmiddel de batterij. Zij wacht nooit op de solver.
-3. De **MPC-lus** verse prijzen en voorspellingen, bouwt `OptimizationInput` en lost het
-   MILP op in een thread. Alleen de eerste tijdstap wordt geschreven; de rest is plan.
+3. De **MPC-lus** verse prijzen en, indien beschikbaar, voorspellingen, bouwt
+   `OptimizationInput` en lost het MILP op in een thread. Alleen de eerste
+   tijdstap wordt geschreven; de rest is plan. Zonder forecast gebruikt de
+   planner actuele metingen, persistence of het vaste profiel.
 4. De **grootboeklus** sluit afgeronde kwartieren, integreert vermogens naar energie,
    alloceert naar net/zon/batterij en schrijft kosten, EV-sessies en laadvergoedingscredits.
 5. De **watchdog** controleert of de veiligheidslus recent heeft gedraaid. Zo niet, dan
@@ -75,7 +80,14 @@ Belastingtabellen staan in `hems/config.py` (`TAX_TABLES`) en capaciteitstarieve
 
 ## MPC en MILP
 
-Per cyclus wordt één lineair MILP opgelost. De doelfunctie:
+Per cyclus wordt één lineair MILP opgelost. De invoer is:
+
+* het eerste kwartier: de actuele PV- en baseloadmeting;
+* volgende kwartieren: een gemiddeld gemeten baseloadprofiel uit de laatste
+  14 dagen, met het vaste profiel als fallback;
+* PV voor volgende kwartieren: 0 W zolang er geen forecast is.
+
+De doelfunctie:
 
 ```
 min  Σ_t Δt · ( import_t · c_in,t
@@ -83,6 +95,7 @@ min  Σ_t Δt · ( import_t · c_in,t
                 + degradatie · ontladen_t
                 + piekboete · piek
                 + boetes voor zachte comfort-/EV-tekorten )
+     − terminalewaarde · (SoC_eind − reserve)
 ```
 
 Belangrijkste variabelen en randvoorwaarden:
@@ -94,15 +107,22 @@ Belangrijkste variabelen en randvoorwaarden:
 * geen gelijktijdige import en export;
 * accu-SoC tussen grenzen, eind-SoC ≥ reserve, degradatiekosten, netladen alleen met
   fiscale bevestiging;
+* accu met optioneel apart laad- en ontlaadrendement; zonder aparte waarden geldt
+  `sqrt(efficiency)`;
+* terminalewaarde op energie boven de reserve voorkomt leegloop aan het
+  horizon-einde;
 * EV: 0 of minimaal 6 A × fase × 230 V, maximumstroom, doel-SoC vóór vertrek;
 * warmtepomp: min/max vermogen, minimale aan/uit-tijden, RC-temperatuurband;
 * net: netto import onder de hoofdzekering minus veiligheidsmarge;
 * curtailment alleen tot de PV-productie.
 
 HiGHS via CVXPY ondersteunt geen gemengd-integer kwadratische doelfunctie. Alle hulpvariabelen
-en boetes zijn daarom lineair. De solver krijgt een tijdslimiet en MIP-gap; bij falen,
-infeasibility of time-out schakelt de engine naar een deterministische heuristiek. Die
-levert altijd een veilig plan en markeert `solver = "heuristic-fallback"`.
+en boetes zijn daarom lineair. De solver krijgt een tijdslimiet en MIP-gap. Bij een
+time-out met een haalbare oplossing gebruikt de planner die incumbent en markeert
+het plan met een waarschuwing. Alleen bij infeasibility, een solverfout of een
+time-out zonder haalbare oplossing schakelt de engine naar de deterministische
+heuristiek. Die levert altijd een veilig plan en markeert
+`solver = "heuristic-fallback"`.
 
 ### Strategieën
 

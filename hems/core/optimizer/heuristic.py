@@ -415,8 +415,21 @@ def heuristic_plan(
         soc_kwh = _clamp(start_pct, soc_min_pct, soc_max_pct) / 100.0 * capacity
         if use_battery:
             efficiency = _clamp(float(battery.efficiency), 0.05, 1.0)
-            eta_charge = float(np.sqrt(efficiency))
-            eta_discharge = float(np.sqrt(efficiency))
+            round_trip_eta = float(np.sqrt(efficiency))
+            eta_charge = _clamp(
+                float(battery.charge_efficiency)
+                if battery.charge_efficiency is not None
+                else round_trip_eta,
+                0.05,
+                1.0,
+            )
+            eta_discharge = _clamp(
+                float(battery.discharge_efficiency)
+                if battery.discharge_efficiency is not None
+                else round_trip_eta,
+                0.05,
+                1.0,
+            )
             max_charge = max(0.0, float(battery.max_charge_w))
             max_discharge = max(0.0, float(battery.max_discharge_w))
         soc_pct_value = np.full(count, soc_kwh / capacity * 100.0)

@@ -63,6 +63,7 @@ from ..plugins.registry import plugin_for, plugin_manifests
 from ..runtime.engine import HemsRuntime
 from ..runtime.mqtt import MqttExporter
 from ..runtime.vehicle_soc import _ha_credentials
+from .dev import build_dev_router
 
 logger = logging.getLogger(__name__)
 
@@ -393,17 +394,31 @@ def create_app(
         if start_runtime:
             await runtime.stop()
 
+    dev_api_enabled = bool(settings.dev_api and settings.auth_token)
+    if settings.dev_api and not settings.auth_token:
+        logger.warning(
+            "HEMS_DEV_API is ingesteld zonder HEMS_AUTH_TOKEN; de dev-API blijft uit."
+        )
+
     app = FastAPI(
         title="KD Energy Control",
         version=VERSION,
         docs_url=None,
         redoc_url=None,
-        openapi_url=None,
+        openapi_url="/api/dev/openapi.json" if dev_api_enabled else None,
         lifespan=lifespan,
     )
     app.state.runtime = runtime
     app.state.store = store
     app.state.settings = settings
+    if dev_api_enabled:
+        app.include_router(
+            build_dev_router(
+                runtime,
+                store,
+                is_admin=lambda request: _is_admin(request, settings),
+            )
+        )
     ere_cache: dict[str, Any] = {"payload": None, "at": 0.0, "price": None, "price_at": 0.0}
 
     def _clear_ere_cache() -> None:
@@ -419,6 +434,11 @@ def create_app(
             or path == "/api/health"
             or path in ("/favicon.svg", "/manifest.webmanifest")
         )
+        if dev_api_enabled and path.startswith("/api/dev") and not _is_admin(request, settings):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Dev-API vereist beheerdersrechten", "auth_required": True},
+            )
         if (
             not public
             and request.method not in ("GET", "HEAD", "OPTIONS")
@@ -459,6 +479,7 @@ def create_app(
         data = payload.model_dump(mode="json")
         data["auth_required"] = bool(settings.auth_token)
         data["safe_mode"] = bool(settings.safe_mode)
+        data["dev_api"] = dev_api_enabled
         data["mode"] = runtime.mode
         return data
 

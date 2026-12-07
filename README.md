@@ -23,11 +23,11 @@ onafhankelijk van de solver.
 | Laag | Wat het doet |
 |---|---|
 | **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, saldering t/m 2026, terugleververgoeding en terugleverkosten. |
-| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en vier strategieën. Heuristische fallback als de solver faalt. |
+| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en vier strategieën. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
 | **EV, laadvergoeding & ERE** | OCPP 1.6J-sessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
-| **PV en voorspelling** | Tijdelijk verwijderd. Er worden geen PV-, weer- of temperatuurvoorspellingen opgehaald; de planner gebruikt een vaste baseloadfallback en 0 W PV. |
+| **PV en voorspelling** | Tijdelijk verwijderd. Het eerste kwartier gebruikt de gemeten PV en baseload; volgende kwartieren gebruiken een gemeten baseloadprofiel met fallback. Zonder forecast blijft PV 0 W. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
 | **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, OCPP, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
@@ -126,7 +126,7 @@ herladen.
 │                                                                               │
 │  plugins/                runtime/              core/                          │
 │  P1 / DSMR ──────────►   1s veiligheidslus ──► prijzen (2026/2027, DST)       │
-│  OCPP / RAEDIAN ─────►   MPC-lus ────────────► vaste last / geen forecast     │
+│  OCPP / RAEDIAN ─────►   MPC-lus ────────────► actuele meting / 0 W PV       │
 │  Deye / Solis ───────►   dead-man/watchdog ──► optimizer (CVXPY/HiGHS)        │
 │  Zigbee2MQTT ────────►   command gate ───────► grootboek (SQLite/Postgres)    │
 │  HA-bridge ──────────►   MQTT-export ────────► EV/MID/ERE + CSV/PDF           │
@@ -135,7 +135,9 @@ herladen.
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Diepere uitwerking: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Diepere uitwerking: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). De
+ontwerprichting voor de adaptieve planner staat in
+[`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
 
 ## Hardware en integraties
 
@@ -306,6 +308,19 @@ Lokale ontwikkelserver:
 HEMS_DATA_DIR=./data/dev uv run hems
 ```
 
+Voor data-inspectie tijdens de bouw is er een tijdelijke, read-only dev-API met
+OpenAPI-specificatie. Hij staat standaard uit en vereist een beheerderstoken:
+
+```bash
+HEMS_DEV_API=1 HEMS_AUTH_TOKEN=kies-een-lang-token \
+HEMS_DATA_DIR=./data/dev uv run hems
+```
+
+De specificatie staat op `/api/dev/openapi.json`; zie
+[`docs/DEV_API.md`](docs/DEV_API.md) voor endpoints, beveiliging en het
+verwijderen bij een release. Het ontwerp voor de adaptieve planner staat in
+[`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
+
 De testsuite dekt onder meer:
 
 - 92/96/100-kwartierdagen en de salderingsgrens;
@@ -317,8 +332,9 @@ De testsuite dekt onder meer:
 - MQTT-discovery en Zigbee2MQTT-payloads;
 - API-endpoints en statische bestanden.
 
-De oude forecastingmodules en hun tests staan nog in de repository, maar worden
-niet meer door de runtime gebruikt.
+De forecastlaag is tijdelijk uit de runtime verwijderd. Het ontwerp voor de
+nieuwe, optionele forecastlaag en de adaptieve planner staat in
+[`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
 
 ## Status en beperkingen
 
@@ -343,12 +359,14 @@ belangrijkste beperkingen:
   ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
 - De bestaande HA-bridge mapt alleen Weheat automatisch. Voor stekkers gebruik je
   de aparte Home Assistant-entiteitpicker met handmatige veldkeuze.
-- **PV-, weer- en temperatuurvoorspellingen zijn volledig uit de codebase
-  verwijderd.** De voorspelling-tab is een plaatshouder. Er worden geen externe
-  forecastproviders meer aangeroepen.
-- De planner gebruikt daardoor **0 W PV** en een vast baseloadprofiel. Zodra de
-  voorspelling opnieuw wordt toegevoegd, moet de PV/baseload/weerpijplijn weer
-  worden aangesloten.
+- **PV-, weer- en temperatuurvoorspellingen zijn tijdelijk uit de runtime
+  verwijderd.** De voorspelling-tab is een plaatshouder. Er worden nog geen
+  externe forecastproviders aangeroepen.
+- De planner gebruikt voor volgende kwartieren **0 W PV**. De baseload komt
+  uit een gemeten 14-daags profiel met fallback naar het vaste profiel; het
+  eerste kwartier gebruikt de actuele meting. De nieuwe, optionele forecastlaag
+  wordt volgens [`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md)
+  opnieuw opgebouwd, met fallback en kwaliteitsmeting.
 - De warmtepomp modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
 - De salderingsjaarcap wordt niet per kwartier afgekapt. Bij een bijna volle
   salderingsruimte of netto export kan de planning optimistischer zijn dan de

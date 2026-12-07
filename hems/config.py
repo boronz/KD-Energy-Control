@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.99.2"
+VERSION = "1.102.0"
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +138,7 @@ class Settings(BaseSettings):
     port: int = 8099
     log_level: str = "INFO"
     safe_mode: bool = False
+    dev_api: bool = False
     auth_token: str = ""
     trust_ingress: bool = True
     demo: bool | None = None
@@ -270,6 +271,11 @@ class BatteryConfig(BaseModel):
     max_charge_w: float = 5000.0
     max_discharge_w: float = 5000.0
     efficiency: float = 0.95
+    #: Optionele aparte rendementen; leeg = sqrt(efficiency).
+    charge_efficiency: float | None = None
+    discharge_efficiency: float | None = None
+    #: Waarde per kWh in de accu aan het einde van de horizon; leeg = automatisch.
+    terminal_value_eur_kwh: float | None = None
     min_soc_pct: float = 5.0
     max_soc_pct: float = 100.0
     reserve_soc_pct: float = 10.0
@@ -296,6 +302,22 @@ class BatteryConfig(BaseModel):
     zero_export_deadband_w: float = 40.0
     zero_export_interval_s: float = 3.0
     zero_export_gain: float = 0.8
+
+    @field_validator("charge_efficiency", "discharge_efficiency")
+    @classmethod
+    def _battery_efficiency(cls, value: float | None) -> float | None:
+        if value is None:
+            return None
+        if not 0.05 <= value <= 1.0:
+            raise ValueError("batterijrendement moet tussen 0,05 en 1,0 liggen")
+        return value
+
+    @field_validator("terminal_value_eur_kwh")
+    @classmethod
+    def _terminal_value(cls, value: float | None) -> float | None:
+        if value is not None and value < 0.0:
+            raise ValueError("terminalewaarde mag niet negatief zijn")
+        return value
 
     @field_validator("target_window_h")
     @classmethod

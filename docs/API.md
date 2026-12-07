@@ -22,6 +22,14 @@ Publiceer de webinterface niet rechtstreeks op internet zonder token en firewall
 | POST | `/api/auth/login` | Body `{"token": "..."}`; zet HttpOnly-cookie. |
 | POST | `/api/auth/logout` | Verwijdert de cookie. |
 
+## Dev-API (alleen ontwikkeling)
+
+Met `HEMS_DEV_API=1` én een ingesteld `HEMS_AUTH_TOKEN` is er een tijdelijke,
+read-only API met OpenAPI-specificatie op `/api/dev/openapi.json`. Alle
+dev-endpoints vereisen beheerdersrechten, ook voor `GET`. Standaard staat deze
+API uit. Zie [DEV_API.md](DEV_API.md) voor endpoints, beveiliging en het
+verwijderen bij een release.
+
 ## Status en configuratie
 
 | Methode | Pad | Omschrijving |
@@ -44,7 +52,6 @@ waarschuwing in de status.
 | Methode | Pad | Omschrijving |
 |---|---|---|
 | GET | `/api/prices?hours=48` | Prijsreeks, huidige prijs, aantal negatieve kwartieren. |
-| GET | `/api/forecast` | PV-, baseload- en temperatuurvoorspelling (indien beschikbaar). |
 | GET | `/api/plan` | Laatste plan en optimizerstatus. |
 | GET | `/api/plan/history?limit=20` | Planmetadata. |
 | POST | `/api/plan/run` | Voert direct een MPC-cyclus uit. |

@@ -139,6 +139,35 @@ def _add_hp_runtime_constraints(
                 constraints.append(shut_expr <= 1.0 - hp_on[slot + offset])
 
 
+def _max_constraint_violation(problem: cp.Problem) -> float | None:
+    """Grootste schending van de constraints, of ``None`` als dit niet kan."""
+    worst = 0.0
+    try:
+        for constraint in problem.constraints:
+            violation = constraint.violation()
+            if violation is None:
+                return None
+            values = np.asarray(violation, dtype=float)
+            if values.size == 0:
+                continue
+            if not np.all(np.isfinite(values)):
+                return None
+            worst = max(worst, float(np.max(values)))
+    except Exception:
+        return None
+    return worst
+
+
+def _has_usable_incumbent(problem: cp.Problem) -> bool:
+    """True als de solver bij een time-out een haalbare oplossing achterliet."""
+    if problem.value is None:
+        return False
+    if any(variable.value is None for variable in problem.variables()):
+        return False
+    violation = _max_constraint_violation(problem)
+    return violation is not None and violation <= 1e-4
+
+
 def _solve_problem(problem: cp.Problem, params: Any) -> list[str]:
     """Los het probleem op en retourneer eventuele waarschuwingen.
 
@@ -176,7 +205,12 @@ def _solve_problem(problem: cp.Problem, params: Any) -> list[str]:
     }:
         raise MilpFailure(f"MILP-status {status}")
     if status == cp.USER_LIMIT:
-        raise MilpFailure("tijdslimiet bereikt voordat een optimale oplossing gevonden was")
+        if _has_usable_incumbent(problem):
+            return [
+                "Tijdslimiet bereikt; de beste haalbare oplossing is gebruikt "
+                "(niet gegarandeerd optimaal)."
+            ]
+        raise MilpFailure("tijdslimiet bereikt zonder haalbare oplossing")
     if status not in {cp.OPTIMAL, cp.OPTIMAL_INACCURATE}:
         raise MilpFailure(f"MILP-status {status}")
     if status == cp.OPTIMAL_INACCURATE:
@@ -309,11 +343,26 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     battery = data.battery
     use_battery = battery is not None and params.battery_enabled and battery.online
     soc_kwh: cp.Variable | None = None
+    terminal_kwh: cp.Expression | None = None
+    eta_discharge = 1.0
     if use_battery and battery is not None:
         capacity = max(0.1, float(battery.capacity_kwh))
         efficiency = _clamp(float(battery.efficiency), 0.05, 1.0)
-        eta_charge = float(np.sqrt(efficiency))
-        eta_discharge = float(np.sqrt(efficiency))
+        round_trip_eta = float(np.sqrt(efficiency))
+        eta_charge = _clamp(
+            float(battery.charge_efficiency)
+            if battery.charge_efficiency is not None
+            else round_trip_eta,
+            0.05,
+            1.0,
+        )
+        eta_discharge = _clamp(
+            float(battery.discharge_efficiency)
+            if battery.discharge_efficiency is not None
+            else round_trip_eta,
+            0.05,
+            1.0,
+        )
         max_charge = max(0.0, float(battery.max_charge_w))
         max_discharge = max(0.0, float(battery.max_discharge_w))
         min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
@@ -322,14 +371,16 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         terminal_pct = _battery_terminal_pct(params, soc_start_pct, profile)
         soc_min_kwh = min_pct / 100.0 * capacity
         soc_max_kwh = max_pct / 100.0 * capacity
+        terminal_floor_kwh = terminal_pct / 100.0 * capacity
         soc_kwh = cp.Variable(count + 1, nonneg=True)
+        terminal_kwh = soc_kwh[count] - terminal_floor_kwh
 
         constraints.extend(
             [
                 soc_kwh >= soc_min_kwh,
                 soc_kwh <= soc_max_kwh,
                 soc_kwh[0] == soc_start_pct / 100.0 * capacity,
-                soc_kwh[count] >= terminal_pct / 100.0 * capacity,
+                soc_kwh[count] >= terminal_floor_kwh,
                 battery_charge <= max_charge * battery_charging_mode,
                 battery_discharge <= max_discharge * (1.0 - battery_charging_mode),
             ]
@@ -365,6 +416,16 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 constraints.append(battery_charge <= pv_w + max_charge * allowed)
     else:
         constraints.extend([battery_charge == 0, battery_discharge == 0])
+
+    degradation_cost = max(0.0, float(params.battery_degradation_eur_kwh))
+    terminal_value_eur_kwh = 0.0
+    if terminal_kwh is not None:
+        configured_terminal = params.battery_terminal_value_eur_kwh
+        if configured_terminal is None:
+            recent_price = float(np.median(import_price[-4:])) if count else 0.0
+            terminal_value_eur_kwh = max(0.0, recent_price * eta_discharge - degradation_cost)
+        else:
+            terminal_value_eur_kwh = max(0.0, float(configured_terminal))
 
     # --- EV -------------------------------------------------------------
     ev = data.ev
@@ -526,11 +587,11 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     export_penalty = cp.sum(
         cp.multiply(kwh_factor * profile.export_penalty_eur_kwh, grid_export)
     )
-    degradation = cp.sum(
-        cp.multiply(kwh_factor * max(0.0, float(params.battery_degradation_eur_kwh)), battery_discharge)
-    )
+    degradation = cp.sum(cp.multiply(kwh_factor * degradation_cost, battery_discharge))
     energy_objective = import_cost - export_revenue + export_penalty + degradation
     objective = profile.economy_weight * energy_objective
+    if terminal_kwh is not None and terminal_value_eur_kwh > 0.0:
+        objective -= profile.economy_weight * terminal_value_eur_kwh * terminal_kwh
     if target_slack is not None:
         objective += float(params.battery_target_penalty_eur_kwh) * target_slack
     objective += profile.peak_penalty_eur_kw * peak / 1000.0

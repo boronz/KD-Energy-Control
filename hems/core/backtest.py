@@ -66,6 +66,7 @@ def run_backtest(store: LedgerStore, config: HemsConfig, start: datetime, end: d
         grid_fuse_a=config.grid.fuse_a,
         grid_phases=config.grid.phases,
         grid_voltage_v=config.grid.voltage_v,
+        battery_terminal_value_eur_kwh=config.battery.terminal_value_eur_kwh,
         time_limit_s=max(10.0, config.optimizer.time_limit_s),
         use_milp=config.optimizer.use_milp,
     )
@@ -80,6 +81,8 @@ def run_backtest(store: LedgerStore, config: HemsConfig, start: datetime, end: d
             max_charge_w=config.battery.max_charge_w,
             max_discharge_w=config.battery.max_discharge_w,
             efficiency=config.battery.efficiency,
+            charge_efficiency=config.battery.charge_efficiency,
+            discharge_efficiency=config.battery.discharge_efficiency,
             reserve_soc_pct=config.battery.reserve_soc_pct,
         ),
         params=params,

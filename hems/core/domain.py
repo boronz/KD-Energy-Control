@@ -453,6 +453,10 @@ class BatteryState(DomainModel):
     max_charge_w: float = 5000.0
     max_discharge_w: float = 5000.0
     efficiency: float = 0.95
+    #: Optionele aparte laad-/ontlaadrendementen. ``None`` valt terug op
+    #: ``sqrt(efficiency)``, zoals voorheen.
+    charge_efficiency: float | None = None
+    discharge_efficiency: float | None = None
     cycles_total: float = 0.0
 
 
@@ -537,6 +541,9 @@ class OptimizationParams(DomainModel):
     battery_max_soc_pct: float = 100.0
     battery_reserve_soc_pct: float = 10.0
     battery_degradation_eur_kwh: float = 0.02
+    #: Waarde van energie die aan het einde van de horizon in de accu zit.
+    #: ``None`` laat de optimizer de waarde uit de laatste prijzen afleiden.
+    battery_terminal_value_eur_kwh: float | None = None
     battery_allow_export: bool = True
     battery_allow_grid_charge: bool = False
     battery_grid_charge_tax_ack: bool = False

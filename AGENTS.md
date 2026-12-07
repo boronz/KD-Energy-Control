@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.99.2**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.102.0**.
 
 ### Afgerond
 
@@ -135,13 +135,27 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.99.2**.
 - laadvergoeding en ERE-koppeling kunnen tijdelijk worden uitgeschakeld zonder
   tarieven of token te wissen;
 - Extern slim plant met vol EV-vermogen en herberekent binnen circa 60 seconden
-  tijdens een aangesloten externe laadsessie.
+  tijdens een aangesloten externe laadsessie;
+- tijdelijke read-only dev-API met OpenAPI-specificatie, standaard uit en alleen
+  met `HEMS_DEV_API=1` plus beheerderstoken;
+- ADR-002 adaptieve planner: universele kern, per-woning kalibratie, optionele
+  forecastlaag met fallback en presets voor kosten/eigen zon/piek/comfort/back-up;
+- forecastbeleid in `AGENTS.md` herzien: optioneel, nooit in de veiligheidslus,
+  altijd met fallback en kwaliteitsmeting;
+- fase 1 van ADR-002: actuele PV/baseload voor het eerste kwartier, gemeten
+  14-daags baseloadprofiel met fallback en time-outincumbent in plaats van
+  directe heuristiek;
+- fase 2 (deel 1) van ADR-002: terminalewaarde en optionele aparte
+  laad-/ontlaadrendementen, inclusief backtest en tests.
 
 ### Volgende stappen
 
+- fase 2 (deel 2) van ADR-002: per-fase constraints en contract-/exportmodel;
+- per-woning model en leerloop ontwerpen en implementeren;
+- forecastlaag achter feature flag bouwen en in shadow mode valideren;
+- presets voor kosten, eigen zon, zelfvoorzienend, piek, comfort en back-up;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
-- forecast later opnieuw ontwerpen en implementeren;
 - OCPP 2.0.1/TLS en verdere operationele hardening.
 
 ## 4. Repositorykaart

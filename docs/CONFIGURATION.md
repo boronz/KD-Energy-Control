@@ -14,6 +14,7 @@ Omgevingsvariabelen (prefix `HEMS_`):
 | `HEMS_HOST` / `HEMS_PORT` | `0.0.0.0` / `8099` | Webinterface. |
 | `HEMS_AUTH_TOKEN` | leeg | Beheerderscode; zonder login is de app alleen-lezen. |
 | `HEMS_SAFE_MODE` | `false` | Alleen lezen: blokkeert alle schrijfcommando's. |
+| `HEMS_DEV_API` | `false` | Tijdelijke read-only dev-API met OpenAPI; vereist `HEMS_AUTH_TOKEN`. Zie [DEV_API.md](DEV_API.md). |
 
 In de Home Assistant App wordt de beheerderscode via de optie `admin_password` gezet. Zonder code is iedereen beheerder (legacy); met code kunnen gebruikers lezen en alleen de beheerder wijzigen.
 | `HEMS_TRUST_INGRESS` | `true` | Vertrouw HA Ingress-headers. |
@@ -224,6 +225,9 @@ energiebelasting, btw, terugleververgoeding, terugleverkosten, saldering).
     "max_charge_w": 5000,
     "max_discharge_w": 5000,
     "efficiency": 0.95,
+    "charge_efficiency": null,
+    "discharge_efficiency": null,
+    "terminal_value_eur_kwh": null,
     "min_soc_pct": 5,
     "max_soc_pct": 100,
     "reserve_soc_pct": 10,
@@ -243,6 +247,13 @@ energiebelasting, btw, terugleververgoeding, terugleverkosten, saldering).
   }
 }
 ```
+
+`charge_efficiency` en `discharge_efficiency` zijn optioneel. Leeg betekent
+`sqrt(efficiency)`, zoals voorheen. `terminal_value_eur_kwh` bepaalt de waarde
+van energie die aan het einde van de horizon in de accu zit; leeg laat de
+optimizer die waarde uit de laatste vier kwartierprijzen afleiden. Zo voorkomt
+de planner dat de accu aan het horizon-einde onnodig leegloopt. `0` schakelt de
+term expliciet uit.
 
 Netladen gebeurt alleen als **beide** vlaggen waar zijn. Zonder vrijstelling zijn
 energiebelasting en btw op net-naar-net handel niet terugvorderbaar; de optimizer rekent
@@ -368,7 +379,7 @@ diagnostiek geredigeerd.
 | Veld | Betekenis |
 |---|---|
 | `interval_s` | MPC-cyclus, 60–3600 s; standaard 900. |
-| `time_limit_s` | Solver-tijdslimiet. |
+| `time_limit_s` | Solver-tijdslimiet. Bij een time-out met een haalbare oplossing gebruikt de planner die incumbent met een waarschuwing. |
 | `mip_gap` | Toegestane relatieve MIP-gap. |
 | `use_milp` | `false` forceert de heuristiek. |
 | `self_consumption_weight_eur_kwh` | Extra waarde voor eigen verbruik. |
@@ -378,14 +389,17 @@ diagnostiek geredigeerd.
 
 ## Voorspelling
 
-`pv_provider`: `open_meteo` (PVLib + Open-Meteo), `forecast_solar`, `solcast`, `knmi`
-(valt terug op Open-Meteo) of `manual`. `weather_provider`: `open_meteo`, `knmi` of
-`manual` (clear-sky). Verder: `latitude`, `longitude`, `pv_kwp`, `tilt_deg`,
-`azimuth_deg`, `system_loss_pct`, `solcast_api_key`, `solcast_site_id`.
+De forecastlaag is tijdelijk uit de runtime verwijderd. De planner gebruikt nu:
 
-De baseload wordt met een lichtgewicht `HistGradientBoostingRegressor` op historische
-kwartieren voorspeld. Bij minder dan 64 datapunten gebruikt de app een vast
-huishoudprofiel. Zonder netwerk gebruikt de PV-module een clear-sky-model.
+* het eerste kwartier: de actuele PV- en baseloadmeting;
+* volgende kwartieren: een gemiddeld gemeten baseloadprofiel uit de laatste
+  14 dagen, met het vaste profiel als fallback;
+* PV voor volgende kwartieren: 0 W zolang er geen forecast is.
+
+De nieuwe optionele forecastlaag wordt volgens
+[ADR-002](ADR-002-adaptive-planner.md) opnieuw opgebouwd, met fallback en
+kwaliteitsmeting. De oude `pv_provider`- en `weather_provider`-velden zijn niet
+meer actief.
 
 ## Adapters
 

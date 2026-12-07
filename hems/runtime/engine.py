@@ -432,10 +432,55 @@ class HemsRuntime:
         return result
 
     def _load_arrays(self, slots: list[TimeSlot]) -> tuple[list[float], list[float], list[float]]:
-        """Geen externe voorspelling: nul PV en een vast baseloadprofiel."""
+        """Gebruik actuele metingen en een geleerd baseloadprofiel.
+
+        Het eerste kwartier krijgt de echte PV- en baseloadmeting. Voor de
+        volgende kwartieren gebruiken we het gemiddelde gemeten profiel uit het
+        grootboek; zonder historie valt dat terug op het vaste profiel. PV blijft
+        voorlopig 0 W zonder forecast.
+        """
+        if not slots:
+            return [], [], []
         pv = [0.0 for _ in slots]
-        baseload = [default_profile_w(slot.start.astimezone(self.tz)) for slot in slots]
+        baseload = self._historical_baseload_w(slots)
+        measured_pv = max(0.0, float(self.house.pv_power_w))
+        measured_baseload = max(0.0, float(self.house.baseload_w))
+        pv[0] = measured_pv
+        if measured_baseload > 0.0:
+            baseload[0] = measured_baseload
         return pv, baseload, [12.0 for _ in slots]
+
+    def _historical_baseload_w(self, slots: list[TimeSlot]) -> list[float]:
+        """Gemiddeld gemeten baseloadprofiel per weekdag/weekend en kwartier."""
+        fallback = [default_profile_w(slot.start.astimezone(self.tz)) for slot in slots]
+        if self.store is None or not slots:
+            return fallback
+        end = datetime.now(UTC)
+        try:
+            rows = self.store.energy_intervals(end - timedelta(days=14), end)
+        except Exception:
+            logger.warning("Historisch baseloadprofiel lezen mislukt; profielfallback gebruikt.", exc_info=True)
+            return fallback
+        buckets: dict[tuple[int, int, int], list[float]] = {}
+        for row in rows:
+            try:
+                moment = datetime.fromisoformat(
+                    str(row["interval_start"]).replace("Z", "+00:00")
+                ).astimezone(self.tz)
+                kwh = float(row.get("baseload_kwh") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            key = (int(moment.weekday() >= 5), moment.hour, moment.minute)
+            buckets.setdefault(key, []).append(kwh * 4.0 * 1000.0)
+        averages = {
+            key: sum(values) / len(values) for key, values in buckets.items() if values
+        }
+        result: list[float] = []
+        for slot, default in zip(slots, fallback, strict=True):
+            local = slot.start.astimezone(self.tz)
+            key = (int(local.weekday() >= 5), local.hour, local.minute)
+            result.append(averages.get(key, default))
+        return result
 
     # -- MPC ------------------------------------------------------------------
 
@@ -817,6 +862,7 @@ class HemsRuntime:
             battery_max_soc_pct=cfg.battery.max_soc_pct,
             battery_reserve_soc_pct=cfg.battery.reserve_soc_pct,
             battery_degradation_eur_kwh=cfg.battery.degradation_cost_eur_kwh,
+            battery_terminal_value_eur_kwh=cfg.battery.terminal_value_eur_kwh,
             battery_allow_export=cfg.battery.allow_export,
             battery_allow_grid_charge=cfg.battery.allow_grid_charge,
             battery_grid_charge_tax_ack=cfg.battery.grid_charge_tax_ack,

@@ -3,6 +3,64 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.102.0] — 2026-12-07
+
+### Gewijzigd
+
+- **Batterijmodel**: optionele aparte laad- en ontlaadrendementen. Zonder
+  aparte waarden blijft `sqrt(efficiency)` gelden.
+- **Terminalewaarde**: de optimizer kan energie die aan het einde van de horizon
+  in de accu zit een waarde geven, zodat de accu niet onnodig leegloopt.
+  Standaard leidt hij die waarde af uit de laatste vier kwartierprijzen; via
+  `battery.terminal_value_eur_kwh` is dit overschrijfbaar of uit te zetten.
+- Backtest en batterijaggregatie geven de nieuwe batterijparameters door.
+- **HA App-manifest**: `ha-app/config.yaml` staat nu op dezelfde versie als de
+  root-release, zodat de Supervisor een update kan aanbieden. Een test bewaakt
+  deze consistentie.
+
+### Toegevoegd
+
+- Tests voor terminalewaarde en voor de SOC-trajectorie met gescheiden
+  laad-/ontlaadrendementen.
+
+## [1.101.0] — 2026-12-07
+
+### Gewijzigd
+
+- **Plannerinvoer**: het eerste kwartier gebruikt nu de gemeten PV en baseload.
+  Voor volgende kwartieren gebruikt de planner een gemiddeld gemeten
+  baseloadprofiel uit de laatste 14 dagen; zonder historie valt hij terug op het
+  vaste profiel. PV blijft voorlopig 0 W zonder forecast.
+- **Solver-time-out**: als HiGHS binnen de tijdslimiet een haalbare oplossing
+  heeft, gebruikt de planner die incumbent met een expliciete waarschuwing in
+  plaats van direct naar de heuristiek te vallen.
+
+### Toegevoegd
+
+- Tests voor actuele plannerinvoer, historisch baseloadprofiel, fallback zonder
+  historie en time-out met/zonder haalbare incumbent.
+
+## [1.100.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Tijdelijke read-only dev-API** met OpenAPI-specificatie op
+  `/api/dev/openapi.json`, alleen actief met `HEMS_DEV_API=1` én een
+  beheerderstoken. De API is bedoeld voor data-inspectie tijdens de bouw en is
+  standaard uit. Zie `docs/DEV_API.md`.
+- **ADR-002 Adaptieve planner**: ontwerp voor een universele planner met
+  per-woning kalibratie, een optionele forecastlaag met fallback, presets voor
+  kosten/eigen zon/zelfvoorzienend/piek/comfort/back-up en een gefaseerde
+  implementatie. Zie `docs/ADR-002-adaptive-planner.md`.
+- **Forecastbeleid** in `AGENTS.md`: voorspellingen zijn een optionele laag,
+  mogen de runtime nooit blokkeren en moeten altijd een fallback hebben.
+
+### Gewijzigd
+
+- De API-documentatie noemt geen niet-bestaande `/api/forecast`-endpoint meer.
+- README en architectuurdocumentatie verwijzen naar het nieuwe plannerontwerp
+  en de tijdelijke dev-API.
+
 ## [1.99.2] — 2026-12-07
 
 ### Gewijzigd

@@ -135,6 +135,8 @@ def aggregate_battery_state(
             max_charge_w=config.battery.max_charge_w,
             max_discharge_w=config.battery.max_discharge_w,
             efficiency=config.battery.efficiency,
+            charge_efficiency=config.battery.charge_efficiency,
+            discharge_efficiency=config.battery.discharge_efficiency,
             cycles_total=float(state.extra.get("cycles_total", 0.0)),
         )
 
@@ -183,6 +185,8 @@ def aggregate_battery_state(
         max_charge_w=max_charge,
         max_discharge_w=max_discharge,
         efficiency=config.battery.efficiency,
+        charge_efficiency=config.battery.charge_efficiency,
+        discharge_efficiency=config.battery.discharge_efficiency,
         cycles_total=cycles,
     )
 

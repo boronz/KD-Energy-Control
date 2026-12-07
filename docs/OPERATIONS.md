@@ -99,10 +99,13 @@ Controleer na een update:
 
 ## Privacy en beveiliging
 
-* De app verstuurt alleen prijs-, weer- en PV-verzoeken naar epexprijzen.nl,
-  Open-Meteo, Forecast.Solar of Solcast.
+* De app verstuurt prijsverzoeken naar epexprijzen.nl. Forecastproviders zijn
+  optioneel en worden alleen actief na expliciete configuratie; zonder forecast
+  worden geen externe forecastverzoeken gedaan.
 * Home Assistant-tokens en API-sleutels staan in `/data/config.json`; bescherm dat bestand
   en de back-up.
 * Zet `HEMS_AUTH_TOKEN` als de webinterface buiten Ingress bereikbaar is.
+* De tijdelijke dev-API staat standaard uit, is alleen-lezen en vereist een
+  beheerderstoken; zie [DEV_API.md](DEV_API.md). Publiceer hem niet op internet.
 * Publiceer poort 9000 (OCPP) niet op internet.
 * De container draait als niet-root (UID 1000) na de entrypoint.
