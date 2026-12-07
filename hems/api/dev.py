@@ -165,6 +165,40 @@ def build_dev_router(
         begin, finish = _period(start, end, days)
         return _jsonable(store.price_series(begin, finish))
 
+    @router.get("/samples")
+    def samples(
+        asset_id: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        days: int = Query(1, ge=1, le=30),
+        limit: int = Query(5000, ge=1, le=50000),
+    ) -> dict[str, Any]:
+        """Ruwe apparaatmetingen; nodig om batterij/thermiek te kalibreren."""
+        begin, finish = _period(start, end, days)
+        rows = store.asset_samples_between(begin, finish, asset_id)
+        return {
+            "start": begin.isoformat(),
+            "end": finish.isoformat(),
+            "asset_id": asset_id,
+            "count": len(rows),
+            "samples": rows[-limit:],
+        }
+
+    @router.get("/ev-sessions")
+    def ev_sessions(
+        start: str | None = None,
+        end: str | None = None,
+        days: int = Query(30, ge=1, le=365),
+        limit: int = Query(100, ge=1, le=1000),
+    ) -> dict[str, Any]:
+        """EV-sessies voor patroonleren; zonder periode de recente sessies."""
+        if start or end:
+            begin, finish = _period(start, end, days)
+            sessions = store.ev_sessions_between(begin, finish)[-limit:]
+        else:
+            sessions = store.recent_ev_sessions(limit)
+        return {"sessions": [_jsonable(session) for session in sessions]}
+
     @router.get("/config")
     def config() -> dict[str, Any]:
         """Configuratie met geheimen geredigeerd."""

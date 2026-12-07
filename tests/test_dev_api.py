@@ -101,3 +101,9 @@ def test_dev_plan_and_ledger_endpoints(tmp_path) -> None:
         prices = client.get("/api/dev/prices?days=1", headers=BEARER)
         assert prices.status_code == 200
         assert "slots" in prices.json()
+        samples = client.get("/api/dev/samples?days=1", headers=BEARER)
+        assert samples.status_code == 200
+        assert samples.json()["samples"] == []
+        sessions = client.get("/api/dev/ev-sessions", headers=BEARER)
+        assert sessions.status_code == 200
+        assert sessions.json()["sessions"] == []

@@ -58,6 +58,8 @@ curl -H "Authorization: Bearer $HEMS_AUTH_TOKEN" \
 | GET | `/api/dev/ledger?days=1` | Kwartierintervallen en toerekeningen. |
 | GET | `/api/dev/ledger?start=...&end=...` | Zelfde, voor een expliciete UTC-periode. |
 | GET | `/api/dev/prices?days=1` | Bewaarde prijsreeks. |
+| GET | `/api/dev/samples?asset_id=...&days=7` | Ruwe apparaatmetingen voor batterij-/thermiekcalibratie. |
+| GET | `/api/dev/ev-sessions?days=30` | EV-sessies voor patroonleren. |
 | GET | `/api/dev/config` | Configuratie met geheimen geredigeerd. |
 
 `/api/dev/snapshot` accepteert daarnaast:

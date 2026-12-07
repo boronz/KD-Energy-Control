@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.106.0] — 2026-12-07
+
+### Toegevoegd
+
+- Dev-API-endpoints `/api/dev/samples` en `/api/dev/ev-sessions` om ruwe
+  batterij-/thermiekinvoer en EV-sessies te exporteren. Deze data is nodig om
+  de per-woning modellen voor batterij, thermiek en EV te kalibreren.
+
 ## [1.105.0] — 2026-12-07
 
 ### Toegevoegd
