@@ -451,6 +451,15 @@ class HemsRuntime:
             return [], [], []
         pv = [0.0 for _ in slots]
         baseload = self._historical_baseload_w(slots)
+        if self.config.optimizer.use_learned_pv_profile:
+            self._ensure_home_model()
+            model = self.home_model
+            if (
+                model is not None
+                and model.status != "insufficient"
+                and model.pv_coverage >= 0.5
+            ):
+                pv = [model.pv_w(slot.start, self.tz) for slot in slots]
         measured_pv = max(0.0, float(self.house.pv_power_w))
         measured_baseload = max(0.0, float(self.house.baseload_w))
         pv[0] = measured_pv
@@ -900,11 +909,13 @@ class HemsRuntime:
             # Laat de planning daarom geen lager EV-vermogen voorstellen.
             ev_min_current = ev_max_current
         battery_allow_export = bool(cfg.battery.allow_export)
+        saldering_active = self.price_service.engine.saldering_active(datetime.now(UTC))
         self._battery_export_guard = bool(
             battery_allow_export
             and cfg.battery.allow_grid_charge
             and cfg.battery.grid_charge_tax_ack
-            and cfg.tariffs.tax_correction == "none"
+            and cfg.tariffs.tax_correction != "supplier"
+            and not saldering_active
         )
         if self._battery_export_guard:
             # Zonder aantoonbare belastingcorrectie mag netstroom die in de

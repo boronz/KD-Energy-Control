@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.107.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.108.0**.
 
 ### Afgerond
 
@@ -155,11 +155,15 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.107.0**.
   coverage/confidence/MAE, persistente versie en rollback;
 - fase 3 (deel 2, databasis): dev-API-endpoints voor ruwe apparaatmetingen en
   EV-sessies, nodig om batterij, thermiek en EV per woning te kalibreren;
-- HA App-optie `dev_api` om de tijdelijke dev-API veilig in te schakelen.
+- HA App-optie `dev_api` om de tijdelijke dev-API veilig in te schakelen;
+- fase 3 (deel 2): per-woning PV-profiel en EV-patronen leren, optioneel
+  PV-profielgebruik en UI-veld voor belastingcorrectie;
+- fiscale guard is datumafhankelijk: in 2026 blijft batterij-export via
+  saldering toegestaan; daarna geldt de correctie-eis.
 
 ### Volgende stappen
 
-- fase 3 (deel 2, modellen): PV-bias, thermiek, batterij en EV-patronen leren;
+- thermische parameters en batterij-eigenschappen kalibreren met echte data;
 - modelregistry en evaluatie verder uitbouwen;
 - echte data via `/api/dev/samples` en `/api/dev/ev-sessions` verzamelen;
 - forecastlaag achter feature flag bouwen en in shadow mode valideren;

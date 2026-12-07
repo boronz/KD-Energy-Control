@@ -73,9 +73,10 @@ minimumondergrens van 50% van het kale leveringstarief is configureerbaar
 (`enforce_export_minimum`) en geldt ook voor dynamische contracten; bij
 negatieve marktprijzen blijft het teken ongewijzigd.
 
-Zonder `tariffs.tax_correction = "supplier"` schakelt de planner
-batterij-export uit zodra netladen aanstaat. Zo kan er geen
-net→batterij→net-stroom zonder belastingcorrectie ontstaan.
+Na de salderingsperiode schakelt de planner zonder
+`tariffs.tax_correction = "supplier"` batterij-export uit zodra netladen
+aanstaat. Zo kan er geen net→batterij→net-stroom zonder belastingcorrectie
+ontstaan. In 2026 blijft salderen actief en blijft batterij-export toegestaan.
 
 Uurcontracten worden ondersteund door per lokaal klokuur de vier kwartierprijzen te
 middelen; de rest van de keten blijft op 15 minuten werken. Zo blijven 96 tijdstippen
@@ -174,6 +175,8 @@ Daarnaast heeft de laadpaal zelf een lokaal veilig terugvalprofiel.
 De planner leert uit het grootboek een baseloadprofiel per woning:
 
 * 192 bins: weekdag/weekend × 96 kwartieren;
+* baseload- en PV-profiel per bin;
+* EV-patroon: aantal sessies, mediane sessie-energie, aankomst- en vertrektijd;
 * mediaan per bin, zodat uitschieters weinig invloed hebben;
 * coverage, confidence en validatie-MAE op de laatste 20% van de periode;
 * status `insufficient`, `preliminary` of `ready`;
@@ -181,7 +184,9 @@ De planner leert uit het grootboek een baseloadprofiel per woning:
 * zonder voldoende data: het vaste huishoudprofiel of de 14-daagse meting.
 
 Het model wordt maximaal eens per 24 uur ververst. Een trainingsfout laat de
-planner terugvallen op de bestaande meting of het vaste profiel.
+planner terugvallen op de bestaande meting of het vaste profiel. Het PV-profiel
+wordt alleen gebruikt als `optimizer.use_learned_pv_profile` aan staat en er
+voldoende dekking is; het is een climatologie, geen weersvoorspelling.
 
 ## Grootboek en allocatie
 

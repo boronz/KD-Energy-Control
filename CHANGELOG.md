@@ -3,6 +3,33 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.108.0] — 2026-12-07
+
+### Toegevoegd
+
+- **PV-profiel per woning**: het thuismodel leert nu ook een mediaan-PV-profiel
+  per weekdag/weekend en kwartier, met dekking, MAE en piek. Met
+  `optimizer.use_learned_pv_profile` kan dit optioneel als basis voor
+  toekomstige kwartieren worden gebruikt; standaard uit.
+- **EV-patronen per woning**: mediaan van sessie-energie, aankomsttijd en
+  vertrektijd, plus betrouwbaarheid op basis van het aantal sessies.
+- **Belastingcorrectie in de UI**: `tariffs.tax_correction` is nu in te stellen
+  onder **Saldering en arbitrage**, met de opties geen, leverancier of onbekend.
+
+### Gewijzigd
+
+- **Fiscale guard is datumafhankelijk**: tijdens de salderingsperiode in 2026
+  blijft batterij-export toegestaan. Pas na 2026 schakelt de planner
+  batterij-export uit bij netladen zonder leverancierscorrectie.
+- De drie configuraties zijn expliciet ondersteund: geen netladen, netladen
+  zonder batterij-export, en netladen met batterij-export via
+  `tax_correction = "supplier"`.
+
+### Toegevoegd aan tests
+
+- PV-profiel- en EV-patroontraining.
+- Guard actief zonder saldering en inactief tijdens saldering.
+
 ## [1.107.0] — 2026-12-07
 
 ### Toegevoegd

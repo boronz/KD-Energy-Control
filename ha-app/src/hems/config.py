@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.107.0"
+VERSION = "1.108.0"
 
 
 # ---------------------------------------------------------------------------
@@ -541,6 +541,9 @@ class OptimizerConfig(BaseModel):
     time_limit_s: float = 8.0
     mip_gap: float = 0.005
     use_milp: bool = True
+    #: Gebruik het geleerde PV-profiel als basis voor toekomstige kwartieren.
+    #: Standaard uit; dit is een climatologie, geen weersvoorspelling.
+    use_learned_pv_profile: bool = False
     self_consumption_weight_eur_kwh: float = 0.0
     peak_penalty_eur_kw: float = 0.0
     soft_constraint_penalty_eur_kwh: float = 50.0

@@ -613,8 +613,10 @@
                 <label class="check-line"><input type="checkbox" data-config="tariffs.saldering_enabled"><span>Salderingsregeling toepassen</span></label>
                 <label class="check-line"><input type="checkbox" data-config="tariffs.saldering_applies_dynamic"><span>Salderen ook op dynamisch contract</span></label>
                 <label class="check-line"><input type="checkbox" data-config="tariffs.enforce_export_minimum"><span>Wettelijke minimum terugleververgoeding toepassen</span></label>
+                <label><span>Belastingcorrectie batterij</span><select data-config="tariffs.tax_correction"><option value="none">Geen / niet van toepassing</option><option value="supplier">Leverancier past correctie toe</option><option value="unknown">Onbekend</option></select></label>
               </div>
               <p class="form-note">Dynamische saldering wordt als jaarlijkse netting benaderd: per kwartier krijgt teruglevering de inkoopprijs, tot het jaarlijkse netverbruik. De optimizer neemt laadrendement en degradatiekosten mee. Zet ook <strong>Batterij mag terugleveren</strong> en zo nodig <strong>Netladen toestaan</strong> aan.</p>
+              <p class="form-note">Tot en met 31 december 2026 blijft salderen actief; batterij-export blijft dan toegestaan. Vanaf 2027 schakelt de planner batterij-export uit wanneer netladen aanstaat en er geen leverancierscorrectie is. Kies <strong>Leverancier past correctie toe</strong> alleen als dat echt zo is.</p>
             </div>
 
             <p class="form-note">Energiebelasting 2026: € 0,1108/kWh incl. btw; voorstel 2027: € 0,1065/kWh. De motor kiest de tabel op basis van de lokale datum, tenzij je hierboven een jaar kiest.</p>

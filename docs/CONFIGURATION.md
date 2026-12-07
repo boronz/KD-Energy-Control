@@ -85,7 +85,7 @@ tegen je eigen tariefkaart.
 | `saldering_enabled` | Saldering toepassen tot 1 januari 2027 00:00 lokaal. |
 | `enforce_export_minimum` | Wettelijke minimumondergrens toepassen, ook op dynamische contracten. Bij negatieve marktprijzen blijft het teken ongewijzigd. |
 | `saldering_applies_dynamic` | Saldering ook op dynamische contracten toepassen. In 2026 is salderen jaarlijks; de app benadert dit per kwartier. Zet dit aan als je per saldo meer afneemt dan teruglevert; bij netto export kan de app de waarde overschatten. |
-| `tax_correction` | `none`, `supplier` of `unknown`. Zonder `supplier` schakelt de planner batterij-export uit zodra netladen aanstaat, om net→batterij→net zonder correctie te voorkomen. |
+| `tax_correction` | `none`, `supplier` of `unknown`. Na de salderingsperiode schakelt de planner batterij-export uit zodra netladen aanstaat, tenzij `supplier` is gekozen. In 2026 blijft salderen leidend. |
 | `standing_charge_eur_day` | Optionele vaste dagvergoeding. |
 
 De motor kiest de belastingtabel per lokaal jaar. Een override voor energiebelasting en
@@ -386,6 +386,7 @@ diagnostiek geredigeerd.
 | `time_limit_s` | Solver-tijdslimiet. Bij een time-out met een haalbare oplossing gebruikt de planner die incumbent met een waarschuwing. |
 | `mip_gap` | Toegestane relatieve MIP-gap. |
 | `use_milp` | `false` forceert de heuristiek. |
+| `use_learned_pv_profile` | Gebruik het geleerde PV-profiel voor toekomstige kwartieren. Standaard uit; dit is een climatologie, geen weersvoorspelling. |
 | `self_consumption_weight_eur_kwh` | Extra waarde voor eigen verbruik. |
 | `peak_penalty_eur_kw` | Piekboete. |
 | `allow_curtailment` | PV-curtailment toestaan. |

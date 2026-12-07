@@ -5,6 +5,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from hems.config import DEFAULT_CONFIG, Settings
+from hems.core.domain import EvSession, SessionStatus
 from hems.core.home_model import PROFILE_BINS, HomeModelStore, train_home_model
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC
@@ -18,7 +19,12 @@ def make_store(tmp_path: Path) -> LedgerStore:
     return LedgerStore(Database(f"sqlite:///{tmp_path / 'home-model.db'}"))
 
 
-def add_day(store: LedgerStore, day: datetime, baseload_kwh: float = 0.5) -> None:
+def add_day(
+    store: LedgerStore,
+    day: datetime,
+    baseload_kwh: float = 0.5,
+    solar_kwh: float = 0.0,
+) -> None:
     for index in range(96):
         start = day + timedelta(minutes=15 * index)
         store.save_energy_interval(
@@ -27,7 +33,7 @@ def add_day(store: LedgerStore, day: datetime, baseload_kwh: float = 0.5) -> Non
                 "interval_end": start + timedelta(minutes=15),
                 "grid_import_kwh": baseload_kwh,
                 "grid_export_kwh": 0.0,
-                "solar_kwh": 0.0,
+                "solar_kwh": solar_kwh,
                 "battery_charge_kwh": 0.0,
                 "battery_discharge_kwh": 0.0,
                 "ev_kwh": 0.0,
@@ -56,6 +62,7 @@ def test_train_home_model_builds_profile_and_confidence(tmp_path) -> None:
     assert model.mae_w is not None
     assert len(model.baseload_profile_w) == PROFILE_BINS
     assert model.baseload_profile_w[0] == 2000.0
+    assert model.pv_peak_w == 0.0
 
 
 def test_home_model_store_persists_and_rolls_back(tmp_path) -> None:
@@ -96,11 +103,61 @@ def test_runtime_uses_learned_home_model(tmp_path) -> None:
     runtime = HemsRuntime(settings, config, store)
     now = datetime.now(UTC)
     for days in range(7, 0, -1):
-        add_day(store, now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days))
+        add_day(
+            store,
+            now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days),
+            solar_kwh=0.5,
+        )
     runtime.refresh_home_model()
+    runtime.config.optimizer.use_learned_pv_profile = True
 
     start = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)
-    slots = [__import__("hems.core.domain", fromlist=["TimeSlot"]).TimeSlot(start=start, end=start + timedelta(minutes=15))]
+    TimeSlot = __import__("hems.core.domain", fromlist=["TimeSlot"]).TimeSlot
+    slots = [
+        TimeSlot(start=start, end=start + timedelta(minutes=15)),
+        TimeSlot(start=start + timedelta(minutes=15), end=start + timedelta(minutes=30)),
+    ]
     runtime.house = runtime.house.model_copy(update={"baseload_w": 0.0, "pv_power_w": 0.0})
-    _, baseload, _ = runtime._load_arrays(slots)
+    pv, baseload, _ = runtime._load_arrays(slots)
     assert baseload[0] == 2000.0
+    assert pv[0] == 0.0
+    assert pv[1] == 2000.0
+
+
+def test_train_home_model_learns_pv_profile(tmp_path) -> None:
+    store = make_store(tmp_path)
+    now = datetime(2026, 6, 15, 12, tzinfo=UTC)
+    for days in range(7, 0, -1):
+        add_day(store, now - timedelta(days=days), solar_kwh=0.5)
+
+    model = train_home_model(store, TZ, now=now)
+
+    assert model.pv_coverage == 1.0
+    assert model.pv_peak_w == 2000.0
+    assert model.pv_mae_w is not None
+    assert max(model.pv_profile_w) == 2000.0
+
+
+def test_train_home_model_learns_ev_patterns(tmp_path) -> None:
+    store = make_store(tmp_path)
+    now = datetime(2026, 6, 15, 12, tzinfo=UTC)
+    for index in range(5):
+        start = datetime(2026, 6, 14, 16, 0, tzinfo=UTC)
+        store.upsert_ev_session(
+            EvSession(
+                session_id=f"ev-{index}",
+                asset_id="ev_charger",
+                started_at=start,
+                ended_at=start + timedelta(hours=2),
+                energy_kwh=10.0,
+                status=SessionStatus.COMPLETED,
+            )
+        )
+
+    model = train_home_model(store, TZ, now=now)
+
+    assert model.ev_session_count == 5
+    assert model.ev_energy_kwh_median == 10.0
+    assert model.ev_arrival_hour_median == 18.0
+    assert model.ev_departure_hour_median == 20.0
+    assert model.ev_confidence == 0.5
