@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.114.0"
+VERSION = "1.115.0"
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +174,95 @@ class SiteConfig(BaseModel):
     timezone: str = "Europe/Amsterdam"
     postcode: str = ""
     country: str = "NL"
+    latitude: float | None = None
+    longitude: float | None = None
+
+    @field_validator("latitude")
+    @classmethod
+    def _latitude(cls, value: float | None) -> float | None:
+        if value is not None and not -90.0 <= value <= 90.0:
+            raise ValueError("breedtegraad moet tussen -90 en 90 liggen")
+        return value
+
+    @field_validator("longitude")
+    @classmethod
+    def _longitude(cls, value: float | None) -> float | None:
+        if value is not None and not -180.0 <= value <= 180.0:
+            raise ValueError("lengtegraad moet tussen -180 en 180 liggen")
+        return value
+
+
+class ForecastConfig(BaseModel):
+    """Optionele weers- en PV-forecastlaag.
+
+    Standaard uit. De planner valt zonder forecast terug op actuele metingen,
+    het geleerde PV-profiel en het vaste baseloadprofiel.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    provider: Literal["open_meteo"] = "open_meteo"
+    use_home_assistant_location: bool = True
+    pv_kwp: float = 0.0
+    pv_tilt_deg: float = 35.0
+    # Open-Meteo: noord = 0, oost = 90, zuid = 180, west = 270.
+    pv_azimuth_deg: float = 180.0
+    system_loss_pct: float = 14.0
+    temperature_coefficient_pct_per_c: float = -0.4
+    refresh_interval_s: int = 900
+    stale_after_s: int = 3600
+    timeout_s: float = 8.0
+    use_pv: bool = True
+    use_temperature: bool = True
+
+    @field_validator("pv_kwp")
+    @classmethod
+    def _pv_kwp(cls, value: float) -> float:
+        if not 0.0 <= value <= 1000.0:
+            raise ValueError("PV-vermogen moet tussen 0 en 1000 kWp liggen")
+        return value
+
+    @field_validator("pv_tilt_deg")
+    @classmethod
+    def _tilt(cls, value: float) -> float:
+        if not 0.0 <= value <= 90.0:
+            raise ValueError("hellingshoek moet tussen 0 en 90 graden liggen")
+        return value
+
+    @field_validator("pv_azimuth_deg")
+    @classmethod
+    def _azimuth(cls, value: float) -> float:
+        if not 0.0 <= value <= 360.0:
+            raise ValueError("azimut moet tussen 0 en 360 graden liggen")
+        return value
+
+    @field_validator("system_loss_pct")
+    @classmethod
+    def _loss(cls, value: float) -> float:
+        if not 0.0 <= value <= 50.0:
+            raise ValueError("systeemverlies moet tussen 0 en 50 procent liggen")
+        return value
+
+    @field_validator("temperature_coefficient_pct_per_c")
+    @classmethod
+    def _temp_coeff(cls, value: float) -> float:
+        if not -2.0 <= value <= 2.0:
+            raise ValueError("temperatuurcoëfficiënt moet tussen -2 en 2 %/°C liggen")
+        return value
+
+    @field_validator("refresh_interval_s", "stale_after_s")
+    @classmethod
+    def _interval(cls, value: int) -> int:
+        if value < 60:
+            raise ValueError("forecastinterval moet minimaal 60 seconden zijn")
+        return value
+
+    @field_validator("timeout_s")
+    @classmethod
+    def _timeout(cls, value: float) -> float:
+        if not 1.0 <= value <= 60.0:
+            raise ValueError("forecast-timeout moet tussen 1 en 60 seconden liggen")
+        return value
 
 
 class GridConfig(BaseModel):
@@ -784,6 +873,7 @@ class HemsConfig(BaseModel):
     ev: EvConfig = Field(default_factory=EvConfig)
     heat_pump: HeatPumpConfig = Field(default_factory=HeatPumpConfig)
     optimizer: OptimizerConfig = Field(default_factory=OptimizerConfig)
+    forecast: ForecastConfig = Field(default_factory=ForecastConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
     ledger: LedgerConfig = Field(default_factory=LedgerConfig)
     ere: EreConfig = Field(default_factory=EreConfig)
@@ -793,14 +883,6 @@ class HemsConfig(BaseModel):
     mqtt: MqttConfig = Field(default_factory=MqttConfig)
     adapters: list[AdapterConfig] = Field(default_factory=list)
     assets: list[AssetConfig] = Field(default_factory=list)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _drop_removed_forecast(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "forecast" in data:
-            data = dict(data)
-            data.pop("forecast", None)
-        return data
 
     @model_validator(mode="after")
     def _migrate_home_assistant(self) -> HemsConfig:

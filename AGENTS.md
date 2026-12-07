@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.114.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.115.0**.
 
 ### Afgerond
 
@@ -172,14 +172,16 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.114.0**.
   plannergezondheidspaneel met modelstatus, confidence, MAE, plancoverage en
   kostenverschil;
 - spoor A (presets): zeven presets, presetkeuze in de UI, presetvergelijking
-  via `/api/plan/presets` en een vergelijkingstabel.
+  via `/api/plan/presets` en een vergelijkingstabel;
+- fase 4 (deel 1): optionele Open-Meteo-forecast voor PV en temperatuur,
+  locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias.
 
 ### Volgende stappen
 
 - thermische parameters en batterij-eigenschappen kalibreren met echte data;
 - modelregistry en evaluatie verder uitbouwen;
 - echte data via `/api/dev/samples` en `/api/dev/ev-sessions` verzamelen;
-- forecastlaag achter feature flag bouwen en in shadow mode valideren;
+- forecastkwaliteit op lange historie valideren en in shadow mode draaien;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
 - OCPP 2.0.1/TLS en verdere operationele hardening.

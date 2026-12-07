@@ -92,7 +92,8 @@ Per cyclus wordt één lineair MILP opgelost. De invoer is:
 * het eerste kwartier: de actuele PV- en baseloadmeting;
 * volgende kwartieren: een gemiddeld gemeten baseloadprofiel uit de laatste
   14 dagen, met het vaste profiel als fallback;
-* PV voor volgende kwartieren: 0 W zolang er geen forecast is.
+* PV voor volgende kwartieren: de optionele Open-Meteo-forecast, anders het
+  geleerde PV-profiel of 0 W.
 
 De doelfunctie:
 
@@ -190,6 +191,21 @@ Het model wordt maximaal eens per 24 uur ververst. Een trainingsfout laat de
 planner terugvallen op de bestaande meting of het vaste profiel. Het PV-profiel
 wordt alleen gebruikt als `optimizer.use_learned_pv_profile` aan staat en er
 voldoende dekking is; het is een climatologie, geen weersvoorspelling.
+
+### Forecastlaag
+
+De optionele forecastlaag staat los van de planner en de veiligheidslus:
+
+| Onderdeel | Gedrag |
+|---|---|
+| Provider | Open-Meteo, geen API-key; uurwaarden voor temperatuur en global tilted irradiance. |
+| Locatie | `site.latitude`/`site.longitude`, anders de locatie uit `GET /api/config` van Home Assistant. |
+| PV-model | `kWp × GTI × systeemverlies × temperatuurcorrectie`; een eenvoudig model, geen paneelmodel. |
+| Interpolatie | Uurwaarden worden lineair naar kwartieren geïnterpoleerd. |
+| Cache | Laatste succesvolle reeks blijft geldig tot `stale_after_s`; bij een fout gebruikt de planner die reeks met een waarschuwing. |
+| Fallback | Zonder locatie, providerfout of stale cache: actuele meting, geleerd PV-profiel of 0 W. |
+| Kwaliteit | De runtime vergelijkt de voorspelde PV met de actuele PV en bewaart MAE en bias in de forecaststatus. |
+| Veiligheid | De veiligheidslus leest nooit de forecast; een providerfout kan de runtime niet blokkeren. |
 
 ## Grootboek en allocatie
 

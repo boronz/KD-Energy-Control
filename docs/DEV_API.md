@@ -60,6 +60,7 @@ curl -H "Authorization: Bearer $HEMS_AUTH_TOKEN" \
 | GET | `/api/dev/plan` | Laatste plan met alle kwartierslots. |
 | GET | `/api/dev/plan/history?limit=20` | Metadata van recente plannen. |
 | GET | `/api/dev/evaluation` | Plan-versus-werkelijkheid van het laatste plan. |
+| GET | `/api/dev/forecast` | Status en punten van de optionele forecastlaag. |
 | GET | `/api/dev/ledger?days=1` | Kwartierintervallen en toerekeningen. |
 | GET | `/api/dev/ledger?start=...&end=...` | Zelfde, voor een expliciete UTC-periode. |
 | GET | `/api/dev/prices?days=1` | Bewaarde prijsreeks. |

@@ -395,17 +395,37 @@ diagnostiek geredigeerd.
 
 ## Voorspelling
 
-De forecastlaag is tijdelijk uit de runtime verwijderd. De planner gebruikt nu:
+De forecastlaag is optioneel en standaard uit. Zonder forecast gebruikt de
+planner:
 
 * het eerste kwartier: de actuele PV- en baseloadmeting;
 * volgende kwartieren: een gemiddeld gemeten baseloadprofiel uit de laatste
   14 dagen, met het vaste profiel als fallback;
-* PV voor volgende kwartieren: 0 W zolang er geen forecast is.
+* PV voor volgende kwartieren: het geleerde PV-profiel als
+  `optimizer.use_learned_pv_profile` aan staat, anders 0 W.
 
-De nieuwe optionele forecastlaag wordt volgens
-[ADR-002](ADR-002-adaptive-planner.md) opnieuw opgebouwd, met fallback en
-kwaliteitsmeting. De oude `pv_provider`- en `weather_provider`-velden zijn niet
-meer actief.
+Met forecast gebruikt de planner de Open-Meteo PV- en temperatuurverwachting.
+De locatie komt uit `site.latitude`/`site.longitude` of, als die leeg zijn, uit
+`GET /api/config` van de gedeelde Home Assistant-verbinding.
+
+| Veld | Betekenis |
+|---|---|
+| `enabled` | Forecastlaag aan/uit. Standaard uit. |
+| `provider` | Alleen `open_meteo`. |
+| `use_home_assistant_location` | Gebruik de HA-installatielocatie als handmatige coördinaten ontbreken. |
+| `pv_kwp` | Totaal PV-vermogen in kWp; 0 betekent geen PV-forecast. |
+| `pv_tilt_deg` | Hellingshoek in graden. |
+| `pv_azimuth_deg` | Azimut volgens Open-Meteo: noord=0, oost=90, zuid=180, west=270. |
+| `system_loss_pct` | Systeemverlies in procenten. |
+| `temperature_coefficient_pct_per_c` | Temperatuurcoëfficiënt van de panelen. |
+| `refresh_interval_s` | Minimale leeftijd voordat opnieuw wordt opgehaald. |
+| `stale_after_s` | Maximale leeftijd waarna de cache niet meer wordt gebruikt. |
+| `timeout_s` | HTTP-time-out; een fout valt terug op de cache of het profiel. |
+| `use_pv`, `use_temperature` | Afzonderlijk de PV- of temperatuurforecast gebruiken. |
+
+De planner gebruikt de forecast nooit in de veiligheidslus. Bij een providerfout,
+time-out of stale cache blijft de planner werken en verschijnt een waarschuwing
+in de forecaststatus.
 
 ## Adapters
 

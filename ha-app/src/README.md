@@ -27,7 +27,7 @@ onafhankelijk van de solver.
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
 | **EV, laadvergoeding & ERE** | OCPP 1.6J-sessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
-| **PV en voorspelling** | Tijdelijk verwijderd. Het eerste kwartier gebruikt de gemeten PV en baseload; volgende kwartieren gebruiken een gemeten baseloadprofiel met fallback. Zonder forecast blijft PV 0 W. |
+| **PV en voorspelling** | Optionele Open-Meteo forecast voor PV (global tilted irradiance) en temperatuur, met cache en fallback. Zonder forecast: actuele meting en het geleerde profiel. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
 | **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, OCPP, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
@@ -51,10 +51,10 @@ onafhankelijk van de solver.
   achter de schermen de universele HA-adapter.
 - **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
 - **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
-- **PV-, weer- en temperatuurvoorspellingen zijn tijdelijk uit de app gehaald.**
+- **Optionele PV-, weer- en temperatuurvoorspellingen** via Open-Meteo, met fallback.
 - **Salderings- en arbitrage-instellingen** in het normale tariefscherm.
 - **Sessiedetail** met samenvatting, grafiek, fase-tabel en ingeklapte ruwe metingen.
-- De voorspelling-tab is een lege plaatshouder; modelkwaliteit en warmtepompforecast zijn verwijderd.
+- De voorspelling-tab configureert Open-Meteo, PV-systeem en locatie; de planner gebruikt de forecast alleen als die beschikbaar en vers is.
 
 Zie [CHANGELOG.md](CHANGELOG.md) voor de volledige historie.
 
@@ -258,7 +258,7 @@ respectievelijk 100 kwartieren opleveren.
 | Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
 | Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
 | Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
-| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling (plaatshouder), PV, Home Assistant en declaraties. |
+| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
 
 De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
 externe CDN's of buildstappen nodig.
@@ -332,8 +332,10 @@ De testsuite dekt onder meer:
 - MQTT-discovery en Zigbee2MQTT-payloads;
 - API-endpoints en statische bestanden.
 
-De forecastlaag is tijdelijk uit de runtime verwijderd. Het ontwerp voor de
-nieuwe, optionele forecastlaag en de adaptieve planner staat in
+De optionele forecastlaag gebruikt Open-Meteo (geen API-key) voor temperatuur
+en global tilted irradiance. De planner gebruikt de forecast alleen als die
+beschikbaar en vers is; anders valt hij terug op de actuele meting en het
+geleerde profiel. Het ontwerp staat in
 [`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
 
 ## Status en beperkingen
@@ -359,14 +361,13 @@ belangrijkste beperkingen:
   ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
 - De bestaande HA-bridge mapt alleen Weheat automatisch. Voor stekkers gebruik je
   de aparte Home Assistant-entiteitpicker met handmatige veldkeuze.
-- **PV-, weer- en temperatuurvoorspellingen zijn tijdelijk uit de runtime
-  verwijderd.** De voorspelling-tab is een plaatshouder. Er worden nog geen
-  externe forecastproviders aangeroepen.
-- De planner gebruikt voor volgende kwartieren **0 W PV**. De baseload komt
-  uit een gemeten 14-daags profiel met fallback naar het vaste profiel; het
-  eerste kwartier gebruikt de actuele meting. De nieuwe, optionele forecastlaag
-  wordt volgens [`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md)
-  opnieuw opgebouwd, met fallback en kwaliteitsmeting.
+- **De forecastlaag is optioneel en nog niet op lange historie gevalideerd.**
+  Open-Meteo levert uurwaarden; de planner interpoleert die naar kwartieren.
+  Zonder locatie, providerfout of stale cache valt de planner terug op de
+  actuele meting en het geleerde PV-/baseloadprofiel.
+- De PV-forecast gebruikt een eenvoudig GTI-model met systeemverlies en
+  temperatuurcorrectie; het is geen gevalideerde zonne-energiemodel op
+  paneelniveau.
 - De warmtepomp modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
 - De salderingsjaarcap wordt niet per kwartier afgekapt. Bij een bijna volle
   salderingsruimte of netto export kan de planning optimistischer zijn dan de

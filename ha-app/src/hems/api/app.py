@@ -904,6 +904,23 @@ def create_app(
             "evaluation": _model(evaluation) if evaluation is not None else None,
         }
 
+    @app.get("/api/forecast")
+    async def forecast_status() -> dict[str, Any]:
+        status = runtime.forecast.status()
+        series = runtime.forecast.current()
+        points = []
+        if series is not None:
+            points = [
+                {
+                    "start": point.start.isoformat(),
+                    "end": point.end.isoformat(),
+                    "pv_w": round(point.pv_w, 3),
+                    "temperature_c": point.temperature_c,
+                }
+                for point in series.points
+            ]
+        return {**status, "points": points}
+
     @app.get("/api/plan/presets")
     async def plan_presets(days: int = Query(1, ge=1, le=14)) -> dict[str, Any]:
         end = datetime.now(UTC)

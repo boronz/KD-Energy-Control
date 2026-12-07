@@ -70,6 +70,37 @@ class HADiscoveryError(RuntimeError):
     """Home Assistant is niet bereikbaar of weigerde de registry."""
 
 
+async def fetch_config(
+    url: str,
+    token: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    timeout_s: float = 10.0,
+    verify: bool = True,
+) -> dict[str, Any]:
+    """Haal de HA-installatieconfig op, inclusief locatie en tijdzone."""
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    url = normalize_url(url)
+    try:
+        async with httpx.AsyncClient(
+            base_url=url, headers=headers, transport=transport, timeout=timeout_s, verify=verify
+        ) as client:
+            response = await client.get("/api/config")
+    except httpx.HTTPError as exc:
+        raise HADiscoveryError(f"Home Assistant niet bereikbaar: {exc}") from exc
+    if response.status_code in (401, 403):
+        raise HADiscoveryError("Home Assistant weigert het token")
+    if response.status_code >= 400:
+        raise HADiscoveryError(f"Home Assistant gaf HTTP {response.status_code}")
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise HADiscoveryError("Home Assistant gaf geen JSON terug") from exc
+    if not isinstance(payload, dict):
+        raise HADiscoveryError("Onverwacht antwoord van /api/config")
+    return payload
+
+
 async def fetch_states(
     url: str,
     token: str,

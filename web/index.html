@@ -507,7 +507,12 @@
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Woning</h3><p>Naam die op het dashboard wordt getoond.</p></div></div>
-              <div class="form-grid"><label><span>Naam woning</span><input type="text" data-config="site.name"></label></div>
+              <div class="form-grid">
+                <label><span>Naam woning</span><input type="text" data-config="site.name"></label>
+                <label><span>Breedtegraad</span><input type="number" step="0.0001" data-config="site.latitude" placeholder="bijv. 52.37"></label>
+                <label><span>Lengtegraad</span><input type="number" step="0.0001" data-config="site.longitude" placeholder="bijv. 4.89"></label>
+              </div>
+              <p class="form-note">Leeg laten? De locatie wordt automatisch uit Home Assistant gehaald als daar een locatie is ingesteld.</p>
             </div>
 
             <div class="settings-group">
@@ -831,12 +836,31 @@
               </div>
             </div>
           </section><section class="settings-section" data-section="voorspelling">
-            <div class="panel-head"><div><p class="eyebrow">Voorspelling</p><h2>Nog niet beschikbaar</h2></div></div>
-            <div class="forecast-empty">
-              <p class="eyebrow">Geen voorspelling geconfigureerd</p>
-              <h3>Dit onderdeel moet nog worden toegevoegd</h3>
-              <p>PV-, weer- en temperatuurvoorspellingen zijn tijdelijk uit de app gehaald. De planner gebruikt voorlopig geen externe voorspelling.</p>
+            <div class="panel-head"><div><p class="eyebrow">Voorspelling</p><h2>PV, weer en temperatuur</h2><p class="settings-lede">Optioneel. Zonder forecast blijft de planner werken met actuele metingen en het geleerde profiel.</p></div></div>
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>Provider</h3><p>Open-Meteo heeft geen API-key nodig.</p></div></div>
+              <div class="form-grid">
+                <label class="check-line"><input type="checkbox" data-config="forecast.enabled"><span>Forecast actief</span></label>
+                <label><span>Provider</span><select data-config="forecast.provider"><option value="open_meteo">Open-Meteo</option></select></label>
+                <label class="check-line"><input type="checkbox" data-config="forecast.use_home_assistant_location"><span>Locatie uit Home Assistant</span></label>
+                <label><span>Refresh (seconden)</span><input type="number" step="60" min="60" data-config="forecast.refresh_interval_s"></label>
+                <label><span>Max. leeftijd cache (seconden)</span><input type="number" step="60" min="60" data-config="forecast.stale_after_s"></label>
+                <label><span>Timeout (seconden)</span><input type="number" step="1" min="1" max="60" data-config="forecast.timeout_s"></label>
+              </div>
             </div>
+            <div class="settings-group">
+              <div class="settings-group-head"><div><h3>PV-systeem</h3><p>Voor de PV-voorspelling uit global tilted irradiance.</p></div></div>
+              <div class="form-grid">
+                <label><span>PV-vermogen (kWp)</span><input type="number" step="0.1" min="0" data-config="forecast.pv_kwp"></label>
+                <label><span>Hellingshoek (°)</span><input type="number" step="1" min="0" max="90" data-config="forecast.pv_tilt_deg"></label>
+                <label><span>Azimut (°, noord=0, zuid=180)</span><input type="number" step="1" min="0" max="360" data-config="forecast.pv_azimuth_deg"></label>
+                <label><span>Systeemverlies (%)</span><input type="number" step="1" min="0" max="50" data-config="forecast.system_loss_pct"></label>
+                <label><span>Temperatuurcoëfficiënt (%/°C)</span><input type="number" step="0.1" data-config="forecast.temperature_coefficient_pct_per_c"></label>
+                <label class="check-line"><input type="checkbox" data-config="forecast.use_pv"><span>PV-forecast gebruiken</span></label>
+                <label class="check-line"><input type="checkbox" data-config="forecast.use_temperature"><span>Temperatuurforecast gebruiken</span></label>
+              </div>
+            </div>
+            <p class="form-note" id="forecastStatus">Status van de forecast wordt geladen.</p>
           </section><section class="settings-section" data-section="pv">
             <div class="panel-head"><div><p class="eyebrow">Opwek</p><h2>PV zonder accu</h2><p class="settings-lede">Gebruik deze tab alleen voor een PV-omvormer zonder batterij. Heeft de omvormer wel een accu, voeg hem dan toe onder <strong>Batterij</strong>.</p></div></div>
             <div class="panel-head device-section-head">

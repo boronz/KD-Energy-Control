@@ -45,6 +45,7 @@ from ..core.domain import (
     ThermalState,
     TimeSlot,
 )
+from ..core.forecast import ForecastSeries, ForecastService
 from ..core.home_model import HomeModel, HomeModelStore, train_home_model
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
@@ -53,6 +54,7 @@ from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid
 from ..plugins.discovery import DiscoveryManager
+from ..plugins.ha_bridge.discovery import fetch_config
 from .battery_group import BatteryGroupController, aggregate_battery_state, split_power
 from .battery_zero_export import BatteryZeroExportPolicy
 from .deadman import DeadmanSwitch
@@ -60,7 +62,7 @@ from .ev_control import EvDecision, EvLoadpointPolicy, desired_phases
 from .manager import AdapterManager, AggregatedSnapshot, grid_state, meter_from_grid_state
 from .mqtt import MqttExporter
 from .safety import CommandGate, SafetyController
-from .vehicle_soc import VehicleSocService
+from .vehicle_soc import VehicleSocService, _ha_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +81,8 @@ class HemsRuntime:
         self.discovery = DiscoveryManager()
         self.discovered_at: datetime | None = None
         self.price_service = PriceService(config, self.tz)
+        self.forecast = self._build_forecast()
+        self._forecast_series: ForecastSeries | None = None
         self.safety = SafetyController(config)
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
@@ -229,6 +233,33 @@ class HemsRuntime:
         return "live"
 
     # -- lezen ----------------------------------------------------------------
+
+    def _build_forecast(self) -> ForecastService:
+        return ForecastService(
+            self.config.forecast,
+            self.config.site,
+            location_resolver=self._ha_location,
+        )
+
+    async def _ha_location(self) -> tuple[float, float] | None:
+        """Gebruik de locatie uit Home Assistant als die beschikbaar is."""
+        credentials = _ha_credentials(self.config)
+        if credentials is None:
+            return None
+        url, token, verify = credentials
+        try:
+            payload = await fetch_config(url, token, verify=verify)
+        except Exception as exc:
+            logger.info("HA-locatie ophalen mislukt: %s", exc)
+            return None
+        try:
+            latitude = float(payload["latitude"])
+            longitude = float(payload["longitude"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not -90.0 <= latitude <= 90.0 or not -180.0 <= longitude <= 180.0:
+            return None
+        return latitude, longitude
 
     async def refresh_house(self, force: bool = False) -> HouseState:
         if not force and time.monotonic() - self._last_house_read < 0.8:
@@ -448,19 +479,28 @@ class HemsRuntime:
             result.append(price)
         return result
 
-    def _load_arrays(self, slots: list[TimeSlot]) -> tuple[list[float], list[float], list[float]]:
-        """Gebruik actuele metingen en een geleerd baseloadprofiel.
+    def _load_arrays(
+        self,
+        slots: list[TimeSlot],
+        forecast: ForecastSeries | None = None,
+    ) -> tuple[list[float], list[float], list[float]]:
+        """Gebruik actuele metingen, forecast en een geleerd baseloadprofiel.
 
-        Het eerste kwartier krijgt de echte PV- en baseloadmeting. Voor de
-        volgende kwartieren gebruiken we het gemiddelde gemeten profiel uit het
-        grootboek; zonder historie valt dat terug op het vaste profiel. PV blijft
-        voorlopig 0 W zonder forecast.
+        Het eerste kwartier krijgt altijd de echte PV- en baseloadmeting. Voor
+        de volgende kwartieren gebruikt de planner eerst een beschikbare
+        forecast, daarna het geleerde PV-profiel en anders 0 W. Zonder forecast
+        blijft de planner dus volledig werken.
         """
         if not slots:
             return [], [], []
         pv = [0.0 for _ in slots]
         baseload = self._historical_baseload_w(slots)
-        if self.config.optimizer.use_learned_pv_profile:
+        if forecast is not None and self.config.forecast.use_pv and forecast.pv_available:
+            pv = [
+                max(0.0, forecast.pv_at(slot.start + (slot.end - slot.start) / 2))
+                for slot in slots
+            ]
+        elif self.config.optimizer.use_learned_pv_profile:
             self._ensure_home_model()
             model = self.home_model
             if (
@@ -783,10 +823,30 @@ class HemsRuntime:
             return None
         slots = self._horizon_slots(now)
         prices = self._prices_for_slots(slots, now)
-        pv, baseload, _ = self._load_arrays(slots)
+        forecast = await self.forecast.get(slots[0].start, slots[-1].end)
+        self._forecast_series = forecast
+        if (
+            forecast is not None
+            and forecast.pv_available
+            and self.config.forecast.use_pv
+        ):
+            self.forecast.record_actual(
+                forecast.pv_at(now),
+                max(0.0, float(self.house.pv_power_w)),
+            )
+        pv, baseload, _ = self._load_arrays(slots, forecast)
         ev = self.house.ev
         if ev is not None and not ev.connected:
             ev = ev.model_copy(update={"departure": None, "energy_needed_kwh": 0.0})
+        thermal = self.house.thermal
+        if (
+            thermal is not None
+            and forecast is not None
+            and self.config.forecast.use_temperature
+        ):
+            temperature = forecast.temperature_at(slots[0].start + (slots[0].end - slots[0].start) / 2)
+            if temperature is not None:
+                thermal = thermal.model_copy(update={"outdoor_temp_c": temperature})
         data = OptimizationInput(
             now=now,
             slots=slots,
@@ -795,7 +855,7 @@ class HemsRuntime:
             baseload_w=baseload,
             battery=self.house.battery,
             ev=ev,
-            thermal=self.house.thermal,
+            thermal=thermal,
             params=self._optimizer_params(ev),
         )
         self._apply_dynamic_target(data)
@@ -1950,6 +2010,8 @@ class HemsRuntime:
         self.battery_group.config = config
         self.tz = ZoneInfo(config.site.timezone or DEFAULT_TZ.key)
         self.price_service = PriceService(config, self.tz)
+        self.forecast = self._build_forecast()
+        self._forecast_series = None
         self.safety = SafetyController(config)
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config

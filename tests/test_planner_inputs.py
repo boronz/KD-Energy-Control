@@ -7,6 +7,7 @@ import pytest
 
 from hems.config import DEFAULT_CONFIG, Settings
 from hems.core.domain import AssetKind, AssetState, TimeSlot
+from hems.core.forecast import ForecastPoint, ForecastSeries
 from hems.core.ledger import LedgerStore
 from hems.core.load_profile import default_profile_w
 from hems.core.timeutil import UTC, floor_to
@@ -40,6 +41,33 @@ def test_load_arrays_uses_measured_values_for_current_slot(tmp_path) -> None:
     assert pv[1] == 0.0
     assert baseload[0] == pytest.approx(567.0)
     assert baseload[1] == pytest.approx(default_profile_w(slots[1].start.astimezone(runtime.tz)))
+
+
+def test_load_arrays_uses_forecast_after_measured_first_slot(tmp_path) -> None:
+    runtime, _ = make_runtime(tmp_path)
+    start = floor_to(datetime.now(UTC), 15)
+    slots = [
+        TimeSlot(start=start, end=start + timedelta(minutes=15)),
+        TimeSlot(start=start + timedelta(minutes=15), end=start + timedelta(minutes=30)),
+    ]
+    series = ForecastSeries(
+        points=(
+            ForecastPoint(start=start, end=start + timedelta(minutes=15), pv_w=2000.0, temperature_c=18.0),
+            ForecastPoint(
+                start=start + timedelta(minutes=15),
+                end=start + timedelta(minutes=30),
+                pv_w=2000.0,
+                temperature_c=18.0,
+            ),
+        ),
+        source="test",
+        fetched_at=start,
+    )
+
+    pv, _, _ = runtime._load_arrays(slots, series)
+
+    assert pv[0] == 0.0
+    assert pv[1] == pytest.approx(2000.0)
 
 
 def test_historical_baseload_uses_measured_intervals(tmp_path) -> None:

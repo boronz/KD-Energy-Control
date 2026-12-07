@@ -254,6 +254,35 @@ async function loadModelHealth() {
     console.warn("Modelgezondheid:", error);
   }
 }
+async function loadForecast() {
+  try {
+    state.forecast = await api("forecast");
+    renderForecastStatus();
+  } catch (error) {
+    console.warn("Forecaststatus:", error);
+  }
+}
+function renderForecastStatus() {
+  const element = $("#forecastStatus");
+  if (!element) return;
+  const forecast = state.forecast;
+  if (!forecast) { element.textContent = "Forecaststatus niet beschikbaar."; return; }
+  if (!forecast.enabled) {
+    element.textContent = "Forecast staat uit. De planner gebruikt actuele metingen en het geleerde profiel.";
+    return;
+  }
+  if (!forecast.available) {
+    element.textContent = forecast.error
+      ? `Forecast niet beschikbaar: ${forecast.error}`
+      : "Forecast is nog niet opgehaald.";
+    return;
+  }
+  const age = forecast.age_s === null || forecast.age_s === undefined ? "?" : num(forecast.age_s, 0);
+  const location = forecast.location
+    ? `${num(forecast.location.latitude, 3)}, ${num(forecast.location.longitude, 3)}`
+    : "locatie onbekend";
+  element.textContent = `${forecast.source} · ${num(forecast.point_count, 0)} uurpunten · ${age} s oud · ${location}${forecast.warnings?.length ? ` · ${forecast.warnings[0]}` : ""}`;
+}
 async function loadPlan() {
   const data = await api("plan");
   state.plan = data.plan;
@@ -274,6 +303,7 @@ async function refreshAll(showToast = false) {
   try {
     await loadStatus();
     await loadPrices();
+    await loadForecast();
     await loadPlan();
     if (state.tab === "kosten") await loadCosts();
     if (state.tab === "laden") await loadSessions();
@@ -4827,7 +4857,7 @@ async function boot() {
   }
   const steps = [
     ["meta", loadMeta], ["config", loadConfig], ["status", loadStatus],
-    ["prijzen", loadPrices], ["plan", loadPlan],
+    ["prijzen", loadPrices], ["forecast", loadForecast], ["plan", loadPlan],
   ];
   for (const [label, fn] of steps) {
     try { await fn(); } catch (error) { console.error(label, error); }
@@ -4846,7 +4876,7 @@ async function boot() {
     try {
       await loadStatus();
       const age = Date.now() - state.lastRefresh;
-      if (age > 60_000) { await loadPrices(); await loadPlan(); state.lastRefresh = Date.now(); }
+      if (age > 60_000) { await loadPrices(); await loadForecast(); await loadPlan(); state.lastRefresh = Date.now(); }
       if (state.tab === "kosten" && age > 55_000) await loadCosts();
       if (state.tab === "warmtepomp") await loadHeatPump();
     } catch (error) { console.warn(error); }

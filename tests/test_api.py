@@ -120,6 +120,16 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
         }
 
 
+def test_forecast_status_without_forecast(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        response = client.get("/api/forecast")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["enabled"] is False
+        assert payload["points"] == []
+
+
 def test_model_health_without_model(tmp_path) -> None:
     client, _, _ = make_client(tmp_path)
     with client:

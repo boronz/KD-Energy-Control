@@ -141,6 +141,24 @@ def build_dev_router(
         """Metadata van recente plannen."""
         return {"plans": store.plan_history(limit)}
 
+    @router.get("/forecast")
+    def forecast_status() -> dict[str, Any]:
+        """Status en punten van de optionele forecastlaag."""
+        status = runtime.forecast.status()
+        series = runtime.forecast.current()
+        return {
+            **status,
+            "points": [
+                {
+                    "start": point.start.isoformat(),
+                    "end": point.end.isoformat(),
+                    "pv_w": round(point.pv_w, 3),
+                    "temperature_c": point.temperature_c,
+                }
+                for point in (series.points if series is not None else ())
+            ],
+        }
+
     @router.get("/evaluation")
     def evaluation() -> dict[str, Any]:
         """Plan-versus-werkelijkheid van het laatste plan."""

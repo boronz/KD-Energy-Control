@@ -3,6 +3,32 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.115.0] — 2026-12-07
+
+### Toegevoegd
+
+- **Optionele forecastlaag** met Open-Meteo, zonder API-key:
+  - PV-forecast uit global tilted irradiance met systeemverlies en
+    temperatuurcorrectie;
+  - temperatuurforecast voor de warmtepomp;
+  - uurwaarden worden lineair naar kwartieren geïnterpoleerd.
+- **Locatie uit Home Assistant**: als `site.latitude`/`site.longitude` leeg zijn,
+  haalt de runtime de locatie uit `GET /api/config` van de gedeelde
+  HA-verbinding.
+- **Cache en fallback**: laatste succesvolle forecast blijft geldig, met een
+  waarschuwing bij een providerfout of stale data. Zonder forecast blijft de
+  planner werken.
+- **Forecaststatus** via `GET /api/forecast` en `GET /api/dev/forecast`,
+  inclusief locatie, bron, leeftijd, waarschuwingen en PV-MAE/bias.
+- **UI**: forecastinstellingen voor provider, locatie, PV-systeem,
+  temperatuurcorrectie en status.
+
+### Gewijzigd
+
+- De planner gebruikt de forecast-PV voor volgende kwartieren; zonder
+  bruikbare PV-forecast valt hij terug op het geleerde PV-profiel of 0 W.
+- De warmtepomp gebruikt de voorspelde buitentemperatuur voor de eerste stap.
+
 ## [1.114.0] — 2026-12-07
 
 ### Toegevoegd
