@@ -114,7 +114,11 @@ USB/seriële adapter. De plugin leest status, vermogen, energie, stromen en
 spanningen en kan max. stroom, start/stop en 1P/3P-fasekeuze schrijven.
 
 De EV-lader wordt als EV-asset toegevoegd; de ingebouwde meter is geen netmeter.
-Zie [`hems/plugins/raedian/README.md`](../hems/plugins/raedian/README.md).
+Bij een 1-fase aansluiting bepaalt de plugin tijdens het laden automatisch op
+welke fase (L1/L2/L3) de stroom loopt. Die fase wordt aan de planner doorgegeven
+voor de per-fase zekeringbewaking; handmatig instellen via `ev.phase` blijft
+mogelijk en heeft voorrang. Zie
+[`hems/plugins/raedian/README.md`](../hems/plugins/raedian/README.md).
 
 ## Alfen Eve
 

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.110.0**.
+Laatst bijgewerkt: **2026-12-07**, versie **1.111.0**.
 
 ### Afgerond
 
@@ -163,7 +163,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.110.0**.
 - 3-fase Deye/Solis-installatiewizard vraagt geen fasekeuze meer en toont
   "3-fase (symmetrisch)";
 - configureerbare aansluitfase voor een enkelfase-EV (`ev.phase`) met UI-veld,
-  zodat per-fase bewaking de EV op de juiste fase meeneemt.
+  zodat per-fase bewaking de EV op de juiste fase meeneemt;
+- RAEDIAN detecteert de enkelfase-aansluiting automatisch uit de fasestromen;
+  handmatige `ev.phase` heeft voorrang.
 
 ### Volgende stappen
 

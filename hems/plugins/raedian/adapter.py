@@ -75,6 +75,7 @@ class RaedianAdapter(Adapter):
         self._last_ok: datetime | None = None
         self._last_error = ""
         self._current_ma = 6000
+        self._phase: int | None = None
         self._enabled = False
         self._session_id: str | None = None
         self._session_start_kwh: float | None = None
@@ -162,6 +163,13 @@ class RaedianAdapter(Adapter):
                 }
                 current_values = [_u32(currents[index : index + 2]) / 1000.0 for index in (0, 2, 4)]
                 voltage_values = [_u32(voltages[index : index + 2]) / 10.0 for index in (0, 2, 4)]
+                if any(value > 0.1 for value in current_values[1:]):
+                    phases: int | None = 3
+                elif max(current_values, default=0.0) > 0.1:
+                    phases = 1
+                else:
+                    phases = None
+                self._phase = self._phase_from_currents(current_values) if phases == 1 else None
                 status_byte = ((status[1] >> 8) & 0xFF) if len(status) >= 2 else 0
                 self._values = {
                     "status_code": status_byte & 0x7F,
@@ -170,7 +178,8 @@ class RaedianAdapter(Adapter):
                     "energy_kwh": float(_u32(energy)) / 1000.0,
                     "currents": current_values,
                     "voltages": voltage_values,
-                    "phases": 3 if any(value > 0.1 for value in current_values[1:]) else 1,
+                    "phases": phases,
+                    "phase": self._phase,
                 }
                 self._last_ok = datetime.now(UTC)
                 self._set_health(DeviceHealth.ONLINE, "Raedian online")
@@ -247,6 +256,12 @@ class RaedianAdapter(Adapter):
             self._session_start_kwh = None
             self._session_last_emit = 0.0
 
+    @staticmethod
+    def _phase_from_currents(current_values: list[float]) -> int | None:
+        """Bepaal de enkelfase-aansluiting uit de gemeten fase stromen."""
+        active = [index for index, value in enumerate(current_values) if value > 0.1]
+        return active[0] + 1 if len(active) == 1 else None
+
     async def read(self) -> AdapterSnapshot:
         now = datetime.now(UTC)
         if self._last_ok is None or (now - self._last_ok).total_seconds() > self.stale_after_s:
@@ -267,7 +282,12 @@ class RaedianAdapter(Adapter):
             online=online,
             power_w=power,
             current_a=max(currents) if currents else 0.0,
-            phases=int(self._values.get("phases", 1)),
+            phases=(
+                int(self._values["phases"])
+                if online and self._values.get("phases") is not None
+                else None
+            ),
+            phase=self._phase if online and self._values.get("phases") == 1 else None,
             health=DeviceHealth.ONLINE if online else DeviceHealth.OFFLINE,
             detail=f"Raedian {STATUS_LABELS.get(status_code, 'unknown')}",
             extra={
@@ -278,7 +298,8 @@ class RaedianAdapter(Adapter):
                 "currents": currents,
                 "voltages": self._values.get("voltages", []),
                 "energy_kwh": self._values.get("energy_kwh"),
-                "phases": self._values.get("phases", 1),
+                "phases": self._values.get("phases"),
+                "phase": self._phase,
             },
         )
         return AdapterSnapshot(states=[state], warnings=warnings)

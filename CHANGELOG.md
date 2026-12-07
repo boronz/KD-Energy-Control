@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.111.0] — 2026-12-07
+
+### Toegevoegd
+
+- **RAEDIAN-fasedetectie**: bij een 1-fase aansluiting bepaalt de plugin tijdens
+  het laden automatisch op welke fase (L1/L2/L3) de stroom loopt en geeft die
+  aan de planner door. De waarschuwing "fase van enkelfase-EV onbekend"
+  verdwijnt daardoor na de eerste laadsessie, zonder handmatige configuratie.
+- Een handmatige `ev.phase` blijft mogelijk en heeft voorrang op de
+  automatische detectie.
+
 ## [1.110.0] — 2026-12-07
 
 ### Toegevoegd

@@ -313,11 +313,14 @@ class HemsRuntime:
                 soc_source = "home_assistant"
                 soc_updated_at = external.updated_at
                 soc_stale = True
-        phases = int(extra.get("phases", self.config.ev.phases))
+        measured_phases = extra.get("phases")
+        phases = int(measured_phases) if measured_phases else int(self.config.ev.phases)
         configured_phase = int(self.config.ev.phase)
+        state_phase = state.phase
         ev_phase = (
             configured_phase
             or self._asset_phase(self.config.ev.asset_id)
+            or state_phase
             if phases == 1
             else None
         )

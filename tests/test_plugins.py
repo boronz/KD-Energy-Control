@@ -421,6 +421,37 @@ def test_raedian_state_mapping() -> None:
     assert state.phases == 3
 
 
+def test_raedian_idle_does_not_assume_single_phase() -> None:
+    config = AdapterConfig(
+        id="ev", type="raedian", enabled=True,
+        options={"transport": "tcpip", "host": "192.0.2.20", "port": 502},
+    )
+    asset = AssetConfig(id="ev_charger", name="Auto", kind=AssetKind.EV_CHARGER, adapter="ev", limits=AssetLimits(phases=3))
+    adapter = RaedianAdapter(config, [asset])
+    adapter._values = {
+        "status_code": 0, "power_w": 0.0, "currents": [0.0, 0.0, 0.0],
+        "voltages": [230.0, 231.0, 229.0], "phases": None, "energy_kwh": 12.5,
+    }
+    import asyncio
+    from datetime import datetime
+
+    from hems.core.timeutil import UTC
+
+    adapter._last_ok = datetime.now(UTC)
+    snapshot = asyncio.run(adapter.read())
+    state = snapshot.states[0]
+    assert state.phases is None
+    assert state.phase is None
+
+
+def test_raedian_detects_single_phase_from_currents() -> None:
+    assert RaedianAdapter._phase_from_currents([10.0, 0.0, 0.0]) == 1
+    assert RaedianAdapter._phase_from_currents([0.0, 10.0, 0.0]) == 2
+    assert RaedianAdapter._phase_from_currents([0.0, 0.0, 10.0]) == 3
+    assert RaedianAdapter._phase_from_currents([10.0, 10.0, 10.0]) is None
+    assert RaedianAdapter._phase_from_currents([0.0, 0.0, 0.0]) is None
+
+
 def test_setup_categories_include_ev_charger(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
