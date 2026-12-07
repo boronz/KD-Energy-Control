@@ -442,42 +442,6 @@ class CommandResult(DomainModel):
 # ---------------------------------------------------------------------------
 
 
-class ForecastPoint(DomainModel):
-    ts: datetime
-    value: float
-
-    @field_validator("ts")
-    @classmethod
-    def _utc(cls, value: datetime) -> datetime:
-        return ensure_utc(value)
-
-
-class ForecastSeries(DomainModel):
-    kind: Literal["pv", "baseload", "temperature", "irradiance", "thermal", "gas", "heat_pump"]
-    points: list[ForecastPoint] = Field(default_factory=list)
-    source: str = "unknown"
-    generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    unit: str = "W"
-    quality: float = 0.5
-    warnings: list[str] = Field(default_factory=list)
-
-    @field_validator("generated_at")
-    @classmethod
-    def _utc(cls, value: datetime) -> datetime:
-        return ensure_utc(value)
-
-    def at(self, moment: datetime) -> float | None:
-        target = ensure_utc(moment)
-        for point in self.points:
-            if point.ts == target:
-                return point.value
-        return None
-
-    def values_for(self, starts: list[datetime], default: float = 0.0) -> list[float]:
-        lookup = {point.ts: point.value for point in self.points}
-        return [lookup.get(start, default) for start in starts]
-
-
 class BatteryState(DomainModel):
     asset_id: str = "battery"
     soc_pct: float = 50.0

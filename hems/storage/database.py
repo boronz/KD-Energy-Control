@@ -374,15 +374,6 @@ class Database:
                 detail_json TEXT NOT NULL
             )
             """,
-            f"""
-            CREATE TABLE IF NOT EXISTS forecasts (
-                id {auto},
-                created_at TEXT NOT NULL,
-                kind TEXT NOT NULL,
-                source TEXT NOT NULL,
-                payload_json TEXT NOT NULL
-            )
-            """,
             "CREATE INDEX IF NOT EXISTS idx_meter_ts ON meter_samples(ts)",
             "CREATE INDEX IF NOT EXISTS idx_asset_ts ON asset_samples(ts)",
             "CREATE INDEX IF NOT EXISTS idx_asset_id_ts ON asset_samples(asset_id, ts)",
@@ -390,7 +381,6 @@ class Database:
             "CREATE INDEX IF NOT EXISTS idx_alloc_asset ON interval_allocations(asset_id, interval_start)",
             "CREATE INDEX IF NOT EXISTS idx_session_start ON ev_sessions(started_at)",
             "CREATE INDEX IF NOT EXISTS idx_meter_session ON ev_meter_values(session_id, ts)",
-            "CREATE INDEX IF NOT EXISTS idx_forecast_kind ON forecasts(kind, created_at)",
         ]
         with self._lock:
             conn = self._ensure()

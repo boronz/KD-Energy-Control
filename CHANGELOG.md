@@ -3,7 +3,7 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
-## [1.96.0] — 2026-12-07
+## [1.96.1] — 2026-12-07
 
 ### Verwijderd
 
@@ -14,8 +14,8 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 - Geen modelkwaliteit- of warmtepompforecast meer in de interface.
 - De planner gebruikt voorlopig **0 W PV** en een vast baseloadprofiel.
 
-De oude forecastingmodules en tests staan nog in de repository, maar worden
-niet meer door de app gebruikt.
+De forecastingmodules, providerintegraties, tests en de bijbehorende
+PVLib/scikit-learn-dependencies zijn verwijderd.
 
 ## [1.95.1] — 2026-12-06
 

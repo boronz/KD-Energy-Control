@@ -27,7 +27,6 @@ from ..domain import (
     CostSummary,
     EvCostBreakdown,
     EvSession,
-    ForecastSeries,
     LedgerInterval,
     MeterReading,
     Plan,
@@ -577,26 +576,6 @@ class LedgerStore:
         return self.db.query("SELECT * FROM plans ORDER BY created_at DESC LIMIT ?", (limit,))
 
     # -- voorspellingen -------------------------------------------------------
-
-    def save_forecast(self, forecast: ForecastSeries) -> None:
-        self.db.execute(
-            "INSERT INTO forecasts(created_at, kind, source, payload_json) VALUES (?, ?, ?, ?)",
-            (
-                _ts(forecast.generated_at),
-                forecast.kind,
-                forecast.source,
-                json.dumps(forecast.model_dump(mode="json"), ensure_ascii=False),
-            ),
-        )
-
-    def latest_forecast(self, kind: str) -> ForecastSeries | None:
-        row = self.db.query_one("SELECT payload_json FROM forecasts WHERE kind = ? ORDER BY id DESC LIMIT 1", (kind,))
-        if not row:
-            return None
-        try:
-            return ForecastSeries.model_validate(json.loads(row["payload_json"]))
-        except (ValueError, TypeError):
-            return None
 
     # -- EV-sessies -----------------------------------------------------------
 

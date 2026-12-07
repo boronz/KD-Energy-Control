@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.96.0"
+VERSION = "1.96.1"
 
 
 # ---------------------------------------------------------------------------
@@ -540,60 +540,6 @@ class OptimizerConfig(BaseModel):
         return value
 
 
-class PvArray(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = "Dak"
-    kwp: float = Field(default=4.0, ge=0.0, le=1000.0)
-    tilt_deg: float = Field(default=35.0, ge=0.0, le=90.0)
-    azimuth_deg: float = Field(default=180.0, ge=0.0, le=360.0)
-    system_loss_pct: float = Field(default=14.0, ge=0.0, le=100.0)
-    solcast_site_id: str = ""
-
-
-class ForecastConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    pv_provider: Literal["open_meteo", "forecast_solar", "solcast", "knmi", "manual"] = "open_meteo"
-    weather_provider: Literal["open_meteo", "knmi", "manual"] = "open_meteo"
-    latitude: float = 52.3676
-    longitude: float = 4.9041
-    pv_kwp: float = 4.0
-    tilt_deg: float = 35.0
-    azimuth_deg: float = 180.0
-    system_loss_pct: float = 14.0
-    arrays: list[PvArray] = Field(default_factory=list)
-    solcast_api_key: str = ""
-    solcast_site_id: str = ""
-    solcast_cache_s: int = 21600
-    solcast_retry_s: int = 3600
-    knmi_api_key: str = ""
-    forecast_solar_url: str = "https://api.forecast.solar"
-    baseload_model_enabled: bool = True
-    thermal_model_enabled: bool = True
-
-    @model_validator(mode="before")
-    @classmethod
-    def _migrate_single_array(cls, data: Any) -> Any:
-        # Oude configuraties hebben geen ``arrays``-sleutel en alleen de
-        # scalaire dakvelden. Nieuwe configuraties mogen bewust een lege lijst
-        # hebben (alleen weer, nog geen PV).
-        if isinstance(data, dict) and "arrays" not in data:
-            data = dict(data)
-            data["arrays"] = [
-                {
-                    "name": "Dak 1",
-                    "kwp": data.get("pv_kwp", 4.0),
-                    "tilt_deg": data.get("tilt_deg", 35.0),
-                    "azimuth_deg": data.get("azimuth_deg", 180.0),
-                    "system_loss_pct": data.get("system_loss_pct", 14.0),
-                }
-            ]
-        return data
-
-    @property
-    def total_kwp(self) -> float:
-        return round(sum(max(0.0, array.kwp) for array in self.arrays), 3)
-
-
 class SafetyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     interval_s: float = 1.0
@@ -800,7 +746,6 @@ class HemsConfig(BaseModel):
     ev: EvConfig = Field(default_factory=EvConfig)
     heat_pump: HeatPumpConfig = Field(default_factory=HeatPumpConfig)
     optimizer: OptimizerConfig = Field(default_factory=OptimizerConfig)
-    forecast: ForecastConfig = Field(default_factory=ForecastConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
     ledger: LedgerConfig = Field(default_factory=LedgerConfig)
     ere: EreConfig = Field(default_factory=EreConfig)
@@ -810,6 +755,14 @@ class HemsConfig(BaseModel):
     mqtt: MqttConfig = Field(default_factory=MqttConfig)
     adapters: list[AdapterConfig] = Field(default_factory=list)
     assets: list[AssetConfig] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_removed_forecast(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "forecast" in data:
+            data = dict(data)
+            data.pop("forecast", None)
+        return data
 
     @model_validator(mode="after")
     def _migrate_home_assistant(self) -> HemsConfig:
@@ -1177,8 +1130,8 @@ def heat_pump_is_controllable(config: HemsConfig) -> bool:
     """Of een warmtepomp-asset daadwerkelijk door de optimizer bestuurd kan worden.
 
     Een alleen-lezen koppeling (zoals Weheat) heeft geen ``SET_ON_OFF`` of
-    ``SG_READY``. Zo'n pomp hoort in de vaste last van de forecast en niet in de
-    planner; anders plant de MPC alsof de pomp niets verbruikt.
+    ``SG_READY``. Zo'n pomp hoort in de vaste last en niet in de planner;
+    anders plant de MPC alsof de pomp niets verbruikt.
     """
     for asset in config.assets:
         if asset.kind is not AssetKind.HEAT_PUMP:
@@ -1232,12 +1185,6 @@ def apply_ha_options(config: HemsConfig, options_path: Path) -> HemsConfig:
     set_if("ev_target_soc", "ev", "target_soc_pct", float)
     set_if("ev_departure_time", "ev", "departure_time")
     set_if("ev_max_current_a", "ev", "max_current_a", float)
-    set_if("pv_kwp", "forecast", "pv_kwp", float)
-    set_if("pv_tilt", "forecast", "tilt_deg", float)
-    set_if("pv_azimuth", "forecast", "azimuth_deg", float)
-    set_if("latitude", "forecast", "latitude", float)
-    set_if("longitude", "forecast", "longitude", float)
-    set_if("forecast_provider", "forecast", "pv_provider")
     set_if("compensation_rate", "compensation", "rate_eur_kwh", float)
     set_if("compensation_enabled", "compensation", "enabled", bool)
     set_if("dry_run", "optimizer", "dry_run", bool)

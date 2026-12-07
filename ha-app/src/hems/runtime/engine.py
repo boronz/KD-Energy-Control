@@ -44,9 +44,9 @@ from ..core.domain import (
     ThermalState,
     TimeSlot,
 )
-from ..core.forecasting.baseload import default_profile_w
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
+from ..core.load_profile import default_profile_w
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid

@@ -92,8 +92,7 @@ bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
 4. Zoek **KD Energy Control** en kies **Installeren**.
 5. Start de App en open hem via het zijpaneel (Ingress).
 
-De eerste build duurt doorgaans 5–15 minuten vanwege CVXPY, SciPy, scikit-learn en
-PVLib.
+De eerste build duurt doorgaans 5–15 minuten vanwege CVXPY en SciPy.
 
 ### App-opties
 
@@ -344,9 +343,9 @@ belangrijkste beperkingen:
   ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
 - De bestaande HA-bridge mapt alleen Weheat automatisch. Voor stekkers gebruik je
   de aparte Home Assistant-entiteitpicker met handmatige veldkeuze.
-- **PV-, weer- en temperatuurvoorspellingen zijn volledig uit de gebruikersinterface
-  en runtime gehaald.** De voorspelling-tab is een plaatshouder. Er worden geen
-  externe forecastproviders meer aangeroepen.
+- **PV-, weer- en temperatuurvoorspellingen zijn volledig uit de codebase
+  verwijderd.** De voorspelling-tab is een plaatshouder. Er worden geen externe
+  forecastproviders meer aangeroepen.
 - De planner gebruikt daardoor **0 W PV** en een vast baseloadprofiel. Zodra de
   voorspelling opnieuw wordt toegevoegd, moet de PV/baseload/weerpijplijn weer
   worden aangesloten.

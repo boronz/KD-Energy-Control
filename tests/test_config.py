@@ -48,7 +48,6 @@ def test_ha_options_override_and_disable_simulator(tmp_path: Path) -> None:
     assert config.grid.fuse_a == 35
     assert config.battery.capacity_kwh == pytest.approx(15.5)
     assert config.ev.departure_time == "06:15"
-    assert config.forecast.pv_kwp == pytest.approx(6.5)
     assert config.optimizer.dry_run is True
     simulator = next(adapter for adapter in config.adapters if adapter.type == "simulator")
     assert simulator.enabled is False

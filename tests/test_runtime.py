@@ -14,8 +14,6 @@ from hems.core.domain import (
     CommandAction,
     ControlCommand,
     ControlSource,
-    ForecastPoint,
-    ForecastSeries,
     MeterReading,
     OptimizationInput,
     OptimizationParams,
@@ -24,7 +22,6 @@ from hems.core.domain import (
     PriceSlot,
     TimeSlot,
 )
-from hems.core.forecasting.service import ForecastBundle
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC, floor_to
 from hems.runtime.engine import HemsRuntime
@@ -60,7 +57,6 @@ async def test_runtime_produces_plan_with_simulator(tmp_path) -> None:
                 for slot in slots
             ]
         )
-        runtime.refresh_forecast = _fake_forecast  # type: ignore[method-assign]
         plan = await runtime.run_optimizer()
         assert plan is not None
         assert len(plan.slots) >= 96
@@ -71,24 +67,6 @@ async def test_runtime_produces_plan_with_simulator(tmp_path) -> None:
         assert runtime.optimizer_status.last_run is not None
     finally:
         await runtime.adapters.stop_all()
-
-
-async def _fake_forecast(slots):
-    count = len(slots)
-    starts = [slot.start for slot in slots]
-    pv = [0.0] * count
-    base = [400.0] * count
-    pv_series = ForecastSeries(kind="pv", points=[ForecastPoint(ts=start, value=0.0) for start in starts], source="test")
-    base_series = ForecastSeries(kind="baseload", points=[ForecastPoint(ts=start, value=400.0) for start in starts], source="test")
-    return ForecastBundle(
-        slots=starts,
-        pv_w=pv,
-        baseload_w=base,
-        temperature_c=[10.0] * count,
-        pv_series=pv_series,
-        baseload_series=base_series,
-        weather_source="test",
-    )
 
 
 def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> None:

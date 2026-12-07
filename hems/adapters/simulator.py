@@ -65,7 +65,7 @@ def _clamp(value: float, low: float, high: float) -> float:
 
 
 def solar_elevation_deg(ts: datetime, latitude: float, longitude: float) -> float:
-    """Benaderde zonne-elevatie in graden (NOAA-formule, geen pvlib nodig).
+    """Benaderde zonne-elevatie in graden (NOAA-formule, geen externe bibliotheek nodig).
 
     *ts* moet timezone-aware zijn; de berekening gebeurt in UTC. De fout is
     ruim binnen een graad — ruim voldoende voor een huishoudsimulatie.
