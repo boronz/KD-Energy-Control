@@ -287,6 +287,12 @@ def _client_token(request: Request) -> str:
     return request.cookies.get(AUTH_COOKIE, "")
 
 
+def _is_direct_port_request(request: Request) -> bool:
+    """Herken de gepubliceerde directe poort aan de Host-header."""
+    host = request.headers.get("host", "")
+    return host.rsplit(":", 1)[-1] == "8098" if ":" in host else False
+
+
 def _is_supervisor_peer(host: str) -> bool:
     """Alleen HA Supervisor/ingress-netwerken mogen direct doorlopen."""
     try:
@@ -440,23 +446,30 @@ def create_app(
         """
         if not settings.options_file:
             return await call_next(request)
+        if settings.direct_api and settings.auth_token:
+            return await call_next(request)
         if request.url.path == "/api/health":
             return await call_next(request)
+        if _is_direct_port_request(request):
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": (
+                        "Directe API staat uit. Gebruik de Home Assistant-ingress "
+                        "of zet direct_api aan in de add-onconfiguratie."
+                    )
+                },
+            )
         client_host = request.client.host if request.client else ""
         if client_host in ("127.0.0.1", "::1"):
             return await call_next(request)
         if _is_supervisor_peer(client_host):
             return await call_next(request)
-        if settings.direct_api and settings.auth_token:
+        if _is_trusted_ingress(request, settings):
             return await call_next(request)
         return JSONResponse(
             status_code=403,
-            content={
-                "detail": (
-                    "Directe API staat uit. Gebruik de Home Assistant-ingress "
-                    "of zet direct_api aan in de add-onconfiguratie."
-                )
-            },
+            content={"detail": "Geen HA-ingress en geen toegestane directe API."},
         )
 
     if dev_api_enabled:

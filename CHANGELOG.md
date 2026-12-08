@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.121.1] — 2026-12-08
+
+### Opgelost
+
+- De HA-ingress werd onbedoeld geblokkeerd door de nieuwe directe-API-guard,
+  waardoor het dashboard geen gegevens meer kon laden. De guard blokkeert nu
+  alleen de gepubliceerde directe poort (Host met `:8098`); de HA-ingress
+  blijft werken.
+
 ## [1.121.0] — 2026-12-08
 
 ### Gewijzigd

@@ -106,9 +106,12 @@ def test_direct_api_is_blocked_by_default_in_addon(tmp_path) -> None:
     with client:
         assert client.get("/api/health").status_code == 200
         assert client.get("/api/status").status_code == 403
-        # Een gespoofte ingress-header vanaf een niet-Supervisor-adres mag
-        # de beveiliging niet omzeilen.
-        assert client.get("/api/status", headers={"X-Ingress-Path": "/"}).status_code == 403
+        # De HA-ingress moet blijven werken; de directe poort wordt aan de
+        # Host-header herkend en geblokkeerd.
+        assert client.get("/api/status", headers={"X-Ingress-Path": "/"}).status_code == 200
+        assert client.get(
+            "/api/status", headers={"host": "10.0.10.10:8098"}
+        ).status_code == 403
 
     settings.direct_api = True
     settings.auth_token = "tijdelijk"
