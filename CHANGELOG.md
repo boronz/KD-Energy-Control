@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.117.0] — 2026-12-08
+
+### Gewijzigd
+
+- Een **onhaalbare harde EV-deadline** maakt de MILP niet meer infeasible.
+  De planner verlaagt het EV-doel naar zacht, meldt hoeveel energie maximaal
+  beschikbaar is en lost daarna gewoon een haalbaar plan op.
+- De veiligheidsheuristiek blijft als fallback bestaan voor andere
+  onhaalbare harde constraints.
+
 ## [1.116.0] — 2026-12-08
 
 ### Gewijzigd

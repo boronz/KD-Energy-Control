@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-08**, versie **1.116.0**.
+Laatst bijgewerkt: **2026-12-08**, versie **1.117.0**.
 
 ### Afgerond
 
@@ -176,7 +176,9 @@ Laatst bijgewerkt: **2026-12-08**, versie **1.116.0**.
 - fase 4 (deel 1): optionele Open-Meteo-forecast voor PV en temperatuur,
   locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias;
 - extern slim geeft bij activeren eenmalig vol EV-vermogen vrij; daarna blijft
-  alleen de veiligheidslus nog leidend.
+  alleen de veiligheidslus nog leidend;
+- een onhaalbare harde EV-deadline wordt automatisch zacht met een
+  waarschuwing, in plaats van de hele MILP infeasible te maken.
 
 ### Volgende stappen
 

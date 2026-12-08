@@ -18,7 +18,7 @@ Aannames:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import cvxpy as cp
@@ -511,6 +511,21 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
             delivered = (
                 ev_soc_kwh[deadline + 1] - soc_start_kwh if deadline >= 0 else cp.Constant(0.0)
             )
+            max_deliverable_stored = float(
+                np.sum(max_power * eta_ev * dt_h[eligible] / 1000.0)
+            )
+            if (
+                profile.ev_deadline_hard
+                and required_stored > max_deliverable_stored + 1e-6
+            ):
+                # Een onhaalbare harde EV-deadline mag de hele MILP niet
+                # infeasible maken. Laat het doel zacht worden en meld het.
+                profile = replace(profile, ev_deadline_hard=False)
+                warnings.append(
+                    "EV-doel niet haalbaar binnen de deadline: "
+                    f"maximaal {max_deliverable_stored:.1f} kWh beschikbaar, "
+                    f"{required_stored:.1f} kWh nodig; zacht doel gebruikt."
+                )
             if profile.ev_deadline_hard:
                 constraints.append(delivered >= required_stored)
             else:

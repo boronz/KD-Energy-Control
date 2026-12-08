@@ -327,14 +327,14 @@ def test_ev_min_power_and_deadline_target() -> None:
     assert sum(slot.ev_connected for slot in plan.slots) == 72
 
 
-def test_unreachable_ev_deadline_falls_back_safely() -> None:
+def test_unreachable_ev_deadline_softens_target_safely() -> None:
     data = _build_case(ev=True, ev_soc=10.0, ev_target=100.0, ev_departure_index=4)
     plan = optimize(data)
 
-    assert plan.solver == "heuristic-fallback"
-    assert not plan.feasible
+    assert plan.solver == "cvxpy-HIGHS"
+    assert plan.feasible
     assert plan.warnings
-    assert any("EV" in warning or "MILP" in warning for warning in plan.warnings)
+    assert any("zacht doel" in warning for warning in plan.warnings)
     _assert_valid_plan(plan, data)
     assert max(slot.grid_import_w for slot in plan.slots) <= _fuse_limit(data) + 1e-6
 
@@ -397,7 +397,10 @@ def test_heuristic_fallback_when_milp_disabled() -> None:
 
 
 def test_infeasible_milp_returns_safe_plan() -> None:
-    data = _build_case(ev=True, battery=False, ev_soc=0.0, ev_target=100.0, ev_departure_index=2)
+    data = _build_case(ev=False, battery=True)
+    data.params.battery_target_kwh = 1000.0
+    data.params.battery_target_index = 1
+    data.params.battery_target_hard = True
     plan = optimize(data)
 
     assert plan.solver == "heuristic-fallback"
