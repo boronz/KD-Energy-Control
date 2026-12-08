@@ -75,6 +75,36 @@ curl -H "Authorization: Bearer $HEMS_AUTH_TOKEN" \
 - `include_config` (default `true`);
 - `include_ledger` (default `true`).
 
+## Directe API-poort
+
+De HA-add-on publiceert de interne webpoort **8099/tcp** op hostpoort **8098**. Standaard staat
+`direct_api` op `false`: directe requests van buiten de Supervisor/ingress
+worden geweigerd. Alleen de HA-ingress, localhost en de Supervisor-netwerken
+mogen doorlopen. `/api/health` blijft publiek voor de Docker-healthcheck.
+
+Zet in de add-onconfiguratie:
+
+```yaml
+direct_api: true
+admin_password: "<sterk-tijdelijk-wachtwoord>"
+dev_api: true
+```
+
+Daarna is de directe API bereikbaar op:
+
+```text
+http://<ha-host>:8098
+```
+
+met:
+
+```text
+X-HEMS-Token: <admin_password>
+```
+
+Gebruik dit alleen tijdelijk en op een vertrouwd netwerk. Zet `direct_api` en
+`dev_api` daarna weer uit.
+
 ## Beveiliging
 
 - **Alleen lezen.** Er zijn geen POST/PUT/DELETE-routes.

@@ -25,8 +25,28 @@ Daarna verschijnt de App onder **Local add-ons**.
 
 | Poort | Gebruik |
 |---|---|
-| 8099 | Webinterface (via Ingress; niet rechtstreeks nodig) |
+| 8099 | Interne webinterface (via Ingress) |
+| 8098 | Gepubliceerde directe web/API-poort; standaard geblokkeerd |
 | 9000 | OCPP 1.6J Central System voor de laadpaal |
+
+## Directe API tijdelijk openzetten
+
+Standaard is de directe poort geblokkeerd; alleen de HA-ingress, localhost en
+de Supervisor-netwerken mogen doorlopen. Zet in de App-configuratie:
+
+```yaml
+direct_api: true
+admin_password: "<sterk-tijdelijk-wachtwoord>"
+dev_api: true
+```
+
+Daarna is de API bereikbaar op `http://<ha-host>:8098` met:
+
+```text
+X-HEMS-Token: <admin_password>
+```
+
+Zet `direct_api` en `dev_api` daarna weer uit.
 
 ## Data
 

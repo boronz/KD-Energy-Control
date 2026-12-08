@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import ipaddress
 import itertools
 import json
 import logging
@@ -286,6 +287,21 @@ def _client_token(request: Request) -> str:
     return request.cookies.get(AUTH_COOKIE, "")
 
 
+def _is_supervisor_peer(host: str) -> bool:
+    """Alleen HA Supervisor/ingress-netwerken mogen direct doorlopen."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(
+        address in network
+        for network in (
+            ipaddress.ip_network("172.30.32.0/24"),
+            ipaddress.ip_network("172.30.33.0/24"),
+        )
+    )
+
+
 def _is_trusted_ingress(request: Request, settings: Settings) -> bool:
     return bool(
         settings.trust_ingress
@@ -413,6 +429,36 @@ def create_app(
     app.state.runtime = runtime
     app.state.store = store
     app.state.settings = settings
+
+    @app.middleware("http")
+    async def direct_api_guard(request: Request, call_next: Any) -> Any:
+        """Blokkeer de gepubliceerde API-poort tenzij expliciet ingeschakeld.
+
+        De HA-ingress blijft altijd bruikbaar. De Docker-healthcheck vanaf
+        localhost en ``/api/health`` blijven publiek. Alleen directe requests
+        van buiten de ingress worden geweigerd zolang ``direct_api`` uit staat.
+        """
+        if not settings.options_file:
+            return await call_next(request)
+        if request.url.path == "/api/health":
+            return await call_next(request)
+        client_host = request.client.host if request.client else ""
+        if client_host in ("127.0.0.1", "::1"):
+            return await call_next(request)
+        if _is_supervisor_peer(client_host):
+            return await call_next(request)
+        if settings.direct_api and settings.auth_token:
+            return await call_next(request)
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": (
+                    "Directe API staat uit. Gebruik de Home Assistant-ingress "
+                    "of zet direct_api aan in de add-onconfiguratie."
+                )
+            },
+        )
+
     if dev_api_enabled:
         app.include_router(
             build_dev_router(

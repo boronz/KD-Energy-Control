@@ -58,6 +58,8 @@ def main() -> None:
             settings.safe_mode = bool(options["safe_mode"])
         if options.get("dev_api") is not None:
             settings.dev_api = bool(options["dev_api"])
+        if options.get("direct_api") is not None:
+            settings.direct_api = bool(options["direct_api"])
         if options.get("admin_password") is not None:
             # Leeg = legacy/open (iedereen beheerder); gevuld = lezers + beheerder.
             settings.auth_token = str(options.get("admin_password") or "").strip()

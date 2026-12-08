@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-08**, versie **1.119.0**.
+Laatst bijgewerkt: **2026-12-08**, versie **1.120.0**.
 
 ### Afgerond
 
@@ -183,7 +183,9 @@ Laatst bijgewerkt: **2026-12-08**, versie **1.119.0**.
   direct vol vermogen tot die grens, zoals Tibber/externe slimladers doen;
 - batterij-Hold bij Extern slim laden buiten goedkope kwartieren, met een
   expliciete Hold-opdracht (geen release/standby) en veiligheidslus als
-  override.
+  override;
+- HA-add-on publiceert hostpoort 8098 naar de interne webpoort met optionele `direct_api`; standaard
+  geblokkeerd behalve HA-ingress/localhost/Supervisor.
 
 ### Volgende stappen
 

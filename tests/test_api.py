@@ -94,6 +94,29 @@ def test_devices_ledger_and_declaration_exports(tmp_path) -> None:
         assert client.get("/api/backtest?days=1").status_code == 200
 
 
+def test_direct_api_is_blocked_by_default_in_addon(tmp_path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'direct.db'}",
+        options_file=tmp_path / "options.json",
+    )
+    store = LedgerStore(Database(settings.resolved_database_url))
+    runtime = HemsRuntime(settings, DEFAULT_CONFIG.model_copy(deep=True), store)
+    client = TestClient(create_app(runtime, settings, store, start_runtime=False))
+    with client:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/api/status").status_code == 403
+        # Een gespoofte ingress-header vanaf een niet-Supervisor-adres mag
+        # de beveiliging niet omzeilen.
+        assert client.get("/api/status", headers={"X-Ingress-Path": "/"}).status_code == 403
+
+    settings.direct_api = True
+    settings.auth_token = "tijdelijk"
+    client = TestClient(create_app(runtime, settings, store, start_runtime=False))
+    with client:
+        assert client.get("/api/status").status_code == 200
+
+
 def test_plan_evaluation_endpoint_without_plan(tmp_path) -> None:
     client, _, _ = make_client(tmp_path)
     with client:

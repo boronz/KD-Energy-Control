@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.119.0"
+VERSION = "1.120.0"
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +139,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     safe_mode: bool = False
     dev_api: bool = False
+    #: Publiceer de directe API-poort; standaard uit. Alleen relevant in de
+    #: HA-add-on, waar de poort wel is gepubliceerd maar directe requests
+    #: standaard worden geweigerd.
+    direct_api: bool = False
     auth_token: str = ""
     trust_ingress: bool = True
     demo: bool | None = None

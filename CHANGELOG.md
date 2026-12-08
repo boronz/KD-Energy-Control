@@ -3,6 +3,21 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.120.0] — 2026-12-08
+
+### Toegevoegd
+
+- De HA-add-on publiceert de interne webpoort **8099/tcp** op hostpoort **8098** voor directe API-toegang.
+- Nieuwe add-onoptie **`direct_api`** (standaard `false`). Directe requests
+  worden geweigerd tenzij `direct_api` aan staat én een beheerderstoken is
+  ingesteld. HA-ingress, localhost en de Supervisor-netwerken blijven werken.
+- Documentatie voor tijdelijke directe API-toegang zonder SSH.
+
+### Beveiliging
+
+- Een gespoofte `X-Ingress-Path`-header vanaf een LAN-adres omzeilt de
+  directe-API-beveiliging niet.
+
 ## [1.119.0] — 2026-12-08
 
 ### Toegevoegd

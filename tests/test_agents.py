@@ -27,3 +27,11 @@ def test_ha_app_version_matches_root_release() -> None:
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     assert manifest["version"] == VERSION
     assert project["project"]["version"] == VERSION
+
+
+
+def test_ha_app_direct_api_port_and_guard_defaults() -> None:
+    root = Path(__file__).parents[1]
+    manifest = yaml.safe_load((root / "ha-app" / "config.yaml").read_text(encoding="utf-8"))
+    assert manifest["ports"]["8099/tcp"] == 8098
+    assert manifest["options"]["direct_api"] is False
