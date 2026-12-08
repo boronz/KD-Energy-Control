@@ -122,6 +122,8 @@ class HemsRuntime:
         self._ev_policy = EvLoadpointPolicy()
         self._ev_last_current = 0.0
         self._ev_status_reason = ""
+        self._external_release_done = False
+        self._ev_mode_seen = ""
         self._ev_phase_switch_at = 0.0
         self.battery_zero_export = BatteryZeroExportPolicy()
         self._zero_export_last = 0.0
@@ -1647,9 +1649,33 @@ class HemsRuntime:
             self._ev_status_reason = "dry-run"
             return
         mode = self.config.ev.mode
+        if mode != self._ev_mode_seen:
+            self._ev_mode_seen = mode
+            self._external_release_done = False
         if mode == "external":
             self._ev_policy.reset()
-            self._ev_status_reason = "extern slim beheerd (Tibber); HEMS schat alleen de planning"
+            ev_state = self.house.ev
+            if (
+                not self._external_release_done
+                and ev_state is not None
+                and ev_state.connected
+                and not self.safety_status.dlb_active
+                and Capability.SET_CURRENT
+                in self._asset_capabilities(self.config.ev.asset_id)
+            ):
+                target = max(0.0, float(self.config.ev.max_current_a))
+                if target > 0.0:
+                    await self._apply_ev_current(
+                        target,
+                        "vol vermogen vrijgeven aan externe planner",
+                        mode,
+                    )
+                self._external_release_done = True
+            self._ev_status_reason = (
+                "extern slim: vol vermogen vrijgegeven; externe planner leidt"
+                if self._external_release_done
+                else "extern slim beheerd (Tibber); HEMS schat alleen de planning"
+            )
             return
         if mode == "smart":
             self._ev_policy.reset()

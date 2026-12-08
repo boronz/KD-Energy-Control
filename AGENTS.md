@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-07**, versie **1.115.0**.
+Laatst bijgewerkt: **2026-12-08**, versie **1.116.0**.
 
 ### Afgerond
 
@@ -174,7 +174,9 @@ Laatst bijgewerkt: **2026-12-07**, versie **1.115.0**.
 - spoor A (presets): zeven presets, presetkeuze in de UI, presetvergelijking
   via `/api/plan/presets` en een vergelijkingstabel;
 - fase 4 (deel 1): optionele Open-Meteo-forecast voor PV en temperatuur,
-  locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias.
+  locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias;
+- extern slim geeft bij activeren eenmalig vol EV-vermogen vrij; daarna blijft
+  alleen de veiligheidslus nog leidend.
 
 ### Volgende stappen
 

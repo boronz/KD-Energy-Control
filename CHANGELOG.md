@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.116.0] — 2026-12-08
+
+### Gewijzigd
+
+- **Extern slim** geeft bij activeren eenmalig vol EV-vermogen vrij. Zo blijft
+  een eerdere HEMS-stroomlimiet de externe planner (Tibber) niet blokkeren.
+  Daarna stuurt HEMS geen laadstroom meer; alleen de veiligheidslus mag nog
+  ingrijpen.
+- De EV-status toont expliciet of vol vermogen is vrijgegeven.
+
 ## [1.115.0] — 2026-12-07
 
 ### Toegevoegd

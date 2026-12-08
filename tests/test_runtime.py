@@ -510,3 +510,43 @@ def test_external_ev_planning_uses_full_charge_power(tmp_path) -> None:
     assert params.ev_enabled is True
     assert params.ev_min_current_a == 16.0
     assert params.ev_max_current_a == 16.0
+
+
+@pytest.mark.asyncio
+async def test_external_ev_mode_releases_full_power_once(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-release.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "external"
+    config.ev.max_current_a = 16.0
+    config.assets = [
+        AssetConfig(
+            id=config.ev.asset_id,
+            name="EV",
+            kind=AssetKind.EV_CHARGER,
+            adapter="test",
+            capabilities=[Capability.SET_CURRENT],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"ev": EvState(connected=True, current_a=0.0, power_w=0.0)}
+    )
+    calls: list[float] = []
+
+    async def fake_apply(current: float, reason: str, mode: str) -> None:
+        calls.append(current)
+
+    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply)
+
+    await runtime._ev_control_step()
+    await runtime._ev_control_step()
+    assert calls == [16.0]
+    assert "vol vermogen vrijgegeven" in runtime._ev_status_reason
+
+    config.ev.mode = "off"
+    await runtime._ev_control_step()
+    config.ev.mode = "external"
+    await runtime._ev_control_step()
+    assert calls == [16.0, 16.0]
