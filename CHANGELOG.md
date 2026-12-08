@@ -3,6 +3,24 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.119.0] — 2026-12-08
+
+### Toegevoegd
+
+- **Batterij-Hold bij Extern slim laden**: wanneer de EV boven de minimum-SoC
+  laadt in een kwartier dat meer dan een instelbaar percentage boven het
+  dagminimum ligt, houdt de batterij zich op 0 W tot de EV stopt. Dit voorkomt
+  dat de batterij de externe netbalancering/grid rewards tegenwerkt.
+- **Expliciete Hold-modus** voor batterijen, los van release/standby:
+  - Deye/Solis krijgen een 0 W-setpoint in remote mode;
+  - Marstek gaat naar passieve 0 W (idle) in plaats van Auto/CT;
+  - batterijgroepen sturen Hold naar elke unit.
+- UI-instellingen voor Hold aan/uit en de prijsdrempel.
+
+### Gewijzigd
+
+- De veiligheidslus en DLB mogen Hold altijd overrulen.
+
 ## [1.118.0] — 2026-12-08
 
 ### Toegevoegd

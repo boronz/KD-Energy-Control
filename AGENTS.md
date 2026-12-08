@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-08**, versie **1.118.0**.
+Laatst bijgewerkt: **2026-12-08**, versie **1.119.0**.
 
 ### Afgerond
 
@@ -180,7 +180,10 @@ Laatst bijgewerkt: **2026-12-08**, versie **1.118.0**.
 - een onhaalbare harde EV-deadline wordt automatisch zacht met een
   waarschuwing, in plaats van de hele MILP infeasible te maken;
 - minimale EV-SoC per auto: bij aansluiten onder de grens plant de planner
-  direct vol vermogen tot die grens, zoals Tibber/externe slimladers doen.
+  direct vol vermogen tot die grens, zoals Tibber/externe slimladers doen;
+- batterij-Hold bij Extern slim laden buiten goedkope kwartieren, met een
+  expliciete Hold-opdracht (geen release/standby) en veiligheidslus als
+  override.
 
 ### Volgende stappen
 

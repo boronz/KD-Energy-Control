@@ -415,6 +415,16 @@ class MarstekAdapter(Adapter):
             )
         if self._status is None or self._is_stale():
             return self._failure(command, "Marstek is offline; geen setpoint verstuurd")
+        if command.mode == "hold":
+            outcome = await self._controller.release(
+                command.reason or "HEMS Hold", idle=True
+            )
+            return self._result(
+                command,
+                ok=outcome.ok,
+                applied=outcome.applied,
+                message=outcome.message,
+            )
         value = command.value
         if value is None:
             value = command.payload.get("power_w")

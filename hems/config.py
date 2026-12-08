@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.118.0"
+VERSION = "1.119.0"
 
 
 # ---------------------------------------------------------------------------
@@ -532,6 +532,10 @@ class EvConfig(BaseModel):
     active_vehicle: str = ""
     default_mode: Literal["price", "solar", "off"] = "price"
     battery_discharge_floor_pct: float = 70.0
+    #: Houd de batterij op 0 W terwijl de EV in extern-slim laadt tijdens
+    #: niet-goedkope uren. Dit volgt externe netbalancering/grid rewards.
+    external_hold_enabled: bool = True
+    external_hold_min_markup_pct: float = 20.0
 
     @field_validator("phase")
     @classmethod
@@ -602,6 +606,13 @@ class EvConfig(BaseModel):
     def _battery_floor(cls, value: float) -> float:
         if not 0.0 <= value <= 100.0:
             raise ValueError("EV-ontlaadvloer moet tussen 0 en 100% liggen")
+        return value
+
+    @field_validator("external_hold_min_markup_pct")
+    @classmethod
+    def _external_hold_markup(cls, value: float) -> float:
+        if not 0.0 <= value <= 500.0:
+            raise ValueError("Hold-drempel moet tussen 0 en 500 procent liggen")
         return value
 
     @field_validator("departure_time")

@@ -124,6 +124,8 @@ class HemsRuntime:
         self._ev_status_reason = ""
         self._external_release_done = False
         self._ev_mode_seen = ""
+        self._ev_hold_active = False
+        self._ev_hold_info: dict[str, Any] | None = None
         self._ev_phase_switch_at = 0.0
         self.battery_zero_export = BatteryZeroExportPolicy()
         self._zero_export_last = 0.0
@@ -1160,19 +1162,31 @@ class HemsRuntime:
                 and slot.battery_charge_w <= 1.0
                 and slot.ev_power_w <= 1.0
             )
+            if self._ev_hold_active:
+                battery_value = 0.0
+                battery_mode: Literal["setpoint", "self_consumption", "hold"] = "hold"
+                battery_reason = "EV extern Hold: niet-goedkoop kwartier"
+                battery_payload = {"allow_grid_charge": False}
+            else:
+                battery_value = round(
+                    self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1
+                )
+                battery_mode = "self_consumption" if local_self_consumption else "setpoint"
+                battery_reason = (
+                    f"MPC {plan.strategy.value} · lokaal eigen verbruik"
+                    if local_self_consumption
+                    else f"MPC {plan.strategy.value}"
+                )
+                battery_payload = {"allow_grid_charge": grid_charge_allowed}
             commands.append(
                 ControlCommand(
                     asset_id=self.config.battery.asset_id,
                     action=CommandAction.SET_POWER,
-                    value=round(self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1),
-                    mode="self_consumption" if local_self_consumption else "setpoint",
+                    value=battery_value,
+                    mode=battery_mode,
                     source=ControlSource.OPTIMIZER,
-                    reason=(
-                        f"MPC {plan.strategy.value} · lokaal eigen verbruik"
-                        if local_self_consumption
-                        else f"MPC {plan.strategy.value}"
-                    ),
-                    payload={"allow_grid_charge": grid_charge_allowed},
+                    reason=battery_reason,
+                    payload=battery_payload,
                     created_at=now,
                     valid_until=slot.end,
                 )
@@ -1245,7 +1259,13 @@ class HemsRuntime:
         if not self._is_battery_group_command(command):
             return await self.adapters.apply(command)
         value = float(command.value or 0.0)
-        if command.mode == "self_consumption" or abs(value) < 0.1:
+        if command.mode == "hold":
+            results = await self.battery_group.hold(
+                source=command.source,
+                reason=command.reason or "batterijgroep Hold",
+                valid_until=command.valid_until,
+            )
+        elif command.mode == "self_consumption" or abs(value) < 0.1:
             results = await self.battery_group.release(
                 source=command.source,
                 reason=command.reason or "batterijgroep 0 W",
@@ -1644,16 +1664,140 @@ class HemsRuntime:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stop.wait(), timeout=30.0)
 
+    def _ev_hold_price_info(self, now: datetime) -> dict[str, Any] | None:
+        """Prijskader voor de Hold-beslissing: dagminimum en actuele prijs."""
+        local_day = now.astimezone(self.tz).date()
+        day_start, day_end = local_day_bounds(local_day, self.tz)
+        slots = self.prices.between(day_start, day_end)
+        if not slots:
+            slots = [
+                slot
+                for slot in self.prices.slots
+                if slot.end > now and slot.start < now + timedelta(hours=24)
+            ]
+        prices = [
+            float(slot.import_eur_kwh)
+            for slot in slots
+            if math.isfinite(float(slot.import_eur_kwh))
+        ]
+        current = self.prices.at(now)
+        if current is None or not prices:
+            return None
+        minimum = min(prices)
+        markup = max(0.0, float(self.config.ev.external_hold_min_markup_pct))
+        if minimum >= 0.0:
+            threshold = minimum * (1.0 + markup / 100.0)
+        else:
+            threshold = minimum + abs(minimum) * markup / 100.0
+        return {
+            "price_eur_kwh": round(float(current.import_eur_kwh), 6),
+            "minimum_price_eur_kwh": round(minimum, 6),
+            "threshold_eur_kwh": round(threshold, 6),
+            "markup_pct": markup,
+            "reference_slots": len(prices),
+        }
+
+    def _ev_hold_requested(self, now: datetime) -> tuple[bool, dict[str, Any] | None]:
+        """Bepaal of de batterij op Hold moet tijdens extern EV-laden."""
+        cfg = self.config.ev
+        info: dict[str, Any] = {
+            "active": False,
+            "reason": "",
+            "soc_pct": None,
+            "minimum_soc_pct": cfg.active_profile.minimum_soc_pct,
+            "ev_power_w": 0.0,
+        }
+        if not cfg.enabled or not cfg.external_hold_enabled or cfg.mode != "external":
+            return False, None
+        ev = self.house.ev
+        if ev is None or not ev.connected:
+            info["reason"] = "EV niet aangesloten"
+            return False, info
+        info["soc_pct"] = ev.soc_pct
+        info["minimum_soc_pct"] = ev.minimum_soc_pct
+        info["ev_power_w"] = round(float(ev.power_w), 1)
+        if self.manual_battery_mode != "auto":
+            info["reason"] = "handmatige batterijmodus actief"
+            return False, info
+        if ev.soc_pct is None:
+            info["reason"] = "EV-SoC onbekend"
+            return False, info
+        if ev.soc_pct <= float(ev.minimum_soc_pct) + 0.1:
+            info["reason"] = "EV op of onder minimum-SoC"
+            return False, info
+        if not (ev.charging or ev.power_w > 250.0 or ev.current_a > 0.5):
+            info["reason"] = "EV laadt niet"
+            return False, info
+        price_info = self._ev_hold_price_info(now)
+        if price_info is None:
+            info["reason"] = "geen prijsinformatie"
+            return False, info
+        info.update(price_info)
+        if price_info["price_eur_kwh"] <= price_info["threshold_eur_kwh"] + 1e-9:
+            info["reason"] = "EV laadt in een goedkoop kwartier"
+            return False, info
+        info["active"] = True
+        info["reason"] = (
+            "EV laadt boven minimum-SoC in een niet-goedkoop kwartier; "
+            "batterij Hold"
+        )
+        return True, info
+
+    async def _apply_battery_hold(self, now: datetime) -> None:
+        if self.config.optimizer.dry_run or self.settings.safe_mode:
+            return
+        if self.manual_battery_mode != "auto":
+            return
+        if not self.config.battery.enabled:
+            return
+        if self.house.battery is None or not self.house.battery.online:
+            return
+        if Capability.SET_POWER not in self._asset_capabilities(self.config.battery.asset_id):
+            return
+        command = ControlCommand(
+            asset_id=self.config.battery.asset_id,
+            action=CommandAction.SET_POWER,
+            value=0.0,
+            mode="hold",
+            source=ControlSource.OPTIMIZER,
+            reason="EV extern Hold: niet-goedkoop kwartier",
+            created_at=now,
+            valid_until=now + timedelta(minutes=15),
+        )
+        result = await self._apply_control(command)
+        with contextlib.suppress(Exception):
+            self.store.log_command(command, result)
+        if not result.ok:
+            self.warnings.append(f"Batterij-Hold mislukt: {result.message}")
+
+    async def _sync_ev_hold(self, now: datetime) -> None:
+        active, info = self._ev_hold_requested(now)
+        self._ev_hold_info = info
+        if active == self._ev_hold_active:
+            if active and self.house.battery is not None and abs(self.house.battery.power_w) > 100.0:
+                await self._apply_battery_hold(now)
+            return
+        self._ev_hold_active = active
+        if active:
+            await self._apply_battery_hold(now)
+        else:
+            # Laat de normale kwartierdispatcher het plan weer overnemen.
+            self._last_dispatch_quarter = None
+
     async def _ev_control_step(self) -> None:
         if not self.config.ev.enabled:
+            await self._sync_ev_hold(datetime.now(UTC))
             return
         if self.config.optimizer.dry_run:
+            self._ev_hold_active = False
+            self._ev_hold_info = None
             self._ev_status_reason = "dry-run"
             return
         mode = self.config.ev.mode
         if mode != self._ev_mode_seen:
             self._ev_mode_seen = mode
             self._external_release_done = False
+        await self._sync_ev_hold(datetime.now(UTC))
         if mode == "external":
             self._ev_policy.reset()
             ev_state = self.house.ev
@@ -1678,6 +1822,8 @@ class HemsRuntime:
                 if self._external_release_done
                 else "extern slim beheerd (Tibber); HEMS schat alleen de planning"
             )
+            if self._ev_hold_active:
+                self._ev_status_reason += " · batterij Hold (niet-goedkoop kwartier)"
             return
         if mode == "smart":
             self._ev_policy.reset()
@@ -2011,6 +2157,7 @@ class HemsRuntime:
             battery_target=target_info,
             vehicle_soc=self.vehicle_soc.state.as_dict(),
             battery_control=self._battery_control_status(),
+            ev_hold=self._ev_hold_info,
             active_vehicle=self._ev_profile().id,
             warnings=warnings,
             version=VERSION,
@@ -2040,6 +2187,9 @@ class HemsRuntime:
         self.price_service = PriceService(config, self.tz)
         self.forecast = self._build_forecast()
         self._forecast_series = None
+        self._ev_hold_active = False
+        self._ev_hold_info = None
+        self._last_dispatch_quarter = None
         self.safety = SafetyController(config)
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config

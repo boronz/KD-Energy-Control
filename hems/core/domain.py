@@ -417,7 +417,7 @@ class ControlCommand(DomainModel):
     asset_id: str
     action: CommandAction
     value: float | None = None
-    mode: Literal["setpoint", "self_consumption"] = "setpoint"
+    mode: Literal["setpoint", "self_consumption", "hold"] = "setpoint"
     payload: dict[str, Any] = Field(default_factory=dict)
     source: ControlSource = ControlSource.OPTIMIZER
     reason: str = ""
@@ -880,6 +880,7 @@ class RuntimeStatus(DomainModel):
     battery_target: dict[str, Any] | None = None
     vehicle_soc: dict[str, Any] | None = None
     battery_control: dict[str, Any] | None = None
+    ev_hold: dict[str, Any] | None = None
     active_vehicle: str = ""
     warnings: list[str] = Field(default_factory=list)
     version: str = "1.0.0"

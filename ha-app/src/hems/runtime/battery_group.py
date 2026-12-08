@@ -372,6 +372,31 @@ class BatteryGroupController:
             return []
         return list(await asyncio.gather(*(self.adapters.apply(command) for command in commands)))
 
+    async def hold(
+        self,
+        *,
+        source: ControlSource = ControlSource.OPTIMIZER,
+        reason: str = "",
+        valid_until: datetime | None = None,
+    ) -> list[CommandResult]:
+        """Houd alle units expliciet op 0 W; geen release naar lokaal beleid."""
+        commands = [
+            ControlCommand(
+                asset_id=asset_id,
+                action=CommandAction.SET_POWER,
+                value=0.0,
+                mode="hold",
+                source=source,
+                reason=reason or "batterijgroep Hold",
+                valid_until=valid_until,
+                created_at=datetime.now(UTC),
+            )
+            for asset_id in self.asset_ids
+        ]
+        if not commands:
+            return []
+        return list(await asyncio.gather(*(self.adapters.apply(command) for command in commands)))
+
     async def release(
         self,
         *,
