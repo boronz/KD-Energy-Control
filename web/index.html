@@ -733,9 +733,9 @@
                 <label><span>Batterij-ontlaadvloer voor EV (%)</span><input type="number" step="1" min="0" max="100" data-config="ev.battery_discharge_floor_pct"></label>
                 <label><span>Laadrendement</span><input type="number" step="0.01" data-config="ev.charge_efficiency"></label>
                 <label class="check-line"><input type="checkbox" data-config="ev.external_hold_enabled"><span>Batterij Hold bij extern laden</span></label>
-                <label><span>Hold-drempel (% boven dagminimum)</span><input type="number" step="1" min="0" max="500" data-config="ev.external_hold_min_markup_pct"></label>
+                <label><span>Hold-drempel (% boven gemiddelde laadsessie)</span><input type="number" step="1" min="0" max="500" data-config="ev.external_hold_min_markup_pct"></label>
               </div>
-              <p class="form-note">Onder 6 A kan de auto niet laden. Bij 3 fase is dat ongeveer 4,1 kW, bij 1 fase 1,4 kW. Bij Extern slim houdt de batterij zich op 0 W zolang de auto boven de minimum-SoC laadt in een kwartier dat boven de Hold-drempel ligt; de veiligheidslus mag dit altijd overrulen.</p>
+              <p class="form-note">Onder 6 A kan de auto niet laden. Bij 3 fase is dat ongeveer 4,1 kW, bij 1 fase 1,4 kW. Bij Extern slim houdt de batterij zich op 0 W zolang de auto boven de minimum-SoC laadt in een kwartier dat meer dan de Hold-drempel boven het gemiddelde van de goedkoopste laadsessie tot vertrek ligt; de veiligheidslus mag dit altijd overrulen.</p>
             </div>
 
           </section><section class="settings-section" data-section="auto">

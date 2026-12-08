@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-08**, versie **1.120.0**.
+Laatst bijgewerkt: **2026-12-08**, versie **1.121.0**.
 
 ### Afgerond
 
@@ -185,7 +185,9 @@ Laatst bijgewerkt: **2026-12-08**, versie **1.120.0**.
   expliciete Hold-opdracht (geen release/standby) en veiligheidslus als
   override;
 - HA-add-on publiceert hostpoort 8098 naar de interne webpoort met optionele `direct_api`; standaard
-  geblokkeerd behalve HA-ingress/localhost/Supervisor.
+  geblokkeerd behalve HA-ingress/localhost/Supervisor;
+- Hold-drempel gebruikt het gemiddelde van de goedkoopste laadsessie tot de
+  vertrektijd, niet het dagminimum.
 
 ### Volgende stappen
 

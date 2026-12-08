@@ -1664,37 +1664,66 @@ class HemsRuntime:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stop.wait(), timeout=30.0)
 
-    def _ev_hold_price_info(self, now: datetime) -> dict[str, Any] | None:
-        """Prijskader voor de Hold-beslissing: dagminimum en actuele prijs."""
-        local_day = now.astimezone(self.tz).date()
-        day_start, day_end = local_day_bounds(local_day, self.tz)
-        slots = self.prices.between(day_start, day_end)
-        if not slots:
-            slots = [
-                slot
-                for slot in self.prices.slots
-                if slot.end > now and slot.start < now + timedelta(hours=24)
-            ]
-        prices = [
-            float(slot.import_eur_kwh)
-            for slot in slots
-            if math.isfinite(float(slot.import_eur_kwh))
-        ]
-        current = self.prices.at(now)
-        if current is None or not prices:
+    def _ev_hold_price_info(self, now: datetime, ev: Any) -> dict[str, Any] | None:
+        """Prijskader voor Hold: gemiddelde van de goedkoopste laadsessie.
+
+        Tibber plant de benodigde lading vóór de vertrektijd. De referentie is
+        daarom het gemiddelde van de goedkoopste kwartieren die nodig zijn om
+        het doel-SoC vóór die vertrektijd te halen, niet het dagminimum.
+        """
+        departure = ensure_utc(ev.departure) if ev.departure is not None else None
+        if departure is None or departure <= now:
             return None
-        minimum = min(prices)
+        if ev.soc_pct is None:
+            return None
+        capacity = max(0.1, float(ev.battery_capacity_kwh))
+        target = min(100.0, max(0.0, float(ev.target_soc_pct)))
+        needed_kwh = max(0.0, (target - float(ev.soc_pct)) / 100.0 * capacity)
+        if needed_kwh <= 1e-6:
+            return None
+        efficiency = min(1.0, max(0.05, float(self.config.ev.charge_efficiency)))
+        needed_grid_kwh = needed_kwh / efficiency
+        phases = max(1, int(ev.phases or self.config.ev.phases))
+        max_power_w = max(
+            0.0,
+            float(self.config.ev.max_current_a)
+            * float(self.config.ev.voltage_v)
+            * phases,
+        )
+        if max_power_w <= 0.0:
+            return None
+        slots = [
+            slot
+            for slot in self.prices.between(now, departure)
+            if slot.end > now and math.isfinite(float(slot.import_eur_kwh))
+        ]
+        if not slots:
+            return None
+        selected: list[Any] = []
+        remaining = needed_grid_kwh
+        for slot in sorted(slots, key=lambda item: float(item.import_eur_kwh)):
+            if remaining <= 1e-9:
+                break
+            selected.append(slot)
+            remaining -= max_power_w * float(slot.duration_h) / 1000.0
+        current = self.prices.at(now)
+        if current is None or not selected:
+            return None
+        average = sum(float(slot.import_eur_kwh) for slot in selected) / len(selected)
         markup = max(0.0, float(self.config.ev.external_hold_min_markup_pct))
-        if minimum >= 0.0:
-            threshold = minimum * (1.0 + markup / 100.0)
+        if average >= 0.0:
+            threshold = average * (1.0 + markup / 100.0)
         else:
-            threshold = minimum + abs(minimum) * markup / 100.0
+            threshold = average + abs(average) * markup / 100.0
         return {
             "price_eur_kwh": round(float(current.import_eur_kwh), 6),
-            "minimum_price_eur_kwh": round(minimum, 6),
+            "average_price_eur_kwh": round(average, 6),
             "threshold_eur_kwh": round(threshold, 6),
             "markup_pct": markup,
-            "reference_slots": len(prices),
+            "reference_slots": len(selected),
+            "window_slots": len(slots),
+            "required_kwh": round(needed_kwh, 3),
+            "departure": departure.isoformat(),
         }
 
     def _ev_hold_requested(self, now: datetime) -> tuple[bool, dict[str, Any] | None]:
@@ -1716,6 +1745,13 @@ class HemsRuntime:
         info["soc_pct"] = ev.soc_pct
         info["minimum_soc_pct"] = ev.minimum_soc_pct
         info["ev_power_w"] = round(float(ev.power_w), 1)
+        info["departure"] = ev.departure.isoformat() if ev.departure is not None else None
+        if ev.departure is None:
+            info["reason"] = "geen vertrektijd bekend"
+            return False, info
+        if ev.departure <= now:
+            info["reason"] = "vertrektijd is voorbij"
+            return False, info
         if self.manual_battery_mode != "auto":
             info["reason"] = "handmatige batterijmodus actief"
             return False, info
@@ -1728,7 +1764,7 @@ class HemsRuntime:
         if not (ev.charging or ev.power_w > 250.0 or ev.current_a > 0.5):
             info["reason"] = "EV laadt niet"
             return False, info
-        price_info = self._ev_hold_price_info(now)
+        price_info = self._ev_hold_price_info(now, ev)
         if price_info is None:
             info["reason"] = "geen prijsinformatie"
             return False, info

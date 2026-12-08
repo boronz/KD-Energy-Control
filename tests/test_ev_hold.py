@@ -41,7 +41,10 @@ def _house(runtime: HemsRuntime, *, soc: float = 50.0, power: float = 7000.0) ->
                 connected=True,
                 charging=power > 0,
                 soc_pct=soc,
+                target_soc_pct=80.0,
                 minimum_soc_pct=20.0,
+                battery_capacity_kwh=60.0,
+                departure=now + timedelta(hours=2),
                 power_w=power,
                 current_a=10.0 if power > 0 else 0.0,
             )
@@ -53,8 +56,9 @@ def _house(runtime: HemsRuntime, *, soc: float = 50.0, power: float = 7000.0) ->
 def _prices(now: datetime, current_price: float) -> PriceSeries:
     current = floor_to(now, 15)
     slots = []
-    for index, price in enumerate([0.10, current_price, 0.11, 0.30]):
-        start = current + timedelta(minutes=15 * (index - 1))
+    for index in range(8):
+        start = current + timedelta(minutes=15 * index)
+        price = current_price if index == 0 else 0.10
         slots.append(PriceSlot(start=start, end=start + timedelta(minutes=15), import_eur_kwh=price, export_eur_kwh=0.0))
     return PriceSeries(slots=slots)
 
@@ -68,7 +72,8 @@ def test_hold_when_external_ev_charges_above_minimum_in_expensive_quarter(tmp_pa
 
     assert active is True
     assert info is not None
-    assert info["threshold_eur_kwh"] == pytest.approx(0.12)
+    assert info["average_price_eur_kwh"] == pytest.approx(0.125)
+    assert info["threshold_eur_kwh"] == pytest.approx(0.15)
     assert runtime._ev_hold_requested(now)[0] is True
 
 
@@ -83,6 +88,21 @@ def test_no_hold_in_cheap_quarter_or_below_minimum(tmp_path) -> None:
         update={"ev": runtime.house.ev.model_copy(update={"soc_pct": 20.0})}
     )
     assert runtime._ev_hold_requested(now)[0] is False
+
+
+def test_no_hold_without_departure(tmp_path) -> None:
+    runtime = _runtime(tmp_path)
+    now = _house(runtime)
+    runtime.house = runtime.house.model_copy(
+        update={"ev": runtime.house.ev.model_copy(update={"departure": None})}
+    )
+    runtime.prices = _prices(now, 0.30)
+
+    active, info = runtime._ev_hold_requested(now)
+
+    assert active is False
+    assert info is not None
+    assert "vertrektijd" in info["reason"]
 
 
 def test_no_hold_when_ev_is_not_charging_or_mode_is_not_external(tmp_path) -> None:

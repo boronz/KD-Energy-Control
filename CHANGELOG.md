@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.121.0] — 2026-12-08
+
+### Gewijzigd
+
+- De Hold-drempel gebruikt niet meer het dagminimum, maar het **gemiddelde
+  van de goedkoopste laadsessie tot de vertrektijd** van de auto. Tibber plant
+  immers vóór vertrek voldoende energie in de goedkoopste kwartieren.
+- Zonder vertrektijd of zonder benodigde laadenergie wordt geen Hold toegepast.
+- De Hold-drempel blijft instelbaar als percentage boven dat gemiddelde.
+
 ## [1.120.0] — 2026-12-08
 
 ### Toegevoegd

@@ -329,8 +329,8 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | Veld | Betekenis |
 |---|---|
 | `min_current_a` / `max_current_a` | Fysieke laadgrenzen; minimum is doorgaans 6 A. |
-| `external_hold_enabled` | Houd de batterij op 0 W zolang de EV in Extern slim boven de minimum-SoC laadt in een niet-goedkoop kwartier. |
-| `external_hold_min_markup_pct` | Hold-drempel: het kwartier is niet goedkoop als de prijs meer dan dit percentage boven het dagminimum ligt. |
+| `external_hold_enabled` | Houd de batterij op 0 W zolang de EV in Extern slim boven de minimum-SoC laadt in een kwartier dat boven de Hold-drempel ligt. |
+| `external_hold_min_markup_pct` | Hold-drempel: het kwartier is niet goedkoop als de prijs meer dan dit percentage boven het gemiddelde van de goedkoopste laadsessie tot vertrek ligt. |
 | `phases` | 1 of 3 (handmatige/fallback-fase). |
 | `phase` | Aansluitfase bij een 1-fase lader: 0 (onbekend), 1, 2 of 3. Nodig voor per-fase zekeringbewaking. RAEDIAN vult dit tijdens laden automatisch; een handmatige waarde heeft voorrang. |
 | `auto_phases` | Automatisch 1/3-fase wisselen in PV, PV+min en Snel. |
@@ -349,7 +349,7 @@ De vijf modi:
 
 - `smart` — de MILP plant de goedkoopste kwartieren tot doel-SoC vóór vertrek en de HEMS stuurt de laadstroom;
 - `external` (**Extern slim**) — de MILP plant en schat de EV-kosten op de goedkoopste momenten, maar de laadstroom wordt extern beheerd (bijvoorbeeld Tibber). De planning rekent met vol EV-laadvermogen. Bij het activeren van deze modus geeft HEMS eenmalig vol vermogen vrij, zodat een eerdere HEMS-limiet de externe planner niet blokkeert; daarna stuurt HEMS geen laadstroom meer mee. Alleen de veiligheidslus mag nog ingrijpen. Tijdens een aangesloten externe sessie wordt de schatting binnen circa 60 seconden herberekend;
-- In **Extern slim** kan de batterij op **Hold** gaan wanneer de auto boven de minimum-SoC laadt in een kwartier dat meer dan `external_hold_min_markup_pct` boven het dagminimum ligt. Houd is een expliciete 0 W-opdracht, geen release naar lokaal/automatisch beleid. Zodra de auto stopt, laat HEMS de batterij weer door de planner sturen. De veiligheidslus en DLB mogen Hold altijd overrulen;
+- In **Extern slim** kan de batterij op **Hold** gaan wanneer de auto boven de minimum-SoC laadt in een kwartier dat meer dan `external_hold_min_markup_pct` boven het gemiddelde van de goedkoopste laadsessie tot de vertrektijd ligt. Houd is een expliciete 0 W-opdracht, geen release naar lokaal/automatisch beleid. Zonder vertrektijd of zonder doel-SoC wordt geen Hold toegepast. Zodra de auto stopt, laat HEMS de batterij weer door de planner sturen. De veiligheidslus en DLB mogen Hold altijd overrulen;
 - `pv` — alleen PV-overschot, met start/stop-hysterese;
 - `min_pv` — minimumlaadstroom uit het net plus al het PV-overschot;
 - `fast` — maximale laadstroom tot doel-SoC;
