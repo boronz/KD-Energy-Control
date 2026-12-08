@@ -316,6 +316,7 @@ met `ev.active_vehicle` als actieve profiel. Elk profiel heeft:
 |---|---|
 | `id`, `name` | Unieke id en weergavenaam. |
 | `capacity_kwh`, `target_soc_pct` | Accucapaciteit en gewenste SoC. |
+| `minimum_soc_pct` | Noodlading: als de auto bij aansluiten hieronder zit, plant de planner direct laden tot deze grens, ongeacht de prijs. Dit volgt het gedrag van Tibber/externe slimladers. |
 | `soc_entity`, `range_entity`, `target_soc_entity` | HA-entiteiten voor SoC, range en target-SoC. |
 | `plug_entity` | Optionele HA-stekker/charging-entiteit voor automatische activering. |
 | `schedule` | Per dag (`mon`…`sun`) een `HH:MM`-vertrektijd; leeg = geen deadline. |

@@ -129,6 +129,23 @@ def test_ev_state_uses_configured_connection_phase(tmp_path) -> None:
     assert ev.phase == 2
 
 
+def test_ev_state_uses_minimum_soc_from_vehicle_profile(tmp_path) -> None:
+    runtime, _ = make_runtime(tmp_path)
+    runtime.config.ev.vehicles[0].minimum_soc_pct = 25.0
+    state = AssetState(
+        asset_id=runtime.config.ev.asset_id,
+        kind=AssetKind.EV_CHARGER,
+        online=True,
+        power_w=0.0,
+    )
+
+    ev = runtime._ev_state([state], datetime.now(UTC))
+
+    assert ev is not None
+    assert ev.minimum_soc_pct == 25.0
+    assert runtime._optimizer_params(ev).ev_minimum_soc_pct == 25.0
+
+
 def test_three_phase_ev_has_no_single_phase_assignment(tmp_path) -> None:
     runtime, _ = make_runtime(tmp_path)
     runtime.config.ev.phases = 3

@@ -755,8 +755,9 @@
                   <label><span>Naam</span><input type="text" id="vehicleName" placeholder="Bijv. Tesla Model 3"></label>
                   <label><span>Accucapaciteit (kWh)</span><input type="number" step="0.1" id="vehicleCapacity"></label>
                   <label><span>Doel-SoC fallback (%)</span><input type="number" step="1" min="0" max="100" id="vehicleTarget"></label>
+                  <label><span>Minimale SoC (%)</span><input type="number" step="1" min="0" max="100" id="vehicleMinimum"></label>
                 </div>
-                <p class="form-note">Deze waarde geldt als de HA target-SoC-sensor ontbreekt of verouderd is.</p>
+                <p class="form-note">De doel-SoC geldt als de HA target-SoC-sensor ontbreekt of verouderd is. De minimale SoC is de noodlading die Tibber of een externe planner direct uitvoert wanneer de auto onder die grens wordt aangesloten.</p>
               </div>
               <div class="wizard-panel" data-vehicle-panel="ha">
                 <h3>Home Assistant-entiteiten</h3>

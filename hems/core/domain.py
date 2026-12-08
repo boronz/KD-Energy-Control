@@ -471,6 +471,7 @@ class EvState(DomainModel):
     charging: bool = False
     soc_pct: float | None = None
     target_soc_pct: float = 80.0
+    minimum_soc_pct: float = 0.0
     battery_capacity_kwh: float = 60.0
     departure: datetime | None = None
     deadline_hard: bool = True
@@ -568,6 +569,7 @@ class OptimizationParams(DomainModel):
     ev_phases: int = 3
     ev_voltage_v: float = 230.0
     ev_target_soc_pct: float = 80.0
+    ev_minimum_soc_pct: float = 0.0
     ev_departure: datetime | None = None
     ev_deadline_hard: bool = True
     ev_battery_capacity_kwh: float = 60.0

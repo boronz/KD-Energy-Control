@@ -327,6 +327,22 @@ def test_ev_min_power_and_deadline_target() -> None:
     assert sum(slot.ev_connected for slot in plan.slots) == 72
 
 
+def test_ev_below_minimum_soc_charges_immediately() -> None:
+    data = _build_case(ev=True, ev_soc=10.0, ev_target=80.0, ev_departure_index=72)
+    data.params.ev_minimum_soc_pct = 30.0
+    plan = optimize(data)
+
+    _assert_valid_plan(plan, data)
+    assert plan.feasible
+    assert any("minimum-SoC" in warning for warning in plan.warnings)
+    max_power = data.params.ev_max_current_a * data.params.ev_voltage_v * data.params.ev_phases
+    assert data.ev is not None
+    assert data.ev.soc_pct is not None
+    assert plan.slots[0].ev_power_w == pytest.approx(max_power)
+    assert plan.slots[0].ev_soc_pct is not None
+    assert plan.slots[0].ev_soc_pct > data.ev.soc_pct
+
+
 def test_unreachable_ev_deadline_softens_target_safely() -> None:
     data = _build_case(ev=True, ev_soc=10.0, ev_target=100.0, ev_departure_index=4)
     plan = optimize(data)

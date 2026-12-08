@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.118.0] — 2026-12-08
+
+### Toegevoegd
+
+- **Minimale EV-SoC per auto** (`minimum_soc_pct`). Wanneer de auto bij
+  aansluiten onder deze grens zit, plant de planner direct laden op vol
+  vermogen tot de minimale SoC, ongeacht de prijs. Dit volgt het gedrag van
+  Tibber/externe slimladers en maakt de EV-belasting voorspelbaar voor de
+  batterij- en zekeringplanning.
+- Het EV-doel blijft daarna gewoon het normale doel-SoC; de minimumlading wordt
+  als vaste last in de eerste geschikte kwartieren meegenomen.
+- UI-veld **Minimale SoC (%)** in de auto-wizard en op de autokaart.
+
 ## [1.117.0] — 2026-12-08
 
 ### Gewijzigd

@@ -491,6 +491,34 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                     ev_power >= min_power * ev_on,
                 ]
             )
+            minimum_pct = (
+                _clamp(float(params.ev_minimum_soc_pct), 0.0, 100.0)
+                if ev.soc_pct is not None
+                else 0.0
+            )
+            minimum_stored = max(0.0, (minimum_pct - soc_start_pct) / 100.0 * capacity_ev)
+            if minimum_stored > 1e-6 and max_power > 0.0:
+                # Tibber/externe slimladers laden bij aansluiten onder de
+                # minimum-SoC direct op vol vermogen, ongeacht de prijs. Model
+                # dat als vaste last in de eerste geschikte kwartieren, zodat
+                # de batterij en zekeringplanning er rekening mee houden.
+                remaining_minimum = minimum_stored
+                for slot in range(count):
+                    if not eligible[slot]:
+                        continue
+                    slot_energy = max_power * eta_ev * float(dt_h[slot]) / 1000.0
+                    if slot_energy <= 0.0:
+                        continue
+                    constraints.extend(
+                        [ev_power[slot] == max_power, ev_on[slot] == 1]
+                    )
+                    remaining_minimum -= slot_energy
+                    if remaining_minimum <= 1e-9:
+                        break
+                warnings.append(
+                    "EV onder minimum-SoC: direct laden tot "
+                    f"{minimum_pct:.0f}% meegenomen in de planning."
+                )
             soc_start_kwh = soc_start_pct / 100.0 * capacity_ev
             needed_stored = max(0.0, (target_pct - soc_start_pct) / 100.0 * capacity_ev)
             required_stored = needed_stored * fraction

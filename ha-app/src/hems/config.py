@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.117.0"
+VERSION = "1.118.0"
 
 
 # ---------------------------------------------------------------------------
@@ -445,6 +445,7 @@ class VehicleProfile(BaseModel):
     name: str
     capacity_kwh: float = 60.0
     target_soc_pct: float = 80.0
+    minimum_soc_pct: float = 0.0
     soc_source: Literal["charger", "home_assistant"] = "home_assistant"
     soc_entity: str = ""
     range_entity: str = ""
@@ -460,6 +461,13 @@ class VehicleProfile(BaseModel):
         if not cleaned or not all(character.isalnum() or character in "_-." for character in cleaned):
             raise ValueError("ongeldige auto-id")
         return cleaned
+
+    @field_validator("minimum_soc_pct")
+    @classmethod
+    def _minimum_soc(cls, value: float) -> float:
+        if not 0.0 <= value <= 100.0:
+            raise ValueError("minimale SoC moet tussen 0 en 100 procent liggen")
+        return value
 
     @field_validator("schedule")
     @classmethod

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-08**, versie **1.117.0**.
+Laatst bijgewerkt: **2026-12-08**, versie **1.118.0**.
 
 ### Afgerond
 
@@ -178,7 +178,9 @@ Laatst bijgewerkt: **2026-12-08**, versie **1.117.0**.
 - extern slim geeft bij activeren eenmalig vol EV-vermogen vrij; daarna blijft
   alleen de veiligheidslus nog leidend;
 - een onhaalbare harde EV-deadline wordt automatisch zacht met een
-  waarschuwing, in plaats van de hele MILP infeasible te maken.
+  waarschuwing, in plaats van de hele MILP infeasible te maken;
+- minimale EV-SoC per auto: bij aansluiten onder de grens plant de planner
+  direct vol vermogen tot die grens, zoals Tibber/externe slimladers doen.
 
 ### Volgende stappen
 

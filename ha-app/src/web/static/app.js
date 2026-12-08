@@ -4564,6 +4564,7 @@ function vehicleDefaults() {
     name: "",
     capacity_kwh: 60,
     target_soc_pct: 80,
+    minimum_soc_pct: 0,
     soc_source: "home_assistant",
     soc_entity: "",
     range_entity: "",
@@ -4586,7 +4587,7 @@ function renderVehicles() {
   list.innerHTML = vehicles.map((vehicle) => {
     const schedule = Object.entries(vehicle.schedule || {}).map(([day, time]) => `${day} ${time}`).join(" · ") || "geen schema";
     return `<div class="vehicle-card">
-      <div><strong>${esc(vehicle.name)}</strong><span class="muted">${num(vehicle.capacity_kwh, 1)} kWh · doel ${num(vehicle.target_soc_pct, 0)}%</span><span class="muted">${esc(schedule)}</span></div>
+      <div><strong>${esc(vehicle.name)}</strong><span class="muted">${num(vehicle.capacity_kwh, 1)} kWh · doel ${num(vehicle.target_soc_pct, 0)}%${Number(vehicle.minimum_soc_pct || 0) > 0 ? ` · min ${num(vehicle.minimum_soc_pct, 0)}%` : ""}</span><span class="muted">${esc(schedule)}</span></div>
       <div class="vehicle-actions">
         ${vehicle.id === active ? `<span class="status-pill ok">Actief</span>` : `<button class="secondary-btn" type="button" data-vehicle-activate="${esc(vehicle.id)}">Activeren</button>`}
         <button class="secondary-btn" type="button" data-vehicle-edit="${esc(vehicle.id)}">Bewerken</button>
@@ -4623,6 +4624,7 @@ function renderVehicleWizard() {
   $("#vehicleName").value = draft.name || "";
   $("#vehicleCapacity").value = draft.capacity_kwh ?? 60;
   $("#vehicleTarget").value = draft.target_soc_pct ?? 80;
+  $("#vehicleMinimum").value = draft.minimum_soc_pct ?? 0;
   setVehicleSelect("#vehicleSocEntity", draft.soc_entity || "");
   setVehicleSelect("#vehicleRangeEntity", draft.range_entity || "");
   setVehicleSelect("#vehicleTargetEntity", draft.target_soc_entity || "");
@@ -4631,7 +4633,7 @@ function renderVehicleWizard() {
   $("#vehicleDeadlineHard").checked = draft.deadline_hard !== false;
   $("#vehicleSaveBtn").classList.toggle("hidden", step !== 4);
   $$("#vehicleWizard [data-vehicle-next]").forEach((button) => button.classList.toggle("hidden", step === 4));
-  $("#vehicleReview").innerHTML = `<div><span>Auto</span><strong>${esc(draft.name || "—")}</strong></div><div><span>Accu</span><strong>${num(draft.capacity_kwh, 1)} kWh</strong></div><div><span>Doel (fallback)</span><strong>${num(draft.target_soc_pct, 0)}%</strong></div><div><span>SoC</span><strong>${esc(draft.soc_entity || "—")}</strong></div><div><span>Range</span><strong>${esc(draft.range_entity || "—")}</strong></div><div><span>Target</span><strong>${esc(draft.target_soc_entity || "—")}</strong></div><div><span>Schema</span><strong>${esc(Object.entries(draft.schedule || {}).map(([day, time]) => `${day} ${time}`).join(", ") || "geen")}</strong></div>`;
+  $("#vehicleReview").innerHTML = `<div><span>Auto</span><strong>${esc(draft.name || "—")}</strong></div><div><span>Accu</span><strong>${num(draft.capacity_kwh, 1)} kWh</strong></div><div><span>Doel (fallback)</span><strong>${num(draft.target_soc_pct, 0)}%</strong></div><div><span>Minimale SoC</span><strong>${num(draft.minimum_soc_pct || 0, 0)}%</strong></div><div><span>SoC</span><strong>${esc(draft.soc_entity || "—")}</strong></div><div><span>Range</span><strong>${esc(draft.range_entity || "—")}</strong></div><div><span>Target</span><strong>${esc(draft.target_soc_entity || "—")}</strong></div><div><span>Schema</span><strong>${esc(Object.entries(draft.schedule || {}).map(([day, time]) => `${day} ${time}`).join(", ") || "geen")}</strong></div>`;
 }
 
 function collectVehicleStep() {
@@ -4641,6 +4643,7 @@ function collectVehicleStep() {
     draft.name = $("#vehicleName").value.trim();
     draft.capacity_kwh = Number($("#vehicleCapacity").value || 60);
     draft.target_soc_pct = Number($("#vehicleTarget").value || 80);
+    draft.minimum_soc_pct = Number($("#vehicleMinimum").value || 0);
   } else if (state.vehicleStep === 2) {
     draft.soc_source = $("#vehicleSocEntity").value.trim() ? "home_assistant" : "charger";
     draft.soc_entity = $("#vehicleSocEntity").value.trim();
