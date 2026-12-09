@@ -228,71 +228,6 @@ async def test_battery_headroom_guard_backs_off_before_ev(tmp_path, monkeypatch)
     assert commands[-1].asset_id == runtime.config.battery.asset_id
 
 
-def test_external_ev_releases_reserved_power_when_idle(tmp_path) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'release.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.mode = "external"
-    config.ev.external_release_enabled = True
-    config.ev.external_release_after_s = 120
-    runtime = HemsRuntime(settings, config, store)
-    now = datetime.now(UTC)
-    runtime.plan = Plan(
-        plan_id="ev-release",
-        horizon_start=now,
-        horizon_end=now + timedelta(hours=1),
-        slots=[
-            PlanSlot(
-                start=now,
-                end=now + timedelta(minutes=15),
-                ev_power_w=11040.0,
-                ev_connected=True,
-            )
-        ],
-    )
-    ev = EvState(
-        connected=True,
-        charging=False,
-        soc_pct=20.0,
-        target_soc_pct=80.0,
-        minimum_soc_pct=10.0,
-        power_w=0.0,
-        current_a=0.0,
-    )
-    runtime.house = runtime.house.model_copy(update={"ev": ev})
-
-    runtime._update_external_ev_release(now, ev)
-    assert runtime._external_ev_release_active is False
-    assert runtime._optimizer_params(ev).ev_enabled is True
-
-    runtime._update_external_ev_release(now + timedelta(seconds=121), ev)
-    assert runtime._external_ev_release_active is True
-    assert runtime._optimizer_params(ev).ev_enabled is False
-
-    # Een nieuw plan zonder EV-reservering mag de vrijgave niet laten
-    # oscilleren zolang de EV nog steeds 0 A trekt.
-    runtime.plan = Plan(
-        plan_id="ev-release-plan-2",
-        horizon_start=now,
-        horizon_end=now + timedelta(hours=1),
-        slots=[
-            PlanSlot(
-                start=now,
-                end=now + timedelta(minutes=15),
-                ev_power_w=0.0,
-                ev_connected=False,
-            )
-        ],
-    )
-    runtime._update_external_ev_release(now + timedelta(seconds=122), ev)
-    assert runtime._external_ev_release_active is True
-
-    charging = ev.model_copy(update={"charging": True, "power_w": 7000.0, "current_a": 10.0})
-    runtime.house = runtime.house.model_copy(update={"ev": charging})
-    runtime._update_external_ev_release(now + timedelta(seconds=122), charging)
-    assert runtime._external_ev_release_active is False
-
-
 def test_dlb_steps_down_to_minimum_before_zero() -> None:
     from hems.core.domain import EvState
     from hems.runtime.safety import SafetyController
@@ -697,7 +632,7 @@ def test_dynamic_target_lowers_unreachable_target(tmp_path) -> None:
     assert data.params.battery_target_kwh == pytest.approx(5.0, abs=0.01)
 
 
-def test_external_ev_planning_uses_full_charge_power(tmp_path) -> None:
+def test_external_ev_has_no_optimizer_reservation(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-ev.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
@@ -714,9 +649,7 @@ def test_external_ev_planning_uses_full_charge_power(tmp_path) -> None:
         battery_capacity_kwh=60.0,
     )
     params = runtime._optimizer_params(ev)
-    assert params.ev_enabled is True
-    assert params.ev_min_current_a == 16.0
-    assert params.ev_max_current_a == 16.0
+    assert params.ev_enabled is False
 
 
 @pytest.mark.asyncio

@@ -881,7 +881,6 @@ class RuntimeStatus(DomainModel):
     vehicle_soc: dict[str, Any] | None = None
     battery_control: dict[str, Any] | None = None
     ev_hold: dict[str, Any] | None = None
-    ev_release: dict[str, Any] | None = None
     active_vehicle: str = ""
     ev_assist: bool = False
     warnings: list[str] = Field(default_factory=list)

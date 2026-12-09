@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.127.1"
+VERSION = "1.128.0"
 
 
 # ---------------------------------------------------------------------------
@@ -541,8 +541,8 @@ class EvConfig(BaseModel):
     #: ``price_hold_enabled`` en de percentielclassificatie.
     external_hold_enabled: bool = True
     external_hold_min_markup_pct: float = 20.0
-    #: Geef het gereserveerde EV-vermogen tijdelijk aan de batterij wanneer
-    #: Extern slim verwacht dat de EV laadt, maar de EV aantoonbaar 0 A trekt.
+    #: Deprecated: alleen bewaard voor compatibiliteit met bestaande
+    #: config.json-bestanden. De EV-reservering in de MPC is verwijderd.
     external_release_enabled: bool = True
     external_release_after_s: int = 120
     #: Eenvoudige prijs-/EV-Hold-policy (20/40/60/80-percentielen).

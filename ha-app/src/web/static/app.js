@@ -294,7 +294,6 @@ async function loadPlan() {
   drawPlanChart();
   drawFullPlan();
   renderPlanTable();
-  renderEvPlan();
   renderPlannerStatus();
   await loadModelHealth();
 }
@@ -740,42 +739,6 @@ async function toggleEvDirect() {
   }
 }
 
-function renderEvPlan() {
-  const slots = state.plan?.slots || [];
-  const now = Date.now();
-  const evSlots = slots.filter((slot) => Number(slot.ev_power_w || 0) > 1 && new Date(slot.end).getTime() > now);
-  const windowEl = $("#evPlanWindow");
-  const external = state.config?.ev?.mode === "external";
-  const sub = $("#evPlanSub");
-  if (sub) sub.textContent = external
-    ? "Schatting van de volledige laadsessie; Tibber/externe lader bepaalt de uitvoering."
-    : "Volledige laadsessie uit de Slim-planning";
-  if (!evSlots.length) {
-    windowEl.textContent = "geen laadplan";
-    $("#evPlanCost").textContent = "—";
-    $("#evPlanEarnings").textContent = "—";
-    $("#evPlanReady").textContent = "—";
-    $("#evPlanStatus").textContent = state.plan?.feasible === false ? "aandacht" : "geen EV-plan";
-    return;
-  }
-  // Alle toekomstige EV-blokken horen bij dezelfde laadsessie. Niet alleen
-  // het eerste aaneengesloten blok tonen.
-  const first = evSlots[0];
-  const last = evSlots[evSlots.length - 1];
-  const energy = evSlots.reduce((sum, slot) => sum + Number(slot.ev_power_w || 0) * Number(slot.duration_h || 0.25) / 1000, 0);
-  const cost = evSlots.reduce((sum, slot) => sum + Number(slot.ev_power_w || 0) * Number(slot.duration_h || 0.25) / 1000 * Number(slot.price_import_eur_kwh || 0), 0);
-  const activeSession = (state.sessions || []).find((session) => session.status === "active") || (state.sessions || [])[0];
-  const rate = activeSession?.cost?.detail?.compensation?.rate_eur_kwh;
-  const fixedRate = state.config?.compensation?.mode === "fixed" ? Number(state.config.compensation.rate_eur_kwh || 0) : 0;
-  const compensation = energy * Number(rate ?? fixedRate ?? 0);
-  const ere = ereEstimate({ energy_kwh: energy })?.eur || 0;
-  windowEl.textContent = `${timeLabel(first.start)}–${timeLabel(last.end)}`;
-  $("#evPlanCost").textContent = euro(cost);
-  $("#evPlanEarnings").textContent = euro(compensation + ere);
-  $("#evPlanReady").textContent = timeLabel(last.end);
-  $("#evPlanStatus").textContent = `${num(energy, 1)} kWh · ${state.plan?.feasible ? (external ? "schatting" : "haalbaar") : "aandacht"}`;
-}
-
 async function setEvMode(mode) {
   try {
     await api("ev/mode", { method: "PUT", body: { mode } });
@@ -786,8 +749,7 @@ async function setEvMode(mode) {
       await loadPlan();
     }
     await loadStatus();
-    renderEvPlan();
-  } catch (error) {
+    } catch (error) {
     toast(`Laadmodus wijzigen mislukt: ${error.message}`, "neg");
   }
 }
@@ -4820,8 +4782,7 @@ async function activateVehicle(vehicleId) {
     await loadStatus();
     renderVehicles();
     renderEvControl();
-    renderEvPlan();
-  } catch (error) { toast(error.message, "err"); }
+    } catch (error) { toast(error.message, "err"); }
 }
 
 function initSettings() {

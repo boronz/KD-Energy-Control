@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.127.1**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.128.0**.
 
 ### Afgerond
 
@@ -127,15 +127,11 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.127.1**.
   PVLib/scikit-learn-dependencies;
 - dynamisch laaddoel opnieuw opgebouwd met harde SOC-conditie,
   haalbaarheidscheck en vensterkeuze op vermeden kosten;
-- externe EV-laadmodus (`external`, “Extern slim”) voor Tibber/externe slimme laders: de
-  planner schat het EV-verbruik en de kosten, maar stuurt de laadstroom niet;
-- het EV-laadplan toont de volledige resterende sessie, niet alleen het eerste
-  aaneengesloten laadblok;
+- externe EV-laadmodus (`external`, “Extern slim”) voor Tibber/externe slimme
+  laders: Tibber stuurt de laadstroom; HEMS bewaakt batterij en zekering;
 - laadvergoeding en ERE-koppeling kunnen expliciet worden verwijderd;
 - laadvergoeding en ERE-koppeling kunnen tijdelijk worden uitgeschakeld zonder
   tarieven of token te wissen;
-- Extern slim plant met vol EV-vermogen en herberekent binnen circa 60 seconden
-  tijdens een aangesloten externe laadsessie;
 - tijdelijke read-only dev-API met OpenAPI-specificatie, standaard uit en alleen
   met `HEMS_DEV_API=1` plus beheerderstoken;
 - ADR-002 adaptieve planner: universele kern, per-woning kalibratie, optionele
@@ -191,13 +187,12 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.127.1**.
   onnodige 0 A-opdracht als de auto al 0 A trekt;
 - EV-laadstroom is altijd 0 of tussen minimum en maximum; bij start eerst
   minimum, daarna pas opschalen;
-- EV-laadt-niet-vrijgave: gereserveerd EV-vermogen gaat na een instelbare
-  wachttijd tijdelijk naar de batterij als Extern slim EV-laden verwacht maar
-  de auto 0 A trekt;
 - fasebewuste batterij-hoofdruimteregeling: huidige kwartier gebruikt echte
   fasecurrenten en EV-stroom; batterij wijkt eerst terug voor EV;
 - eenvoudige prijs-/EV-Hold-policy met 20/40/60/80-percentielen,
   Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop;
+- toekomstige EV-schatting en EV-reservering uit het laadplan en de MPC
+  verwijderd; Extern slim gebruikt alleen werkelijke EV- en fasegegevens;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

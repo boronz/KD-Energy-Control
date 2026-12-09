@@ -331,8 +331,8 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `min_current_a` / `max_current_a` | Fysieke laadgrenzen; minimum is doorgaans 6 A. |
 | `external_hold_enabled` | **Deprecated**: alleen bewaard voor compatibiliteit met bestaande configuraties; niet meer gebruikt. |
 | `external_hold_min_markup_pct` | **Deprecated**: alleen bewaard voor compatibiliteit; niet meer gebruikt. |
-| `external_release_enabled` | Geef het gereserveerde EV-vermogen tijdelijk aan de batterij als Extern slim EV-laden verwacht, maar de auto aantoonbaar 0 A trekt. |
-| `external_release_after_s` | Hoe lang de EV 0 A moet blijven trekken voordat dat vermogen wordt vrijgegeven. |
+| `external_release_enabled` | **Deprecated**: alleen bewaard voor compatibiliteit; de externe EV-reservering is verwijderd. |
+| `external_release_after_s` | **Deprecated**: alleen bewaard voor compatibiliteit. |
 | `price_hold_enabled` | Eenvoudige prijs-/EV-Hold-policy: batterij Hold bij EV-laden buiten de goedkope zone. |
 | `flat_price_span_eur_kwh` | Onder deze dagrange (EUR/kWh) geldt de dag als vlak en wordt niets als duur geclassificeerd. |
 | `hold_release_s` | Hysterese na EV-stop voordat de Hold wordt opgeheven. |
@@ -357,6 +357,7 @@ De vijf modi:
 - `external` (**Extern slim**) — de MILP plant en schat de EV-kosten op de goedkoopste momenten, maar de laadstroom wordt extern beheerd (bijvoorbeeld Tibber). De planning rekent met vol EV-laadvermogen. Bij het activeren van deze modus geeft HEMS eenmalig vol vermogen vrij, zodat een eerdere HEMS-limiet de externe planner niet blokkeert; daarna stuurt HEMS geen laadstroom meer mee. Alleen de veiligheidslus mag nog ingrijpen. Tijdens een aangesloten externe sessie wordt de schatting binnen circa 60 seconden herberekend;
 - De eenvoudige prijs-/EV-Hold-policy classificeert de actuele prijs op basis van de dagrange: 0–20% very cheap, 20–40% cheap, 40–60% normal, 60–80% expensive en 80–100% very expensive. Bij een vlakke dag (span kleiner dan `flat_price_span_eur_kwh`) geldt alles als normaal;
 - Laadt de EV buiten de goedkope zone, dan is dat een **heuristiek voor Grid Rewards**: de batterij gaat op 0 W Hold. Bij een handmatige EV-boost (Snel/Direct laden) geldt standaard ook Hold. Met de knop **Accu gebruiken voor deze sessie** mag de accu de EV tijdelijk ondersteunen;
+- In **Extern slim** plant HEMS geen toekomstige EV-laadsessie meer en reserveert het geen EV-vermogen in de MPC. Tibber stuurt de EV; de batterij gebruikt de werkelijke fase- en EV-stroom en wijkt als eerste terug. Het laadplan toont alleen het batterijplan;
 - De Hold wordt pas opgeheven nadat de EV `ev_power_stop_w` langer dan `hold_release_s` onder de stopdrempel blijft. Ontbreekt prijsdata, dan blijft de batterij op Hold zolang de EV laadt;
 - De veiligheidslus en DLB mogen de Hold altijd overrulen;
 - `pv` — alleen PV-overschot, met start/stop-hysterese;

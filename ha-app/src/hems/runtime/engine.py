@@ -128,9 +128,6 @@ class HemsRuntime:
         self._ev_startup_pending: float | None = None
         self._ev_hold_active = False
         self._ev_hold_info: dict[str, Any] | None = None
-        self._external_ev_release_active = False
-        self._external_ev_no_draw_since: datetime | None = None
-        self._external_ev_release_info: dict[str, Any] | None = None
         self.price_hold = PriceHoldPolicy(release_after_s=config.ev.hold_release_s)
         self._ev_assist_active = False
         self._ev_phase_switch_at = 0.0
@@ -850,7 +847,6 @@ class HemsRuntime:
         ev = self.house.ev
         if ev is not None and not ev.connected:
             ev = ev.model_copy(update={"departure": None, "energy_needed_kwh": 0.0})
-        self._update_external_ev_release(now, ev)
         thermal = self.house.thermal
         if (
             thermal is not None
@@ -891,10 +887,6 @@ class HemsRuntime:
             return self.plan
         solve_ms = (time.perf_counter() - started) * 1000.0
         plan.solve_ms = round(plan.solve_ms or solve_ms, 2)
-        if self._external_ev_release_active:
-            message = "EV laadt niet; gereserveerd EV-vermogen tijdelijk aan de batterij gegeven."
-            if message not in plan.warnings:
-                plan.warnings.append(message)
         self.plan = plan
         self.optimizer_status = OptimizerStatus(
             last_run=now,
@@ -1025,8 +1017,7 @@ class HemsRuntime:
             battery_max_charge_price_eur_kwh=cfg.battery.max_charge_price_eur_kwh,
             ev_enabled=(
                 cfg.ev.enabled
-                and cfg.ev.mode in ("smart", "external")
-                and not self._external_ev_release_active
+                and cfg.ev.mode == "smart"
                 and ev is not None
                 and ev.connected
                 and (cfg.ev.mode == "external" or Capability.SET_CURRENT in ev_caps)
@@ -1742,58 +1733,6 @@ class HemsRuntime:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stop.wait(), timeout=30.0)
 
-    def _plan_expects_ev(self, now: datetime) -> bool:
-        if self.plan is None:
-            return False
-        minimum_a = max(0.0, float(self.config.ev.min_current_a))
-        voltages = float(self.config.ev.voltage_v) * max(1, int(self.config.ev.phases))
-        threshold_w = max(100.0, minimum_a * voltages * 0.5)
-        for slot in self.plan.slots:
-            if slot.end <= now:
-                continue
-            if slot.start > now + timedelta(hours=2):
-                break
-            if float(slot.ev_power_w) >= threshold_w:
-                return True
-        return False
-
-    def _update_external_ev_release(self, now: datetime, ev: Any) -> None:
-        """Geef gereserveerd EV-vermogen vrij als de EV aantoonbaar stil blijft."""
-        self._external_ev_release_info = None
-        cfg = self.config.ev
-        reset = True
-        if (
-            cfg.enabled
-            and cfg.mode == "external"
-            and cfg.external_release_enabled
-            and ev is not None
-            and ev.connected
-            and ev.soc_pct is not None
-            and float(ev.soc_pct) < float(ev.target_soc_pct) - 0.5
-            and not self.safety_status.dlb_active
-            and (self._plan_expects_ev(now) or self._external_ev_release_active)
-            and not (ev.charging or float(ev.power_w) > 250.0 or float(ev.current_a) > 0.5)
-        ):
-            if self._external_ev_no_draw_since is None:
-                self._external_ev_no_draw_since = now
-            elapsed = (now - self._external_ev_no_draw_since).total_seconds()
-            active = elapsed >= max(10.0, float(cfg.external_release_after_s))
-            self._external_ev_release_active = active
-            self._external_ev_release_info = {
-                "active": active,
-                "reason": (
-                    "EV laadt niet; gereserveerd EV-vermogen tijdelijk aan de batterij"
-                    if active
-                    else "wacht op EV-laadstart"
-                ),
-                "idle_s": round(elapsed, 1),
-                "release_after_s": cfg.external_release_after_s,
-            }
-            reset = False
-        if reset:
-            self._external_ev_release_active = False
-            self._external_ev_no_draw_since = None
-
     async def _apply_battery_hold(self, now: datetime) -> None:
         if self.config.optimizer.dry_run or self.settings.safe_mode:
             return
@@ -1939,12 +1878,10 @@ class HemsRuntime:
             self._ev_status_reason = (
                 "extern slim: vol vermogen vrijgegeven; externe planner leidt"
                 if self._external_release_done
-                else "extern slim beheerd (Tibber); HEMS schat alleen de planning"
+                else "extern slim: Tibber leidt; HEMS bewaakt batterij en zekering"
             )
             if self._ev_hold_active:
                 self._ev_status_reason += " · batterij Hold (niet-goedkoop kwartier)"
-            if self._external_ev_release_active:
-                self._ev_status_reason += " · EV laadt niet; vermogen tijdelijk naar batterij"
             return
         if mode == "smart":
             self._ev_policy.reset()
@@ -2393,7 +2330,6 @@ class HemsRuntime:
             vehicle_soc=self.vehicle_soc.state.as_dict(),
             battery_control=self._battery_control_status(),
             ev_hold=self._ev_hold_info,
-            ev_release=self._external_ev_release_info,
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
             warnings=warnings,
@@ -2426,9 +2362,6 @@ class HemsRuntime:
         self._forecast_series = None
         self._ev_hold_active = False
         self._ev_hold_info = None
-        self._external_ev_release_active = False
-        self._external_ev_no_draw_since = None
-        self._external_ev_release_info = None
         self.price_hold = PriceHoldPolicy(release_after_s=config.ev.hold_release_s)
         self._ev_assist_active = False
         self._last_dispatch_quarter = None

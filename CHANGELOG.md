@@ -3,6 +3,23 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.128.0] — 2026-12-09
+
+### Verwijderd
+
+- De volledige toekomstige EV-laadsessie in het laadplan.
+- De geschatte EV-laadvensters en verwachte laadkosten in de UI.
+- De EV-reservering in de MPC voor **Extern slim**. Tibber stuurt de EV;
+  HEMS gebruikt alleen werkelijke EV- en fasegegevens.
+- De oude EV-laadt-niet-vrijgave en bijbehorende instellingen.
+
+### Gewijzigd
+
+- Het EV-laadplanpaneel is verwijderd. De pagina toont alleen nog werkelijke
+  sessies, kosten en de prijs-/Hold-status.
+- In Extern slim toont de status dat Tibber leidt en HEMS de batterij en
+  zekering bewaakt.
+
 ## [1.127.1] — 2026-12-09
 
 ### Gewijzigd
