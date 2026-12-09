@@ -631,9 +631,11 @@ class DeyeRemoteController:
                 if raw_remote is not None and int(raw_remote) == int(self.control.remote_mode_value):
                     readback_ok = True
             if not readback_ok:
-                raise DeyeTransportError(
-                    "Remote Mode readback is niet actief na armeren"
-                )
+                # Sommige firmware/transportlagen geven register 1100 pas
+                # later of helemaal niet terug. Het setpoint wordt alsnog
+                # gestuurd; de effectiviteitscontrole bewaakt of de omvormer
+                # werkelijk volgt en schakelt anders veilig terug.
+                self._audit_append("arm_readback", "Remote Mode-readback niet bevestigd")
         except Exception:
             self._state = ControlState.DEGRADED
             raise

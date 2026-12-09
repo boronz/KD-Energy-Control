@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.134.2] — 2026-12-09
+
+### Opgelost
+
+- Deye Remote Mode wordt niet meer als mislukt beschouwd wanneer de
+  firmware de readback van register 1100 pas later of niet teruggeeft. Het
+  setpoint wordt alsnog gestuurd; de effectiviteitscontrole bewaakt de
+  werkelijke ontlaad-/laadreactie en schakelt bij uitblijven veilig terug.
+
 ## [1.134.1] — 2026-12-09
 
 ### Opgelost
