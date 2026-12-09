@@ -1276,8 +1276,20 @@ class HemsRuntime:
                 self.config.battery.allow_grid_charge
                 and self.config.battery.grid_charge_tax_ack
             )
+            # Lokale CT-regeling alleen wanneer de planner expliciet
+            # self-consumption kiest, of bij de self-consumption-strategie in
+            # een rustig kwartier. Een normale Hold (reason=idle) blijft Hold;
+            # anders zou de omvormer alsnog lokaal gaan ontladen.
+            explicit_self_consumption = (
+                slot.reason == "self_consumption"
+                or (
+                    self.config.optimizer.strategy.value == "max_self_consumption"
+                    and slot.reason == "idle"
+                )
+            )
             local_self_consumption = bool(
                 self.config.battery.local_self_consumption
+                and explicit_self_consumption
                 and slot.grid_export_w <= 1.0
                 and slot.curtail_w <= 1.0
                 and slot.battery_charge_w <= 1.0

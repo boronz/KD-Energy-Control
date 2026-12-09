@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.137.1**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.137.2**.
 
 ### Afgerond
 
@@ -216,6 +216,8 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.137.1**.
 - herstelde sectiesluiting voor Kosten, Laden, Warmtepomp en Instellingen;
 - KPI-strip op de laadpagina en live-statusstrook op de warmtepomp-pagina;
 - geforceerde planhertoepassing na DLB voorkomt een blijvend safety-setpoint;
+- lokale self-consumption alleen bij expliciete plannerkeuze of
+  `max_self_consumption`; een Hold blijft Hold;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

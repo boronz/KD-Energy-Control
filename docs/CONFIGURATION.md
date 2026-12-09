@@ -286,11 +286,14 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 elke fase apart op nul wilt regelen.
 
 `local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren
-waarin de planner niet laadt, exporteert of curt. De Deye-adapter laat dan Remote
-Mode los, zodat de lokale zero-export/self-consumptionregeling het werkelijke
-huisverbruik volgt in plaats van een voorspeld wattage. Voorwaarde is dat de
-omvormer lokaal op zero export/self-consumption staat. De planner blijft de
-laad- en exportvensters bepalen.
+waarin de planner **expliciet self-consumption** kiest, of bij de
+`max_self_consumption`-strategie in een rustig kwartier. De Deye-adapter laat
+dan Remote Mode los, zodat de lokale zero-export/self-consumptionregeling het
+werkelijke huisverbruik volgt in plaats van een voorspeld wattage. Voorwaarde
+is dat de omvormer lokaal op zero export/self-consumption staat. Een gewone
+planner-Hold (`reason=idle`) blijft een expliciete 0 W-Hold; de batterij gaat
+dan niet naar de lokale CT-loop. De planner blijft de laad- en exportvensters
+bepalen.
 
 `dynamic_target` kiest elke MPC-run een toekomstig venster van
 `target_window_h` uur (standaard 4) op basis van **vermeden kosten**:

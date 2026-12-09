@@ -870,3 +870,49 @@ async def test_local_self_consumption_does_not_release_planned_discharge(tmp_pat
     battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
     assert battery.mode == "setpoint"
     assert battery.value == pytest.approx(-1000.0)
+
+
+@pytest.mark.asyncio
+async def test_local_self_consumption_only_on_explicit_self_consumption(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'explicit-local.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.local_self_consumption = True
+    config.assets = [
+        AssetConfig(
+            id=config.battery.asset_id,
+            name="Accu",
+            kind=AssetKind.BATTERY,
+            adapter="test",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=60.0, power_w=0.0)}
+    )
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    now = datetime.now(UTC)
+    for reason, expected_mode in [("idle", "setpoint"), ("self_consumption", "self_consumption")]:
+        slot = PlanSlot(
+            start=now,
+            end=now + timedelta(minutes=15),
+            battery_charge_w=0.0,
+            battery_discharge_w=0.0,
+            grid_import_w=0.0,
+            grid_export_w=0.0,
+            ev_power_w=0.0,
+            reason=reason,
+        )
+        plan = Plan(plan_id=f"local-{reason}", horizon_start=now, horizon_end=slot.end, slots=[slot])
+        commands.clear()
+        await runtime._apply_slot(plan, slot, force=True)
+        battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+        assert battery.mode == expected_mode

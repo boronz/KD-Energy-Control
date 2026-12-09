@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.137.2] — 2026-12-09
+
+### Gewijzigd
+
+- **Lokale self-consumption** wordt alleen gebruikt wanneer de planner
+  expliciet self-consumption kiest, of bij de `max_self_consumption`-strategie
+  in een rustig kwartier. Een normale planner-Hold (`reason=idle`) blijft een
+  expliciete 0 W-Hold en gaat niet naar de lokale CT-loop.
+
 ## [1.137.1] — 2026-12-09
 
 ### Opgelost
