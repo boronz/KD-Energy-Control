@@ -32,6 +32,8 @@ def classify_price(
 ) -> PriceLevel:
     """Classificeer de prijs op basis van de positie in de dagrange."""
     span = max(0.0, float(day_max) - float(day_min))
+    if span <= 0.0:
+        return PriceLevel.NORMAL
     if span < max(0.0, float(flat_span_eur_kwh)):
         return PriceLevel.NORMAL
     position = (float(current_price) - float(day_min)) / span

@@ -1885,7 +1885,13 @@ class HemsRuntime:
             ):
                 await self._apply_battery_hold(now)
         elif was_active:
+            # Niet wachten op de volgende kwartiergrens of MPC-run: de
+            # batterij moet direct terug naar het plan zodra de EV-Hold wegvalt.
             self._last_dispatch_quarter = None
+            if self.plan is not None:
+                slot = self._slot_at(self.plan, now)
+                if slot is not None:
+                    await self._apply_slot(self.plan, slot, force=True)
 
     async def _ev_control_step(self) -> None:
         if not self.config.ev.enabled:

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.132.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.133.0**.
 
 ### Afgerond
 
@@ -202,6 +202,8 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.132.0**.
   top-up vlak voor dure momenten meer;
 - Deye Remote Mode herstel na een update/herstart, inclusief readbackcontrole
   en expliciete waarschuwing bij mislukken;
+- EV-Hold release past het batterijplan direct opnieuw toe; prijsclassificatie
+  beveiligd tegen een dagrange van nul;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

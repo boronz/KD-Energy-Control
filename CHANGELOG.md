@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.133.0] — 2026-12-09
+
+### Opgelost
+
+- **EV-Hold release werkt nu direct**: zodra de prijs-Hold wegvalt, past HEMS
+  het batterijplan onmiddellijk opnieuw toe. Voorheen werd alleen de
+  kwartierdispatcher gereset en kon de batterij tot de volgende MPC-run op
+  Hold blijven staan.
+- **Prijsclassificatie bij een dagrange van nul**: geen deling door nul meer
+  wanneer de dagprijzen allemaal gelijk zijn.
+
 ## [1.132.0] — 2026-12-09
 
 ### Opgelost

@@ -13,6 +13,8 @@ from hems.core.domain import (
     Capability,
     CommandResult,
     EvState,
+    Plan,
+    PlanSlot,
     PriceSeries,
     PriceSlot,
 )
@@ -119,3 +121,52 @@ async def test_apply_battery_hold_uses_explicit_hold_mode(tmp_path, monkeypatch)
     assert len(commands) == 1
     assert commands[0].mode == "hold"
     assert commands[0].value == 0.0
+
+
+@pytest.mark.asyncio
+async def test_hold_release_reapplies_plan_immediately(tmp_path, monkeypatch) -> None:
+    runtime = _runtime(tmp_path)
+    runtime.config.ev.flat_price_span_eur_kwh = 0.0
+    now = _house(runtime)
+    current = floor_to(now, 15)
+    runtime.prices = PriceSeries(
+        slots=[
+            PriceSlot(start=current, end=current + timedelta(minutes=15), import_eur_kwh=0.30, export_eur_kwh=0.0),
+            PriceSlot(start=current + timedelta(minutes=15), end=current + timedelta(minutes=30), import_eur_kwh=0.10, export_eur_kwh=0.0),
+        ]
+    )
+    runtime.plan = Plan(
+        plan_id="hold-release",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=30),
+        slots=[
+            PlanSlot(
+                start=current,
+                end=current + timedelta(minutes=15),
+                battery_discharge_w=5000.0,
+                soc_pct=50.0,
+            )
+        ],
+    )
+    applied: list[tuple[str, float]] = []
+
+    async def fake_hold(moment):
+        return None
+
+    async def fake_apply(plan, slot, *, force=False):
+        applied.append(("apply", slot.battery_discharge_w))
+
+    monkeypatch.setattr(runtime, "_apply_battery_hold", fake_hold)
+    monkeypatch.setattr(runtime, "_apply_slot", fake_apply)
+
+    await runtime._sync_ev_hold(now)
+    assert runtime._ev_hold_active is True
+
+    runtime.house = runtime.house.model_copy(
+        update={"ev": runtime.house.ev.model_copy(update={"charging": False, "power_w": 0.0, "current_a": 0.0})}
+    )
+    runtime.price_hold._active = True
+    runtime.price_hold._ev_stopped_since = now - timedelta(seconds=60)
+    await runtime._sync_ev_hold(now)
+    assert runtime._ev_hold_active is False
+    assert applied == [("apply", 5000.0)]
