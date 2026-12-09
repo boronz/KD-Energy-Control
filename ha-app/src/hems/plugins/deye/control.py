@@ -443,17 +443,20 @@ class DeyeRemoteController:
         """
         if not self.ready:
             return ControlOutcome(False, False, self._readiness_error())
-        try:
-            await self._ensure_armed()
-            await self._set_hold(reason)
-            self._last_error = ""
-            return ControlOutcome(True, True, "Remote Mode opnieuw geactiveerd")
-        except Exception as exc:
-            self._last_error = f"herarmen mislukt: {exc}"
-            self._state = ControlState.DEGRADED
-            self._remote_active = False
-            logger.warning("Deye herarmen na herstart mislukt: %s", exc)
-            return ControlOutcome(False, False, self._last_error)
+        for attempt in range(2):
+            try:
+                if attempt:
+                    await asyncio.sleep(1.0)
+                await self._ensure_armed()
+                await self._set_hold(reason)
+                self._last_error = ""
+                return ControlOutcome(True, True, "Remote Mode opnieuw geactiveerd")
+            except Exception as exc:
+                self._last_error = f"herarmen mislukt: {exc}"
+                self._state = ControlState.DEGRADED
+                self._remote_active = False
+                logger.warning("Deye herarmen na herstart mislukt (poging %s): %s", attempt + 1, exc)
+        return ControlOutcome(False, False, self._last_error)
 
     async def _set_hold(self, reason: str) -> None:
         async with self.lock:
@@ -615,8 +618,19 @@ class DeyeRemoteController:
                 await self._write(1109, 1, always=True)
                 await self._write(1109, 0, always=True)
             await asyncio.sleep(SETTLE_S)
-            readback = await self.transport.read_holding(self.control.enabled_register, 1)
-            if int(readback[0]) != int(self.control.remote_mode_value):
+            readback_ok = False
+            for attempt in range(3):
+                if attempt:
+                    await asyncio.sleep(0.3)
+                readback = await self.transport.read_holding(self.control.enabled_register, 1)
+                if int(readback[0]) == int(self.control.remote_mode_value):
+                    readback_ok = True
+                    break
+            if not readback_ok:
+                raw_remote = self.values().get("remote_mode_raw")
+                if raw_remote is not None and int(raw_remote) == int(self.control.remote_mode_value):
+                    readback_ok = True
+            if not readback_ok:
                 raise DeyeTransportError(
                     "Remote Mode readback is niet actief na armeren"
                 )

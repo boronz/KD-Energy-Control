@@ -439,7 +439,7 @@ function renderPlanDay() {
   $("#planDayImportSub").textContent = `werkelijk + plan · ${num(summary.coverage * 100, 0)}% plan`;
   $("#planDayExport").textContent = euro(summary.exportIncome);
   $("#planDayNet").textContent = euro(summary.net);
-  $("#planDayNetSub").textContent = summary.coverage < 0.98 ? `plan ${num(summary.coverage * 100, 0)}% gedekt` : "plan volledig gedekt";
+  $("#planDayNetSub").textContent = `netto kosten · plan ${num(summary.coverage * 100, 0)}% gedekt`;
   $("#planDayCycles").textContent = `${num(summary.cycles, 1)}×`;
   const lastPlanned = [...state.dayTimeline].reverse().find((slot) => slot.soc_pct !== null && slot.soc_pct !== undefined);
   $("#planDaySoc").textContent = lastPlanned ? `${num(lastPlanned.soc_pct, 0)}%` : (state.status?.house?.battery?.soc_pct !== undefined ? `${num(state.status.house.battery.soc_pct, 0)}%` : "—");

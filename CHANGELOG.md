@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.134.1] — 2026-12-09
+
+### Opgelost
+
+- Een oude waarschuwing “Deye Remote Mode herstellen mislukt” verdwijnt nu
+  zodra het herstellen alsnog lukt.
+- Deye Remote Mode wordt bij een herstart met meerdere readbackpogingen
+  gecontroleerd; een trage firmware-readback geeft niet direct een vals alarm.
+- De netto dag-KPI is verduidelijkt als netto kosten met plancoverage.
+
 ## [1.134.0] — 2026-12-09
 
 ### Toegevoegd
