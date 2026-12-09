@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.124.0] — 2026-12-09
+
+### Toegevoegd
+
+- **EV-laadt-niet-vrijgave**: als Extern slim EV-laadvermogen verwacht maar de
+  auto aantoonbaar 0 A blijft trekken, mag de batterij het gereserveerde
+  zekeringvermogen na een instelbare tijd tijdelijk gebruiken. Zodra de EV
+  echt laadt, grijpt de veiligheidslus of een nieuwe planning in.
+- UI-instellingen voor vrijgave aan/uit en de wachttijd.
+
 ## [1.123.0] — 2026-12-09
 
 ### Gewijzigd

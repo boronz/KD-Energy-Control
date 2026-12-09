@@ -156,6 +156,71 @@ async def test_ev_current_starts_at_minimum_then_ramps(tmp_path, monkeypatch) ->
     assert commands[-1].value == 16.0
 
 
+def test_external_ev_releases_reserved_power_when_idle(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'release.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.mode = "external"
+    config.ev.external_release_enabled = True
+    config.ev.external_release_after_s = 120
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    runtime.plan = Plan(
+        plan_id="ev-release",
+        horizon_start=now,
+        horizon_end=now + timedelta(hours=1),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                ev_power_w=11040.0,
+                ev_connected=True,
+            )
+        ],
+    )
+    ev = EvState(
+        connected=True,
+        charging=False,
+        soc_pct=20.0,
+        target_soc_pct=80.0,
+        minimum_soc_pct=10.0,
+        power_w=0.0,
+        current_a=0.0,
+    )
+    runtime.house = runtime.house.model_copy(update={"ev": ev})
+
+    runtime._update_external_ev_release(now, ev)
+    assert runtime._external_ev_release_active is False
+    assert runtime._optimizer_params(ev).ev_enabled is True
+
+    runtime._update_external_ev_release(now + timedelta(seconds=121), ev)
+    assert runtime._external_ev_release_active is True
+    assert runtime._optimizer_params(ev).ev_enabled is False
+
+    # Een nieuw plan zonder EV-reservering mag de vrijgave niet laten
+    # oscilleren zolang de EV nog steeds 0 A trekt.
+    runtime.plan = Plan(
+        plan_id="ev-release-plan-2",
+        horizon_start=now,
+        horizon_end=now + timedelta(hours=1),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                ev_power_w=0.0,
+                ev_connected=False,
+            )
+        ],
+    )
+    runtime._update_external_ev_release(now + timedelta(seconds=122), ev)
+    assert runtime._external_ev_release_active is True
+
+    charging = ev.model_copy(update={"charging": True, "power_w": 7000.0, "current_a": 10.0})
+    runtime.house = runtime.house.model_copy(update={"ev": charging})
+    runtime._update_external_ev_release(now + timedelta(seconds=122), charging)
+    assert runtime._external_ev_release_active is False
+
+
 def test_dlb_steps_down_to_minimum_before_zero() -> None:
     from hems.core.domain import EvState
     from hems.runtime.safety import SafetyController

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.123.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.124.0**.
 
 ### Afgerond
 
@@ -192,7 +192,10 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.123.0**.
 - DLB verlaagt de EV eerst naar 6 A en pas na de grace-tijd naar 0 A; geen
   onnodige 0 A-opdracht als de auto al 0 A trekt;
 - EV-laadstroom is altijd 0 of tussen minimum en maximum; bij start eerst
-  minimum, daarna pas opschalen.
+  minimum, daarna pas opschalen;
+- EV-laadt-niet-vrijgave: gereserveerd EV-vermogen gaat na een instelbare
+  wachttijd tijdelijk naar de batterij als Extern slim EV-laden verwacht maar
+  de auto 0 A trekt.
 
 ### Volgende stappen
 

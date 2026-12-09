@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.123.0"
+VERSION = "1.124.0"
 
 
 # ---------------------------------------------------------------------------
@@ -540,6 +540,10 @@ class EvConfig(BaseModel):
     #: niet-goedkope uren. Dit volgt externe netbalancering/grid rewards.
     external_hold_enabled: bool = True
     external_hold_min_markup_pct: float = 20.0
+    #: Geef het gereserveerde EV-vermogen tijdelijk aan de batterij wanneer
+    #: Extern slim verwacht dat de EV laadt, maar de EV aantoonbaar 0 A trekt.
+    external_release_enabled: bool = True
+    external_release_after_s: int = 120
 
     @field_validator("phase")
     @classmethod
@@ -617,6 +621,13 @@ class EvConfig(BaseModel):
     def _external_hold_markup(cls, value: float) -> float:
         if not 0.0 <= value <= 500.0:
             raise ValueError("Hold-drempel moet tussen 0 en 500 procent liggen")
+        return value
+
+    @field_validator("external_release_after_s")
+    @classmethod
+    def _external_release_after(cls, value: int) -> int:
+        if not 10 <= value <= 3600:
+            raise ValueError("EV-vrijgavetijd moet tussen 10 en 3600 seconden liggen")
         return value
 
     @field_validator("departure_time")
