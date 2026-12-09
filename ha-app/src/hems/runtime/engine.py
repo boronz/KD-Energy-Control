@@ -1130,6 +1130,59 @@ class HemsRuntime:
             max_current = 0.0
         return min(ev_current, max_current), battery_charge
 
+    def _battery_phase_count(self) -> int:
+        battery = self.house.battery
+        asset = self.config.asset(self.config.battery.asset_id)
+        phase = battery.phase if battery is not None else None
+        if phase is None and asset is not None:
+            phase = asset.phase
+        return 1 if phase in (1, 2, 3) else max(1, int(self.config.grid.phases))
+
+    def _battery_charge_headroom_w(self) -> float | None:
+        """Maximaal extra laadvermogen op basis van werkelijke fasecurrenten."""
+        battery = self.house.battery
+        meter = self.house.meter
+        if battery is None or not battery.online or meter is None:
+            return None
+        currents = [meter.current_l1_a, meter.current_l2_a, meter.current_l3_a]
+        if any(value is None for value in currents):
+            return None
+        voltage = max(1.0, float(self.config.grid.voltage_v))
+        limit = max(0.0, effective_grid_limit_a(self.config) - 0.2)
+        phases = self._battery_phase_count()
+        if phases == 1:
+            index = 0
+            asset = self.config.asset(self.config.battery.asset_id)
+            phase = (battery.phase if battery.phase is not None else (asset.phase if asset else None))
+            if phase in (1, 2, 3):
+                index = int(phase) - 1
+            contribution = float(battery.power_w) / voltage
+            maximum = (limit - (float(currents[index]) - contribution)) * voltage
+        else:
+            contribution = float(battery.power_w) / (phases * voltage)
+            maximum = min(
+                (limit - (float(currents[index]) - contribution)) * phases * voltage
+                for index in range(3)
+            )
+        cap = max(0.0, float(self.config.battery.max_charge_w))
+        return max(0.0, min(cap, maximum))
+
+    def _adjust_battery_for_headroom(self, slot: PlanSlot, battery_value: float) -> float:
+        if battery_value <= 0.0:
+            return battery_value
+        headroom = self._battery_charge_headroom_w()
+        if headroom is None:
+            return battery_value
+        expected_ev = max(0.0, float(slot.ev_power_w))
+        actual_ev = (
+            max(0.0, float(self.house.ev.power_w))
+            if self.house.ev is not None
+            else 0.0
+        )
+        unused_ev = max(0.0, expected_ev - actual_ev)
+        target = min(headroom, max(0.0, battery_value + unused_ev))
+        return round(target, 1)
+
     def _fuse_limited_ev_current(self, slot: PlanSlot) -> float:
         return self._fuse_guard_values(slot)[0]
 
@@ -1181,6 +1234,8 @@ class HemsRuntime:
                 battery_value = round(
                     self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1
                 )
+                if battery_value > 0.0:
+                    battery_value = self._adjust_battery_for_headroom(slot, battery_value)
                 battery_mode = "self_consumption" if local_self_consumption else "setpoint"
                 battery_reason = (
                     f"MPC {plan.strategy.value} · lokaal eigen verbruik"
@@ -2048,6 +2103,48 @@ class HemsRuntime:
         if not result.ok:
             self.warnings.append(f"EV-commando mislukt: {result.message}")
 
+    async def _guard_battery_headroom(self, now: datetime) -> bool:
+        """Verlaag batterijlaadstroom eerst als de fasegrens wordt overschreden."""
+        if self.config.optimizer.dry_run or self.settings.safe_mode:
+            return False
+        if self.manual_battery_mode != "auto":
+            return False
+        battery = self.house.battery
+        meter = self.house.meter
+        if battery is None or not battery.online or meter is None:
+            return False
+        if float(battery.power_w) <= 100.0:
+            return False
+        currents = [meter.current_l1_a, meter.current_l2_a, meter.current_l3_a]
+        if any(value is None for value in currents):
+            return False
+        limit = max(0.0, effective_grid_limit_a(self.config) - 0.1)
+        max_current = max(float(value) for value in currents)
+        if max_current <= limit + 0.05:
+            return False
+        phases = self._battery_phase_count()
+        voltage = max(1.0, float(self.config.grid.voltage_v))
+        reduction_w = (max_current - limit) * phases * voltage * 1.2
+        target = max(0.0, float(battery.power_w) - reduction_w)
+        if float(battery.power_w) - target < 100.0:
+            return False
+        command = ControlCommand(
+            asset_id=self.config.battery.asset_id,
+            action=CommandAction.SET_POWER,
+            value=round(target, 1),
+            mode="hold" if target <= 0.0 else "setpoint",
+            source=ControlSource.OPTIMIZER,
+            reason="Fase-hoofdruimte: batterij terug voor EV",
+            created_at=now,
+            valid_until=now + timedelta(seconds=30),
+        )
+        result = await self._apply_control(command)
+        with contextlib.suppress(Exception):
+            self.store.log_command(command, result)
+        if not result.ok:
+            self.warnings.append(f"Batterij-hoofdruimteregeling mislukt: {result.message}")
+        return True
+
     async def _safety_loop(self) -> None:
         interval = max(0.5, self.config.safety.interval_s)
         while not self._stop.is_set():
@@ -2056,10 +2153,20 @@ class HemsRuntime:
                 await self.refresh_house()
                 now = datetime.now(UTC)
                 await self._dispatch_quarter(now)
+                guarded = await self._guard_battery_headroom(now)
                 ev = self.house.ev
                 status, commands = self.safety.evaluate(
                     self.house.meter, ev, self.plan, self.house.assets, now
                 )
+                if guarded:
+                    commands = [
+                        command
+                        for command in commands
+                        if not (
+                            command.asset_id == self.config.ev.asset_id
+                            and command.action is CommandAction.SET_CURRENT
+                        )
+                    ]
                 for command in commands:
                     if not self._command_supported(command):
                         continue

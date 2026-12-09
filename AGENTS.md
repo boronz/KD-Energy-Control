@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.124.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.125.0**.
 
 ### Afgerond
 
@@ -195,7 +195,9 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.124.0**.
   minimum, daarna pas opschalen;
 - EV-laadt-niet-vrijgave: gereserveerd EV-vermogen gaat na een instelbare
   wachttijd tijdelijk naar de batterij als Extern slim EV-laden verwacht maar
-  de auto 0 A trekt.
+  de auto 0 A trekt;
+- fasebewuste batterij-hoofdruimteregeling: huidige kwartier gebruikt echte
+  fasecurrenten en EV-stroom; batterij wijkt eerst terug voor EV.
 
 ### Volgende stappen
 

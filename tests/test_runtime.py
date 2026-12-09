@@ -156,6 +156,78 @@ async def test_ev_current_starts_at_minimum_then_ramps(tmp_path, monkeypatch) ->
     assert commands[-1].value == 16.0
 
 
+def test_battery_headroom_uses_unused_ev_reservation(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'headroom.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    runtime = HemsRuntime(settings, DEFAULT_CONFIG.model_copy(deep=True), store)
+    now = datetime.now(UTC)
+    runtime.house = runtime.house.model_copy(
+        update={
+            "meter": MeterReading(
+                ts=now,
+                power_import_w=12000.0,
+                current_l1_a=20.0,
+                current_l2_a=10.0,
+                current_l3_a=10.0,
+                phases=3,
+            ),
+            "battery": BatteryState(online=True, soc_pct=50.0, power_w=3000.0),
+            "ev": EvState(connected=True, power_w=7000.0, current_a=10.0),
+        }
+    )
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        ev_power_w=11000.0,
+        battery_charge_w=3000.0,
+    )
+
+    adjusted = runtime._adjust_battery_for_headroom(slot, 3000.0)
+
+    assert adjusted > 3000.0
+    assert adjusted <= runtime._battery_charge_headroom_w() + 1e-6
+
+
+@pytest.mark.asyncio
+async def test_battery_headroom_guard_backs_off_before_ev(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'guard.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    runtime = HemsRuntime(settings, DEFAULT_CONFIG.model_copy(deep=True), store)
+    now = datetime.now(UTC)
+    runtime.house = runtime.house.model_copy(
+        update={
+            "meter": MeterReading(
+                ts=now,
+                power_import_w=18000.0,
+                current_l1_a=30.0,
+                current_l2_a=10.0,
+                current_l3_a=10.0,
+                phases=3,
+            ),
+            "battery": BatteryState(online=True, soc_pct=50.0, power_w=3000.0),
+        }
+    )
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id or "test",
+            ok=True,
+            message="ok",
+        )
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+
+    guarded = await runtime._guard_battery_headroom(now)
+
+    assert guarded is True
+    assert commands
+    assert commands[-1].value == 0.0
+    assert commands[-1].asset_id == runtime.config.battery.asset_id
+
+
 def test_external_ev_releases_reserved_power_when_idle(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'release.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))

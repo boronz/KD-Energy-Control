@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.125.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Fasebewuste batterij-hoofdruimteregeling**: de planner blijft EV-vermogen
+  reserveren voor de toekomst, maar in het huidige kwartier gebruikt de
+  runtime de werkelijke fasecurrenten en EV-stroom. Batterijlaadvermogen wordt
+  begrensd door de echte resterende ruimte en mag ongebruikte EV-reservering
+  benutten.
+- Als de EV opschaalt en een fase dreigt te overbelasten, wordt eerst de
+  batterijlaadstroom verlaagd; de EV wordt pas daarna door DLB teruggeschroefd.
+
 ## [1.124.0] — 2026-12-09
 
 ### Toegevoegd

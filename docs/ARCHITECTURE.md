@@ -168,6 +168,12 @@ ongemoeid. De planner ziet één geaggregeerde batterij (`BatteryState`); een ap
 setpointverdeler splitst het plan over de units op basis van SOC-ruimte, maximaal
 vermogen en het faseplafond.
 
+Daarnaast begrenst de runtime het batterijlaadvermogen op de werkelijke
+fasecurrenten. Is de EV in het huidige kwartier lager aan het laden dan gepland,
+dan mag de batterij de ongebruikte ruimte benutten. Bij een dreigende
+faseoverschrijding wordt eerst de batterijlaadstroom verlaagd en pas daarna de
+EV door DLB teruggeschroefd. De veiligheidslus blijft de harde grens.
+
 `CommandGate` voorkomt onnodige schrijfacties: alleen bij gewijzigde waarde, buiten een
 dode band, met een minimuminterval en een maximum per uur. Dit beschermt EEPROM/flash van
 omvormers en batterijen. Veiligheidscommando's kunnen de gate met `force` passeren.
