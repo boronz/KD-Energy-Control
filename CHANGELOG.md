@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.136.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Overzicht in één oogopslag** met verwachte dagkosten, import/opbrengst,
+  volgende actie, EV-status en batterijstatus.
+- **Inzoomen en pannen in de grafieken**: muiswiel, +/−/reset-knoppen,
+  slepen en dubbelklikken om te resetten. Werkt ook op de grafiek van de
+  dagplanning.
+- Mobiele KPI-indeling voor het overzicht.
+
 ## [1.135.0] — 2026-12-09
 
 ### Toegevoegd

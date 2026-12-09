@@ -445,6 +445,28 @@ function slotAction(slot) {
   return "Batterij Hold";
 }
 
+function renderOverviewDay() {
+  const summary = dayCostSummary();
+  const dayEl = $("#ovDayCost");
+  if (!dayEl) return;
+  dayEl.textContent = euro(summary.net);
+  $("#ovDayCostSub").textContent = `netto kosten · ${num(summary.coverage * 100, 0)}% plan`;
+  $("#ovDayImport").textContent = euro(summary.importCost);
+  $("#ovDayExport").textContent = `opbrengst ${euro(summary.exportIncome)}`;
+  const now = Date.now();
+  const current = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime());
+  const next = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() > now);
+  $("#ovNextAction").textContent = next ? slotAction(next) : "—";
+  $("#ovNextTime").textContent = next ? `vanaf ${timeLabel(next.start)}` : "geen plan";
+  const ev = state.status?.house?.ev;
+  $("#ovEvStatus").textContent = ev?.connected ? (ev.charging ? `laden ${num(ev.power_w, 0)} W` : "aangesloten") : "niet aangesloten";
+  $("#ovEvSub").textContent = ev ? `SoC ${num(ev.soc_pct, 0)}% · ${ev.charging ? "laadt" : "laadt niet"}` : "—";
+  const battery = state.status?.house?.battery;
+  $("#ovBatteryStatus").textContent = battery ? `${num(battery.soc_pct, 0)}%` : "—";
+  const reason = current ? reasonLabel(current.reason) : "geen plan";
+  $("#ovBatterySub").textContent = battery ? `${num(battery.power_w, 0)} W · ${reason}` : reason;
+}
+
 function renderPlanDay() {
   const now = Date.now();
   const summary = dayCostSummary();
@@ -496,6 +518,7 @@ async function loadPlan() {
   state.optimizer = data.optimizer;
   await loadDayData();
   renderPlanSummary();
+  renderOverviewDay();
   renderUpcoming();
   drawPriceChart();
   drawPlanChart();
@@ -1227,7 +1250,10 @@ function drawPriceChart() {
   const setup = setupCanvas(canvas);
   if (!setup) return;
   const { ctx, width, height } = setup;
-  const slots = priceSlotsForChart();
+  const allSlots = priceSlotsForChart();
+  canvas.dataset.points = String(allSlots.length);
+  installChartZoom(canvas, "priceChart", drawPriceChart);
+  const slots = chartSlice("priceChart", allSlots);
   if (!slots.length) { drawEmpty(ctx, width, height); return; }
   const pad = { left: 42, right: 14, top: 16, bottom: 24 };
   const values = slots.map((slot) => Number(slot.import_eur_kwh) * 100);
@@ -1367,6 +1393,84 @@ function drawPriceChart() {
   }
 }
 
+const chartWindows = {};
+
+function chartWindow(key, length) {
+  if (length <= 0) return { start: 0, end: 0, length: 0 };
+  const existing = chartWindows[key];
+  if (!existing || existing.length !== length) {
+    chartWindows[key] = { start: 0, end: length, length };
+  }
+  const window = chartWindows[key];
+  window.start = clamp(window.start, 0, Math.max(0, length - 4));
+  window.end = clamp(window.end, window.start + 4, length);
+  return window;
+}
+
+function chartSlice(key, values) {
+  const window = chartWindow(key, values.length);
+  return values.slice(window.start, window.end);
+}
+
+function chartReset(key) {
+  delete chartWindows[key];
+}
+
+function installChartZoom(canvas, key, redraw) {
+  if (!canvas || canvas.dataset.chartZoomBound) return;
+  canvas.dataset.chartZoomBound = "1";
+  const wrap = canvas.closest(".chart-wrap");
+  if (!wrap) return;
+  wrap.classList.add("chart-zoomable");
+  const controls = document.createElement("div");
+  controls.className = "chart-zoom-controls";
+  controls.innerHTML = '<button type="button" data-zoom="in" title="Inzoomen">+</button><button type="button" data-zoom="out" title="Uitzoomen">−</button><button type="button" data-zoom="reset" title="Volledige grafiek">⟲</button>';
+  wrap.appendChild(controls);
+  const zoom = (factor, anchor = 0.5) => {
+    const length = Number(canvas.dataset.points || 0);
+    if (length < 4) return;
+    const window = chartWindow(key, length);
+    const span = Math.max(4, Math.round((window.end - window.start) * factor));
+    const center = window.start + (window.end - window.start) * anchor;
+    const start = Math.round(center - span * anchor);
+    window.start = clamp(start, 0, Math.max(0, length - 4));
+    window.end = clamp(window.start + span, window.start + 4, length);
+    redraw();
+  };
+  controls.querySelector('[data-zoom="in"]').addEventListener("click", (event) => { event.stopPropagation(); zoom(0.5); });
+  controls.querySelector('[data-zoom="out"]').addEventListener("click", (event) => { event.stopPropagation(); zoom(2); });
+  controls.querySelector('[data-zoom="reset"]').addEventListener("click", (event) => { event.stopPropagation(); chartReset(key); redraw(); });
+  canvas.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const anchor = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+    zoom(event.deltaY < 0 ? 0.7 : 1.4, anchor);
+  }, { passive: false });
+  let dragging = false;
+  let dragX = 0;
+  canvas.addEventListener("pointerdown", (event) => {
+    dragging = true;
+    dragX = event.clientX;
+    canvas.setPointerCapture?.(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    const length = Number(canvas.dataset.points || 0);
+    const window = chartWindow(key, length);
+    const span = window.end - window.start;
+    const delta = Math.round((dragX - event.clientX) / Math.max(1, canvas.clientWidth) * span);
+    if (!delta) return;
+    dragX = event.clientX;
+    window.start = clamp(window.start + delta, 0, Math.max(0, length - 4));
+    window.end = clamp(window.end + delta, window.start + 4, length);
+    redraw();
+  });
+  const endDrag = () => { dragging = false; };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("dblclick", () => { chartReset(key); redraw(); });
+}
+
 function bindPlanTooltip(canvas, tooltipId, slotsGetter, pad, plotW) {
   if (!canvas || canvas.dataset.planTooltipBound) return;
   canvas.dataset.planTooltipBound = "1";
@@ -1461,7 +1565,10 @@ function drawPlanChart() {
   const setup = setupCanvas(canvas);
   if (!setup) return;
   const { ctx, width, height } = setup;
-  const slots = state.plan?.slots || [];
+  const allSlots = state.plan?.slots || [];
+  canvas.dataset.points = String(allSlots.length);
+  installChartZoom(canvas, "planChart", drawPlanChart);
+  const slots = chartSlice("planChart", allSlots);
   if (!slots.length) { drawEmpty(ctx, width, height); return; }
   const pad = { left: 46, right: 48, top: 16, bottom: 24 };
   const series = {
@@ -1533,7 +1640,7 @@ function drawPlanChart() {
   });
   ctx.textAlign = "left";
   ctx.fillText("kW", 8, pad.top + 6);
-  bindPlanTooltip(canvas, "#planTooltip", () => state.plan?.slots || [], pad, plotW);
+  bindPlanTooltip(canvas, "#planTooltip", () => chartSlice("planChart", state.plan?.slots || []), pad, plotW);
 }
 
 function drawFullPlan() {
@@ -1541,7 +1648,10 @@ function drawFullPlan() {
   const setup = setupCanvas(canvas);
   if (!setup) return;
   const { ctx, width, height } = setup;
-  const slots = state.dayTimeline.length ? state.dayTimeline : (state.plan?.slots || []);
+  const allSlots = state.dayTimeline.length ? state.dayTimeline : (state.plan?.slots || []);
+  canvas.dataset.points = String(allSlots.length);
+  installChartZoom(canvas, "fullPlanChart", drawFullPlan);
+  const slots = chartSlice("fullPlanChart", allSlots);
   if (!slots.length) { drawEmpty(ctx, width, height); return; }
   const pad = { left: 46, right: 52, top: 18, bottom: 28 };
   const net = slots.map((slot) => (Number(slot.grid_import_w) - Number(slot.grid_export_w)) / 1000);
@@ -1634,7 +1744,7 @@ function drawFullPlan() {
     ctx.fillText(`${Math.round(priceMin)} ct`, width - 6, pad.top + plotH);
     ctx.fillText("prijs", width - 6, pad.top + plotH / 2);
   }
-  bindPlanTooltip(canvas, "#fullPlanTooltip", () => slots, pad, plotW);
+  bindPlanTooltip(canvas, "#fullPlanTooltip", () => chartSlice("fullPlanChart", state.dayTimeline.length ? state.dayTimeline : (state.plan?.slots || [])), pad, plotW);
 }
 
 function drawCostOverview() {

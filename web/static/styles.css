@@ -884,3 +884,47 @@ canvas { width: 100%; display: block; }
   .plan-now-panel .metric-row { grid-template-columns: 1fr 1fr; }
   .plan-now-panel .panel-head .status-pill { margin-left: auto; }
 }
+
+/* ---------- Overzicht KPI's en grafiekzoom ---------- */
+.overview-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.overview-kpis .metric { min-width: 0; padding: 12px 14px; }
+.overview-kpis .metric strong { font-size: 18px; }
+.chart-zoomable { cursor: grab; overflow: hidden; }
+.chart-zoomable:active { cursor: grabbing; }
+.chart-zoom-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 7;
+  display: flex;
+  gap: 4px;
+  opacity: 0.75;
+}
+.chart-zoom-controls:hover { opacity: 1; }
+.chart-zoom-controls button {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--panel-solid) 88%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+.chart-zoom-controls button:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 1000px) {
+  .overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .overview-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .overview-kpis .metric { padding: 9px 10px; }
+  .overview-kpis .metric strong { font-size: 16px; }
+  .chart-zoom-controls { top: 5px; right: 5px; }
+}

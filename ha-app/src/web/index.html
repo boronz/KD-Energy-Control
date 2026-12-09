@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.135.0">
-  <script src="static/app.js?v=1.135.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.136.0">
+  <script src="static/app.js?v=1.136.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -84,6 +84,14 @@
           <div class="fuse-bar"><span id="fuseFill"></span></div>
           <span class="fuse-caption" id="fuseCaption">—</span>
         </div>
+      </div>
+
+      <div class="overview-kpis">
+        <div class="metric"><span>Verwacht vandaag</span><strong id="ovDayCost">—</strong><small id="ovDayCostSub">—</small></div>
+        <div class="metric"><span>Import / opbrengst</span><strong id="ovDayImport">—</strong><small id="ovDayExport">—</small></div>
+        <div class="metric"><span>Volgende actie</span><strong id="ovNextAction">—</strong><small id="ovNextTime">—</small></div>
+        <div class="metric"><span>EV</span><strong id="ovEvStatus">—</strong><small id="ovEvSub">—</small></div>
+        <div class="metric"><span>Batterij</span><strong id="ovBatteryStatus">—</strong><small id="ovBatterySub">—</small></div>
       </div>
 
       <div class="energy-grid">
