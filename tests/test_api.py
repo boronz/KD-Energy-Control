@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from hems.api.app import create_app
 from hems.config import DEFAULT_CONFIG, VERSION, Settings
+from hems.core.domain import AssetKind, AssetState
 from hems.core.home_model import HomeModel, HomeModelStore
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC
@@ -337,3 +338,41 @@ def test_compensation_and_ere_can_be_disabled_and_removed(tmp_path) -> None:
         assert disconnected.status_code == 200
         assert runtime.config.ere.api_token == ""
         assert runtime.config.ere.active is False
+
+
+def test_battery_history_endpoint_returns_soc_samples(tmp_path) -> None:
+    client, runtime, store = make_client(tmp_path)
+    now = datetime.now(UTC)
+    store.add_asset_states(
+        [
+            AssetState(
+                asset_id=runtime.config.battery.asset_id,
+                kind=AssetKind.BATTERY,
+                ts=now - timedelta(minutes=15),
+                online=True,
+                power_w=-1000.0,
+                soc_pct=64.0,
+            ),
+            AssetState(
+                asset_id=runtime.config.battery.asset_id,
+                kind=AssetKind.BATTERY,
+                ts=now,
+                online=True,
+                power_w=-500.0,
+                soc_pct=63.0,
+            ),
+        ]
+    )
+    with client:
+        response = client.get(
+            "/api/battery/history",
+            params={
+                "start": (now - timedelta(hours=1)).isoformat(),
+                "end": (now + timedelta(minutes=1)).isoformat(),
+            },
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["asset_id"] == runtime.config.battery.asset_id
+    assert len(payload["samples"]) == 2
+    assert payload["samples"][0]["soc_pct"] == 64.0

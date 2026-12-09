@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.135.0] — 2026-12-09
+
+### Toegevoegd
+
+- Historische batterij-SoC in de daggrafiek en kwartiertabel.
+- Nieuw read-only endpoint `/api/battery/history` met gedownsamplede
+  `asset_samples` (tijd, SoC en vermogen).
+- De dagtijdlijn combineert nu werkelijke SoC-samples uit het grootboek met
+  de geplande SoC voor de toekomst.
+
 ## [1.134.4] — 2026-12-09
 
 ### Toegevoegd

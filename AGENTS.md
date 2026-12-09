@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.134.4**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.135.0**.
 
 ### Afgerond
 
@@ -209,6 +209,8 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.134.4**.
 - dagplannings-UI met “Nu”-kaart, 00:00–24:00-tijdlijn, dag-KPI’s,
   waarom-uitleg, compacte strategiekeuze en ingeklapte analysedelen;
 - kwartiertabel highlight het huidige kwartier en centreert dit bij openen;
+- historische batterij-SoC in de daggrafiek en kwartiertabel via
+  `/api/battery/history`;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

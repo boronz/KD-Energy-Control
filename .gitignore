@@ -28,3 +28,13 @@ _Removed
 
 # Tijdelijke browser-screenshots
 .chromium/
+
+# Harness-/sessie-artefacten
+build-activity.log
+capture/
+craft.json
+feed.json
+inbox/
+investigation.cany/
+transcript.json
+usage.json

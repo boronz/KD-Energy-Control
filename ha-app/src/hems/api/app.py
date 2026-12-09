@@ -1317,6 +1317,33 @@ def create_app(
             ],
         }
 
+    @app.get("/api/battery/history")
+    async def battery_history(start: str, end: str, asset_id: str | None = None) -> dict[str, Any]:
+        try:
+            start_dt, end_dt = parse_datetime(start), parse_datetime(end)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        target = asset_id or runtime.config.battery.asset_id
+        rows = store.asset_samples_between(start_dt, end_dt, target)
+        samples: list[dict[str, Any]] = []
+        for row in rows:
+            soc = row.get("soc_pct")
+            if soc is None:
+                continue
+            samples.append(
+                {
+                    "ts": row["ts"],
+                    "soc_pct": round(float(soc), 2),
+                    "power_w": round(float(row.get("power_w") or 0.0), 1),
+                }
+            )
+        # Houd de grafiekrespons klein; de volledige dag bestaat uit veel
+        # samples, maar voor een lijn zijn circa 600 punten ruim voldoende.
+        stride = max(1, (len(samples) + 599) // 600)
+        if stride > 1:
+            samples = samples[::stride] + ([samples[-1]] if samples and samples[-1] not in samples[::stride] else [])
+        return {"asset_id": target, "samples": samples}
+
     @app.get("/api/ledger/intervals")
     async def ledger_intervals(start: str, end: str) -> dict[str, Any]:
         try:

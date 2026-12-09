@@ -15,6 +15,7 @@ const state = {
   dayTimeline: [],
   dayLedger: null,
   dayIntervals: null,
+  batteryHistory: [],
   costs: null,
   costMode: "month",
   costAnchor: new Date(),
@@ -299,18 +300,32 @@ async function loadDayData() {
   const { start, end } = localDayBounds();
   const day = isoLocalInput(start);
   try {
-    const [ledger, intervals] = await Promise.all([
-      api(`ledger/day?day=${encodeURIComponent(day)}`),
-      api(`ledger/intervals?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`),
+    const [ledger, intervals, history] = await Promise.all([
+      api(`ledger/day?day=${encodeURIComponent(day)}`).catch(() => null),
+      api(`ledger/intervals?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`).catch(() => null),
+      api(`battery/history?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`).catch(() => null),
     ]);
     state.dayLedger = ledger;
     state.dayIntervals = intervals;
+    state.batteryHistory = history?.samples || [];
   } catch (error) {
     console.warn("Dagdata laden mislukt", error);
     state.dayLedger = null;
     state.dayIntervals = null;
+    state.batteryHistory = [];
   }
   state.dayTimeline = buildDayTimeline();
+}
+
+function socAt(moment) {
+  const target = new Date(moment).getTime();
+  let best = null;
+  for (const sample of state.batteryHistory || []) {
+    const ts = new Date(sample.ts).getTime();
+    if (!Number.isFinite(ts) || ts > target + 60_000) continue;
+    if (best === null || ts > best.ts) best = { ts, soc: Number(sample.soc_pct) };
+  }
+  return best && target - best.ts <= 15 * 60_000 ? best.soc : null;
 }
 
 function buildDayTimeline() {
@@ -342,7 +357,7 @@ function buildDayTimeline() {
         baseload_w: kwhPerW > 0 ? Number(actualSlot.baseload_kwh || 0) / kwhPerW : 0,
         pv_w: 0,
         hp_power_w: kwhPerW > 0 ? Number(actualSlot.heat_pump_kwh || 0) / kwhPerW : 0,
-        soc_pct: null,
+        soc_pct: socAt(slotEnd),
         price_import_eur_kwh: Number(actualSlot.import_price_eur_kwh || 0),
         price_export_eur_kwh: Number(actualSlot.export_price_eur_kwh || 0),
         cost_eur: Number(actualSlot.cost_eur || 0),
