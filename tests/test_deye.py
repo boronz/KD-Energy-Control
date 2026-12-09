@@ -450,11 +450,16 @@ async def test_adapter_apply_requires_controller_ready() -> None:
     adapter.control_enabled = True
     await adapter.start()
     try:
-        for _ in range(20):
-            if adapter._controller is not None:
+        for _ in range(80):
+            if (
+                adapter._controller is not None
+                and adapter._controller.remote_active
+                and adapter._last_ok is not None
+            ):
                 break
             await asyncio.sleep(0.05)
         assert adapter._controller is not None
+        assert adapter._controller.remote_active is True
         result = await adapter.apply(
             ControlCommand(
                 asset_id="battery",
@@ -753,11 +758,16 @@ async def test_adapter_self_consumption_releases_remote_mode() -> None:
     adapter.control_enabled = True
     await adapter.start()
     try:
-        for _ in range(20):
-            if adapter._controller is not None:
+        for _ in range(80):
+            if (
+                adapter._controller is not None
+                and adapter._controller.remote_active
+                and adapter._last_ok is not None
+            ):
                 break
             await asyncio.sleep(0.05)
         assert adapter._controller is not None
+        assert adapter._controller.remote_active is True
         armed = await adapter.apply(
             ControlCommand(
                 asset_id="battery",

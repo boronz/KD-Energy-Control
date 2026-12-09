@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.132.0] — 2026-12-09
+
+### Opgelost
+
+- **Deye Remote Mode herstel na een update/herstart**: de omvormer schakelt
+  bij een herstart terug naar zijn lokale CT-regeling. De Deye-controller
+  controleert nu na het armeren de Remote Mode-readback en herstelt Remote Mode
+  direct na het aanmaken van de controller.
+- Als herstel mislukt, verschijnt een expliciete waarschuwing in plaats van
+  stilzwijgend lokaal te blijven regelen.
+
 ## [1.131.0] — 2026-12-09
 
 ### Opgelost

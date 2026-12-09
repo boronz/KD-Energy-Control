@@ -433,6 +433,28 @@ class DeyeRemoteController:
         else:
             await self._set_discharge(target_w, reason)
 
+    async def rearm(self, reason: str = "herstel na herstart") -> ControlOutcome:
+        """Herstel Remote Mode en zet de batterij veilig op Hold.
+
+        Wordt gebruikt na een HEMS-herstart of update. De Deye schakelt bij
+        een herstart terug naar zijn lokale CT-regeling; zonder deze expliciete
+        herarm blijft de omvormer lokaal regelen tot de volgende toevallige
+        setpoint-opdracht.
+        """
+        if not self.ready:
+            return ControlOutcome(False, False, self._readiness_error())
+        try:
+            await self._ensure_armed()
+            await self._set_hold(reason)
+            self._last_error = ""
+            return ControlOutcome(True, True, "Remote Mode opnieuw geactiveerd")
+        except Exception as exc:
+            self._last_error = f"herarmen mislukt: {exc}"
+            self._state = ControlState.DEGRADED
+            self._remote_active = False
+            logger.warning("Deye herarmen na herstart mislukt: %s", exc)
+            return ControlOutcome(False, False, self._last_error)
+
     async def _set_hold(self, reason: str) -> None:
         async with self.lock:
             await self._write(1104, self.control.side_battery, reason=reason)
@@ -593,8 +615,11 @@ class DeyeRemoteController:
                 await self._write(1109, 1, always=True)
                 await self._write(1109, 0, always=True)
             await asyncio.sleep(SETTLE_S)
-            with contextlib.suppress(Exception):
-                await self.transport.read_holding(self.control.enabled_register, 1)
+            readback = await self.transport.read_holding(self.control.enabled_register, 1)
+            if int(readback[0]) != int(self.control.remote_mode_value):
+                raise DeyeTransportError(
+                    "Remote Mode readback is niet actief na armeren"
+                )
         except Exception:
             self._state = ControlState.DEGRADED
             raise

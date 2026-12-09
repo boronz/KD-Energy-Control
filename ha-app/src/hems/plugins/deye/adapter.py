@@ -360,6 +360,9 @@ class DeyeAdapter(Adapter):
             )
             await controller.start()
             self._controller = controller
+            outcome = await controller.rearm("start na herstart/update")
+            if not outcome.ok:
+                self._warning(f"Deye Remote Mode herstellen mislukt: {outcome.message}")
 
     # ------------------------------------------------------------------
     # Lezen
