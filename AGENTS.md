@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.129.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.130.0**.
 
 ### Afgerond
 
@@ -196,6 +196,8 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.129.0**.
 - energieprioriteit uitgebreid naar netladen en Extern slim, met optionele
   EV-begrenzing voor `battery_first` en overrides voor EV-minimum/deadline en
   Grid Rewards;
+- korte EV-laadpauzes worden aan dezelfde sessie gekoppeld via
+  `ev.session_merge_gap_s`; oude actieve sessies worden opgeruimd;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

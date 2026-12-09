@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.129.0"
+VERSION = "1.130.0"
 
 
 # ---------------------------------------------------------------------------
@@ -530,6 +530,8 @@ class EvConfig(BaseModel):
     #: Sta HEMS toe om in Extern slim de EV tijdelijk te begrenzen zodat de
     #: accu voorrang krijgt. Standaard uit: Tibber-sessies blijven leidend.
     external_allow_ev_limit: bool = False
+    #: Korte laadpauzes binnen deze tijd worden aan dezelfde sessie gekoppeld.
+    session_merge_gap_s: int = 600
     control_interval_s: float = 5.0
     soc_source: Literal["charger", "home_assistant"] = "charger"
     soc_entity: str = ""
@@ -646,6 +648,13 @@ class EvConfig(BaseModel):
     def _flat_span(cls, value: float) -> float:
         if not 0.0 <= value <= 1.0:
             raise ValueError("vlakke-dagdrempel moet tussen 0 en 1 EUR/kWh liggen")
+        return value
+
+    @field_validator("session_merge_gap_s")
+    @classmethod
+    def _session_merge_gap(cls, value: int) -> int:
+        if not 0 <= value <= 21600:
+            raise ValueError("Sessie-samenvoegtijd moet tussen 0 en 21600 seconden liggen")
         return value
 
     @field_validator("hold_release_s")

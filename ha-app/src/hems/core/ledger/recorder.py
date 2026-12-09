@@ -58,6 +58,7 @@ class LedgerRecorder:
         self.config = config
         self.ev_costs = EvCostService(store, config)
         self._last_attempt: datetime | None = None
+        self._session_aliases: dict[str, str] = {}
 
     # -- metingen -------------------------------------------------------------
 
@@ -241,6 +242,37 @@ class LedgerRecorder:
         samples = [(ts, max(0.0, float(getattr(reading, field)))) for ts, reading in meters]
         return _trapezoid(samples, start, end)
 
+    def _session_for_start(self, incoming_id: str, asset_id: str, now: datetime) -> EvSession | None:
+        """Hergebruik een sessie bij een korte pauze of herstart."""
+        existing = self.store.get_ev_session(incoming_id)
+        if existing is not None:
+            return existing
+        active = [session for session in self.store.active_ev_sessions() if session.asset_id == asset_id]
+        if active:
+            canonical = max(active, key=lambda session: session.started_at)
+            for other in active:
+                if other.session_id != canonical.session_id:
+                    other.status = SessionStatus.COMPLETED
+                    other.ended_at = now
+                    self.store.upsert_ev_session(other)
+            return canonical
+        gap_s = max(0, int(self.config.ev.session_merge_gap_s))
+        if gap_s <= 0:
+            return None
+        recent = [session for session in self.store.recent_ev_sessions(limit=50) if session.asset_id == asset_id]
+        if not recent:
+            return None
+        latest = max(recent, key=lambda session: session.ended_at or session.started_at)
+        ended = latest.ended_at or latest.started_at
+        if (now - ended).total_seconds() <= gap_s:
+            latest.ended_at = None
+            latest.end_meter_kwh = None
+            latest.status = SessionStatus.ACTIVE
+            latest.notes = (latest.notes + " · hervat").strip(" ·")
+            self.store.upsert_ev_session(latest)
+            return latest
+        return None
+
     @staticmethod
     def _kind(rows: list[dict[str, Any]], asset_id: str) -> str:
         for row in rows:
@@ -255,31 +287,36 @@ class LedgerRecorder:
         data: dict[str, Any] = dict(getattr(event, "data", {}) or {})
         now = ensure_utc(getattr(event, "ts", datetime.now(UTC)))
         if kind == "ev_session_started":
-            session_id = str(data.get("session_id") or data.get("transaction_id") or "")
-            if not session_id:
+            incoming_id = str(data.get("session_id") or data.get("transaction_id") or "")
+            if not incoming_id:
                 return
-            existing = self.store.get_ev_session(session_id)
+            asset_id = str(data.get("asset_id", "ev_charger"))
+            session = self._session_for_start(incoming_id, asset_id, now)
             meter_start = _optional_float(data.get("meter_start_kwh"))
-            session = EvSession(
-                session_id=session_id,
-                asset_id=str(data.get("asset_id", "ev_charger")),
-                tag=str(data.get("tag", "")),
-                vehicle=str(data.get("vehicle", "")),
-                started_at=now,
-                start_meter_kwh=meter_start,
-                energy_kwh=0.0,
-                status=SessionStatus.ACTIVE,
-                meter_source=str(data.get("meter_source", "ocpp_session")),
-                notes=str(data.get("notes", "")),
-            )
-            if existing and existing.status == SessionStatus.ACTIVE:
-                session = existing
+            if session is None:
+                session = EvSession(
+                    session_id=incoming_id,
+                    asset_id=asset_id,
+                    tag=str(data.get("tag", "")),
+                    vehicle=str(data.get("vehicle", "")),
+                    started_at=now,
+                    start_meter_kwh=meter_start,
+                    energy_kwh=0.0,
+                    status=SessionStatus.ACTIVE,
+                    meter_source=str(data.get("meter_source", "ocpp_session")),
+                    notes=str(data.get("notes", "")),
+                )
+            else:
+                self._session_aliases[incoming_id] = session.session_id
+            if session.start_meter_kwh is None and meter_start is not None:
+                session.start_meter_kwh = meter_start
             self.store.upsert_ev_session(session)
-            self.store.audit("ocpp", "ev_session_started", {"session_id": session_id, **data})
+            self.store.audit("ocpp", "ev_session_started", {"session_id": incoming_id, **data})
         elif kind == "ev_meter":
-            session_id = str(data.get("session_id") or "")
-            if not session_id:
+            incoming_id = str(data.get("session_id") or "")
+            if not incoming_id:
                 return
+            session_id = self._session_aliases.get(incoming_id, incoming_id)
             meter_session = self.store.get_ev_session(session_id)
             if meter_session is None:
                 return
@@ -306,7 +343,8 @@ class LedgerRecorder:
             )
             self.store.upsert_ev_session(meter_session)
         elif kind == "ev_session_stopped":
-            session_id = str(data.get("session_id") or "")
+            incoming_id = str(data.get("session_id") or "")
+            session_id = self._session_aliases.get(incoming_id, incoming_id)
             stopped_session = self.store.get_ev_session(session_id)
             if stopped_session is None:
                 return

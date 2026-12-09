@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.130.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Sessiesamenvoeging**: korte laadpauzes en korte herstarts worden aan
+  dezelfde EV-sessie gekoppeld. De grens is instelbaar met
+  `ev.session_merge_gap_s` (standaard 600 seconden).
+- Bij een nieuwe sessie worden oudere actieve sessies van dezelfde lader
+  afgesloten, zodat er geen stapel actieve sessies meer ontstaat.
+- UI-veld voor de samenvoegtijd.
+
 ## [1.129.0] — 2026-12-09
 
 ### Toegevoegd

@@ -344,6 +344,7 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `mode` | `off`, `pv`, `min_pv`, `fast` of `smart` (standaard `smart`). |
 | `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot, netladen en zekeringbewaking. In Extern slim geldt `battery_first` standaard alleen zolang de EV niet laadt. |
 | `external_allow_ev_limit` | Sta HEMS toe om in Extern slim de EV tijdelijk te begrenzen zodat de accu voorrang krijgt. Standaard uit; kan een Tibber-sessie beïnvloeden. |
+| `session_merge_gap_s` | Korte laadpauzes binnen deze tijd worden aan dezelfde EV-sessie gekoppeld in plaats van als nieuwe sessie opgeslagen. |
 | `control_interval_s` | Regellus voor PV/min+PV/snel, 2–60 s (standaard 5). |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
 | `soc_max_age_s` | Maximale leeftijd voordat de SoC als verouderd geldt (standaard 1800 s). |

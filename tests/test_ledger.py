@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from hems.adapters.base import AdapterEvent
 from hems.config import DEFAULT_CONFIG, HemsConfig
 from hems.core.domain import (
     AssetKind,
@@ -357,3 +358,53 @@ def test_database_migrates_legacy_ere_names(tmp_path) -> None:
     assert "ere_credits" not in tables
     assert conn.execute("SELECT amount_eur FROM compensation_credits").fetchone()[0] == 0.25
     conn.close()
+
+
+def test_ev_sessions_merge_across_short_charging_gap(tmp_path) -> None:
+    config = make_config(ev={"session_merge_gap_s": 600})
+    store = make_store(tmp_path)
+    start = datetime(2027, 2, 1, 22, 0, tzinfo=UTC)
+    recorder = LedgerRecorder(store, config)
+
+    recorder.handle_event(
+        AdapterEvent(kind="ev_session_started", asset_id="cp-1", ts=start, data={"session_id": "s1", "asset_id": "ev_charger", "meter_start_kwh": 1000.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_meter", asset_id="cp-1", ts=start + timedelta(minutes=10), data={"session_id": "s1", "asset_id": "ev_charger", "energy_kwh": 2.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_session_stopped", asset_id="cp-1", ts=start + timedelta(minutes=20), data={"session_id": "s1", "asset_id": "ev_charger", "meter_stop_kwh": 1002.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_session_started", asset_id="cp-1", ts=start + timedelta(minutes=25), data={"session_id": "s2", "asset_id": "ev_charger", "meter_start_kwh": 1002.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_meter", asset_id="cp-1", ts=start + timedelta(minutes=35), data={"session_id": "s2", "asset_id": "ev_charger", "energy_kwh": 4.0})
+    )
+
+    active = store.active_ev_sessions()
+    assert len(active) == 1
+    assert active[0].session_id == "s1"
+    assert active[0].energy_kwh == pytest.approx(4.0)
+
+
+def test_ev_sessions_do_not_merge_after_long_gap(tmp_path) -> None:
+    config = make_config(ev={"session_merge_gap_s": 60})
+    store = make_store(tmp_path)
+    start = datetime(2027, 2, 1, 22, 0, tzinfo=UTC)
+    recorder = LedgerRecorder(store, config)
+
+    recorder.handle_event(
+        AdapterEvent(kind="ev_session_started", asset_id="cp-1", ts=start, data={"session_id": "s1", "asset_id": "ev_charger", "meter_start_kwh": 1000.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_meter", asset_id="cp-1", ts=start + timedelta(minutes=10), data={"session_id": "s1", "asset_id": "ev_charger", "energy_kwh": 2.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_session_stopped", asset_id="cp-1", ts=start + timedelta(minutes=20), data={"session_id": "s1", "asset_id": "ev_charger", "meter_stop_kwh": 1002.0})
+    )
+    recorder.handle_event(
+        AdapterEvent(kind="ev_session_started", asset_id="cp-1", ts=start + timedelta(minutes=25), data={"session_id": "s2", "asset_id": "ev_charger", "meter_start_kwh": 1002.0})
+    )
+    assert len(store.active_ev_sessions()) == 1
+    assert store.active_ev_sessions()[0].session_id == "s2"
