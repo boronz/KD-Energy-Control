@@ -12,7 +12,6 @@ data/
 *.db
 *.db-wal
 *.db-shm
-.env
 dist/
 build/
 *.egg-info/
@@ -29,12 +28,33 @@ _Removed
 # Tijdelijke browser-screenshots
 .chromium/
 
-# Harness-/sessie-artefacten
+# Harness-, agent- en analysedata: nooit meeleveren met de app
 build-activity.log
 capture/
 craft.json
 feed.json
 inbox/
-investigation.cany/
+*.cany/
 transcript.json
 usage.json
+reference/
+screenshots/
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+*.swp
+*.sqlite
+*.sqlite3
+*.tar.gz
+*.zip
+.dsh/
+.agent/
+.cache/
+.session/
+
+# Lokale omgevingsbestanden
+.env
+.env.*
+!.env.example
