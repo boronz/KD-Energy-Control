@@ -1094,6 +1094,67 @@ class HemsRuntime:
             return
         await self._apply_slot(plan, slot)
 
+    def _ev_energy_needed_kwh(self, ev: Any) -> float:
+        if ev is None or ev.soc_pct is None:
+            return 0.0
+        capacity = max(0.1, float(ev.battery_capacity_kwh))
+        target = min(100.0, max(0.0, float(ev.target_soc_pct)))
+        return max(0.0, (target - float(ev.soc_pct)) / 100.0 * capacity)
+
+    def _ev_priority_override(self, now: datetime, ev: Any) -> str | None:
+        if ev is None or not ev.connected:
+            return None
+        if ev.soc_pct is not None and float(ev.soc_pct) <= float(ev.minimum_soc_pct) + 0.5:
+            return "EV zit op of onder minimum-SoC"
+        departure = ensure_utc(ev.departure) if ev.departure is not None else None
+        if departure is None or departure <= now:
+            return None
+        needed = self._ev_energy_needed_kwh(ev)
+        if needed <= 0.0:
+            return None
+        efficiency = min(1.0, max(0.05, float(self.config.ev.charge_efficiency)))
+        phases = max(1, int(ev.phases or self.config.ev.phases))
+        max_power_w = float(self.config.ev.max_current_a) * float(self.config.ev.voltage_v) * phases
+        hours = (departure - now).total_seconds() / 3600.0
+        if needed / efficiency > max_power_w * hours * 0.9:
+            return "EV-doel dreigt niet gehaald te worden voor vertrek"
+        return None
+
+    def _effective_energy_priority(self, now: datetime, ev: Any) -> tuple[str, str]:
+        override = self._ev_priority_override(now, ev)
+        if override is not None:
+            return "ev_first", override
+        if self._ev_hold_active:
+            return "ev_first", "Grid Rewards/prijs-Hold"
+        priority = self.config.ev.pv_priority
+        if priority == "battery_first" and self.config.ev.mode == "external" and not self.config.ev.external_allow_ev_limit:
+            return "ev_first", "Accu eerst is in Extern slim niet afdwingbaar zonder EV-begrenzing"
+        return priority, "Gekozen energieprioriteit"
+
+    def _battery_first_ev_cap_current(self, now: datetime) -> float | None:
+        if self.config.ev.mode != "external" or not self.plan:
+            return None
+        ev = self.house.ev
+        priority, _ = self._effective_energy_priority(now, ev)
+        if priority != "battery_first":
+            return None
+        slot = self._slot_at(self.plan, now)
+        if slot is None or float(slot.battery_charge_w) <= 100.0:
+            return None
+        limit_w = effective_grid_limit_a(self.config) * max(1, int(self.config.grid.phases)) * float(self.config.grid.voltage_v)
+        base_w = (
+            max(0.0, float(slot.baseload_w))
+            + max(0.0, float(slot.hp_power_w))
+            - max(0.0, float(slot.pv_w))
+        )
+        available_w = max(0.0, limit_w - base_w - max(0.0, float(slot.battery_charge_w)))
+        phases = max(1, int(ev.phases or self.config.ev.phases)) if ev is not None else 1
+        current = available_w / (max(1.0, float(self.config.ev.voltage_v)) * phases)
+        current = min(float(self.config.ev.max_current_a), max(0.0, current))
+        if current + 1e-9 < float(self.config.ev.min_current_a):
+            return 0.0
+        return round(current, 1)
+
     def _fuse_guard_values(self, slot: PlanSlot) -> tuple[float, float]:
         """Bepaal EV-stroom en batterijlaadvermogen binnen de zekering.
 
@@ -1115,7 +1176,8 @@ class HemsRuntime:
         )
         ev_phases = max(1, int(self.config.ev.phases))
         ev_w = ev_current * voltage * ev_phases
-        if self.config.ev.pv_priority == "ev_first":
+        priority, _ = self._effective_energy_priority(datetime.now(UTC), self.house.ev)
+        if priority == "ev_first":
             battery_charge = min(battery_charge, max(0.0, limit_w - base_w - ev_w))
             return ev_current, battery_charge
         available_w = max(0.0, limit_w - base_w - battery_charge)
@@ -1859,6 +1921,19 @@ class HemsRuntime:
         if mode == "external":
             self._ev_policy.reset()
             ev_state = self.house.ev
+            cap = self._battery_first_ev_cap_current(datetime.now(UTC))
+            if (
+                cap is not None
+                and ev_state is not None
+                and ev_state.connected
+                and not self.safety_status.dlb_active
+                and abs(cap - self._ev_last_current) >= 0.4
+            ):
+                await self._apply_ev_current(cap, "accu eerst: EV begrensd voor batterij", mode)
+                self._external_release_done = False
+                _, reason = self._effective_energy_priority(datetime.now(UTC), ev_state)
+                self._ev_status_reason = f"extern slim: accu eerst · EV begrensd ({reason})"
+                return
             if (
                 not self._external_release_done
                 and ev_state is not None

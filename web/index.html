@@ -429,6 +429,7 @@
           <div class="metric"><span>Actieradius</span><strong id="evRange">—</strong></div>
         </div>
         <p class="form-note" id="evControlReason">—</p>
+        <p class="form-note" id="evPriorityInfo">—</p>
         <p class="form-note" id="evSocInfo">—</p>
         <div class="form-actions">
           <button class="primary-btn" type="button" id="evDirectBtn">Direct laden</button>
@@ -552,8 +553,11 @@
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Energieprioriteit</h3><p>De auto of de thuisaccu?</p></div></div>
-              <div class="form-grid"><label><span>Prioriteit</span><select data-config="ev.pv_priority"><option value="ev_first">EV eerst</option><option value="battery_first">Accu eerst</option></select></label></div>
-              <p class="form-note">Geldt voor PV-overschot en voor de voorspellende zekeringbewaking. Netladen valt hier niet onder. De veiligheidslaag blijft altijd de harde bovengrens.</p>
+              <div class="form-grid">
+                <label><span>Prioriteit</span><select data-config="ev.pv_priority"><option value="ev_first">EV eerst</option><option value="battery_first">Accu eerst</option></select></label>
+                <label class="check-line"><input type="checkbox" data-config="ev.external_allow_ev_limit"><span>EV tijdelijk begrenzen in Extern slim voor de accu</span></label>
+              </div>
+              <p class="form-note">Geldt voor PV-overschot, netladen op goedkope momenten en de zekeringbewaking. In Extern slim is “Accu eerst” standaard alleen actief zolang de EV niet laadt; zet de begrenzing hierboven expliciet aan om de EV tijdens laden terug te schroeven. Dat kan een Tibber-sessie beïnvloeden. De veiligheidslaag en Grid Rewards-Hold blijven altijd de harde bovengrens.</p>
             </div>
           </section><section class="settings-section" data-section="tarief">
             <div class="setup-head">

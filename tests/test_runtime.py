@@ -690,3 +690,92 @@ async def test_external_ev_mode_releases_full_power_once(tmp_path, monkeypatch) 
     config.ev.mode = "external"
     await runtime._ev_control_step()
     assert calls == [16.0, 16.0]
+
+
+def test_energy_priority_external_requires_explicit_ev_limit(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'priority.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "external"
+    config.ev.pv_priority = "battery_first"
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    ev = EvState(
+        connected=True,
+        charging=True,
+        soc_pct=50.0,
+        target_soc_pct=80.0,
+        power_w=7000.0,
+        current_a=10.0,
+        departure=now + timedelta(hours=4),
+    )
+    assert runtime._effective_energy_priority(now, ev)[0] == "ev_first"
+
+    runtime.config.ev.external_allow_ev_limit = True
+    assert runtime._effective_energy_priority(now, ev)[0] == "battery_first"
+
+
+def test_energy_priority_ev_minimum_overrides_battery_first(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'priority-min.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "external"
+    config.ev.pv_priority = "battery_first"
+    config.ev.external_allow_ev_limit = True
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    ev = EvState(
+        connected=True,
+        charging=True,
+        soc_pct=10.0,
+        target_soc_pct=80.0,
+        minimum_soc_pct=10.0,
+        power_w=7000.0,
+        current_a=10.0,
+    )
+    priority, reason = runtime._effective_energy_priority(now, ev)
+    assert priority == "ev_first"
+    assert "minimum-SoC" in reason
+
+
+def test_battery_first_ev_cap_reserves_power_for_battery(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'priority-cap.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "external"
+    config.ev.pv_priority = "battery_first"
+    config.ev.external_allow_ev_limit = True
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    runtime.plan = Plan(
+        plan_id="priority-cap",
+        horizon_start=now,
+        horizon_end=now + timedelta(hours=1),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                baseload_w=1000.0,
+                battery_charge_w=8000.0,
+                ev_power_w=0.0,
+            )
+        ],
+    )
+    runtime.house = runtime.house.model_copy(
+        update={
+            "ev": EvState(
+                connected=True,
+                charging=True,
+                soc_pct=50.0,
+                target_soc_pct=80.0,
+                power_w=7000.0,
+                current_a=10.0,
+            )
+        }
+    )
+    cap = runtime._battery_first_ev_cap_current(now)
+    assert cap is not None
+    assert 0.0 < cap < float(config.ev.max_current_a)

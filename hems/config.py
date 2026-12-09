@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.128.0"
+VERSION = "1.129.0"
 
 
 # ---------------------------------------------------------------------------
@@ -524,7 +524,12 @@ class EvConfig(BaseModel):
     vehicle: str = ""
     tag: str = ""
     mode: Literal["off", "pv", "min_pv", "fast", "smart", "external"] = "smart"
+    #: Energieprioriteit voor PV, netladen en zekeringbewaking. De naam
+    #: ``pv_priority`` blijft behouden voor configuratiecompatibiliteit.
     pv_priority: Literal["ev_first", "battery_first"] = "ev_first"
+    #: Sta HEMS toe om in Extern slim de EV tijdelijk te begrenzen zodat de
+    #: accu voorrang krijgt. Standaard uit: Tibber-sessies blijven leidend.
+    external_allow_ev_limit: bool = False
     control_interval_s: float = 5.0
     soc_source: Literal["charger", "home_assistant"] = "charger"
     soc_entity: str = ""

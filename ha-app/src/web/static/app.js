@@ -691,6 +691,21 @@ function renderEvControl() {
     : !ev.connected
       ? "Auto niet aangesloten."
       : (ev.status_reason || (mode === "smart" ? "De planner bepaalt het laadvenster." : "—"));
+  const priority = state.config?.ev?.pv_priority === "battery_first" ? "Accu eerst" : "EV eerst";
+  const priorityInfo = $("#evPriorityInfo");
+  if (priorityInfo) {
+    let text = `Energieprioriteit: ${priority}.`;
+    if (mode === "external" && priority === "Accu eerst" && !state.config?.ev?.external_allow_ev_limit) {
+      text += " In Extern slim wordt de accu alleen vóór de EV-start bevoordeeld; EV-begrenzing staat uit.";
+    } else if (mode === "external" && priority === "Accu eerst") {
+      text += " HEMS mag de EV tijdens laden tijdelijk begrenzen om de accu te laden.";
+    } else if (priority === "Accu eerst") {
+      text += " De planner geeft de accu voorrang en schroeft de EV terug binnen de zekering.";
+    } else {
+      text += " De EV houdt voorrang; de accu gebruikt de resterende ruimte.";
+    }
+    priorityInfo.textContent = text;
+  }
   const socSource = ev?.soc_source === "home_assistant" ? "Home Assistant" : ev?.soc_source === "charger" ? "laadpaal" : "onbekend";
   const socAge = ev?.soc_updated_at ? ` · bijgewerkt ${timeLabel(ev.soc_updated_at)}` : "";
   const socError = state.status?.vehicle_soc?.error;

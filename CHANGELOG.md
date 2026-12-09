@@ -3,6 +3,24 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.129.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Energieprioriteit** geldt nu naast PV en zekeringbewaking ook voor netladen
+  en voor Extern slim.
+- In Extern slim kan `battery_first` optioneel de EV tijdelijk begrenzen via
+  `ev.external_allow_ev_limit`; standaard uit om Tibber-sessies niet te
+  verstoren.
+- EV-minimum-SoC, een dreigende EV-deadline en Grid Rewards/Hold overrulen de
+  gekozen prioriteit.
+- Uitleg van de actieve prioriteit op de laadpagina.
+
+### Gewijzigd
+
+- De prioriteitenpagina beschrijft nu de volledige scope en de optionele
+  EV-begrenzing in Extern slim.
+
 ## [1.128.0] — 2026-12-09
 
 ### Verwijderd

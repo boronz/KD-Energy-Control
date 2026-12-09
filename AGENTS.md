@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.128.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.129.0**.
 
 ### Afgerond
 
@@ -193,6 +193,9 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.128.0**.
   Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop;
 - toekomstige EV-schatting en EV-reservering uit het laadplan en de MPC
   verwijderd; Extern slim gebruikt alleen werkelijke EV- en fasegegevens;
+- energieprioriteit uitgebreid naar netladen en Extern slim, met optionele
+  EV-begrenzing voor `battery_first` en overrides voor EV-minimum/deadline en
+  Grid Rewards;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 
