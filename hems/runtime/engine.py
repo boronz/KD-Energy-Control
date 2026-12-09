@@ -1279,6 +1279,7 @@ class HemsRuntime:
                 and slot.grid_export_w <= 1.0
                 and slot.curtail_w <= 1.0
                 and slot.battery_charge_w <= 1.0
+                and slot.battery_discharge_w <= 1.0
                 and slot.ev_power_w <= 1.0
             )
             if self._ev_assist_active and self.house.ev is not None and float(self.house.ev.power_w) > 100.0:

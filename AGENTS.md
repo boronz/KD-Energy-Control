@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.134.2**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.134.3**.
 
 ### Afgerond
 
@@ -202,6 +202,8 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.134.2**.
   top-up vlak voor dure momenten meer;
 - Deye Remote Mode herstel na een update/herstart, inclusief readbackcontrole
   en expliciete waarschuwing bij mislukken;
+- lokale CT-modus wordt niet meer gekozen wanneer de planner een batterij-
+  ontlading plant;
 - EV-Hold release past het batterijplan direct opnieuw toe; prijsclassificatie
   beveiligd tegen een dagrange van nul;
 - dagplannings-UI met “Nu”-kaart, 00:00–24:00-tijdlijn, dag-KPI’s,

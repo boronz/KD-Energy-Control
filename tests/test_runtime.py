@@ -820,3 +820,53 @@ def test_dynamic_target_does_not_force_topup_at_high_soc(tmp_path) -> None:
     assert data.params.battery_target_kwh <= stored_kwh + 0.01
     assert runtime._battery_target_info is not None
     assert runtime._battery_target_info["requested_kwh"] < 10.0
+
+
+@pytest.mark.asyncio
+async def test_local_self_consumption_does_not_release_planned_discharge(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'local-mode.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.local_self_consumption = True
+    config.assets = [
+        AssetConfig(
+            id=config.battery.asset_id,
+            name="Accu",
+            kind=AssetKind.BATTERY,
+            adapter="test",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        grid_import_w=0.0,
+        grid_export_w=0.0,
+        ev_power_w=0.0,
+        battery_charge_w=0.0,
+    )
+    plan = Plan(
+        plan_id="local-mode",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[slot],
+    )
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=60.0, power_w=0.0)}
+    )
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    await runtime._apply_slot(plan, slot, force=True)
+
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "setpoint"
+    assert battery.value == pytest.approx(-1000.0)

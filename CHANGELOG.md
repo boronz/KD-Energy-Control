@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.134.3] — 2026-12-09
+
+### Opgelost
+
+- De lokale CT-modus werd onterecht gekozen bij een gepland batterijontlaad­
+  vermogen zonder netimport/export. Daardoor werd een geplande ontlading naar
+  de lokale regeling vrijgegeven in plaats van als setpoint uitgevoerd.
+- Een geplande batterijontlading blijft nu leidend; lokale eigen verbruikmodus
+  geldt alleen als er geen geplande laad- of ontlaadactie is.
+
 ## [1.134.2] — 2026-12-09
 
 ### Opgelost
