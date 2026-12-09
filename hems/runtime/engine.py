@@ -58,7 +58,7 @@ from ..plugins.ha_bridge.discovery import fetch_config
 from .battery_group import BatteryGroupController, aggregate_battery_state, split_power
 from .battery_zero_export import BatteryZeroExportPolicy
 from .deadman import DeadmanSwitch
-from .ev_control import EvDecision, EvLoadpointPolicy, desired_phases
+from .ev_control import EvLoadpointPolicy, desired_phases
 from .manager import AdapterManager, AggregatedSnapshot, grid_state, meter_from_grid_state
 from .mqtt import MqttExporter
 from .safety import CommandGate, SafetyController
@@ -124,6 +124,7 @@ class HemsRuntime:
         self._ev_status_reason = ""
         self._external_release_done = False
         self._ev_mode_seen = ""
+        self._ev_startup_pending: float | None = None
         self._ev_hold_active = False
         self._ev_hold_info: dict[str, Any] | None = None
         self._ev_phase_switch_at = 0.0
@@ -1139,7 +1140,7 @@ class HemsRuntime:
                 ControlCommand(
                     asset_id=self.config.ev.asset_id,
                     action=CommandAction.SET_CURRENT,
-                    value=round(self._fuse_guard_values(slot)[0], 1),
+                    value=round(self._normalize_ev_current(self._fuse_guard_values(slot)[0]), 1),
                     source=ControlSource.OPTIMIZER,
                     reason=f"MPC {plan.strategy.value} · zekeringbewaking",
                     created_at=now,
@@ -1834,6 +1835,16 @@ class HemsRuntime:
             self._ev_mode_seen = mode
             self._external_release_done = False
         await self._sync_ev_hold(datetime.now(UTC))
+        if (
+            self._ev_startup_pending is not None
+            and not self.safety_status.dlb_active
+            and self.house.ev is not None
+            and self.house.ev.connected
+            and float(self.house.ev.current_a or 0.0) >= self.config.ev.min_current_a - 0.2
+        ):
+            pending = self._ev_startup_pending
+            self._ev_startup_pending = None
+            await self._apply_ev_current(pending, "opstarten naar maximaal", mode)
         if mode == "external":
             self._ev_policy.reset()
             ev_state = self.house.ev
@@ -1891,11 +1902,13 @@ class HemsRuntime:
                 await self._switch_ev_phases(wanted, mode)
                 return
         if self.safety_status.dlb_active:
-            decision = EvDecision(0.0, "DLB actief")
-        else:
-            decision = self._ev_policy.decide(
-                config=self.config, house=self.house, ev=self.house.ev
-            )
+            # De veiligheidslus regelt de EV tijdens DLB. Stuur hier geen
+            # extra 0 A-opdracht; dat kan een net gestarte sessie afbreken.
+            self._ev_status_reason = "DLB actief"
+            return
+        decision = self._ev_policy.decide(
+            config=self.config, house=self.house, ev=self.house.ev
+        )
         self._ev_status_reason = decision.reason
         actual_current = float(self.house.ev.current_a or 0.0) if self.house.ev else 0.0
         if decision.current_a <= 0.0 and actual_current <= 0.1:
@@ -1931,12 +1944,34 @@ class HemsRuntime:
         else:
             self._ev_status_reason = f"Fasewissel mislukt: {result.message}"
 
+    def _normalize_ev_current(self, current_a: float) -> float:
+        """Sta alleen 0 of een waarde tussen minimum en maximum toe."""
+        minimum = max(0.0, float(self.config.ev.min_current_a))
+        maximum = max(minimum, float(self.config.ev.max_current_a))
+        value = min(maximum, max(0.0, float(current_a)))
+        if 0.0 < value < minimum:
+            return minimum
+        return value
+
     async def _apply_ev_current(self, current_a: float, reason: str, mode: str) -> None:
         now = datetime.now(UTC)
+        target = self._normalize_ev_current(current_a)
+        if target <= 0.0:
+            self._ev_startup_pending = None
+        actual = float(self.house.ev.current_a or 0.0) if self.house.ev else 0.0
+        if (
+            target > self.config.ev.min_current_a + 1e-9
+            and self._ev_last_current <= 0.1
+            and actual <= 0.1
+        ):
+            # Laat de laadsessie eerst op de minimumstroom starten. De
+            # volgende regelstap mag pas naar het hogere setpoint.
+            self._ev_startup_pending = target
+            target = float(self.config.ev.min_current_a)
         command = ControlCommand(
             asset_id=self.config.ev.asset_id,
             action=CommandAction.SET_CURRENT,
-            value=round(current_a, 1),
+            value=round(target, 1),
             source=ControlSource.OPTIMIZER,
             reason=f"EV {mode}: {reason}",
             created_at=now,
@@ -1944,7 +1979,7 @@ class HemsRuntime:
         )
         result = await self.adapters.apply(command)
         if result.ok:
-            self._ev_last_current = current_a
+            self._ev_last_current = target
         with contextlib.suppress(Exception):
             self.store.log_command(command, result)
         if not result.ok:

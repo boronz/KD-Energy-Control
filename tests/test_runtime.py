@@ -12,6 +12,7 @@ from hems.core.domain import (
     BatteryState,
     Capability,
     CommandAction,
+    CommandResult,
     ControlCommand,
     ControlSource,
     EvState,
@@ -117,6 +118,42 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     ]
     assert battery_commands
     assert battery_commands[0].value is not None and battery_commands[0].value < 5000.0
+
+
+@pytest.mark.asyncio
+async def test_ev_current_starts_at_minimum_then_ramps(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev-start.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.min_current_a = 6.0
+    config.ev.max_current_a = 16.0
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"ev": EvState(connected=True, current_a=0.0, power_w=0.0)}
+    )
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id or "test",
+            ok=True,
+            message="ok",
+        )
+
+    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
+
+    await runtime._apply_ev_current(16.0, "test", "fast")
+    assert commands[-1].value == 6.0
+    assert runtime._ev_startup_pending == 16.0
+    assert runtime._ev_last_current == 6.0
+
+    runtime.house = runtime.house.model_copy(
+        update={"ev": runtime.house.ev.model_copy(update={"current_a": 6.0})}
+    )
+    await runtime._apply_ev_current(16.0, "test", "fast")
+    assert commands[-1].value == 16.0
 
 
 def test_dlb_steps_down_to_minimum_before_zero() -> None:

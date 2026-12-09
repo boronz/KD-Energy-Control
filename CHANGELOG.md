@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.123.0] — 2026-12-09
+
+### Gewijzigd
+
+- HEMS stuurt de EV-laadstroom nooit meer tussen 0 en de ingestelde
+  minimumstroom. Bij start gaat hij eerst naar de minimumstroom en pas daarna
+  naar het hogere setpoint; waarden boven maximum worden begrensd.
+- Tijdens een actieve DLB stuurt de EV-regelaar geen extra 0 A-opdracht meer;
+  de veiligheidslus is dan leidend.
+- Een onnodige 0 A-opdracht wordt overgeslagen als de auto al 0 A trekt.
+
 ## [1.122.0] — 2026-12-08
 
 ### Gewijzigd
