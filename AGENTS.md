@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.127.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.127.1**.
 
 ### Afgerond
 
@@ -186,8 +186,6 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.127.0**.
   override;
 - HA-add-on publiceert hostpoort 8098 naar de interne webpoort met optionele `direct_api`; standaard
   geblokkeerd behalve HA-ingress/localhost/Supervisor;
-- Hold-drempel gebruikt het gemiddelde van de goedkoopste laadsessie tot de
-  vertrektijd, niet het dagminimum;
 - directe-API-guard blokkeert alleen de directe poort, niet de HA-ingress;
 - DLB verlaagt de EV eerst naar 6 A en pas na de grace-tijd naar 0 A; geen
   onnodige 0 A-opdracht als de auto al 0 A trekt;

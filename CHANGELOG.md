@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.127.1] — 2026-12-09
+
+### Gewijzigd
+
+- Het prijsmoduspaneel toont nu expliciet **“Prijsniveau: …”** in plaats van
+  alleen de losse classificatie.
+- Neutrale prijsniveaus krijgen een neutrale badge; alleen duur/zeer duur
+  krijgen een waarschuwingskleur.
+- Bij een EV die niet laadt toont het paneel **“Geen actieve EV-lading”** in
+  plaats van de misleidende tekst “Volgt planner”.
+
 ## [1.127.0] — 2026-12-09
 
 ### Toegevoegd

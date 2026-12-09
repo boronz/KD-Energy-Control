@@ -622,8 +622,16 @@ function renderEvPricePolicy() {
   const levelPill = $("#evPriceLevelPill");
   if (!levelPill) return;
   const level = hold?.level;
-  levelPill.textContent = level ? (PRICE_LEVEL_LABELS[level] || level) : "Geen prijsdata";
-  levelPill.className = `status-pill ${level === "cheap" || level === "very_cheap" ? "ok" : level ? "warn" : ""}`;
+  levelPill.textContent = level ? `Prijsniveau: ${PRICE_LEVEL_LABELS[level] || level}` : "Prijsniveau: onbekend";
+  levelPill.className = `status-pill ${
+    level === "cheap" || level === "very_cheap"
+      ? "ok"
+      : level === "very_expensive"
+        ? "warn"
+        : level === "expensive"
+          ? "work"
+          : ""
+  }`;
 
   const now = hold?.price_eur_kwh;
   $("#evPriceNow").textContent = now !== null && now !== undefined ? `${num(now * 100, 1)} ct/kWh` : "—";
@@ -636,11 +644,15 @@ function renderEvPricePolicy() {
   $("#evHoldPower").textContent = power !== null && power !== undefined ? `${num(power, 0)} W` : "—";
   const battery = state.status?.house?.battery;
   const assist = Boolean(state.status?.ev_assist);
+  const evPower = Number(power || 0);
   let batteryText = "Volgt planner";
   if (assist) batteryText = "Accu ondersteunt EV";
   else if (hold?.active) batteryText = "Hold 0 W";
+  else if (ev && evPower < 1000) batteryText = "Geen actieve EV-lading";
   $("#evHoldBattery").textContent = battery ? batteryText : "—";
-  $("#evPriceReason").textContent = hold?.reason || "Nog geen Hold-detectie beschikbaar.";
+  $("#evPriceReason").textContent = !hold?.active && ev && evPower < 1000
+    ? `EV laadt niet (${num(evPower, 0)} W); geen batterij-Hold nodig.`
+    : (hold?.reason || "Nog geen Hold-detectie beschikbaar.");
   const hint = $("#evPriceHint");
   if (hint) {
     if (assist) hint.textContent = "Accu-ondersteuning staat aan voor deze handmatige EV-sessie.";
