@@ -1092,7 +1092,9 @@ class HemsRuntime:
         # gate bezet houden, is zinloos; de kwartierdispatcher neemt het over.
         if slot.end - now < timedelta(seconds=max(1.0, self.gate.min_interval_s)):
             return
-        await self._apply_slot(plan, slot)
+        # Een nieuw plan moet een eventueel achtergebleven safety-setpoint
+        # (bijv. batterij-ondersteuning na DLB) direct overschrijven.
+        await self._apply_slot(plan, slot, force=True)
 
     def _ev_energy_needed_kwh(self, ev: Any) -> float:
         if ev is None or ev.soc_pct is None:
@@ -2189,7 +2191,13 @@ class HemsRuntime:
                     result = await self.adapters.apply(command)
                     with contextlib.suppress(Exception):
                         self.store.log_command(command, result)
+                previous_dlb = self.safety_status.dlb_active
                 self.safety_status = status
+                if previous_dlb and not status.dlb_active and self.plan is not None:
+                    recovery_slot = self._slot_at(self.plan, datetime.now(UTC))
+                    if recovery_slot is not None:
+                        await self._apply_slot(self.plan, recovery_slot, force=True)
+                        self._last_dispatch_quarter = floor_to(datetime.now(UTC), 15)
                 self._last_safety_at = time.monotonic()
             except asyncio.CancelledError:
                 raise

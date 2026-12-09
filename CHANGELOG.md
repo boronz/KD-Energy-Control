@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.137.1] — 2026-12-09
+
+### Opgelost
+
+- Een nieuw plan overschrijft nu geforceerd een achtergebleven
+  safety-/DLB-setpoint. Na een korte netondersteuning door de batterij kan de
+  batterij niet meer onbedoeld in ontladen blijven hangen terwijl het plan
+  Hold voorschrijft.
+- Na het herstellen van DLB wordt het actuele plan direct opnieuw toegepast.
+
 ## [1.137.0] — 2026-12-09
 
 ### Opgelost
