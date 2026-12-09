@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.134.4] — 2026-12-09
+
+### Toegevoegd
+
+- Het huidige kwartier in de kwartiertabel wordt duidelijk gemarkeerd met
+  een “nu”-badge en achtergrond.
+- Bij het openen van de planning wordt de tabel automatisch zo gescrold dat
+  het huidige kwartier in het midden staat. Daarna kan de gebruiker vrij naar
+  boven en beneden scrollen zonder dat de positie wordt gereset.
+
 ## [1.134.3] — 2026-12-09
 
 ### Opgelost

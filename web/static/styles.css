@@ -873,8 +873,9 @@ canvas { width: 100%; display: block; }
 }
 .plan-now-panel .panel-head h2 { font-size: clamp(20px, 3vw, 30px); margin: 2px 0 4px; }
 .plan-now-panel .metric small { display: block; color: var(--muted-2); font-size: 9.5px; margin-top: 2px; }
-.current-plan-row { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.current-plan-row td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .current-plan-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
+.now-badge { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 #planNowLevel { align-self: flex-start; }
 #plannerAnalysis summary { font-weight: 700; }
 @media (max-width: 640px) {

@@ -20,6 +20,7 @@ const state = {
   costAnchor: new Date(),
   costMetric: "total_eur",
   costDetailDay: "",
+  planTableCentered: false,
   sessions: [],
   tab: "overzicht",
   settingsSection: "algemeen",
@@ -1854,7 +1855,7 @@ function renderPlanTable() {
     const battery = Number(slot.battery_charge_w) - Number(slot.battery_discharge_w);
     const current = new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime();
     return `<tr class="${current ? "current-plan-row" : ""}">
-      <td>${timeLabel(slot.start)} ${slot.actual ? '<span class="badge">werkelijk</span>' : ""}</td>
+      <td>${timeLabel(slot.start)} ${current ? '<span class="badge now-badge">nu</span>' : ""} ${slot.actual ? '<span class="badge">werkelijk</span>' : ""}</td>
       <td>${num(slot.price_import_eur_kwh * 100, 1)} ct</td>
       <td>${num(slot.price_export_eur_kwh * 100, 1)} ct</td>
       <td>${num(slot.pv_w)} W</td>
@@ -1867,6 +1868,21 @@ function renderPlanTable() {
       <td><span class="badge">${esc(reasonLabel(slot.reason))}</span></td>
     </tr>`;
   }).join("");
+  centerPlanTableOnCurrent();
+}
+
+function centerPlanTableOnCurrent() {
+  if (state.planTableCentered) return;
+  const wrap = document.querySelector("#planTable")?.closest(".table-wrap");
+  const row = wrap?.querySelector("tr.current-plan-row");
+  if (!wrap || !row || wrap.clientHeight === 0) return;
+  requestAnimationFrame(() => {
+    const rowRect = row.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const target = wrap.scrollTop + rowRect.top - wrapRect.top - (wrap.clientHeight - rowRect.height) / 2;
+    wrap.scrollTop = Math.max(0, target);
+    state.planTableCentered = true;
+  });
 }
 
 let strategyBusy = false;
