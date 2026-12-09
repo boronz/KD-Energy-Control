@@ -928,3 +928,27 @@ canvas { width: 100%; display: block; }
   .overview-kpis .metric strong { font-size: 16px; }
   .chart-zoom-controls { top: 5px; right: 5px; }
 }
+
+/* ---------- Laadpagina en warmtepomp ---------- */
+.ev-kpi-row { margin-bottom: 16px; }
+.hp-live-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--line);
+}
+.hp-live-strip > div { background: var(--panel); padding: 12px 14px; min-width: 0; }
+.hp-live-strip span { display: block; color: var(--muted-2); font-size: 9.5px; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; }
+.hp-live-strip strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+@media (max-width: 1000px) {
+  .hp-live-strip { grid-template-columns: 1fr 1fr; }
+  .hp-live-strip > div { padding: 10px 12px; }
+}
+@media (max-width: 640px) {
+  .hp-live-strip { grid-template-columns: 1fr 1fr; }
+  .hp-live-strip > div:last-child { grid-column: 1 / -1; }
+}

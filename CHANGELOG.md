@@ -3,6 +3,22 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.137.0] — 2026-12-09
+
+### Opgelost
+
+- Een ontbrekende sectiesluiting zorgde ervoor dat de pagina’s **Kosten**,
+  **Laden & declaratie**, **Warmtepomp** en **Instellingen** na de
+  planningspagina niet meer werden weergegeven. De HTML-structuur is hersteld.
+
+### Toegevoegd
+
+- KPI-strip op de laadpagina met recente sessies, sessie-energie, netto kosten,
+  laadvergoeding en de actuele sessie.
+- Live-statusstrook op de warmtepomp-pagina met bedrijf, aanvoer/retour,
+  buitentemperatuur, compressor en CV-flow.
+- Zoom/pan in de kosten- en warmtepompgrafiek.
+
 ## [1.136.0] — 2026-12-09
 
 ### Toegevoegd

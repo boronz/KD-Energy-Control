@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.136.0">
-  <script src="static/app.js?v=1.136.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.137.0">
+  <script src="static/app.js?v=1.137.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -212,6 +212,13 @@
         </div>
       </div>
 
+      <div class="hp-live-strip">
+        <div><span>Bedrijf</span><strong id="hpLiveMode">—</strong></div>
+        <div><span>Aanvoer / retour</span><strong id="hpLiveTemps">—</strong></div>
+        <div><span>Buiten</span><strong id="hpLiveOutdoor">—</strong></div>
+        <div><span>Compressor</span><strong id="hpLiveCompressor">—</strong></div>
+        <div><span>CV-flow</span><strong id="hpLiveFlow">—</strong></div>
+      </div>
       <div class="metric-row five">
         <div class="metric"><span>Elektrisch vermogen</span><strong id="hpElectric">—</strong></div>
         <div class="metric"><span>Warmtevermogen</span><strong id="hpHeat">—</strong></div>
@@ -370,6 +377,8 @@
 
       </details>
 
+    </section>
+
     <!-- ================= KOSTEN ================= -->
     <section class="tab-page" id="tab-kosten">
       <div class="page-head">
@@ -447,6 +456,13 @@
       <div class="page-head">
         <div><p class="eyebrow">EV &amp; OPBRENGSTEN</p><h1>Laadsessies en opbrengsten</h1><p class="lede">Kosten, E-Flux-laadvergoeding en ERE-certificaten worden automatisch bijgehouden.</p></div>
         <div class="head-actions"><button class="secondary-btn" id="evRefreshBtn">Verversen</button></div>
+      </div>
+      <div class="metric-row five ev-kpi-row">
+        <div class="metric"><span>Recente sessies</span><strong id="evKpiSessions">—</strong><small>afgerond</small></div>
+        <div class="metric"><span>Sessie-energie</span><strong id="evKpiEnergy">—</strong><small>recent</small></div>
+        <div class="metric"><span>Netto kosten</span><strong id="evKpiNet">—</strong><small>na vergoeding</small></div>
+        <div class="metric"><span>Laadvergoeding</span><strong id="evKpiComp">—</strong><small>E-Flux</small></div>
+        <div class="metric"><span>Huidige sessie</span><strong id="evKpiActive">—</strong><small id="evKpiActiveSub">—</small></div>
       </div>
       <article class="panel" id="evControlPanel">
         <div class="panel-head"><div><h2>Laadmodus</h2><p>Kies hoe de auto laadt: alleen zon, minimum plus zon, snel of volgens het goedkope plan.</p></div><div class="head-actions"><select id="evVehicleSelect" class="compact-select" title="Actieve auto"></select><span class="status-pill" id="evControlStatus">—</span></div></div>

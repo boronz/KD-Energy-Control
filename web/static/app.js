@@ -1049,6 +1049,12 @@ function renderHeatPump() {
     }
   }
 
+  setCardValue("hpLiveMode", extra.state || "onbekend");
+  const liveTemps = [extra.water_out_c, extra.water_in_c].filter((value) => value !== undefined && value !== null);
+  setCardValue("hpLiveTemps", liveTemps.length === 2 ? `${num(liveTemps[0], 1)} / ${num(liveTemps[1], 1)} °C` : "—");
+  setCardValue("hpLiveOutdoor", extra.outdoor_temp_c !== undefined && extra.outdoor_temp_c !== null ? `${num(extra.outdoor_temp_c, 1)} °C` : "—");
+  setCardValue("hpLiveCompressor", extra.compressor_pct !== undefined && extra.compressor_pct !== null ? `${num(extra.compressor_pct, 0)} %` : "—");
+  setCardValue("hpLiveFlow", extra.ch_flow_m3h !== undefined && extra.ch_flow_m3h !== null ? `${num(extra.ch_flow_m3h, 2)} m³/h` : "—");
   setCardValue("hpElectric", `${num(current.power_w)} W`);
   setCardValue("hpHeat", `${num(extra.power_out_w)} W`);
   setCardValue("hpCop", num(extra.cop, 1));
@@ -1114,13 +1120,21 @@ function drawHeatPumpChart() {
   const setup = setupCanvas(canvas);
   if (!setup) return;
   const { ctx, width, height } = setup;
-  const series = state.heatpump?.series || { ts: [], power_w: [], cop: [] };
-  if (!series.ts || !series.ts.length) {
+  const allSeries = state.heatpump?.series || { ts: [], power_w: [], cop: [] };
+  if (!allSeries.ts || !allSeries.ts.length) {
     drawEmpty(ctx, width, height, "Nog geen metingen");
     const emptySub = $("#hpChartSub");
     if (emptySub) emptySub.textContent = "Laatste 24 uur";
     return;
   }
+  canvas.dataset.points = String(allSeries.ts.length);
+  installChartZoom(canvas, "hpChart", drawHeatPumpChart);
+  const window = chartWindow("hpChart", allSeries.ts.length);
+  const series = {
+    ts: allSeries.ts.slice(window.start, window.end),
+    power_w: allSeries.power_w.slice(window.start, window.end),
+    cop: allSeries.cop.slice(window.start, window.end),
+  };
   const pad = { left: 46, right: 40, top: 16, bottom: 24 };
   const powerKw = series.power_w.map((value) => Number(value || 0) / 1000);
   const pmax = Math.max(0.5, ...powerKw);
@@ -1752,8 +1766,11 @@ function drawCostOverview() {
   const setup = setupCanvas(canvas);
   if (!setup || !state.costs?.series) return;
   const { ctx, width, height } = setup;
-  const series = state.costs.series;
-  if (!series.length) { drawEmpty(ctx, width, height); return; }
+  const allSeries = state.costs.series;
+  if (!allSeries.length) { drawEmpty(ctx, width, height); return; }
+  canvas.dataset.points = String(allSeries.length);
+  installChartZoom(canvas, "costOverviewChart", drawCostOverview);
+  const series = chartSlice("costOverviewChart", allSeries);
   const metric = state.costMetric || "total_eur";
   const values = series.map((item) => Number(item[metric] || 0));
   const previous = (state.costs.previous_series || []).map((item) => Number(item[metric] || 0));
@@ -2377,6 +2394,12 @@ function renderSessions() {
   $("#sessionTotals").textContent = completed.length
     ? `Recent: ${completed.length} afgeronde sessie(s) · ${num(totalKwh, 1)} kWh · ${euro(totalCost)} kosten · ${euro(totalComp)} E-Flux · ${euro(totalEre)} ERE* · ${euro(totalCost - totalComp)} netto. ERE* is een schatting op basis van het Joulo-jaartotaal.`
     : "Nog geen afgeronde sessies.";
+  $("#evKpiSessions").textContent = `${completed.length}`;
+  $("#evKpiEnergy").textContent = `${num(totalKwh, 1)} kWh`;
+  $("#evKpiNet").textContent = euro(totalCost - totalComp);
+  $("#evKpiComp").textContent = euro(totalComp);
+  $("#evKpiActive").textContent = active ? (active.status === "active" ? "Bezig" : "Recent") : "Geen";
+  $("#evKpiActiveSub").textContent = active ? `${num(active.energy_kwh, 1)} kWh · ${euro(active.cost?.total_eur)}` : "—";
 
   if (!sessions.length) {
     body.innerHTML = `<tr><td colspan="8" class="empty">Nog geen laadsessies.</td></tr>`;
