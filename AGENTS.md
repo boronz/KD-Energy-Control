@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.126.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.127.0**.
 
 ### Afgerond
 
@@ -199,7 +199,9 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.126.0**.
 - fasebewuste batterij-hoofdruimteregeling: huidige kwartier gebruikt echte
   fasecurrenten en EV-stroom; batterij wijkt eerst terug voor EV;
 - eenvoudige prijs-/EV-Hold-policy met 20/40/60/80-percentielen,
-  Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop.
+  Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop;
+- prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
+- publieke repository-URL's naar `boronz/KD-Energy-Control`.
 
 ### Volgende stappen
 

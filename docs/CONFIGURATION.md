@@ -329,8 +329,8 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | Veld | Betekenis |
 |---|---|
 | `min_current_a` / `max_current_a` | Fysieke laadgrenzen; minimum is doorgaans 6 A. |
-| `external_hold_enabled` | Houd de batterij op 0 W zolang de EV in Extern slim boven de minimum-SoC laadt in een kwartier dat boven de Hold-drempel ligt. |
-| `external_hold_min_markup_pct` | Hold-drempel: het kwartier is niet goedkoop als de prijs meer dan dit percentage boven het gemiddelde van de goedkoopste laadsessie tot vertrek ligt. |
+| `external_hold_enabled` | **Deprecated**: alleen bewaard voor compatibiliteit met bestaande configuraties; niet meer gebruikt. |
+| `external_hold_min_markup_pct` | **Deprecated**: alleen bewaard voor compatibiliteit; niet meer gebruikt. |
 | `external_release_enabled` | Geef het gereserveerde EV-vermogen tijdelijk aan de batterij als Extern slim EV-laden verwacht, maar de auto aantoonbaar 0 A trekt. |
 | `external_release_after_s` | Hoe lang de EV 0 A moet blijven trekken voordat dat vermogen wordt vrijgegeven. |
 | `price_hold_enabled` | Eenvoudige prijs-/EV-Hold-policy: batterij Hold bij EV-laden buiten de goedkope zone. |

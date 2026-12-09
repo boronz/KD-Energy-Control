@@ -61,7 +61,7 @@ Zie [CHANGELOG.md](CHANGELOG.md) voor de volledige historie.
 ## Snel starten met Docker
 
 ```bash
-git clone https://github.com/KDCapital/KD-Energy-Control.git
+git clone https://github.com/boronz/KD-Energy-Control.git
 cd KD-Energy-Control
 cp .env.example .env          # optioneel: stel HEMS_AUTH_TOKEN in
 docker compose up -d --build
@@ -88,7 +88,7 @@ bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
 
 1. Open Home Assistant → **Instellingen → Add-ons → Add-on Store**.
 2. Klik rechtsboven op **⋮ → Repositories**.
-3. Voeg toe: `https://github.com/KDCapital/KD-Energy-Control`.
+3. Voeg toe: `https://github.com/boronz/KD-Energy-Control`.
 4. Zoek **KD Energy Control** en kies **Installeren**.
 5. Start de App en open hem via het zijpaneel (Ingress).
 

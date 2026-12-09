@@ -608,6 +608,49 @@ function renderSmartPlugs(status) {
 /* EV-laadmodus                                                      */
 /* ------------------------------------------------------------------ */
 const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim", external: "Extern slim" };
+const PRICE_LEVEL_LABELS = {
+  very_cheap: "Zeer goedkoop",
+  cheap: "Goedkoop",
+  normal: "Normaal",
+  expensive: "Duur",
+  very_expensive: "Zeer duur",
+};
+
+function renderEvPricePolicy() {
+  const hold = state.status?.ev_hold;
+  const ev = state.status?.house?.ev;
+  const levelPill = $("#evPriceLevelPill");
+  if (!levelPill) return;
+  const level = hold?.level;
+  levelPill.textContent = level ? (PRICE_LEVEL_LABELS[level] || level) : "Geen prijsdata";
+  levelPill.className = `status-pill ${level === "cheap" || level === "very_cheap" ? "ok" : level ? "warn" : ""}`;
+
+  const now = hold?.price_eur_kwh;
+  $("#evPriceNow").textContent = now !== null && now !== undefined ? `${num(now * 100, 1)} ct/kWh` : "—";
+  const dayMin = hold?.day_min_eur_kwh;
+  const dayMax = hold?.day_max_eur_kwh;
+  $("#evPriceRange").textContent = dayMin !== null && dayMin !== undefined && dayMax !== null && dayMax !== undefined
+    ? `${num(dayMin * 100, 1)}–${num(dayMax * 100, 1)} ct`
+    : "—";
+  const power = hold?.ev_power_w ?? ev?.power_w;
+  $("#evHoldPower").textContent = power !== null && power !== undefined ? `${num(power, 0)} W` : "—";
+  const battery = state.status?.house?.battery;
+  const assist = Boolean(state.status?.ev_assist);
+  let batteryText = "Volgt planner";
+  if (assist) batteryText = "Accu ondersteunt EV";
+  else if (hold?.active) batteryText = "Hold 0 W";
+  $("#evHoldBattery").textContent = battery ? batteryText : "—";
+  $("#evPriceReason").textContent = hold?.reason || "Nog geen Hold-detectie beschikbaar.";
+  const hint = $("#evPriceHint");
+  if (hint) {
+    if (assist) hint.textContent = "Accu-ondersteuning staat aan voor deze handmatige EV-sessie.";
+    else if (hold?.manual_boost && hold?.active) hint.textContent = "Handmatige EV-boost: batterij Hold. Gebruik de knop om de accu tijdelijk te laten ondersteunen.";
+    else if (hold?.grid_rewards_probable && hold?.active) hint.textContent = "HEMS ziet dit als vermoedelijke Grid Rewards: de EV laadt buiten de goedkope zone en de batterij blijft op 0 W.";
+    else if (level === "cheap" || level === "very_cheap") hint.textContent = "Goedkope zone: geen gedwongen batterij-Hold; de planner mag de resterende ruimte gebruiken.";
+    else if (!level) hint.textContent = "Prijsdata ontbreekt: bij EV-laden valt HEMS veilig terug op Hold.";
+    else hint.textContent = "Geen actieve EV-Hold op dit moment.";
+  }
+}
 
 function renderEvControl() {
   const assistBtn = $("#evAssistBtn");
@@ -652,6 +695,7 @@ function renderEvControl() {
     direct.textContent = isDirect ? "Stop direct laden" : "Direct laden";
     direct.className = isDirect ? "danger-btn" : "primary-btn";
   }
+  renderEvPricePolicy();
 }
 
 function renderEvVehicleSelect() {

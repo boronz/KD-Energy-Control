@@ -44,7 +44,7 @@ class Zigbee2MqttPlugin(DevicePlugin):
         ),
         discovery=False,
         setup={"skip_model": True},
-        docs_url="https://github.com/KDCapital/KD-Energy-Control/blob/main/docs/PLUGINS.md",
+        docs_url="https://github.com/boronz/KD-Energy-Control/blob/main/docs/PLUGINS.md",
         option_schema={
             "host": {"type": "string", "label": "MQTT-host", "required": True},
             "port": {"type": "integer", "label": "MQTT-poort", "default": 1883},

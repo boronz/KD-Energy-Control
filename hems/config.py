@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.126.0"
+VERSION = "1.127.0"
 
 
 # ---------------------------------------------------------------------------
@@ -536,8 +536,9 @@ class EvConfig(BaseModel):
     active_vehicle: str = ""
     default_mode: Literal["price", "solar", "off"] = "price"
     battery_discharge_floor_pct: float = 70.0
-    #: Houd de batterij op 0 W terwijl de EV in extern-slim laadt tijdens
-    #: niet-goedkope uren. Dit volgt externe netbalancering/grid rewards.
+    #: Deprecated: alleen bewaard voor compatibiliteit met bestaande
+    #: config.json-bestanden. De actieve Hold-policy gebruikt
+    #: ``price_hold_enabled`` en de percentielclassificatie.
     external_hold_enabled: bool = True
     external_hold_min_markup_pct: float = 20.0
     #: Geef het gereserveerde EV-vermogen tijdelijk aan de batterij wanneer

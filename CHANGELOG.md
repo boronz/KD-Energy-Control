@@ -3,6 +3,27 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.127.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Prijsmodus-paneel** op de pagina Laden & declaratie: toont het actuele
+  prijsniveau, de dagrange, het EV-vermogen, of de batterij op Hold staat en of
+  HEMS een vermoedelijke Grid Rewards-sessie ziet.
+- Instellingen voor de eenvoudige prijs-/EV-Hold-policy in de UI.
+
+### Verwijderd
+
+- Oude Hold-berekening op basis van het gemiddelde van de goedkoopste
+  laadsessie tot vertrek.
+- Oude Hold-instellingen uit de UI. De bijbehorende configuratievelden blijven
+  alleen bestaan voor backward compatibility.
+
+### Gewijzigd
+
+- Repository-URL's en installatiedocumentatie wijzen naar de publieke
+  `boronz/KD-Energy-Control`-repo.
+
 ## [1.126.0] — 2026-12-09
 
 ### Toegevoegd

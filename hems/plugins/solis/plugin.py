@@ -70,7 +70,7 @@ class SolisPlugin(DevicePlugin):
             Capability.SET_POWER,
         ),
         discovery=False,
-        docs_url="https://github.com/KDCapital/KD-Energy-Control/blob/main/docs/PLUGINS.md",
+        docs_url="https://github.com/boronz/KD-Energy-Control/blob/main/docs/PLUGINS.md",
         option_schema={
             "transport": {
                 "type": "string",
