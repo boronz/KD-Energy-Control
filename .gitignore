@@ -25,3 +25,6 @@ _Removed
 
 # HEMS back-ups
 .hems-backups/
+
+# Tijdelijke browser-screenshots
+.chromium/

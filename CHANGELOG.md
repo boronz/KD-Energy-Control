@@ -3,6 +3,28 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.134.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Nieuwe dagplannings-UI** voor desktop en mobiel:
+  - “Nu”-kaart met actuele en volgende batterij/net/EV-actie;
+  - volledige dag van 00:00–24:00, met werkelijke data tot nu en het plan
+    daarna;
+  - verwachte import, export, netto resultaat, accucycli en eind-SoC over de
+    hele dag;
+  - huidige kwartier gemarkeerd in de grafiek en tabel;
+  - “Waarom deze keuze?”-uitleg;
+  - compacte strategiekeuze in een dropdown;
+  - plannergezondheid, presets en handmatige override onder een ingeklapte
+    analysedelen.
+
+### Gewijzigd
+
+- De planningpagina toont niet meer de volledige technische horizon als
+  uitgangspunt, maar de actieve kalenderdag.
+- Statische assets gebruiken een nieuwe cacheversie.
+
 ## [1.133.0] — 2026-12-09
 
 ### Opgelost

@@ -864,3 +864,22 @@ canvas { width: 100%; display: block; }
 .smart-plug-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .smart-plug-row strong { font-size: 12.5px; }
 .smart-plug-row span { color: var(--muted); font-size: 11px; }
+
+
+/* ---------- Dagplanning ---------- */
+.plan-now-panel {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, var(--panel)), var(--panel));
+}
+.plan-now-panel .panel-head h2 { font-size: clamp(20px, 3vw, 30px); margin: 2px 0 4px; }
+.plan-now-panel .metric small { display: block; color: var(--muted-2); font-size: 9.5px; margin-top: 2px; }
+.current-plan-row { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.current-plan-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
+#planNowLevel { align-self: flex-start; }
+#plannerAnalysis summary { font-weight: 700; }
+@media (max-width: 640px) {
+  .plan-now-panel .panel-head { align-items: flex-start; gap: 8px; }
+  .plan-now-panel .panel-head h2 { font-size: 20px; }
+  .plan-now-panel .metric-row { grid-template-columns: 1fr 1fr; }
+  .plan-now-panel .panel-head .status-pill { margin-left: auto; }
+}

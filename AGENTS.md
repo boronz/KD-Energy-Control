@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.133.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.134.0**.
 
 ### Afgerond
 
@@ -204,6 +204,8 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.133.0**.
   en expliciete waarschuwing bij mislukken;
 - EV-Hold release past het batterijplan direct opnieuw toe; prijsclassificatie
   beveiligd tegen een dagrange van nul;
+- dagplannings-UI met “Nu”-kaart, 00:00–24:00-tijdlijn, dag-KPI’s,
+  waarom-uitleg, compacte strategiekeuze en ingeklapte analysedelen;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

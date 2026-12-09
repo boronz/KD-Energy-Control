@@ -12,6 +12,9 @@ const state = {
   meta: null,
   prices: null,
   plan: null,
+  dayTimeline: [],
+  dayLedger: null,
+  dayIntervals: null,
   costs: null,
   costMode: "month",
   costAnchor: new Date(),
@@ -284,10 +287,198 @@ function renderForecastStatus() {
     : "locatie onbekend";
   element.textContent = `${forecast.source} · ${num(forecast.point_count, 0)} uurpunten · ${age} s oud · ${location}${forecast.warnings?.length ? ` · ${forecast.warnings[0]}` : ""}`;
 }
+function localDayBounds(reference = new Date()) {
+  const start = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate());
+  const end = new Date(start.getTime());
+  end.setDate(end.getDate() + 1);
+  return { start, end };
+}
+
+async function loadDayData() {
+  const { start, end } = localDayBounds();
+  const day = isoLocalInput(start);
+  try {
+    const [ledger, intervals] = await Promise.all([
+      api(`ledger/day?day=${encodeURIComponent(day)}`),
+      api(`ledger/intervals?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`),
+    ]);
+    state.dayLedger = ledger;
+    state.dayIntervals = intervals;
+  } catch (error) {
+    console.warn("Dagdata laden mislukt", error);
+    state.dayLedger = null;
+    state.dayIntervals = null;
+  }
+  state.dayTimeline = buildDayTimeline();
+}
+
+function buildDayTimeline() {
+  const { start, end } = localDayBounds();
+  const now = Date.now();
+  const planByStart = new Map((state.plan?.slots || []).map((slot) => [new Date(slot.start).getTime(), slot]));
+  const actualByStart = new Map((state.dayIntervals?.intervals || []).map((slot) => [new Date(slot.interval_start).getTime(), slot]));
+  const priceSlots = state.prices?.series?.slots || state.prices?.slots || [];
+  const priceByStart = new Map(priceSlots.map((slot) => [new Date(slot.start).getTime(), slot]));
+  const result = [];
+  for (let index = 0; index < 96; index += 1) {
+    const slotStart = new Date(start.getTime() + index * 15 * 60 * 1000);
+    const slotEnd = new Date(slotStart.getTime() + 15 * 60 * 1000);
+    const key = slotStart.getTime();
+    const planSlot = planByStart.get(key);
+    const actualSlot = actualByStart.get(key);
+    const priceSlot = priceByStart.get(key);
+    if (slotStart.getTime() < now && actualSlot) {
+      const kwhPerW = Number(actualSlot.duration_h || 0.25) / 1000;
+      result.push({
+        start: slotStart.toISOString(),
+        end: slotEnd.toISOString(),
+        actual: true,
+        grid_import_w: kwhPerW > 0 ? Number(actualSlot.grid_import_kwh || 0) / kwhPerW : 0,
+        grid_export_w: kwhPerW > 0 ? Number(actualSlot.grid_export_kwh || 0) / kwhPerW : 0,
+        battery_charge_w: kwhPerW > 0 ? Number(actualSlot.battery_charge_kwh || 0) / kwhPerW : 0,
+        battery_discharge_w: kwhPerW > 0 ? Number(actualSlot.battery_discharge_kwh || 0) / kwhPerW : 0,
+        ev_power_w: kwhPerW > 0 ? Number(actualSlot.ev_kwh || 0) / kwhPerW : 0,
+        baseload_w: kwhPerW > 0 ? Number(actualSlot.baseload_kwh || 0) / kwhPerW : 0,
+        pv_w: 0,
+        hp_power_w: kwhPerW > 0 ? Number(actualSlot.heat_pump_kwh || 0) / kwhPerW : 0,
+        soc_pct: null,
+        price_import_eur_kwh: Number(actualSlot.import_price_eur_kwh || 0),
+        price_export_eur_kwh: Number(actualSlot.export_price_eur_kwh || 0),
+        cost_eur: Number(actualSlot.cost_eur || 0),
+        reason: "actual",
+      });
+    } else if (planSlot) {
+      result.push({ ...planSlot, actual: false });
+    } else {
+      result.push({
+        start: slotStart.toISOString(),
+        end: slotEnd.toISOString(),
+        actual: false,
+        grid_import_w: 0,
+        grid_export_w: 0,
+        battery_charge_w: 0,
+        battery_discharge_w: 0,
+        ev_power_w: 0,
+        baseload_w: 0,
+        pv_w: 0,
+        hp_power_w: 0,
+        soc_pct: null,
+        price_import_eur_kwh: Number(priceSlot?.import_eur_kwh || 0),
+        price_export_eur_kwh: Number(priceSlot?.export_eur_kwh || 0),
+        cost_eur: 0,
+        reason: "idle",
+      });
+    }
+  }
+  return result;
+}
+
+function dayCostSummary() {
+  const now = Date.now();
+  const totals = state.dayLedger?.totals || {};
+  const actualImport = Number(totals.grid_import_eur || 0);
+  const actualExport = Number(totals.grid_export_eur || 0);
+  const standing = Number(totals.standing_charges_eur || 0);
+  const future = (state.plan?.slots || []).filter((slot) => {
+    const start = new Date(slot.start).getTime();
+    return start >= now && start < localDayBounds().end.getTime();
+  });
+  let plannedImport = 0;
+  let plannedExport = 0;
+  let chargeKwh = 0;
+  let dischargeKwh = 0;
+  let coverage = 0;
+  for (const slot of future) {
+    const hours = Number(slot.duration_h || 0.25);
+    const importKwh = Math.max(0, Number(slot.grid_import_w || 0)) * hours / 1000;
+    const exportKwh = Math.max(0, Number(slot.grid_export_w || 0)) * hours / 1000;
+    plannedImport += importKwh * Number(slot.price_import_eur_kwh || 0);
+    plannedExport += exportKwh * Number(slot.price_export_eur_kwh || 0);
+    chargeKwh += Number(slot.battery_charge_w || 0) * hours / 1000;
+    dischargeKwh += Number(slot.battery_discharge_w || 0) * hours / 1000;
+    if (Number(slot.price_import_eur_kwh) > 0) coverage += 1;
+  }
+  const futureSlots = state.dayTimeline.filter((slot) => new Date(slot.start).getTime() >= now).length;
+  const actualIntervals = state.dayIntervals?.intervals || [];
+  let actualThroughput = 0;
+  for (const slot of actualIntervals) {
+    actualThroughput += Number(slot.battery_charge_kwh || 0) + Number(slot.battery_discharge_kwh || 0);
+  }
+  const capacity = Math.max(0.1, Number(state.status?.house?.battery?.capacity_kwh || 10));
+  return {
+    actualImport,
+    actualExport,
+    standing,
+    plannedImport,
+    plannedExport,
+    importCost: actualImport + plannedImport,
+    exportIncome: actualExport + plannedExport,
+    net: actualImport - actualExport + standing + plannedImport - plannedExport,
+    cycles: (actualThroughput + chargeKwh + dischargeKwh) / 2 / capacity,
+    coverage: futureSlots ? coverage / futureSlots : 0,
+  };
+}
+
+function slotAction(slot) {
+  if (!slot) return "Geen plan";
+  const battery = Number(slot.battery_charge_w || 0) - Number(slot.battery_discharge_w || 0);
+  const ev = Number(slot.ev_power_w || 0);
+  if (battery > 100) return `Batterij laden ${num(battery, 0)} W`;
+  if (battery < -100) return `Batterij ontladen ${num(-battery, 0)} W`;
+  if (ev > 100) return `EV laden ${num(ev, 0)} W`;
+  return "Batterij Hold";
+}
+
+function renderPlanDay() {
+  const now = Date.now();
+  const summary = dayCostSummary();
+  const dayLabel = dayFmt.format(new Date());
+  const sub = $("#planDaySub");
+  if (sub) sub.textContent = `${dayLabel} · 00:00–24:00 · werkelijk tot nu, plan daarna`;
+  $("#planDayImport").textContent = euro(summary.importCost);
+  $("#planDayImportSub").textContent = `werkelijk + plan · ${num(summary.coverage * 100, 0)}% plan`;
+  $("#planDayExport").textContent = euro(summary.exportIncome);
+  $("#planDayNet").textContent = euro(summary.net);
+  $("#planDayNetSub").textContent = summary.coverage < 0.98 ? `plan ${num(summary.coverage * 100, 0)}% gedekt` : "plan volledig gedekt";
+  $("#planDayCycles").textContent = `${num(summary.cycles, 1)}×`;
+  const lastPlanned = [...state.dayTimeline].reverse().find((slot) => slot.soc_pct !== null && slot.soc_pct !== undefined);
+  $("#planDaySoc").textContent = lastPlanned ? `${num(lastPlanned.soc_pct, 0)}%` : (state.status?.house?.battery?.soc_pct !== undefined ? `${num(state.status.house.battery.soc_pct, 0)}%` : "—");
+  $("#planDayCoverage").textContent = `plan ${num(summary.coverage * 100, 0)}%`;
+
+  const current = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime());
+  const next = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() > now);
+  const level = state.status?.ev_hold?.level;
+  const levelPill = $("#planNowLevel");
+  if (levelPill) {
+    levelPill.textContent = level ? (PRICE_LEVEL_LABELS[level] || level) : "Prijs onbekend";
+    levelPill.className = `status-pill ${level === "cheap" || level === "very_cheap" ? "ok" : level === "expensive" || level === "very_expensive" ? "work" : ""}`;
+  }
+  $("#planNowAction").textContent = current ? slotAction(current) : "Geen actueel plan";
+  $("#planNowDetail").textContent = current ? `${timeLabel(current.start)}–${timeLabel(current.end)} · ${reasonLabel(current.reason)}` : "Wacht op een nieuw plan.";
+  const battery = Number(current?.battery_charge_w || 0) - Number(current?.battery_discharge_w || 0);
+  const net = Number(current?.grid_import_w || 0) - Number(current?.grid_export_w || 0);
+  $("#planNowBattery").textContent = Math.abs(battery) > 50 ? `${battery > 0 ? "+" : ""}${num(battery, 0)} W` : "Hold";
+  $("#planNowGrid").textContent = net === 0 ? "0 W" : `${net > 0 ? "+" : ""}${num(net, 0)} W`;
+  $("#planNowEv").textContent = `${num(current?.ev_power_w || 0, 0)} W`;
+  $("#planNowNext").textContent = next ? `${timeLabel(next.start)} · ${slotAction(next)}` : "—";
+  const nextQuarter = new Date(Math.ceil(now / 900000) * 900000);
+  const seconds = Math.max(0, Math.round((nextQuarter.getTime() - now) / 1000));
+  $("#planNowCountdown").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  $("#planNowWhy").textContent = current
+    ? `HEMS kiest nu ${slotAction(current).toLowerCase()} omdat ${reasonLabel(current.reason)} het actieve plannermotief is. Net ${net > 0 ? "import" : net < 0 ? "export" : "nul"} en EV ${num(current.ev_power_w, 0)} W.`
+    : "Er is nog geen plan voor dit kwartier.";
+  $("#planWhyTime").textContent = current ? `${timeLabel(current.start)}–${timeLabel(current.end)}` : "—";
+  $("#planWhyText").textContent = current
+    ? `${reasonLabel(current.reason)} · batterij ${num(battery, 0)} W · net ${num(net, 0)} W · prijs ${num(Number(current.price_import_eur_kwh || 0) * 100, 1)} ct/kWh${state.status?.ev_hold?.active ? " · EV-Hold actief" : ""}.`
+    : "Nog geen plan.";
+  $("#planSlotCount").textContent = `${state.dayTimeline.length} kwartieren · ${summary.coverage < 0.98 ? "deels plan" : "plan + werkelijk"}`;
+}
+
 async function loadPlan() {
   const data = await api("plan");
   state.plan = data.plan;
   state.optimizer = data.optimizer;
+  await loadDayData();
   renderPlanSummary();
   renderUpcoming();
   drawPriceChart();
@@ -1334,14 +1525,14 @@ function drawFullPlan() {
   const setup = setupCanvas(canvas);
   if (!setup) return;
   const { ctx, width, height } = setup;
-  const slots = state.plan?.slots || [];
+  const slots = state.dayTimeline.length ? state.dayTimeline : (state.plan?.slots || []);
   if (!slots.length) { drawEmpty(ctx, width, height); return; }
   const pad = { left: 46, right: 52, top: 18, bottom: 28 };
   const net = slots.map((slot) => (Number(slot.grid_import_w) - Number(slot.grid_export_w)) / 1000);
   const ev = slots.map((slot) => Number(slot.ev_power_w) / 1000);
   const battery = slots.map((slot) => (Number(slot.battery_charge_w) - Number(slot.battery_discharge_w)) / 1000);
   const pv = slots.map((slot) => Number(slot.pv_w || 0) / 1000);
-  const soc = slots.map((slot) => Number(slot.soc_pct || 0));
+  const soc = slots.map((slot) => (slot.soc_pct === null || slot.soc_pct === undefined ? NaN : Number(slot.soc_pct)));
   const price = slots.map((slot) => Number(slot.price_import_eur_kwh || 0) * 100);
   const fullPowerSeries = [["net", net], ["ev", ev], ["battery", battery], ["pv", pv]]
     .filter(([name]) => !chartSeriesHidden("fullPlanChart", name))
@@ -1356,13 +1547,31 @@ function drawFullPlan() {
   const yPrice = (value) => pad.top + plotH * (1 - (value - priceMin) / priceRange);
   drawGrid(ctx, width, height, pad, min, max, 4);
   ctx.strokeStyle = cssVar("--line-strong"); ctx.beginPath(); ctx.moveTo(pad.left, y(0)); ctx.lineTo(width - pad.right, y(0)); ctx.stroke();
+  const dayStartMs = new Date(slots[0].start).getTime();
+  const dayEndMs = new Date(slots[slots.length - 1].end).getTime();
+  const nowMs = Date.now();
+  if (nowMs >= dayStartMs && nowMs <= dayEndMs) {
+    const nowX = pad.left + plotW * (nowMs - dayStartMs) / Math.max(1, dayEndMs - dayStartMs);
+    ctx.save();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = cssVar("--danger");
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(nowX, pad.top); ctx.lineTo(nowX, pad.top + plotH); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = cssVar("--danger");
+    ctx.font = "9px " + cssVar("--font");
+    ctx.textAlign = "center";
+    ctx.fillText("nu", nowX, pad.top - 5);
+  }
 
   const drawLine = (values, color, scale = y, widthPx = 2) => {
     ctx.beginPath();
+    let started = false;
     values.forEach((value, index) => {
+      if (!Number.isFinite(value)) { started = false; return; }
       const x = pad.left + (plotW * index) / (values.length - 1 || 1);
       const yy = scale(value);
-      if (index === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
     });
     ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.stroke();
   };
@@ -1409,7 +1618,7 @@ function drawFullPlan() {
     ctx.fillText(`${Math.round(priceMin)} ct`, width - 6, pad.top + plotH);
     ctx.fillText("prijs", width - 6, pad.top + plotH / 2);
   }
-  bindPlanTooltip(canvas, "#fullPlanTooltip", () => state.plan?.slots || [], pad, plotW);
+  bindPlanTooltip(canvas, "#fullPlanTooltip", () => slots, pad, plotW);
 }
 
 function drawCostOverview() {
@@ -1492,7 +1701,7 @@ function redrawCharts() {
 /* Planning                                                           */
 /* ------------------------------------------------------------------ */
 function reasonLabel(reason) {
-  return { price: "prijs", self_consumption: "eigen zon", peak: "piek", comfort: "comfort", reserve: "reserve", idle: "rust", curtail: "curtail", grid_charge: "netladen" }[reason] || reason || "—";
+  return { price: "prijs", self_consumption: "eigen zon", peak: "piek", comfort: "comfort", reserve: "reserve", idle: "rust", curtail: "curtail", grid_charge: "netladen", actual: "werkelijk" }[reason] || reason || "—";
 }
 function dismissedPlanWarnings() {
   try { return JSON.parse(localStorage.getItem("hems-dismissed-plan-warnings") || "[]"); }
@@ -1603,23 +1812,21 @@ async function comparePresets() {
 
 function renderPlanSummary() {
   const plan = state.plan;
-  const optimizer = state.optimizer;
-  $("#planCost").textContent = plan ? euro(plan.objective_eur) : "—";
-  $("#planSolver").textContent = plan?.solver || "—";
-  $("#planSolveTime").textContent = plan ? `${num(plan.solve_ms, 0)} ms` : "—";
-  $("#planNext").textContent = optimizer?.next_run ? timeLabel(optimizer.next_run) : "—";
+  const strategy = state.status?.strategy || state.config?.optimizer?.strategy || "cost_minimization";
+  ["#planStrategySelect", "#strategySelect"].forEach((selector) => {
+    const select = $(selector);
+    if (select) select.value = strategy;
+  });
+  renderPlanDay();
   renderPlanWarnings();
   renderBatteryManual();
-  const target = state.status?.battery_target;
-  $("#planTarget").textContent = target
-    ? `${num(target.target_soc_pct, 0)}% (${num(target.target_kwh, 1)} kWh) om ${target.start_label}`
-    : "—";
-  $("#planTarget").title = target
-    ? `Doel ${num(target.target_soc_pct, 1)}% · gevraagd ${num(target.requested_soc_pct, 1)}% · start ${target.start_label}–${target.end_label}${target.feasible === false ? ` · ${target.reason || "doel verlaagd"}` : ""}`
-    : "";
-  $("#planSlotCount").textContent = plan ? `${plan.slots.length} kwartieren · ${plan.feasible ? "haalbaar" : "aandacht"}` : "—";
-  $$(".strategy-card").forEach((card) => card.classList.toggle("active", card.dataset.strategy === (state.status?.strategy || "")));
+  if (plan?.slots?.length) {
+    const now = Date.now();
+    const current = plan.slots.find((slot) => new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime());
+    if (current) $("#planWhyTime").textContent = `${timeLabel(current.start)}–${timeLabel(current.end)}`;
+  }
 }
+
 function renderUpcoming() {
   const body = $("#upcomingTable tbody");
   const slots = (state.plan?.slots || []).slice(0, 8);
@@ -1639,13 +1846,15 @@ function renderUpcoming() {
 }
 function renderPlanTable() {
   const body = $("#planTable tbody");
-  const slots = state.plan?.slots || [];
-  if (!slots.length) { body.innerHTML = `<tr><td colspan="11" class="empty">Nog geen plan beschikbaar.</td></tr>`; return; }
+  const slots = state.dayTimeline;
+  if (!slots.length) { body.innerHTML = `<tr><td colspan="11" class="empty">Nog geen dagplan beschikbaar.</td></tr>`; return; }
+  const now = Date.now();
   body.innerHTML = slots.map((slot) => {
     const net = Number(slot.grid_import_w) - Number(slot.grid_export_w);
     const battery = Number(slot.battery_charge_w) - Number(slot.battery_discharge_w);
-    return `<tr>
-      <td>${dateTimeLabel(slot.start)}</td>
+    const current = new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime();
+    return `<tr class="${current ? "current-plan-row" : ""}">
+      <td>${timeLabel(slot.start)} ${slot.actual ? '<span class="badge">werkelijk</span>' : ""}</td>
       <td>${num(slot.price_import_eur_kwh * 100, 1)} ct</td>
       <td>${num(slot.price_export_eur_kwh * 100, 1)} ct</td>
       <td>${num(slot.pv_w)} W</td>
@@ -1654,7 +1863,7 @@ function renderPlanTable() {
       <td>${num(slot.hp_power_w)} W</td>
       <td class="${battery >= 0 ? "pos" : "neg"}">${battery >= 0 ? "+" : ""}${num(battery)} W</td>
       <td class="${net <= 0 ? "pos" : ""}">${net > 0 ? "+" : ""}${num(net)} W</td>
-      <td>${num(slot.soc_pct, 0)}%</td>
+      <td>${slot.soc_pct === null || slot.soc_pct === undefined ? "—" : `${num(slot.soc_pct, 0)}%`}</td>
       <td><span class="badge">${esc(reasonLabel(slot.reason))}</span></td>
     </tr>`;
   }).join("");
@@ -1680,12 +1889,14 @@ async function changeStrategy(strategy) {
 }
 function updateStrategyUI() {
   const strategy = state.config?.optimizer?.strategy || state.status?.strategy || "cost_minimization";
-  $("#strategySelect").value = strategy;
-  $$(".strategy-card").forEach((card) => card.classList.toggle("active", card.dataset.strategy === strategy));
+  ["#strategySelect", "#planStrategySelect"].forEach((selector) => {
+    const select = $(selector);
+    if (select) select.value = strategy;
+  });
 }
 function initPlanning() {
   $("#strategySelect").addEventListener("change", (event) => changeStrategy(event.target.value));
-  $$(".strategy-card").forEach((card) => card.addEventListener("click", () => changeStrategy(card.dataset.strategy)));
+  $("#planStrategySelect")?.addEventListener("change", (event) => changeStrategy(event.target.value));
   const run = async () => {
     const button = $("#runPlanBtn"); const button2 = $("#runPlanBtn2");
     button.disabled = true; button2.disabled = true;
