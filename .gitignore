@@ -22,3 +22,6 @@ _Removed
 
 # tijdelijke diagnosemappen
 .tmp-*/
+
+# HEMS back-ups
+.hems-backups/
