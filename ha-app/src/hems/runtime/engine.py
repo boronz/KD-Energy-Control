@@ -1897,6 +1897,12 @@ class HemsRuntime:
                 config=self.config, house=self.house, ev=self.house.ev
             )
         self._ev_status_reason = decision.reason
+        actual_current = float(self.house.ev.current_a or 0.0) if self.house.ev else 0.0
+        if decision.current_a <= 0.0 and actual_current <= 0.1:
+            # De auto trekt al geen stroom; stuur geen onnodige 0 A-opdracht
+            # die een net beginnende laadsessie kan afbreken.
+            self._ev_last_current = 0.0
+            return
         changed = abs(decision.current_a - self._ev_last_current) >= 0.4
         if not changed and not (decision.current_a <= 0.0 < self._ev_last_current):
             return

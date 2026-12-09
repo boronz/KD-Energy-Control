@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.122.0] — 2026-12-08
+
+### Gewijzigd
+
+- **DLB stapsgewijs naar 0 A**: bij overbelasting gaat de EV eerst terug naar de
+  minimumlaadstroom (6 A). Pas als de zekering na de grace-tijd nog steeds
+  overbelast is, gaat de EV naar 0 A. Dit voorkomt dat een net beginnende
+  laadsessie direct wordt afgebroken.
+- HEMS stuurt geen onnodige 0 A-opdracht meer wanneer de auto al 0 A trekt.
+
 ## [1.121.1] — 2026-12-08
 
 ### Opgelost

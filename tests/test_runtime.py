@@ -119,6 +119,39 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     assert battery_commands[0].value is not None and battery_commands[0].value < 5000.0
 
 
+def test_dlb_steps_down_to_minimum_before_zero() -> None:
+    from hems.core.domain import EvState
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25
+    config.grid.safety_margin_a = 0
+    config.safety.ev_throttle_grace_s = 8.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=30000.0,
+        current_l1_a=40.0,
+        current_l2_a=20.0,
+        current_l3_a=20.0,
+        phases=3,
+    )
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+
+    _, first = controller.evaluate(meter, ev, None, now=now)
+    assert first
+    assert first[0].value == 6.0
+
+    ev_min = ev.model_copy(update={"current_a": 6.0})
+    _, hold = controller.evaluate(meter, ev_min, None, now=now + timedelta(seconds=2))
+    assert not hold
+
+    _, zero = controller.evaluate(meter, ev_min, None, now=now + timedelta(seconds=10))
+    assert zero
+    assert zero[0].value == 0.0
+
+
 def test_safety_controller_reduces_ev_current(tmp_path) -> None:
     from hems.core.domain import EvState
     from hems.runtime.safety import SafetyController

@@ -155,7 +155,9 @@ MILP-kern.
 De veiligheidslus draait elke seconde en gebruikt uitsluitend de actuele P1-meting en het
 laatste plan:
 
-1. hoogste fasecurrent > hoofdzekering − marge → EV-stroom verlagen of pauzeren;
+1. hoogste fasecurrent > hoofdzekering − marge → EV-stroom verlagen; bij een
+   te grote verlaging eerst naar de minimumlaadstroom (6 A) en pas na de
+   grace-tijd naar 0 A;
 2. nog te hoog → slimme stekkers/warmtepomp uitschakelen;
 3. nog te hoog → batterij laten ontladen (binnen reserve-SoC);
 4. anders geleidelijk herstellen richting het kwartierplan.

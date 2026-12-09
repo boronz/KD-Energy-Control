@@ -41,6 +41,7 @@ class SafetyController:
         self._dlb_since: datetime | None = None
         self._dlb_recovered_since: datetime | None = None
         self._ev_throttle_target = 0.0
+        self._ev_min_since: datetime | None = None
         self._dlb_active = False
         self._last_action = ""
         self._shed: dict[str, datetime] = {}
@@ -168,7 +169,23 @@ class SafetyController:
             if ev_connected and current_ev > 0:
                 target = max(0.0, current_ev - excess - 0.2)
                 if target < min_current:
-                    target = 0.0
+                    # Eerst terug naar de minimumlaadstroom. Pas als de
+                    # zekering dan nog steeds overbelast is, na de grace-tijd
+                    # naar 0 A. Een directe 0 A kan een laadsessie afbreken.
+                    target = min_current
+                    if current_ev <= min_current + 0.1:
+                        if self._ev_min_since is None:
+                            self._ev_min_since = now
+                        grace = max(1.0, float(self.config.safety.ev_throttle_grace_s))
+                        if (now - self._ev_min_since).total_seconds() >= grace:
+                            target = 0.0
+                            actions.append(
+                                f"EV na {grace:.0f} s op minimum nog te hoog; naar 0 A."
+                            )
+                    else:
+                        self._ev_min_since = now
+                else:
+                    self._ev_min_since = None
                 target = min(target, max_current_limit)
                 if target != current_ev:
                     commands.append(
@@ -305,6 +322,7 @@ class SafetyController:
                 actions.append("Grens ook na EV, lastafschakeling en batterij overschreden; controleer de installatie.")
             self._last_action = actions[-1] if actions else self._last_action
         else:
+            self._ev_min_since = None
             # Na een DLB-ingreep eerst een rustperiode aanhouden. Anders gaat de
             # EV direct weer op het planvermogen, waarna dezelfde piek opnieuw
             # optreedt en de lader gaat pendelen.
