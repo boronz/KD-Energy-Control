@@ -148,7 +148,7 @@ function applyRole() {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
   }
-  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#modelRollbackBtn"];
+  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn"];
   controls.forEach((selector) => {
     const button = $(selector);
     if (button) { button.disabled = !admin; button.title = admin ? "" : "Alleen beheerders kunnen dit uitvoeren"; }
@@ -191,6 +191,7 @@ function initNav() {
   });
   $$("#evModeButtons [data-ev-mode]").forEach((button) => button.addEventListener("click", () => setEvMode(button.dataset.evMode)));
   $("#evDirectBtn")?.addEventListener("click", toggleEvDirect);
+  $("#evAssistBtn")?.addEventListener("click", toggleEvAssist);
   $("#adminLoginBtn")?.addEventListener("click", showLogin);
   $("#loginCancel")?.addEventListener("click", hideLogin);
   $("#adminLogoutBtn")?.addEventListener("click", async () => {
@@ -609,6 +610,13 @@ function renderSmartPlugs(status) {
 const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim", external: "Extern slim" };
 
 function renderEvControl() {
+  const assistBtn = $("#evAssistBtn");
+  if (assistBtn) {
+    const assist = Boolean(state.status?.ev_assist);
+    assistBtn.textContent = assist ? "Accu-ondersteuning uit" : "Accu gebruiken voor deze sessie";
+    assistBtn.classList.toggle("active", assist);
+    assistBtn.title = "Alleen bij handmatige EV-boost (Snel/Direct laden).";
+  }
   const buttons = $$("#evModeButtons [data-ev-mode]");
   if (!buttons.length) return;
   const ev = state.status?.house?.ev;
@@ -653,6 +661,17 @@ function renderEvVehicleSelect() {
   const active = state.status?.active_vehicle || state.config?.ev?.active_vehicle || vehicles[0]?.id || "";
   select.innerHTML = vehicles.map((vehicle) => `<option value="${esc(vehicle.id)}" ${vehicle.id === active ? "selected" : ""}>${esc(vehicle.name)}</option>`).join("");
   select.onchange = () => { if (select.value) activateVehicle(select.value); };
+}
+
+async function toggleEvAssist() {
+  const enabled = Boolean(state.status?.ev_assist);
+  try {
+    await api("ev/assist", { method: "PUT", body: { enabled: !enabled } });
+    toast(!enabled ? "Accu-ondersteuning voor deze EV-sessie aan." : "Accu-ondersteuning uit; batterij Hold.", "ok");
+    await loadStatus();
+  } catch (error) {
+    toast(error.message, "err");
+  }
 }
 
 async function toggleEvDirect() {

@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.125.0"
+VERSION = "1.126.0"
 
 
 # ---------------------------------------------------------------------------
@@ -544,6 +544,11 @@ class EvConfig(BaseModel):
     #: Extern slim verwacht dat de EV laadt, maar de EV aantoonbaar 0 A trekt.
     external_release_enabled: bool = True
     external_release_after_s: int = 120
+    #: Eenvoudige prijs-/EV-Hold-policy (20/40/60/80-percentielen).
+    price_hold_enabled: bool = True
+    flat_price_span_eur_kwh: float = 0.03
+    hold_release_s: float = 45.0
+    ev_power_stop_w: float = 500.0
 
     @field_validator("phase")
     @classmethod
@@ -628,6 +633,27 @@ class EvConfig(BaseModel):
     def _external_release_after(cls, value: int) -> int:
         if not 10 <= value <= 3600:
             raise ValueError("EV-vrijgavetijd moet tussen 10 en 3600 seconden liggen")
+        return value
+
+    @field_validator("flat_price_span_eur_kwh")
+    @classmethod
+    def _flat_span(cls, value: float) -> float:
+        if not 0.0 <= value <= 1.0:
+            raise ValueError("vlakke-dagdrempel moet tussen 0 en 1 EUR/kWh liggen")
+        return value
+
+    @field_validator("hold_release_s")
+    @classmethod
+    def _hold_release(cls, value: float) -> float:
+        if not 5.0 <= value <= 600.0:
+            raise ValueError("Hold-hysterese moet tussen 5 en 600 seconden liggen")
+        return value
+
+    @field_validator("ev_power_stop_w")
+    @classmethod
+    def _ev_stop(cls, value: float) -> float:
+        if not 0.0 <= value <= 5000.0:
+            raise ValueError("EV-stopdrempel moet tussen 0 en 5000 W liggen")
         return value
 
     @field_validator("departure_time")

@@ -121,8 +121,15 @@ def test_no_hold_when_ev_is_not_charging_or_mode_is_not_external(tmp_path) -> No
 @pytest.mark.asyncio
 async def test_sync_hold_sets_and_releases_battery_hold(tmp_path, monkeypatch) -> None:
     runtime = _runtime(tmp_path)
+    runtime.config.ev.flat_price_span_eur_kwh = 0.0
     now = _house(runtime)
-    runtime.prices = _prices(now, 0.30)
+    current = floor_to(now, 15)
+    runtime.prices = PriceSeries(
+        slots=[
+            PriceSlot(start=current, end=current + timedelta(minutes=15), import_eur_kwh=0.30, export_eur_kwh=0.0),
+            PriceSlot(start=current + timedelta(minutes=15), end=current + timedelta(minutes=30), import_eur_kwh=0.10, export_eur_kwh=0.0),
+        ]
+    )
     calls: list[datetime] = []
 
     async def fake_hold(moment: datetime) -> None:
@@ -134,7 +141,12 @@ async def test_sync_hold_sets_and_releases_battery_hold(tmp_path, monkeypatch) -
     assert runtime._ev_hold_active is True
     assert calls == [now]
 
-    runtime.prices = _prices(now, 0.11)
+    runtime.prices = PriceSeries(
+        slots=[
+            PriceSlot(start=current, end=current + timedelta(minutes=15), import_eur_kwh=0.11, export_eur_kwh=0.0),
+            PriceSlot(start=current + timedelta(minutes=15), end=current + timedelta(minutes=30), import_eur_kwh=0.30, export_eur_kwh=0.0),
+        ]
+    )
     await runtime._sync_ev_hold(now)
     assert runtime._ev_hold_active is False
     assert runtime._last_dispatch_quarter is None

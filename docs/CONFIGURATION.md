@@ -333,6 +333,10 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `external_hold_min_markup_pct` | Hold-drempel: het kwartier is niet goedkoop als de prijs meer dan dit percentage boven het gemiddelde van de goedkoopste laadsessie tot vertrek ligt. |
 | `external_release_enabled` | Geef het gereserveerde EV-vermogen tijdelijk aan de batterij als Extern slim EV-laden verwacht, maar de auto aantoonbaar 0 A trekt. |
 | `external_release_after_s` | Hoe lang de EV 0 A moet blijven trekken voordat dat vermogen wordt vrijgegeven. |
+| `price_hold_enabled` | Eenvoudige prijs-/EV-Hold-policy: batterij Hold bij EV-laden buiten de goedkope zone. |
+| `flat_price_span_eur_kwh` | Onder deze dagrange (EUR/kWh) geldt de dag als vlak en wordt niets als duur geclassificeerd. |
+| `hold_release_s` | Hysterese na EV-stop voordat de Hold wordt opgeheven. |
+| `ev_power_stop_w` | EV-vermogen waaronder de EV als gestopt wordt beschouwd. |
 | `phases` | 1 of 3 (handmatige/fallback-fase). |
 | `phase` | Aansluitfase bij een 1-fase lader: 0 (onbekend), 1, 2 of 3. Nodig voor per-fase zekeringbewaking. RAEDIAN vult dit tijdens laden automatisch; een handmatige waarde heeft voorrang. |
 | `auto_phases` | Automatisch 1/3-fase wisselen in PV, PV+min en Snel. |
@@ -351,7 +355,10 @@ De vijf modi:
 
 - `smart` — de MILP plant de goedkoopste kwartieren tot doel-SoC vóór vertrek en de HEMS stuurt de laadstroom;
 - `external` (**Extern slim**) — de MILP plant en schat de EV-kosten op de goedkoopste momenten, maar de laadstroom wordt extern beheerd (bijvoorbeeld Tibber). De planning rekent met vol EV-laadvermogen. Bij het activeren van deze modus geeft HEMS eenmalig vol vermogen vrij, zodat een eerdere HEMS-limiet de externe planner niet blokkeert; daarna stuurt HEMS geen laadstroom meer mee. Alleen de veiligheidslus mag nog ingrijpen. Tijdens een aangesloten externe sessie wordt de schatting binnen circa 60 seconden herberekend;
-- In **Extern slim** kan de batterij op **Hold** gaan wanneer de auto boven de minimum-SoC laadt in een kwartier dat meer dan `external_hold_min_markup_pct` boven het gemiddelde van de goedkoopste laadsessie tot de vertrektijd ligt. Houd is een expliciete 0 W-opdracht, geen release naar lokaal/automatisch beleid. Zonder vertrektijd of zonder doel-SoC wordt geen Hold toegepast. Zodra de auto stopt, laat HEMS de batterij weer door de planner sturen. De veiligheidslus en DLB mogen Hold altijd overrulen;
+- De eenvoudige prijs-/EV-Hold-policy classificeert de actuele prijs op basis van de dagrange: 0–20% very cheap, 20–40% cheap, 40–60% normal, 60–80% expensive en 80–100% very expensive. Bij een vlakke dag (span kleiner dan `flat_price_span_eur_kwh`) geldt alles als normaal;
+- Laadt de EV buiten de goedkope zone, dan is dat een **heuristiek voor Grid Rewards**: de batterij gaat op 0 W Hold. Bij een handmatige EV-boost (Snel/Direct laden) geldt standaard ook Hold. Met de knop **Accu gebruiken voor deze sessie** mag de accu de EV tijdelijk ondersteunen;
+- De Hold wordt pas opgeheven nadat de EV `ev_power_stop_w` langer dan `hold_release_s` onder de stopdrempel blijft. Ontbreekt prijsdata, dan blijft de batterij op Hold zolang de EV laadt;
+- De veiligheidslus en DLB mogen de Hold altijd overrulen;
 - `pv` — alleen PV-overschot, met start/stop-hysterese;
 - `min_pv` — minimumlaadstroom uit het net plus al het PV-overschot;
 - `fast` — maximale laadstroom tot doel-SoC;

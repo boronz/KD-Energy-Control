@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.126.0] — 2026-12-09
+
+### Toegevoegd
+
+- **Eenvoudige prijs-/EV-Hold-policy** met 20/40/60/80-percentielen op de
+  dagrange, vlakke-dagdetectie, 45-seconden-hysterese en fallback-Hold bij
+  ontbrekende prijsdata.
+- **Grid Rewards-heuristiek**: EV-laden buiten de goedkope zone wordt als
+  vermoedelijke Grid Rewards behandeld; de batterij gaat op 0 W Hold.
+- **Handmatige EV-boost**: standaard batterij Hold; nieuwe knop
+  **Accu gebruiken voor deze sessie** laat de accu de EV tijdelijk ondersteunen.
+- Prijs-Hold-instellingen in de EV-configuratie.
+
 ## [1.125.0] — 2026-12-09
 
 ### Toegevoegd

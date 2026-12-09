@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-09**, versie **1.125.0**.
+Laatst bijgewerkt: **2026-12-09**, versie **1.126.0**.
 
 ### Afgerond
 
@@ -197,7 +197,9 @@ Laatst bijgewerkt: **2026-12-09**, versie **1.125.0**.
   wachttijd tijdelijk naar de batterij als Extern slim EV-laden verwacht maar
   de auto 0 A trekt;
 - fasebewuste batterij-hoofdruimteregeling: huidige kwartier gebruikt echte
-  fasecurrenten en EV-stroom; batterij wijkt eerst terug voor EV.
+  fasecurrenten en EV-stroom; batterij wijkt eerst terug voor EV;
+- eenvoudige prijs-/EV-Hold-policy met 20/40/60/80-percentielen,
+  Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop.
 
 ### Volgende stappen
 

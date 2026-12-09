@@ -115,6 +115,10 @@ class EvModeRequest(BaseModel):
     mode: Literal["off", "pv", "min_pv", "fast", "smart", "external"]
 
 
+class EvAssistRequest(BaseModel):
+    enabled: bool
+
+
 class EnabledRequest(BaseModel):
     enabled: bool
 
@@ -904,6 +908,12 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         store.audit("ui", "battery_manual_mode", {"mode": mode})
         return {"ok": True, "mode": mode}
+
+    @app.put("/api/ev/assist")
+    async def set_ev_assist(body: EvAssistRequest) -> dict[str, Any]:
+        runtime._ev_assist_active = bool(body.enabled)
+        store.audit("ui", "ev_assist_changed", {"enabled": runtime._ev_assist_active})
+        return {"ok": True, "enabled": runtime._ev_assist_active}
 
     @app.put("/api/ev/mode")
     async def set_ev_mode(body: EvModeRequest) -> dict[str, Any]:
