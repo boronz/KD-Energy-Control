@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.131.0] — 2026-12-09
+
+### Opgelost
+
+- **Eenheidfout in het dynamische batterijdoel**: vensterenergie werd in Wh
+  berekend maar als kWh gebruikt. Daardoor werd het doel bijna altijd op 90%
+  gezet en moest de accu vlak voor dure momenten nog bijladen.
+- Het dynamische doel forceert nu geen kleine top-up meer wanneer de accu al
+  boven het berekende doel zit.
+
+### Toegevoegd
+
+- Regressietest voor het dynamische doel bij een hoge bestaande SoC.
+
 ## [1.130.0] — 2026-12-09
 
 ### Toegevoegd

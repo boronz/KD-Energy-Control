@@ -642,18 +642,18 @@ class HemsRuntime:
         def window_energy(start_index: int, end_index: int) -> tuple[float, float, float, float, float]:
             window_slots = data.slots[start_index:end_index]
             baseload_kwh = sum(
-                max(0.0, float(data.baseload_w[index])) * float(slot.duration_h)
+                max(0.0, float(data.baseload_w[index])) * float(slot.duration_h) / 1000.0
                 for index, slot in zip(range(start_index, end_index), window_slots, strict=True)
             )
             pv_kwh = sum(
-                max(0.0, float(data.pv_w[index])) * float(slot.duration_h)
+                max(0.0, float(data.pv_w[index])) * float(slot.duration_h) / 1000.0
                 for index, slot in zip(range(start_index, end_index), window_slots, strict=True)
             )
             heat_pump_w = self._historical_heat_pump_w(
                 window_slots, include=data.params.heat_pump_enabled
             )
             heat_pump_kwh = sum(
-                power * float(slot.duration_h)
+                power * float(slot.duration_h) / 1000.0
                 for power, slot in zip(heat_pump_w, window_slots, strict=True)
             )
             ev_kwh = 0.0

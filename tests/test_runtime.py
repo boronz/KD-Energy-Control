@@ -779,3 +779,44 @@ def test_battery_first_ev_cap_reserves_power_for_battery(tmp_path) -> None:
     cap = runtime._battery_first_ev_cap_current(now)
     assert cap is not None
     assert 0.0 < cap < float(config.ev.max_current_a)
+
+
+def test_dynamic_target_does_not_force_topup_at_high_soc(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'target-units.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.dynamic_target = True
+    config.battery.target_window_h = 3.0
+    config.battery.target_margin_pct = 15.0
+    runtime = HemsRuntime(settings, config, store)
+    start = floor_to(datetime.now(UTC), 15)
+    slots = [
+        TimeSlot(start=start + timedelta(minutes=15 * index), end=start + timedelta(minutes=15 * (index + 1)))
+        for index in range(96)
+    ]
+    prices = [
+        PriceSlot(
+            start=slot.start,
+            end=slot.end,
+            import_eur_kwh=0.50 if 68 <= index < 80 else 0.10,
+            export_eur_kwh=0.05,
+        )
+        for index, slot in enumerate(slots)
+    ]
+    battery = BatteryState(soc_pct=89.0, capacity_kwh=32.0, efficiency=0.95)
+    data = OptimizationInput(
+        now=start,
+        slots=slots,
+        prices=prices,
+        pv_w=[0.0] * 96,
+        baseload_w=[1000.0] * 96,
+        battery=battery,
+        params=OptimizationParams(battery_allow_grid_charge=True, battery_grid_charge_tax_ack=True),
+    )
+
+    runtime._apply_dynamic_target(data)
+
+    stored_kwh = 0.89 * 32.0
+    assert data.params.battery_target_kwh <= stored_kwh + 0.01
+    assert runtime._battery_target_info is not None
+    assert runtime._battery_target_info["requested_kwh"] < 10.0
