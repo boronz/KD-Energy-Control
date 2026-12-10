@@ -10,9 +10,9 @@ from zoneinfo import ZoneInfo
 
 from ...adapters.base import Adapter
 from ...config import HemsConfig
-from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability
+from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability, CommandAction
 from ...core.timeutil import DEFAULT_TZ
-from ..contract import DeviceCategory, DevicePlugin, PluginManifest
+from ..contract import DeviceCategory, DevicePlugin, PluginCommandContract, PluginManifest
 from .adapter import Zigbee2MqttAdapter
 from .mapping import parse_payload, state_topic, switch_on
 
@@ -42,6 +42,7 @@ class Zigbee2MqttPlugin(DevicePlugin):
             Capability.MEASURE_ENERGY,
             Capability.SET_ON_OFF,
         ),
+        commands=(PluginCommandContract(action=CommandAction.SET_ON_OFF),),
         discovery=False,
         setup={"skip_model": True},
         docs_url="https://github.com/boronz/KD-Energy-Control/blob/main/docs/PLUGINS.md",

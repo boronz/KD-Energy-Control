@@ -12,6 +12,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..config import HemsConfig
+from ..plugins.contract import PluginManifest
 from .domain import AssetConfig, AssetKind, Capability, CommandAction
 
 
@@ -107,9 +108,14 @@ def _battery_modes(adapter_type: str) -> tuple[str, ...]:
 class DeviceRegistry:
     """Statische, uit de config afgeleide registerlaag."""
 
-    def __init__(self, config: HemsConfig) -> None:
+    def __init__(
+        self,
+        config: HemsConfig,
+        manifests: dict[str, PluginManifest] | None = None,
+    ) -> None:
         self.config = config
         self._adapter_types = {adapter.id: adapter.type for adapter in config.adapters}
+        self._manifests = manifests or {}
         self._descriptors = self._build()
 
     def _is_primary(self, asset: AssetConfig) -> bool:
@@ -123,6 +129,33 @@ class DeviceRegistry:
 
     def _contracts(self, asset: AssetConfig) -> tuple[ActionContract, ...]:
         adapter_type = self._adapter_types.get(asset.adapter, "")
+        manifest = self._manifests.get(adapter_type)
+        if manifest is not None and manifest.commands:
+            action_capabilities = {
+                CommandAction.SET_POWER: Capability.SET_POWER,
+                CommandAction.SET_CURRENT: Capability.SET_CURRENT,
+                CommandAction.SET_ON_OFF: Capability.SET_ON_OFF,
+                CommandAction.SET_CHARGING_PROFILE: Capability.SET_CHARGING_PROFILE,
+                CommandAction.SET_SOC_TARGET: Capability.SET_SOC_TARGET,
+                CommandAction.SET_PHASE_MODE: Capability.SET_PHASE_MODE,
+                CommandAction.CURTAIL: Capability.CURTAIL,
+                CommandAction.SG_READY: Capability.SG_READY,
+            }
+            explicit: list[ActionContract] = []
+            for command in manifest.commands:
+                capability = action_capabilities.get(command.action)
+                if capability is not None and capability not in asset.capabilities:
+                    continue
+                explicit.append(
+                    ActionContract(
+                        command.action,
+                        modes=command.modes,
+                        readback=command.readback,
+                        notes=command.notes,
+                    )
+                )
+            if explicit:
+                return tuple(explicit)
         contracts: list[ActionContract] = []
         for capability in asset.capabilities:
             action = CAPABILITY_ACTIONS.get(capability)

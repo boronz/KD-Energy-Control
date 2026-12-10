@@ -1046,7 +1046,8 @@ def create_app(
     @app.get("/api/devices")
     async def devices() -> dict[str, Any]:
         states = {state.asset_id: state for state in runtime.house.assets}
-        registry = DeviceRegistry(runtime.config)
+        manifests = {manifest.id: manifest for manifest in plugin_manifests()}
+        registry = DeviceRegistry(runtime.config, manifests)
         items = []
         for asset in runtime.config.assets:
             state = states.get(asset.id)

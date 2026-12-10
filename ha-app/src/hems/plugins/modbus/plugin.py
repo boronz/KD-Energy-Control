@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from ...adapters.modbus import ModbusAdapter
-from ...core.domain import AssetKind, Capability
-from ..contract import PluginManifest
+from ...core.domain import AssetKind, Capability, CommandAction
+from ..contract import PluginCommandContract, PluginManifest
 from ..legacy import LegacyAdapterPlugin
 
 PLUGIN = LegacyAdapterPlugin(
@@ -15,6 +15,10 @@ PLUGIN = LegacyAdapterPlugin(
         description="Modbus TCP voor batterijen en PV-omvormers (SunSpec of generiek).",
         kinds=(AssetKind.BATTERY, AssetKind.PV_INVERTER,),
         capabilities=(Capability.MEASURE_POWER, Capability.MEASURE_ENERGY, Capability.READ_SOC, Capability.SET_POWER, Capability.CURTAIL,),
+        commands=(
+            PluginCommandContract(action=CommandAction.SET_POWER, modes=("setpoint",), readback=True),
+            PluginCommandContract(action=CommandAction.CURTAIL),
+        ),
     ),
     ModbusAdapter,
 )

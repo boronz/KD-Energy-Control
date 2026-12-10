@@ -236,7 +236,7 @@ branchprotectie moet nog in GitHub worden aangezet.
 | CP-102 | Stale/unknown/quality-detectie | ✅ basis in `measurements.py` |
 | CP-103 | Actuatie blokkeren bij onbetrouwbare meting | 🟡 safety-gate achter `features.data_health` |
 | CP-104 | Device registry met rollen | ✅ `device_registry.py` + API |
-| CP-105 | Capability-descriptors per plugin | 🟡 afgeleid contract; pluginmanifesten volgen |
+| CP-105 | Capability-descriptors per plugin | ✅ expliciete `PluginManifest.commands`; registry valt terug op capabilities |
 | CP-106 | Deye CT-timestamp en meetleeftijd corrigeren | ✅ |
 | CP-107 | Gezondheid zichtbaar in UI/API | ✅ status + laatste meting; live gevalideerd |
 

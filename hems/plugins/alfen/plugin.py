@@ -6,9 +6,9 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from ...adapters.base import Adapter
-from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability
+from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability, CommandAction
 from ...core.timeutil import DEFAULT_TZ
-from ..contract import DeviceCategory, DevicePlugin, PluginManifest
+from ..contract import DeviceCategory, DevicePlugin, PluginCommandContract, PluginManifest
 from .adapter import AlfenAdapter
 
 
@@ -35,6 +35,11 @@ class AlfenPlugin(DevicePlugin):
             Capability.SET_CURRENT,
             Capability.SET_ON_OFF,
             Capability.SET_PHASE_MODE,
+        ),
+        commands=(
+            PluginCommandContract(action=CommandAction.SET_CURRENT, readback=True),
+            PluginCommandContract(action=CommandAction.SET_ON_OFF),
+            PluginCommandContract(action=CommandAction.SET_PHASE_MODE, modes=("1", "3")),
         ),
         discovery=False,
         docs_url="https://github.com/evcc-io/evcc/blob/master/charger/alfen.go",

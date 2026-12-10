@@ -39,6 +39,7 @@ from ..config import (
     save_config,
 )
 from ..core.backtest import compare_presets, run_backtest
+from ..core.device_registry import DeviceRegistry
 from ..core.domain import (
     AssetConfig,
     AssetKind,
@@ -51,7 +52,6 @@ from ..core.domain import (
     HealthResponse,
     StrategyName,
 )
-from ..core.device_registry import DeviceRegistry
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
 from ..core.evaluation import evaluate_latest_plan
 from ..core.home_model import HomeModelStore
@@ -1046,7 +1046,8 @@ def create_app(
     @app.get("/api/devices")
     async def devices() -> dict[str, Any]:
         states = {state.asset_id: state for state in runtime.house.assets}
-        registry = DeviceRegistry(runtime.config)
+        manifests = {manifest.id: manifest for manifest in plugin_manifests()}
+        registry = DeviceRegistry(runtime.config, manifests)
         items = []
         for asset in runtime.config.assets:
             state = states.get(asset.id)

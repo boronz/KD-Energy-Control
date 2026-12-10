@@ -106,8 +106,26 @@ SG_READY
 }
 ```
 
+## Pluginmanifests
+
+Plugins publiceren hun contracten nu expliciet via
+`PluginManifest.commands`:
+
+```python
+commands=(
+    PluginCommandContract(
+        action=CommandAction.SET_POWER,
+        modes=("setpoint", "hold", "self_consumption"),
+        readback=True,
+    ),
+)
+```
+
+De registry gebruikt die contracten als ze aanwezig zijn en valt anders terug
+op de capabilities. Daarmee is de plugin eigenaar van zijn eigen mogelijkheden.
+
 ## Grenzen
 
-Dit is een **afgeleid** contract. De pluginmanifests zijn nog niet leidend; de
-volgende stap is dat plugins hun contracten expliciet publiceren en dat een
-conformance-harness die controleert.
+De conformance-harness die plugincontracten tegen de adapter en tests
+controleert, volgt in een latere slice. De planner gebruikt nog de bestaande
+config-ids als primaire ingang.
