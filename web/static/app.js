@@ -264,11 +264,35 @@ async function loadModelHealth() {
 }
 async function loadControlPlane() {
   try {
-    state.controlPlane = await api("control-plane");
+    const [plane, audit] = await Promise.all([
+      api("control-plane"),
+      api("control-plane/audit?limit=10").catch(() => ({ events: [] })),
+    ]);
+    state.controlPlane = plane;
+    state.controlPlaneAudit = audit;
     renderControlPlane();
+    renderControlPlaneAudit();
   } catch (error) {
     console.warn("Control-plane:", error);
   }
+}
+
+function renderControlPlaneAudit() {
+  const body = $("#controlPlaneAuditTable tbody");
+  if (!body) return;
+  const events = state.controlPlaneAudit?.events || [];
+  if (!events.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">Nog geen auditgebeurtenissen.</td></tr>';
+    return;
+  }
+  body.innerHTML = events.map((event) => {
+    let detail = {};
+    try { detail = JSON.parse(event.detail_json || "{}"); } catch (_) { detail = {}; }
+    const asset = detail.asset_id || "—";
+    const stateLabel = detail.state || "—";
+    const message = detail.message || "";
+    return `<tr><td>${timeLabel(event.ts)}</td><td>${escapeHtml(event.action || "")}</td><td>${escapeHtml(asset)}</td><td>${escapeHtml(stateLabel)}</td><td>${escapeHtml(message)}</td></tr>`;
+  }).join("");
 }
 
 async function loadForecast() {

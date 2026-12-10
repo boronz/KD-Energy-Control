@@ -307,11 +307,11 @@ adapterwrite meer buiten de control-plane.
 | ID | Taak | Status |
 |---|---|---|
 | CP-400 | Multi-battery, multi-EV en multi-PV | 🟡 multi-battery bestaat; multi-EV volgt |
-| CP-401 | Rolgebaseerde planningsdoelen | ⏳ |
-| CP-402 | Planvalidatie tegen device-contracten | 🟡 intentvalidatie vóór dispatch; planvalidatie volgt |
+| CP-401 | Rolgebaseerde planningsdoelen | 🟡 registryrollen aanwezig; optimizerdoelen volgen |
+| CP-402 | Planvalidatie tegen device-contracten | ✅ `plan_validation.py` + runtime-integratie |
 | CP-403 | Optionele forecastlaag en onzekerheid | ⏳ |
-| CP-404 | Strategieën als losse plugins | ⏳ |
-| CP-405 | Simulatie van een complexe woning | ⏳ |
+| CP-404 | Strategieën als losse plugins | 🔬 ontwerp nodig; huidige strategieën blijven in de kern |
+| CP-405 | Simulatie van een complexe woning | ✅ contracttest met 2 batterijen, 2 EV’s, 2 PV en warmtepomp |
 
 **Acceptatie:** een gesimuleerde woning met twee batterijen, twee auto's, twee
 PV-omvormers, een warmtepomp en slimme stekkers levert een veilig en
@@ -332,7 +332,7 @@ uitvoerbaar plan.
 | CP-502 | Alerting en externe watchdog | ⏳ |
 | CP-503 | Configuratiemigraties en secrets | ⏳ |
 | CP-504 | Backup/restore en remote diagnostics | ⏳ |
-| CP-505 | Incidenten- en gezondheidspagina | 🟡 control-plane-paneel aanwezig |
+| CP-505 | Incidenten- en gezondheidspagina | 🟡 control-plane-paneel + persistent audit zichtbaar |
 
 **Acceptatie:** een storing is zonder SSH te diagnosticeren; configuratie kan
 veilig migreren en terugrollen; de UI is modulair uitbreidbaar.

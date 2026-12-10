@@ -259,6 +259,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
   autoriteits-/DLB-tests;
 - fase 3: plugincontracten, conformanceharness en pluginbouwdocumentatie;
 - API v1 achter feature flag met status, devices, control-plane en audit;
+- planvalidatie tegen devicecontracten en een complexe-woningtest;
+- persistent control-plane-audit zichtbaar in het dashboard;
 
 ### Volgende stappen
 

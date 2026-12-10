@@ -53,6 +53,7 @@ from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.load_profile import default_profile_w
 from ..core.measurements import meter_health
+from ..core.plan_validation import validate_plan
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid
@@ -894,6 +895,12 @@ class HemsRuntime:
             return self.plan
         solve_ms = (time.perf_counter() - started) * 1000.0
         plan.solve_ms = round(plan.solve_ms or solve_ms, 2)
+        try:
+            for issue in validate_plan(plan, self.config):
+                if issue not in plan.warnings:
+                    plan.warnings.append(issue)
+        except Exception:
+            logger.warning("Planvalidatie mislukt", exc_info=True)
         self.plan = plan
         self.optimizer_status = OptimizerStatus(
             last_run=now,
