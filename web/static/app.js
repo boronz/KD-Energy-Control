@@ -262,6 +262,15 @@ async function loadModelHealth() {
     console.warn("Modelgezondheid:", error);
   }
 }
+async function loadControlPlane() {
+  try {
+    state.controlPlane = await api("control-plane");
+    renderControlPlane();
+  } catch (error) {
+    console.warn("Control-plane:", error);
+  }
+}
+
 async function loadForecast() {
   try {
     state.forecast = await api("forecast");
@@ -534,6 +543,7 @@ async function refreshAll(showToast = false) {
   state.pending = true;
   try {
     await loadStatus();
+    await loadControlPlane();
     await loadPrices();
     await loadForecast();
     await loadPlan();
@@ -2005,6 +2015,33 @@ function renderModelHealth() {
   if (rollback) rollback.disabled = !(state.role === "admin" && health?.previous_available);
 }
 
+function renderControlPlane() {
+  const data = state.controlPlane;
+  if (!data) return;
+  const authorities = Object.entries(data.authorities || {}).filter(([, item]) => item.active);
+  const history = (data.history || []).slice().reverse().slice(0, 10);
+  $("#controlPlaneAuthorities").textContent = String(authorities.length);
+  $("#controlPlaneObserved").textContent = String(data.observed || 0);
+  $("#controlPlaneIncidents").textContent = String((data.incidents || []).length);
+  $("#controlPlaneFeature").textContent = data.feature_enabled ? "aan" : "uit";
+  const labels = { proposed: "voorgesteld", validated: "gevalideerd", dispatched: "verstuurd", acknowledged: "bevestigd", observed: "geobserveerd", failed: "mislukt", blocked: "geblokkeerd", superseded: "vervangen", expired: "verlopen" };
+  const body = $("#controlPlaneTable tbody");
+  if (!history.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">Nog geen commando\'s.</td></tr>';
+  } else {
+    body.innerHTML = history.map((item) => `<tr><td>${timeLabel(item.created_at)}</td><td>${escapeHtml(item.asset_id)}</td><td>${escapeHtml(item.action)}</td><td>${escapeHtml(item.source)}</td><td>${escapeHtml(labels[item.state] || item.state)}</td><td>${escapeHtml(item.message || "")}</td></tr>`).join("");
+  }
+  const notes = [];
+  if (authorities.length) {
+    notes.push(...authorities.map(([asset, item]) => `${asset}: ${item.source} tot ${timeLabel(item.expires_at)}`));
+  } else {
+    notes.push("Geen actieve autoriteit.");
+  }
+  const incidents = data.incidents || [];
+  if (incidents.length) notes.push(`Laatste incident: ${incidents[incidents.length - 1].asset_id} — ${incidents[incidents.length - 1].state}.`);
+  $("#controlPlaneNotes").textContent = notes.join(" ");
+}
+
 async function comparePresets() {
   const button = $("#comparePresetsBtn");
   const container = $("#presetComparison");
@@ -2150,6 +2187,7 @@ function initPlanning() {
   $("#runPlanBtn").addEventListener("click", run);
   $("#runPlanBtn2").addEventListener("click", run);
   $("#comparePresetsBtn")?.addEventListener("click", comparePresets);
+  $("#controlPlaneRefreshBtn")?.addEventListener("click", loadControlPlane);
   $("#modelRollbackBtn").addEventListener("click", async () => {
     if (!confirm("Vorige modelversie terugzetten? De planner gebruikt daarna het vorige baseload-/PV-model.")) return;
     try {

@@ -102,3 +102,92 @@ def test_control_plane_authority_window_respects_valid_until() -> None:
     command = _command("battery", ControlSource.SAFETY)
     command.valid_until = now + timedelta(seconds=30)
     assert plane._authority_window(command, now) == command.valid_until
+
+
+@pytest.mark.asyncio
+async def test_control_plane_observes_ev_current_after_acknowledge() -> None:
+    from hems.core.domain import EvState, HouseState
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = True
+    plane = ControlPlane(config)
+
+    async def apply(command: ControlCommand) -> CommandResult:
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id,
+            ok=True,
+            applied=True,
+        )
+
+    command = ControlCommand(
+        asset_id="ev_charger",
+        action=CommandAction.SET_CURRENT,
+        value=6.0,
+        source=ControlSource.USER,
+        reason="EV-test",
+    )
+    await plane.submit(command, apply)
+    observed = plane.observe_house(HouseState(ev=EvState(asset_id="ev_charger", current_a=6.1)))
+    assert observed == 1
+    assert plane.status()["history"][-1]["state"] == "observed"
+    assert plane.status()["observed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_control_plane_observes_battery_power_by_magnitude() -> None:
+    from hems.core.domain import BatteryState, HouseState
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = True
+    plane = ControlPlane(config)
+
+    async def apply(command: ControlCommand) -> CommandResult:
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id,
+            ok=True,
+            applied=True,
+        )
+
+    command = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_POWER,
+        value=-200.0,
+        source=ControlSource.USER,
+        reason="Batterijtest",
+    )
+    await plane.submit(command, apply)
+    observed = plane.observe_house(HouseState(battery=BatteryState(power_w=250.0)))
+    assert observed == 1
+    assert plane.status()["history"][-1]["observed_value"] == 250.0
+
+
+def test_control_plane_records_deadman_safe_defaults_as_highest_authority() -> None:
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = True
+    plane = ControlPlane(config)
+    plane.record_emergency(
+        "geen besturingscyclus",
+        [
+            CommandResult(
+                asset_id="battery",
+                command_id="deadman-battery",
+                ok=True,
+                applied=True,
+                message="0 W",
+            ),
+            CommandResult(
+                asset_id="ev_charger",
+                command_id="deadman-ev",
+                ok=False,
+                applied=False,
+                message="adapter offline",
+            ),
+        ],
+    )
+    status = plane.status()
+    assert status["authorities"]["battery"]["source"] == "deadman"
+    assert status["authorities"]["battery"]["priority"] == 100
+    assert status["history"][-2]["action"] == "safe_default"
+    assert any(item["state"] == "failed" for item in status["incidents"])

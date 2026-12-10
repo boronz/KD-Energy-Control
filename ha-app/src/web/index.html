@@ -377,6 +377,25 @@
         </div>
         <p class="form-note" id="modelHealthNotes">Nog geen modelgegevens beschikbaar.</p>
       </article>
+      <article class="panel" id="controlPlanePanel">
+        <div class="panel-head">
+          <div><p class="eyebrow">Fase 2 · veiligheid en autoriteit</p><h2>Control-plane</h2><p>Actieve eigenaren, commandolevenscyclus en incidenten.</p></div>
+          <button class="secondary-btn" type="button" id="controlPlaneRefreshBtn">Verversen</button>
+        </div>
+        <div class="metric-row">
+          <div class="metric"><span>Actieve eigenaren</span><strong id="controlPlaneAuthorities">—</strong></div>
+          <div class="metric"><span>Geobserveerd</span><strong id="controlPlaneObserved">—</strong></div>
+          <div class="metric"><span>Incidenten</span><strong id="controlPlaneIncidents">—</strong></div>
+          <div class="metric"><span>Feature</span><strong id="controlPlaneFeature">—</strong></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="controlPlaneTable">
+            <thead><tr><th>Tijd</th><th>Apparaat</th><th>Actie</th><th>Bron</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody><tr><td colspan="6" class="empty">Nog geen commando's.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="form-note" id="controlPlaneNotes">Control-plane-status wordt geladen.</p>
+      </article>
       <article class="panel">
         <div class="panel-head">
           <div><p class="eyebrow">Spoor A · presets</p><h2>Presets vergelijken</h2><p>Zelfde historie, alle strategieën naast elkaar.</p></div>

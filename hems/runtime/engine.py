@@ -279,6 +279,8 @@ class HemsRuntime:
         async with self._read_lock:
             self._snapshot = await self.adapters.read_all()
             self.house = self._build_house(self._snapshot)
+            if self.config.features.control_plane:
+                self.control_plane.observe_house(self.house)
             self._last_house_read = time.monotonic()
             # Adapterwaarschuwingen zijn vluchtig: ze gelden alleen voor de
             # laatst gelezen snapshot. Een oude "nog geen meting" mag dus niet
@@ -2445,6 +2447,9 @@ class HemsRuntime:
                     self._safe_applied = True
                     self.plan = None
                     results = await self.adapters.safe_defaults()
+                    self.control_plane.record_emergency(
+                        self.watchdog_status.reason or "dead-man geactiveerd", results
+                    )
                     self.warnings.append("Dead-man geactiveerd: veilige standen toegepast.")
                     logger.error("Dead-man: %s resultaten", [result.message for result in results])
                 elif not status.triggered and self._safe_applied:

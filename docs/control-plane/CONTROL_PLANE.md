@@ -159,3 +159,40 @@ Belangrijke conclusies:
 - de productie is veilig hersteld.
 
 De DLB-terugregeling is nog niet met een geforceerde overbelasting getest.
+
+## Observe-feedback
+
+Na een geslaagde acknowledge kijkt de runtime bij de volgende meting of het
+effect zichtbaar is:
+
+```text
+SET_CURRENT → EV-stroom binnen tolerantie
+SET_POWER   → batterijvermogen binnen tolerantie (op magnitude)
+```
+
+Bij bevestiging gaat het commando van `acknowledged` naar `observed`. De
+waargenomen waarde en het tijdstip worden in de historie opgeslagen.
+
+## Dead-man
+
+De dead-man voert zijn veilige standen bewust rechtstreeks uit, zodat geen
+lagere autoriteit hem kan blokkeren. De uitkomsten worden wel centraal
+geregistreerd:
+
+```text
+source:     deadman
+authority:  100
+action:     safe_default
+state:      acknowledged / failed
+```
+
+Daarmee is de dead-man zichtbaar in dezelfde historie en incidentenlijst.
+
+## UI
+
+In het dashboard staat nu een **Control-plane**-paneel met:
+
+- actieve eigenaren;
+- aantal geobserveerde commando's;
+- incidenten;
+- laatste commando's met bron en status.

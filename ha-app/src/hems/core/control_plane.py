@@ -17,7 +17,7 @@ from typing import Any
 from uuid import uuid4
 
 from ..config import HemsConfig
-from .domain import CommandResult, ControlCommand, ControlSource
+from .domain import CommandResult, ControlCommand, ControlSource, HouseState
 from .timeutil import UTC, ensure_utc
 
 
@@ -63,6 +63,10 @@ class CommandRecord:
     valid_until: datetime | None
     message: str = ""
     applied: bool = False
+    requested_value: float | None = None
+    mode: str = ""
+    observed_value: float | None = None
+    observed_at: datetime | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -77,6 +81,10 @@ class CommandRecord:
             "valid_until": self.valid_until.isoformat() if self.valid_until else None,
             "message": self.message,
             "applied": self.applied,
+            "requested_value": self.requested_value,
+            "mode": self.mode,
+            "observed_value": self.observed_value,
+            "observed_at": self.observed_at.isoformat() if self.observed_at else None,
         }
 
 
@@ -154,6 +162,8 @@ class ControlPlane:
                     created_at=now,
                     valid_until=command.valid_until,
                     message=message,
+                    requested_value=command.value,
+                    mode=command.mode,
                 )
                 self._record(record)
                 return CommandResult(
@@ -179,6 +189,8 @@ class ControlPlane:
                 reason=command.reason,
                 created_at=now,
                 valid_until=command.valid_until,
+                requested_value=command.value,
+                mode=command.mode,
             )
             record.state = CommandState.DISPATCHED
             try:
@@ -222,6 +234,67 @@ class ControlPlane:
                 self._incidents.append(record.as_dict())
                 return
 
+    @staticmethod
+    def _observation_tolerance(action: str, target: float) -> float:
+        if action == "set_current":
+            return max(0.5, abs(target) * 0.10)
+        return max(100.0, abs(target) * 0.25)
+
+    def observe_house(self, house: HouseState, now: datetime | None = None) -> int:
+        """Markeer commando's als observed op basis van de eerstvolgende meting."""
+        current = ensure_utc(now or datetime.now(UTC))
+        observed = 0
+        for record in reversed(self._history):
+            if record.state is not CommandState.ACKNOWLEDGED:
+                continue
+            if (current - record.created_at).total_seconds() > 120.0:
+                continue
+            actual: float | None = None
+            if record.action == "set_current" and house.ev is not None:
+                actual = float(house.ev.current_a)
+            elif record.action == "set_power" and house.battery is not None:
+                actual = float(house.battery.power_w)
+            if actual is None or record.requested_value is None:
+                continue
+            target = float(record.requested_value)
+            if abs(abs(actual) - abs(target)) <= self._observation_tolerance(record.action, target):
+                record.state = CommandState.OBSERVED
+                record.observed_value = round(actual, 2)
+                record.observed_at = current
+                record.message = f"effect bevestigd: {actual:.2f}"
+                observed += 1
+        return observed
+
+    def record_emergency(self, reason: str, results: list[CommandResult]) -> None:
+        """Registreer de dead-man-veiligstanden in dezelfde historie.
+
+        De dead-man voert zijn veilige standen bewust rechtstreeks uit: hij moet
+        niet door een lagere autoriteit geblokkeerd kunnen worden. De uitkomst
+        wordt wel centraal vastgelegd en als hoogste autoriteit gemarkeerd.
+        """
+        now = datetime.now(UTC)
+        for result in results:
+            record = CommandRecord(
+                command_id=result.command_id or f"deadman-{uuid4().hex[:12]}",
+                asset_id=result.asset_id,
+                action="safe_default",
+                source=ControlSource.DEADMAN.value,
+                authority=int(AuthorityLevel.DEADMAN),
+                state=CommandState.ACKNOWLEDGED if result.ok else CommandState.FAILED,
+                reason=reason,
+                created_at=now,
+                valid_until=None,
+                message=result.message,
+                applied=bool(result.applied),
+            )
+            self._record(record)
+            self._authority[result.asset_id] = AssetAuthority(
+                ControlSource.DEADMAN,
+                AuthorityLevel.DEADMAN,
+                now + timedelta(seconds=60.0),
+                record.command_id,
+            )
+
     def observe(self, asset_id: str, command_id: str, observed: bool, detail: str = "") -> bool:
         for record in reversed(self._history):
             if record.command_id == command_id and record.asset_id == asset_id:
@@ -247,6 +320,9 @@ class ControlPlane:
             },
             "history": [record.as_dict() for record in list(self._history)[-20:]],
             "incidents": list(self._incidents)[-20:],
+            "observed": sum(
+                1 for record in self._history if record.state is CommandState.OBSERVED
+            ),
         }
 
 
