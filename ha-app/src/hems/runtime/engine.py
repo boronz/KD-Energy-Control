@@ -19,6 +19,7 @@ import math
 import time
 from datetime import datetime, timedelta
 from typing import Any, Literal
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from ..adapters.base import AdapterEvent
@@ -1438,6 +1439,8 @@ class HemsRuntime:
                 Intent.from_command(command), self._apply_control_direct
             )
         if self.config.features.shadow_control_plane:
+            if not command.command_id:
+                command.command_id = f"shadow-{uuid4().hex[:12]}"
             await self.shadow_control_plane.submit_intent(
                 Intent.from_command(command), self._shadow_apply
             )

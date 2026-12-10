@@ -269,7 +269,7 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
   audit, diagnostics, volledige SQLite-back-up en gestagede restore;
 - voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
 - shadow mode voor de control-plane met vergelijking van gewenste en echte
-  commandoresultaten.
+  commandoresultaten, live gevalideerd op de Deye zonder productie-impact.
 
 ### Volgende stappen
 

@@ -267,3 +267,37 @@ actual_ok / actual_applied / actual_message
 
 Zo kan een uitrol periode langzaam worden vergeleken zonder het bestaande
 gedrag te veranderen.
+
+## Live shadow-test (2026-12-10)
+
+Tijdens een testvenster is de productie-add-on gestopt en heeft de beta met
+shadow mode gedraaid:
+
+```text
+features.control_plane        = false
+features.shadow_control_plane = true
+battery.enabled               = true
+optimizer.dry_run              = true
+Deye control_enabled          = true
+```
+
+Uitgevoerde commando's:
+
+```text
+SET_POWER    0 W    → shadow acknowledged; echt toegepast
+SET_POWER -100 W    → shadow acknowledged; echt toegepast
+SET_CURRENT  6 A    → shadow blocked door devicecontract;
+                       echte legacy-route faalde met dezelfde conclusie
+```
+
+De historie toonde per record:
+
+```text
+shadow:          true
+actual_ok:       true / false
+actual_applied:  true / false
+actual_message:  echt adapterresultaat
+```
+
+Daarna is de beta gestopt, is de configuratie weer veilig gezet en is de
+productie-add-on herstart. Productie is healthy.
