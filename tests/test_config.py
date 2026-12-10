@@ -226,3 +226,26 @@ def test_legacy_horizon_option_is_ignored() -> None:
     data["optimizer"]["horizon_h"] = 72
     config = config_from_dict(data)
     assert "horizon_h" not in config.optimizer.model_dump()
+
+
+def test_load_config_removes_ocpp_adapter_and_asset(tmp_path: Path) -> None:
+    data = APP_DEFAULT_CONFIG.model_dump(mode="json")
+    data["adapters"] = [
+        {"id": "ocpp", "type": "ocpp", "enabled": True, "options": {"port": 9000}}
+    ]
+    data["assets"] = [
+        {
+            "id": "ev_ocpp",
+            "name": "OCPP-lader",
+            "kind": "ev_charger",
+            "adapter": "ocpp",
+            "capabilities": ["set_current"],
+        }
+    ]
+    data["ev"]["enabled"] = True
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    config = load_config(path)
+    assert config.adapters == []
+    assert config.assets == []
+    assert config.ev.enabled is False

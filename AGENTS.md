@@ -262,7 +262,9 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - planvalidatie tegen devicecontracten en een complexe-woningtest;
 - persistent control-plane-audit zichtbaar in het dashboard;
 - OCPP is voorlopig uit de codebase verwijderd; RAEDIAN/Alfen blijven de
-  EV-route. Later komt OCPP 2.0.1 terug met een testcharger/CSMS.
+  EV-route. Oude OCPP-configuraties worden bij het laden opgeruimd. Later komt
+  OCPP 2.0.1 terug met een testcharger/CSMS.
+- API v1 heeft typed response-modellen.
 
 ### Volgende stappen
 

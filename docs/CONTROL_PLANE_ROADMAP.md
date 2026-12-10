@@ -327,10 +327,10 @@ uitvoerbaar plan.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-500 | Versioned API `/api/v1` en typed modellen | 🟡 status/devices/control-plane achter flag |
+| CP-500 | Versioned API `/api/v1` en typed modellen | ✅ typed response-modellen achter flag |
 | CP-501 | UI-componenten en typed client | ⏳ |
 | CP-502 | Alerting en externe watchdog | ⏳ |
-| CP-503 | Configuratiemigraties en secrets | ⏳ |
+| CP-503 | Configuratiemigraties en secrets | 🟡 OCPP-configuraties worden opgeruimd; verdere migraties volgen |
 | CP-504 | Backup/restore en remote diagnostics | ⏳ |
 | CP-505 | Incidenten- en gezondheidspagina | 🟡 control-plane-paneel + persistent audit zichtbaar |
 

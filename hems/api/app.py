@@ -50,6 +50,7 @@ from ..core.domain import (
     ControlSource,
     DeclarationReport,
     HealthResponse,
+    RuntimeStatus,
     StrategyName,
 )
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
@@ -68,6 +69,7 @@ from ..runtime.engine import HemsRuntime
 from ..runtime.mqtt import MqttExporter
 from ..runtime.vehicle_soc import _ha_credentials
 from .dev import build_dev_router
+from .v1_models import V1AuditResponse, V1ControlPlaneResponse, V1DevicesResponse
 
 logger = logging.getLogger(__name__)
 
@@ -599,17 +601,17 @@ def create_app(
     async def control_plane_audit(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
         return {"events": store.recent_audit("control_plane", limit=limit)}
 
-    @app.get("/api/v1/status")
+    @app.get("/api/v1/status", response_model=RuntimeStatus)
     async def v1_status() -> dict[str, Any]:
         _require_v1()
         return _model(runtime.status())
 
-    @app.get("/api/v1/control-plane")
+    @app.get("/api/v1/control-plane", response_model=V1ControlPlaneResponse)
     async def v1_control_plane() -> dict[str, Any]:
         _require_v1()
         return runtime.control_plane.status()
 
-    @app.get("/api/v1/control-plane/audit")
+    @app.get("/api/v1/control-plane/audit", response_model=V1AuditResponse)
     async def v1_control_plane_audit(
         limit: int = Query(default=50, ge=1, le=500)
     ) -> dict[str, Any]:
@@ -1097,7 +1099,7 @@ def create_app(
             "adapters": runtime.adapters.health_map(),
         }
 
-    @app.get("/api/v1/devices")
+    @app.get("/api/v1/devices", response_model=V1DevicesResponse)
     async def v1_devices() -> dict[str, Any]:
         _require_v1()
         return await devices()

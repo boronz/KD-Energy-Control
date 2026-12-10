@@ -240,3 +240,14 @@ Beschikbare endpoints:
 | GET | `/api/v1/control-plane/audit` | Persistent control-plane-auditlog. |
 
 Zonder de feature flag geven deze endpoints `404`.
+
+De v1-endpoints gebruiken expliciete response-modellen:
+
+```text
+V1DevicesResponse
+V1ControlPlaneResponse
+V1AuditResponse
+RuntimeStatus
+```
+
+Daarmee blijven veldnamen en types stabiel voor externe integraties.

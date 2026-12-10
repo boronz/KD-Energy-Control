@@ -1327,6 +1327,35 @@ def strip_simulated_devices(config: HemsConfig) -> HemsConfig:
     return HemsConfig.model_validate(data)
 
 
+def strip_removed_ocpp(config: HemsConfig) -> HemsConfig:
+    """Verwijder OCPP-adapters en bijbehorende assets uit oude configuraties.
+
+    OCPP is tijdelijk uit de codebase verwijderd. Een bestaande configuratie
+    mag daardoor niet stilzwijgend een onbekende adapter of spook-EV houden.
+    """
+    data = config.model_dump(mode="json")
+    adapters = data.get("adapters", [])
+    removed_ids = {
+        str(adapter.get("id"))
+        for adapter in adapters
+        if str(adapter.get("type", "")).lower() == "ocpp"
+    }
+    if not removed_ids:
+        return config
+    data["adapters"] = [
+        adapter for adapter in adapters if str(adapter.get("id")) not in removed_ids
+    ]
+    data["assets"] = [
+        asset
+        for asset in data.get("assets", [])
+        if str(asset.get("adapter")) not in removed_ids
+    ]
+    if not any(asset.get("kind") == AssetKind.EV_CHARGER.value for asset in data["assets"]):
+        data.setdefault("ev", {})["enabled"] = False
+    data.setdefault("ui", {})["show_demo_banner"] = False
+    return HemsConfig.model_validate(data)
+
+
 def normalize_homewizard_config(config: HemsConfig) -> HemsConfig:
     """Corrigeer de TLS-hostnaam van bestaande HomeWizard-configuraties.
 
@@ -1360,7 +1389,9 @@ def load_config(path: Path | None = None) -> HemsConfig:
         raw = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return APP_DEFAULT_CONFIG.model_copy(deep=True)
-    return normalize_homewizard_config(strip_simulated_devices(config_from_dict(raw)))
+    return normalize_homewizard_config(
+        strip_simulated_devices(strip_removed_ocpp(config_from_dict(raw)))
+    )
 
 
 def heat_pump_is_controllable(config: HemsConfig) -> bool:
