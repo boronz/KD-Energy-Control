@@ -55,3 +55,36 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q
 - geen force push naar gedeelde branches;
 - geen secrets in commits;
 - geen beta-merge naar `main` zonder expliciete toestemming en fasepoort.
+
+## Gecontroleerde status (2026-12-10)
+
+Via de publieke GitHub API is op **Boronz/KD-Energy-Control** een actieve
+ruleset gevonden:
+
+```text
+Naam: Protect main and beta
+ID: 29212535
+Enforcement: active
+Targets: refs/heads/main, refs/heads/beta/*
+```
+
+Actieve regels:
+
+- deletion;
+- non-fast-forward;
+- update;
+- pull request (0 verplichte approvals, alle merge-methoden,
+  conversation resolution);
+- required status checks `test` en `docker-smoke`, met
+  `strict_required_status_checks_policy=true`.
+
+De bypasslijst is leeg.
+
+De private **KDCapital/KD-Energy-Control**-repo kan zonder admin-token niet
+anoniem worden gecontroleerd. Daar moet dezelfde ruleset apart worden
+geconfigureerd of via de GitHub-UI worden gecontroleerd.
+
+Een echte push-test naar `main` is bewust niet uitgevoerd: dat zou een
+tijdelijke commit naar `main` vereisen. De configuratie is via de API
+gevalideerd; een functionele test kan met een wegwerp-PR of een tijdelijke
+branch gebeuren.
