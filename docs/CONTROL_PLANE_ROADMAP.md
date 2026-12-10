@@ -259,15 +259,15 @@ expliciet eigenaar worden van die contracten.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-200 | Intent-model | 🟡 `ControlCommand` als intent + centrale API |
+| CP-200 | Intent-model | ✅ `Intent`-laag + conversie naar `ControlCommand` |
 | CP-201 | Authority/priority resolver | ✅ live: safety blokkeerde user-commando |
 | CP-202 | Command state machine | ✅ observed, expired en failed |
 | CP-203 | Per-apparaat owner en lock | ✅ per-asset lock en autoriteit |
 | CP-204 | Safety/dead-man als hoogste prioriteit | ✅ safety blokkeert/ stuurt live; dead-man centraal geregistreerd |
-| CP-205 | Externe EV-planner als intentbron | ⏳ |
-| CP-206 | Hold/self-consumption-semantiek centraal | ⏳ |
+| CP-205 | Externe EV-planner als intentbron | 🟡 handmatige/externe EV-intenties via dezelfde API |
+| CP-206 | Hold/self-consumption-semantiek centraal | 🟡 centrale modevalidatie; adapter-semantiek blijft leidend |
 | CP-207 | Incidenten- en auditlog | ✅ in-memory + persistent audit_log + dashboardpaneel |
-| CP-208 | Planner en DLB laten intents sturen | 🟡 planner/veiligheid via `_apply_control` achter flag |
+| CP-208 | Planner en DLB laten intents sturen | ✅ alle paden via `_apply_control`/Intent achter flag |
 | CP-209 | Conflictsimulaties en acceptatiedemo | ✅ live Deye SET_POWER, EV-authority en DLB-batterijtest |
 
 **Acceptatie:** DLB versus Extern slim, Hold versus CT, plan versus safety en
@@ -284,14 +284,14 @@ adapterwrite meer buiten de control-plane.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-300 | Generieke intent-naar-pluginvertaling | ⏳ |
-| CP-301 | Meerdere assets per rol | ⏳ |
-| CP-302 | EV-contract: current, phase, profile, start/stop | ⏳ |
-| CP-303 | Batterijcontract: signed power, modes, readback | ⏳ |
-| CP-304 | PV-curtail en warmtepomp/SG-Ready-contract | ⏳ |
-| CP-305 | Plugin-conformanceharness | ⏳ |
+| CP-300 | Generieke intent-naar-pluginvertaling | ✅ contractvalidatie vóór dispatch |
+| CP-301 | Meerdere assets per rol | 🟡 registry ondersteunt het; planner volgt in fase 4 |
+| CP-302 | EV-contract: current, phase, profile, start/stop | ✅ expliciete plugincontracten + conformance |
+| CP-303 | Batterijcontract: signed power, modes, readback | ✅ modes/readback gevalideerd |
+| CP-304 | PV-curtail en warmtepomp/SG-Ready-contract | ✅ manifestcontracten |
+| CP-305 | Plugin-conformanceharness | ✅ pytest-conformance |
 | CP-306 | OCPP 2.0.1-verkenning en phase-support | ⏳ |
-| CP-307 | Documentatie voor pluginbouwers | ⏳ |
+| CP-307 | Documentatie voor pluginbouwers | ✅ contractuitleg in `docs/PLUGINS.md` |
 
 **Acceptatie:** een nieuwe plugin toevoegen vereist geen wijziging in
 `engine.py`, optimizer of veiligheidslogica.

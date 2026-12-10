@@ -14,7 +14,7 @@ from hems.core.timeutil import UTC
 def _command(asset_id: str, source: ControlSource, value: float = 1.0) -> ControlCommand:
     return ControlCommand(
         asset_id=asset_id,
-        action=CommandAction.SET_ON_OFF,
+        action=CommandAction.SET_POWER,
         value=value,
         source=source,
         reason=f"{source.value} test",
@@ -211,3 +211,77 @@ async def test_control_plane_expires_acknowledged_command_after_valid_until() ->
     status = plane.status()
     assert any(item["state"] == "expired" for item in status["incidents"])
     assert "expired" in events
+
+
+def test_intent_roundtrip_preserves_command_fields() -> None:
+    from hems.core.intents import Intent
+
+    command = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_POWER,
+        value=-1200.0,
+        mode="hold",
+        payload={"allow_grid_charge": False},
+        source=ControlSource.SAFETY,
+        reason="intent-test",
+    )
+    intent = Intent.from_command(command)
+    rebuilt = intent.to_command()
+    assert rebuilt.asset_id == command.asset_id
+    assert rebuilt.action is command.action
+    assert rebuilt.value == command.value
+    assert rebuilt.mode == command.mode
+    assert rebuilt.source is command.source
+    assert rebuilt.command_id
+
+
+@pytest.mark.asyncio
+async def test_control_plane_rejects_unsupported_device_action() -> None:
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = True
+    plane = ControlPlane(config)
+
+    async def apply(command: ControlCommand) -> CommandResult:
+        raise AssertionError("adapter mag niet worden aangeroepen")
+
+    command = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_ON_OFF,
+        source=ControlSource.OPTIMIZER,
+        reason="ongeldige actie",
+    )
+    result = await plane.submit(command, apply)
+    assert result.ok is False
+    assert "ondersteunt" in result.message
+
+
+@pytest.mark.asyncio
+async def test_control_plane_rejects_mode_outside_contract() -> None:
+    from hems.config import AdapterConfig
+    from hems.core.domain import AssetConfig, AssetKind, Capability
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = True
+    config.adapters = [AdapterConfig(id="generic", type="modbus", enabled=True)]
+    config.assets = [
+        AssetConfig(
+            id="battery",
+            name="Batterij",
+            kind=AssetKind.BATTERY,
+            adapter="generic",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    config.battery.asset_id = "battery"
+    plane = ControlPlane(config)
+    command = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_POWER,
+        value=100.0,
+        mode="hold",
+        source=ControlSource.OPTIMIZER,
+        reason="ongeldige mode",
+    )
+    result = await plane.submit(command, lambda _command: None)  # type: ignore[arg-type]
+    assert result.ok is False
+    assert "mode" in result.message

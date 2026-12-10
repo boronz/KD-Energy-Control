@@ -255,6 +255,9 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
   persistent auditlog en een incidentenpaneel in het dashboard;
 - DLB-batterijtest met verlaagde drempel: safety verlaagde de laadstroom en
   blokkeerde het handmatige 0 W-commando; productie daarna hersteld;
+- fase 2 afgerond: expliciete intentlaag, contractvalidatie en live
+  autoriteits-/DLB-tests;
+- fase 3: plugincontracten, conformanceharness en pluginbouwdocumentatie;
 
 ### Volgende stappen
 

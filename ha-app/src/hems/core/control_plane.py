@@ -18,7 +18,9 @@ from typing import Any
 from uuid import uuid4
 
 from ..config import HemsConfig
+from .device_registry import DeviceRegistry
 from .domain import CommandResult, ControlCommand, ControlSource, HouseState
+from .intents import Intent
 from .timeutil import UTC, ensure_utc
 
 
@@ -109,9 +111,11 @@ class ControlPlane:
         config: HemsConfig,
         history_limit: int = 100,
         event_sink: EventSink | None = None,
+        registry: DeviceRegistry | None = None,
     ) -> None:
         self.config = config
         self._event_sink = event_sink
+        self._registry = registry or DeviceRegistry(config)
         self._locks: dict[str, asyncio.Lock] = {}
         self._authority: dict[str, AssetAuthority] = {}
         self._history: deque[CommandRecord] = deque(maxlen=max(10, history_limit))
@@ -167,6 +171,32 @@ class ControlPlane:
             self._incidents.append(record.as_dict())
             self._emit("expired", record.as_dict())
 
+    def validate(self, command: ControlCommand) -> str | None:
+        descriptor = self._registry.get(command.asset_id)
+        if descriptor is None:
+            return None
+        actions = {contract.action for contract in descriptor.contracts}
+        if command.action not in actions:
+            return (
+                f"{command.asset_id} ondersteunt {command.action.value!r} niet "
+                f"volgens het devicecontract"
+            )
+        for contract in descriptor.contracts:
+            if (
+                contract.action is command.action
+                and contract.modes
+                and command.mode
+                and command.mode not in contract.modes
+            ):
+                return (
+                    f"mode {command.mode!r} niet toegestaan voor "
+                    f"{command.asset_id}; kies uit {', '.join(contract.modes)}"
+                )
+        return None
+
+    async def submit_intent(self, intent: Intent, apply: ApplyCallback) -> CommandResult:
+        return await self.submit(intent.to_command(), apply)
+
     async def submit(self, command: ControlCommand, apply: ApplyCallback) -> CommandResult:
         now = datetime.now(UTC)
         self._prune_expired(now)
@@ -176,6 +206,30 @@ class ControlPlane:
         command.command_id = command_id
 
         async with self._lock(asset_id):
+            validation_error = self.validate(command)
+            if validation_error is not None:
+                record = CommandRecord(
+                    command_id=command_id,
+                    asset_id=asset_id,
+                    action=command.action.value,
+                    source=command.source.value,
+                    authority=int(priority),
+                    state=CommandState.BLOCKED,
+                    reason=command.reason,
+                    created_at=now,
+                    valid_until=command.valid_until,
+                    message=validation_error,
+                    requested_value=command.value,
+                    mode=command.mode,
+                )
+                self._record(record)
+                return CommandResult(
+                    asset_id=asset_id,
+                    command_id=command_id,
+                    ok=False,
+                    applied=False,
+                    message=validation_error,
+                )
             current = self._authority.get(asset_id)
             if current is not None and now >= current.expires_at:
                 self._authority.pop(asset_id, None)

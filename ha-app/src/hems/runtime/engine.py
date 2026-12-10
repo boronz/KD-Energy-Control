@@ -48,6 +48,7 @@ from ..core.domain import (
 )
 from ..core.forecast import ForecastSeries, ForecastService
 from ..core.home_model import HomeModel, HomeModelStore, train_home_model
+from ..core.intents import Intent
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.load_profile import default_profile_w
@@ -1413,7 +1414,9 @@ class HemsRuntime:
     async def _apply_control(self, command: ControlCommand) -> CommandResult:
         """Pas een commando toe via de control-plane als die actief is."""
         if self.config.features.control_plane:
-            return await self.control_plane.submit(command, self._apply_control_direct)
+            return await self.control_plane.submit_intent(
+                Intent.from_command(command), self._apply_control_direct
+            )
         return await self._apply_control_direct(command)
 
     async def _apply_control_direct(self, command: ControlCommand) -> CommandResult:

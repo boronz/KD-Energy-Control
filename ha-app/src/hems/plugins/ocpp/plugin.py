@@ -14,7 +14,7 @@ PLUGIN = LegacyAdapterPlugin(
         vendor="Generic",
         description="OCPP 1.6J Central System voor EV-laadpalen.",
         kinds=(AssetKind.EV_CHARGER,),
-        capabilities=(Capability.MEASURE_POWER, Capability.MEASURE_ENERGY, Capability.SET_CURRENT, Capability.SET_CHARGING_PROFILE, Capability.SET_ON_OFF, Capability.RFID, Capability.MID_METER,),
+        capabilities=(Capability.MEASURE_POWER, Capability.MEASURE_ENERGY, Capability.SET_CURRENT, Capability.SET_CHARGING_PROFILE, Capability.SET_ON_OFF, Capability.RFID, Capability.MID_METER, Capability.CURTAIL,),
         commands=(
             PluginCommandContract(action=CommandAction.SET_CURRENT, readback=True),
             PluginCommandContract(action=CommandAction.SET_CHARGING_PROFILE),
