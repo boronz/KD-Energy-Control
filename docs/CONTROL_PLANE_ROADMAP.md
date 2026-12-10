@@ -195,7 +195,7 @@ Een fase is klaar als:
 | ID | Taak | Status |
 |---|---|---|
 | CP-000 | Beta-branch en dit roadmapbestand | ✅ |
-| CP-001 | Aparte beta-add-on / testomgeving | ✅ testomgeving in `docker-compose.beta.yml` |
+| CP-001 | Aparte beta-add-on / testomgeving | ✅ testomgeving in `docker-compose.beta.yml`, gevalideerd op hostpoort 8096 |
 | CP-002 | Feature flags toevoegen | ✅ `features.*`, standaard uit |
 | CP-003 | ADR: control authority en prioriteiten | ✅ `docs/adr/ADR-001-control-authority.md` |
 | CP-004 | ADR: measurement quality | ✅ `docs/adr/ADR-002-measurement-quality.md` |
@@ -216,7 +216,7 @@ branchprotectie moet nog in GitHub worden aangezet.
 - [`docs/adr/ADR-002-measurement-quality.md`](../adr/ADR-002-measurement-quality.md)
 - [`docs/adr/ADR-003-command-lifecycle.md`](../adr/ADR-003-command-lifecycle.md)
 - [`docs/control-plane/PLUGIN_CAPABILITY_MATRIX.md`](PLUGIN_CAPABILITY_MATRIX.md)
-- [`docs/control-plane/BETA_ENVIRONMENT.md`](BETA_ENVIRONMENT.md)
+- [`docs/control-plane/BETA_ENVIRONMENT.md`](BETA_ENVIRONMENT.md) — inclusief hostvalidatie op 8096
 - [`docs/control-plane/BRANCH_PROTECTION.md`](BRANCH_PROTECTION.md)
 - [`docs/control-plane/ROLLBACK_AND_BACKUP.md`](ROLLBACK_AND_BACKUP.md)
 - [`docker-compose.beta.yml`](../../docker-compose.beta.yml)

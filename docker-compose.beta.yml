@@ -9,8 +9,8 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "8097:8099"   # beta webinterface/API
-      - "9001:9000"   # beta OCPP
+      - "8096:8099"   # beta webinterface/API
+      - "9002:9000"   # beta OCPP
     environment:
       HEMS_DATA_DIR: /data
       HEMS_DATABASE_URL: sqlite:////data/hems.db
