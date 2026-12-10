@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 
 from ..adapters.base import AdapterEvent
 from ..config import VERSION, HemsConfig, Settings
+from ..core.control_plane import ControlPlane
 from ..core.domain import (
     AssetKind,
     AssetState,
@@ -86,6 +87,7 @@ class HemsRuntime:
         self.forecast = self._build_forecast()
         self._forecast_series: ForecastSeries | None = None
         self.safety = SafetyController(config)
+        self.control_plane = ControlPlane(config)
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
             hysteresis=0.1,
@@ -1403,7 +1405,13 @@ class HemsRuntime:
         )
 
     async def _apply_control(self, command: ControlCommand) -> CommandResult:
-        """Pas een commando toe; batterijgroepen worden eerst verdeeld."""
+        """Pas een commando toe via de control-plane als die actief is."""
+        if self.config.features.control_plane:
+            return await self.control_plane.submit(command, self._apply_control_direct)
+        return await self._apply_control_direct(command)
+
+    async def _apply_control_direct(self, command: ControlCommand) -> CommandResult:
+        """Pas een commando rechtstreeks toe; batterijgroepen worden verdeeld."""
         if not self._is_battery_group_command(command):
             return await self.adapters.apply(command)
         value = float(command.value or 0.0)
@@ -2253,7 +2261,7 @@ class HemsRuntime:
                     ):
                         continue
                     command.command_id = f"safe-{int(now.timestamp())}-{command.asset_id}"
-                    result = await self.adapters.apply(command)
+                    result = await self._apply_control(command)
                     with contextlib.suppress(Exception):
                         self.store.log_command(command, result)
                 previous_dlb = self.safety_status.dlb_active
@@ -2496,6 +2504,7 @@ class HemsRuntime:
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
             data_health={"meter": meter_health(self.house.meter, now)},
+            control_plane=self.control_plane.status(),
             warnings=warnings,
             version=VERSION,
         )
@@ -2530,6 +2539,7 @@ class HemsRuntime:
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
         self.safety = SafetyController(config)
+        self.control_plane = ControlPlane(config)
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config
         self.ledger.ev_costs.config = config

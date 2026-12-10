@@ -259,16 +259,16 @@ expliciet eigenaar worden van die contracten.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-200 | Intent-model | ⏳ |
-| CP-201 | Authority/priority resolver | ⏳ |
-| CP-202 | Command state machine | ⏳ |
-| CP-203 | Per-apparaat owner en lock | ⏳ |
-| CP-204 | Safety/dead-man als hoogste prioriteit | ⏳ |
+| CP-200 | Intent-model | 🟡 `ControlCommand` als intent + centrale API |
+| CP-201 | Authority/priority resolver | ✅ basis in `control_plane.py` |
+| CP-202 | Command state machine | 🟡 validated/dispatched/acknowledged/failed/blocked/superseded |
+| CP-203 | Per-apparaat owner en lock | ✅ per-asset lock en autoriteit |
+| CP-204 | Safety/dead-man als hoogste prioriteit | 🟡 safety via control-plane; dead-man nog direct |
 | CP-205 | Externe EV-planner als intentbron | ⏳ |
 | CP-206 | Hold/self-consumption-semantiek centraal | ⏳ |
-| CP-207 | Incidenten- en auditlog | ⏳ |
-| CP-208 | Planner en DLB laten intents sturen | ⏳ |
-| CP-209 | Conflictsimulaties en acceptatiedemo | ⏳ |
+| CP-207 | Incidenten- en auditlog | 🟡 in-memory incidentenhistorie |
+| CP-208 | Planner en DLB laten intents sturen | 🟡 planner/veiligheid via `_apply_control` achter flag |
+| CP-209 | Conflictsimulaties en acceptatiedemo | 🟡 unittests; live demo volgt |
 
 **Acceptatie:** DLB versus Extern slim, Hold versus CT, plan versus safety en
 een achtergebleven setpoint leveren één voorspelbaar resultaat. Geen directe

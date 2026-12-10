@@ -98,6 +98,7 @@ het resultaat en de gebruiker bevestigt met **Voeg toe als slimme meter**.
 
 | Methode | Pad | Omschrijving |
 |---|---|---|
+| GET | `/api/control-plane` | Actieve autoriteit, commando-levenscyclus en incidenten. |
 | GET | `/api/devices` | Assets, laatste toestand, adapterhealth, schrijfbaarheid. |
 | POST | `/api/devices/{asset_id}/command` | Handmatig commando. |
 

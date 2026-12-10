@@ -904,6 +904,7 @@ class RuntimeStatus(DomainModel):
     active_vehicle: str = ""
     ev_assist: bool = False
     data_health: dict[str, Any] = Field(default_factory=dict)
+    control_plane: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     version: str = "1.0.0"
 

@@ -586,6 +586,10 @@ def create_app(
     async def status() -> dict[str, Any]:
         return _model(runtime.status())
 
+    @app.get("/api/control-plane")
+    async def control_plane() -> dict[str, Any]:
+        return runtime.control_plane.status()
+
     @app.post("/api/mqtt/test")
     async def mqtt_test(config: MqttConfig) -> dict[str, Any]:
         return await MqttExporter.test_connection(config)

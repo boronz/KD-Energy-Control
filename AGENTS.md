@@ -244,6 +244,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
   Deye-CT-brontijd, stale-helper en data-health-gate achter de feature flag;
 - fase 1 (deel 1) live read-only gevalideerd op de Deye/Waveshare;
 - device registry met rollen en expliciete plugin-action-contracten;
+- control-plane-fundering met prioriteiten, per-asset lock,
+  commandolevenscyclus en `/api/control-plane`, achter de feature flag;
 
 ### Volgende stappen
 
