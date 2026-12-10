@@ -146,6 +146,7 @@ heuristiek. Die levert altijd een veilig plan en markeert
 | `comfort` | EV-doel en temperatuurband worden hard; economie is ondergeschikt. |
 | `backup` | Houdt een reserve van 50% (of de bestaande SoC) en exporteert niet uit de accu. |
 | `battery_health` | Vijfvoudige degradatiekosten; minder cycli en meer gespaarde accu. |
+| `max_power_arbitrage` | Laad- en ontlaadblokken op maximaal batterijvermogen; experimenteel en alleen rendabel bij voldoende prijsspread. |
 
 De strategie verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is één
 MILP-kern.

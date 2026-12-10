@@ -404,6 +404,23 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 battery_discharge <= max_discharge * (1.0 - battery_charging_mode),
             ]
         )
+        if profile.max_power_blocks:
+            # Max-power-arbitrage: een actief laad-/ontlaadblok gebruikt
+            # altijd het volledige batterijvermogen. De solver kiest alleen
+            # de blokken, niet een gedeeltelijk vermogen.
+            battery_charge_on = cp.Variable(count, boolean=True)
+            battery_discharge_on = cp.Variable(count, boolean=True)
+            constraints.extend(
+                [
+                    battery_charge_on <= battery_charging_mode,
+                    battery_discharge_on <= 1.0 - battery_charging_mode,
+                    battery_charge_on + battery_discharge_on <= 1,
+                    battery_charge >= max_charge * battery_charge_on,
+                    battery_charge <= max_charge * battery_charge_on,
+                    battery_discharge >= max_discharge * battery_discharge_on,
+                    battery_discharge <= max_discharge * battery_discharge_on,
+                ]
+            )
         for slot in range(count):
             constraints.append(
                 soc_kwh[slot + 1]

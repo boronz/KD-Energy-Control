@@ -476,3 +476,24 @@ def test_hard_dynamic_target_is_enforced() -> None:
     assert plan.feasible
     assert plan.slots[67].soc_pct is not None
     assert plan.slots[67].soc_pct >= 79.0
+
+
+def test_max_power_arbitrage_only_uses_full_battery_blocks() -> None:
+    data = _build_case(strategy=StrategyName.MAX_POWER_ARBITRAGE, export_price=0.40)
+    data.params.battery_allow_export = True
+    data.params.allow_export = True
+    plan = optimize(data)
+    charges = [
+        slot.battery_charge_w
+        for slot in plan.slots
+        if slot.battery_charge_w is not None and slot.battery_charge_w > 1.0
+    ]
+    discharges = [
+        slot.battery_discharge_w
+        for slot in plan.slots
+        if slot.battery_discharge_w is not None and slot.battery_discharge_w > 1.0
+    ]
+    assert charges
+    assert discharges
+    assert all(abs(value - 5000.0) < 1.0 for value in charges)
+    assert all(abs(value - 5000.0) < 1.0 for value in discharges)

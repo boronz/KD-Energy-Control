@@ -23,7 +23,7 @@ onafhankelijk van de solver.
 | Laag | Wat het doet |
 |---|---|
 | **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, saldering t/m 2026, terugleververgoeding en terugleverkosten. |
-| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en zeven presets (kosten, eigen zon, zelfvoorzienend, piek, comfort, back-up, accu sparen). De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
+| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en acht presets (kosten, eigen zon, zelfvoorzienend, piek, comfort, back-up, accu sparen, max-power arbitrage). De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
 | **EV, laadvergoeding & ERE** | OCPP 1.6J-sessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |

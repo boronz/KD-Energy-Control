@@ -46,6 +46,7 @@ class StrategyProfile:
     reserve_floor_pct: float | None = None
     economy_weight: float = 1.0
     battery_no_export: bool = False
+    max_power_blocks: bool = False
     degradation_multiplier: float = 1.0
 
 
@@ -73,6 +74,21 @@ class CostMinimizationStrategy(Strategy):
     """Minimaliseer de netto energierekening; comfort is zacht."""
 
     name = StrategyName.COST_MINIMIZATION
+
+
+class MaxPowerArbitrageStrategy(Strategy):
+    """Laad en ontlaad de accu in blokken op maximaal vermogen.
+
+    De MILP mag zelf bepalen *wanneer* een blok actief is, maar niet met een
+    gedeeltelijk vermogen: per actief kwartier is de batterijstroom gelijk aan
+    het maximum. Zo ontstaat het gewenste vol-laden/holden/vol-ontladen-patroon
+    zonder dat de optimalisatie de accu over veel kwartieren uitsmeert.
+    """
+
+    name = StrategyName.MAX_POWER_ARBITRAGE
+
+    def profile(self, params: OptimizationParams) -> StrategyProfile:
+        return replace(super().profile(params), max_power_blocks=True)
 
 
 class MaxSelfConsumptionStrategy(Strategy):
@@ -188,6 +204,7 @@ PEAK_GUARD = PeakGuardStrategy()
 COMFORT = ComfortStrategy()
 BACKUP = BackupStrategy()
 BATTERY_HEALTH = BatteryHealthStrategy()
+MAX_POWER_ARBITRAGE = MaxPowerArbitrageStrategy()
 
 STRATEGIES: dict[StrategyName, Strategy] = {
     StrategyName.COST_MINIMIZATION: COST_MINIMIZATION,
@@ -197,6 +214,7 @@ STRATEGIES: dict[StrategyName, Strategy] = {
     StrategyName.COMFORT: COMFORT,
     StrategyName.BACKUP: BACKUP,
     StrategyName.BATTERY_HEALTH: BATTERY_HEALTH,
+    StrategyName.MAX_POWER_ARBITRAGE: MAX_POWER_ARBITRAGE,
 }
 
 

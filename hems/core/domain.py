@@ -76,6 +76,7 @@ class StrategyName(StrEnum):
     COMFORT = "comfort"
     BACKUP = "backup"
     BATTERY_HEALTH = "battery_health"
+    MAX_POWER_ARBITRAGE = "max_power_arbitrage"
 
 
 class ContractType(StrEnum):

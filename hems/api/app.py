@@ -2064,6 +2064,7 @@ def _strategy_label(strategy: StrategyName) -> str:
         StrategyName.COMFORT: "Comfort en vertrektijd",
         StrategyName.BACKUP: "Back-up",
         StrategyName.BATTERY_HEALTH: "Accu sparen",
+        StrategyName.MAX_POWER_ARBITRAGE: "Max-power arbitrage",
     }[strategy]
 
 

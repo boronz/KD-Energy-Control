@@ -3,6 +3,21 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.140.0] — 2026-12-10
+
+### Toegevoegd
+
+- **Max-power arbitrage** als achtste strategie: de MILP kiest zelf de
+  laad- en ontlaadblokken, maar een actief blok gebruikt altijd het volledige
+  batterijvermogen. Geen gedeeltelijke uitsmering meer.
+- De strategie is beschikbaar in de strategiekeuze, instellingen en
+  presetvergelijking.
+- De bestaande perfect-foresight-backtest en `/api/plan/presets` nemen de
+  nieuwe strategie automatisch mee, zodat kosten en gedrag eerlijk vergeleken
+  kunnen worden.
+- Let op: dit is een **experimentele** strategie. Bij een kleine prijsspread
+  kan hij duurder uitvallen dan kostenminimalisatie.
+
 ## [1.139.1] — 2026-12-10
 
 ### Opgelost

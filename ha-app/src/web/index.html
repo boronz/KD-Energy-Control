@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.139.1">
-  <script src="static/app.js?v=1.139.1" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.140.0">
+  <script src="static/app.js?v=1.140.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -69,6 +69,7 @@
               <option value="comfort">Comfort &amp; vertrektijd</option>
               <option value="backup">Back-up</option>
               <option value="battery_health">Accu sparen</option>
+              <option value="max_power_arbitrage">Max-power arbitrage</option>
             </select>
           </label>
           <button class="primary-btn" id="runPlanBtn">Nu optimaliseren</button>
@@ -283,6 +284,7 @@
             <option value="comfort">Comfort &amp; vertrektijd</option>
             <option value="backup">Back-up</option>
             <option value="battery_health">Accu sparen</option>
+            <option value="max_power_arbitrage">Max-power arbitrage</option>
           </select></label>
           <button class="primary-btn" id="runPlanBtn2">Opnieuw oplossen</button>
         </div>
@@ -882,7 +884,7 @@
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Strategie</h3><p>De standaardafweging voor elk plan.</p></div></div>
-              <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kosten</option><option value="max_self_consumption">Eigen zon</option><option value="self_sufficiency">Zelfvoorzienend</option><option value="peak_guard">Piek</option><option value="comfort">Comfort</option><option value="backup">Back-up</option><option value="battery_health">Accu sparen</option></select></label></div>
+              <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kosten</option><option value="max_self_consumption">Eigen zon</option><option value="self_sufficiency">Zelfvoorzienend</option><option value="peak_guard">Piek</option><option value="comfort">Comfort</option><option value="backup">Back-up</option><option value="battery_health">Accu sparen</option><option value="max_power_arbitrage">Max-power arbitrage</option></select></label></div>
             </div>
 
             <div class="settings-group">

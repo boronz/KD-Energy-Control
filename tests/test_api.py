@@ -146,7 +146,7 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
         response = client.get("/api/plan/presets?days=1")
         assert response.status_code == 200
         payload = response.json()
-        assert len(payload["results"]) == 7
+        assert len(payload["results"]) == 8
         assert {item["strategy"] for item in payload["results"]} == {
             "cost_minimization",
             "max_self_consumption",
@@ -155,6 +155,7 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
             "comfort",
             "backup",
             "battery_health",
+            "max_power_arbitrage",
         }
 
 

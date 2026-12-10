@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.139.1**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.140.0**.
 
 ### Afgerond
 
@@ -228,6 +228,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.139.1**.
   fasehoofdruimte;
 - batterij-eerst-cap blijft stabiel actief in extern slim;
 - na DLB herstart een gestopte EV in extern slim zacht op de minimumstroom;
+- max-power arbitrage als experimentele achtste strategie met volledige
+  laad-/ontlaadblokken en automatische presetvergelijking;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 
