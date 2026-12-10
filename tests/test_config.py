@@ -19,6 +19,13 @@ from hems.config import (
 from hems.core.domain import AssetConfig, AssetKind, AssetLimits
 
 
+def test_beta_feature_flags_default_off() -> None:
+    assert DEFAULT_CONFIG.features.control_plane is False
+    assert DEFAULT_CONFIG.features.data_health is False
+    assert DEFAULT_CONFIG.features.multi_asset is False
+    assert DEFAULT_CONFIG.features.api_v1 is False
+
+
 def test_tax_tables_and_capacity_tariffs() -> None:
     assert tax_table_for(2026).energy_tax_electricity_incl_vat == pytest.approx(0.1108)
     assert tax_table_for(2027).energy_tax_electricity_incl_vat == pytest.approx(0.1065)

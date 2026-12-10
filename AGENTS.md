@@ -238,6 +238,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - individuele apparaatreeksen met kleurchips in de historische energiegrafiek;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
+- control-plane-roadmap en fase 0-voorbereiding op `beta/control-plane`
+  (feature flags, ADR's, pluginmatrix, beta-testomgeving);
 
 ### Volgende stappen
 

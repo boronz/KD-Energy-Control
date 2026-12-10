@@ -967,11 +967,22 @@ def _legacy_ha_entities(kind: AssetKind, entities: dict[str, Any]) -> dict[str, 
         }
     return source
 
+class FeatureFlags(BaseModel):
+    """Nieuwe architectuurfasen zijn standaard uit."""
+
+    model_config = ConfigDict(extra="forbid")
+    control_plane: bool = False
+    data_health: bool = False
+    multi_asset: bool = False
+    api_v1: bool = False
+
+
 class HemsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int = 1
     setup_completed: bool = False
+    features: FeatureFlags = Field(default_factory=FeatureFlags)
     site: SiteConfig = Field(default_factory=SiteConfig)
     grid: GridConfig = Field(default_factory=GridConfig)
     tariffs: TariffConfig = Field(default_factory=TariffConfig)

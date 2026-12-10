@@ -58,3 +58,6 @@ screenshots/
 .env
 .env.*
 !.env.example
+
+# Beta-testomgeving
+.hems-beta/

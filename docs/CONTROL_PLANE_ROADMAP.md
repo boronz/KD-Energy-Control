@@ -1,6 +1,6 @@
 # Control Plane Roadmap — van één woning naar een generaliseerbaar HEMS
 
-> **Status:** 🟡 Fase 0 — voorbereiding (CP-000 afgerond)
+> **Status:** 🟡 Fase 0 — voorbereiding (CP-000 t/m CP-006 en CP-008 afgerond; branchprotectie nog handmatig)
 > **Branch:** `beta/control-plane`
 > **Baseline:** `main` op 1.144.0
 > **Laatst bijgewerkt:** 2026-12-10
@@ -195,17 +195,31 @@ Een fase is klaar als:
 | ID | Taak | Status |
 |---|---|---|
 | CP-000 | Beta-branch en dit roadmapbestand | ✅ |
-| CP-001 | Aparte beta-add-on / testomgeving | ⏳ |
-| CP-002 | Feature flags toevoegen | ⏳ |
-| CP-003 | ADR: control authority en prioriteiten | ⏳ |
-| CP-004 | ADR: measurement quality | ⏳ |
-| CP-005 | ADR: commandolevenscyclus | ⏳ |
-| CP-006 | Plugin- en capability-inventarisatie | ⏳ |
-| CP-007 | CI voor beta-branch en branchprotectie | ⏳ |
-| CP-008 | Rollback-, backup- en herstelprocedure | ⏳ |
+| CP-001 | Aparte beta-add-on / testomgeving | ✅ testomgeving in `docker-compose.beta.yml` |
+| CP-002 | Feature flags toevoegen | ✅ `features.*`, standaard uit |
+| CP-003 | ADR: control authority en prioriteiten | ✅ `docs/adr/ADR-001-control-authority.md` |
+| CP-004 | ADR: measurement quality | ✅ `docs/adr/ADR-002-measurement-quality.md` |
+| CP-005 | ADR: commandolevenscyclus | ✅ `docs/adr/ADR-003-command-lifecycle.md` |
+| CP-006 | Plugin- en capability-inventarisatie | ✅ `docs/control-plane/PLUGIN_CAPABILITY_MATRIX.md` |
+| CP-007 | CI voor beta-branch en branchprotectie | 🟡 CI bijgewerkt; GitHub-branchprotectie nog handmatig |
+| CP-008 | Rollback-, backup- en herstelprocedure | ✅ `docs/control-plane/ROLLBACK_AND_BACKUP.md` |
 
-**Acceptatie:** beta draait naast productie zonder de woning te beïnvloeden;
-main is onaangeroerd; feature flags staan uit.
+**Acceptatie:** beta-omgeving is gedefinieerd en gescheiden van productie;
+main is onaangeroerd; feature flags staan uit. De daadwerkelijke
+branchprotectie moet nog in GitHub worden aangezet.
+
+---
+
+### Fase 0 — opgeleverde artefacten
+
+- [`docs/adr/ADR-001-control-authority.md`](../adr/ADR-001-control-authority.md)
+- [`docs/adr/ADR-002-measurement-quality.md`](../adr/ADR-002-measurement-quality.md)
+- [`docs/adr/ADR-003-command-lifecycle.md`](../adr/ADR-003-command-lifecycle.md)
+- [`docs/control-plane/PLUGIN_CAPABILITY_MATRIX.md`](PLUGIN_CAPABILITY_MATRIX.md)
+- [`docs/control-plane/BETA_ENVIRONMENT.md`](BETA_ENVIRONMENT.md)
+- [`docs/control-plane/BRANCH_PROTECTION.md`](BRANCH_PROTECTION.md)
+- [`docs/control-plane/ROLLBACK_AND_BACKUP.md`](ROLLBACK_AND_BACKUP.md)
+- [`docker-compose.beta.yml`](../../docker-compose.beta.yml)
 
 ---
 
