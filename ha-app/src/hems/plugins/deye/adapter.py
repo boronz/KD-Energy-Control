@@ -24,6 +24,7 @@ from ...core.domain import (
     CommandResult,
     ControlCommand,
     DeviceHealth,
+    MeasurementQuality,
     MeterReading,
 )
 from ...core.timeutil import DEFAULT_TZ, UTC
@@ -90,6 +91,10 @@ class DeyeAdapter(Adapter):
         self._values: dict[str, float] = {}
         self._raw: dict[int, int] = {}
         self._last_ok: datetime | None = None
+        self._grid_received_ts: datetime | None = None
+        self._grid_source_ts: datetime | None = None
+        self._grid_sequence = 0
+        self._grid_key: tuple[float | None, ...] | None = None
         self._identity: DeyeIdentity | None = None
         self._profile: FamilyProfile | None = None
         self._points: list[Any] = []
@@ -223,7 +228,22 @@ class DeyeAdapter(Adapter):
                     decoded["remote_power_raw"] = float(raw[1109])
                 self._raw = raw
                 self._values = decoded
-                self._last_ok = datetime.now(UTC)
+                now = datetime.now(UTC)
+                grid_key = tuple(
+                    decoded.get(key)
+                    for key in (
+                        "grid_power",
+                        "grid_l1_power",
+                        "grid_l2_power",
+                        "grid_l3_power",
+                    )
+                )
+                if grid_key != self._grid_key:
+                    self._grid_key = grid_key
+                    self._grid_source_ts = now
+                    self._grid_sequence += 1
+                self._grid_received_ts = now
+                self._last_ok = now
                 self._last_warnings = []
                 self._set_health(
                     DeviceHealth.ONLINE,
@@ -472,6 +492,10 @@ class DeyeAdapter(Adapter):
                         asset_id=asset.id,
                         kind=AssetKind.GRID_METER,
                         ts=now,
+                        received_ts=meter.received_ts,
+                        source_ts=meter.source_ts,
+                        quality=meter.quality,
+                        sequence=meter.sequence,
                         online=True,
                         power_w=meter.net_power_w,
                         current_a=meter.max_current_a,
@@ -499,8 +523,14 @@ class DeyeAdapter(Adapter):
                 currents.append(abs(power) / max(voltage, 1.0))
             else:
                 currents.append(abs(total) / 3.0 / max(voltage, 1.0))
+        received_ts = self._grid_received_ts or self._last_ok or now
+        source_ts = self._grid_source_ts or received_ts
         return MeterReading(
-            ts=now,
+            ts=received_ts,
+            received_ts=received_ts,
+            source_ts=source_ts,
+            quality=MeasurementQuality.GOOD,
+            sequence=self._grid_sequence,
             power_import_w=max(0.0, total),
             power_export_w=max(0.0, -total),
             current_l1_a=currents[0],

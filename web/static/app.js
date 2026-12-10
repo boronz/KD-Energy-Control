@@ -675,7 +675,13 @@ function renderStatus(status) {
   const chip = $("#modeChip");
   chip.className = `mode-chip ${mode === "simulation" ? "simulation" : mode === "dry_run" ? "dry" : "live"}`;
   $("#modeLabel").textContent = mode === "simulation" ? "Demo" : mode === "dry_run" ? "Dry-run" : "Live";
-  $("#lastUpdate").textContent = timeLabel(status.now);
+  const meterHealth = status.data_health?.meter;
+  $("#lastUpdate").textContent = meterHealth?.available
+    ? `${timeLabel(status.now)} · CT ${num(meterHealth.received_age_s, 0)} s`
+    : timeLabel(status.now);
+  if (meterHealth?.available) {
+    $("#lastUpdate").title = `Meetkwaliteit: ${meterHealth.quality} · bron ${num(meterHealth.source_age_s, 1)} s · sequence ${meterHealth.sequence}`;
+  }
   $("#solverInfo").textContent = status.optimizer?.solver ? `${status.optimizer.solver} · ${num(status.optimizer.last_solve_ms, 0)} ms` : "nog geen solve";
   $("#planInfo").textContent = status.optimizer?.feasible ? `${euro(status.optimizer.objective_eur)} vooruit` : "geen geldig plan";
   $("#strategySelect").value = status.strategy || "cost_minimization";

@@ -29,6 +29,7 @@ from ..core.domain import (
     SafetyStatus,
 )
 from ..core.limits import effective_grid_limit_a
+from ..core.measurements import is_stale
 from ..core.timeutil import UTC, ensure_utc
 
 logger = logging.getLogger(__name__)
@@ -172,12 +173,21 @@ class SafetyController:
             max_delay_s = max(delay_s, float(self.config.safety.dlb_overload_max_s))
             emergency_extra = max(0.0, float(self.config.safety.dlb_emergency_extra_a))
             overload_age_s = (now - self._overload_since).total_seconds()
-            meter_age_s = (
-                (now - ensure_utc(meter.ts)).total_seconds()
-                if meter.ts is not None
-                else 0.0
-            )
-            stale = meter_age_s > max(4.0, 3.0 * float(self.config.safety.interval_s))
+            if self.config.features.data_health:
+                received_ts = meter.received_ts or meter.ts
+                stale = is_stale(
+                    received_ts,
+                    meter.quality,
+                    now=now,
+                    max_age_s=max(4.0, 3.0 * float(self.config.safety.interval_s)),
+                )
+            else:
+                meter_age_s = (
+                    (now - ensure_utc(meter.ts)).total_seconds()
+                    if meter.ts is not None
+                    else 0.0
+                )
+                stale = meter_age_s > max(4.0, 3.0 * float(self.config.safety.interval_s))
             emergency = excess > emergency_extra
             if stale:
                 actions.append("CT-meting verouderd; direct ingrijpen zonder wachttijd.")

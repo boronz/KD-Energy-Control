@@ -240,6 +240,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 - control-plane-roadmap en fase 0-voorbereiding op `beta/control-plane`
   (feature flags, ADR's, pluginmatrix, beta-testomgeving);
+- fase 1 (deel 1): meetcontract met bron-/ontvangsttijd, kwaliteit en sequence;
+  Deye-CT-brontijd, stale-helper en data-health-gate achter de feature flag;
 
 ### Volgende stappen
 

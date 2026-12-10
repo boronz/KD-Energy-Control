@@ -1,6 +1,6 @@
 # Control Plane Roadmap — van één woning naar een generaliseerbaar HEMS
 
-> **Status:** ✅ Fase 0 afgerond · 🟡 Fase 1 gestart
+> **Status:** ✅ Fase 0 afgerond · 🟡 Fase 1 deels afgerond (meetcontract + Deye-CT)
 > **Branch:** `beta/control-plane`
 > **Baseline:** `main` op 1.144.0
 > **Laatst bijgewerkt:** 2026-12-10
@@ -231,18 +231,22 @@ branchprotectie moet nog in GitHub worden aangezet.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-100 | `Measurement`-model met bron- en ontvangsttijd | 🟡 |
-| CP-101 | Source-timestamps in alle adapters | ⏳ |
-| CP-102 | Stale/unknown/quality-detectie | ⏳ |
-| CP-103 | Actuatie blokkeren bij onbetrouwbare meting | ⏳ |
+| CP-100 | `Measurement`-model met bron- en ontvangsttijd | ✅ |
+| CP-101 | Source-timestamps in alle adapters | 🟡 Deye + meter; overige adapters volgen |
+| CP-102 | Stale/unknown/quality-detectie | ✅ basis in `measurements.py` |
+| CP-103 | Actuatie blokkeren bij onbetrouwbare meting | 🟡 safety-gate achter `features.data_health` |
 | CP-104 | Device registry met rollen | ⏳ |
 | CP-105 | Capability-descriptors per plugin | ⏳ |
-| CP-106 | Deye CT-timestamp en meetleeftijd corrigeren | ⏳ |
-| CP-107 | Gezondheid zichtbaar in UI/API | ⏳ |
+| CP-106 | Deye CT-timestamp en meetleeftijd corrigeren | ✅ |
+| CP-107 | Gezondheid zichtbaar in UI/API | ✅ status + laatste meting |
 
 **Acceptatie:** een oude CT-waarde kan niet meer als “vers” doorgaan; de
 veiligheidslaag wacht of grijpt veilig in; een apparaat heeft één rol en één
 contract.
+
+**Tussenstand:** meetcontract, Deye-CT-brontijd, sequence, stale-helper,
+data-health-gate achter de flag en status/UI-uitvoer zijn gebouwd. Device
+registry en capability-descriptors volgen in de volgende slice.
 
 ---
 

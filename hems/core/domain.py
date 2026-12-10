@@ -118,6 +118,15 @@ class DeviceHealth(StrEnum):
     UNKNOWN = "unknown"
 
 
+class MeasurementQuality(StrEnum):
+    """Kwaliteit van een meetwaarde, los van de apparaatgezondheid."""
+
+    GOOD = "good"
+    DEGRADED = "degraded"
+    STALE = "stale"
+    UNKNOWN = "unknown"
+
+
 class ControlSource(StrEnum):
     OPTIMIZER = "optimizer"
     SAFETY = "safety"
@@ -298,7 +307,13 @@ class CapacityTariff(DomainModel):
 
 
 class MeterReading(DomainModel):
+    #: Referentietijd van de meting. Blijft de bestaande contractwaarde.
     ts: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    #: Wanneer de adapter de waarde ontving en wanneer de bron hem bijwerkte.
+    received_ts: datetime | None = None
+    source_ts: datetime | None = None
+    quality: MeasurementQuality = MeasurementQuality.GOOD
+    sequence: int = 0
     power_import_w: float = 0.0
     power_export_w: float = 0.0
     current_l1_a: float = 0.0
@@ -315,10 +330,10 @@ class MeterReading(DomainModel):
     source: str = "unknown"
     extra: dict[str, Any] = Field(default_factory=dict)
 
-    @field_validator("ts")
+    @field_validator("ts", "received_ts", "source_ts")
     @classmethod
-    def _utc(cls, value: datetime) -> datetime:
-        return ensure_utc(value)
+    def _utc(cls, value: datetime | None) -> datetime | None:
+        return ensure_utc(value) if value is not None else None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -395,6 +410,10 @@ class AssetState(DomainModel):
     asset_id: str
     kind: AssetKind
     ts: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    received_ts: datetime | None = None
+    source_ts: datetime | None = None
+    quality: MeasurementQuality = MeasurementQuality.GOOD
+    sequence: int = 0
     online: bool = True
     power_w: float = 0.0
     soc_pct: float | None = None
@@ -408,10 +427,10 @@ class AssetState(DomainModel):
     detail: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
 
-    @field_validator("ts")
+    @field_validator("ts", "received_ts", "source_ts")
     @classmethod
-    def _utc(cls, value: datetime) -> datetime:
-        return ensure_utc(value)
+    def _utc(cls, value: datetime | None) -> datetime | None:
+        return ensure_utc(value) if value is not None else None
 
 
 class ControlCommand(DomainModel):
@@ -884,6 +903,7 @@ class RuntimeStatus(DomainModel):
     ev_hold: dict[str, Any] | None = None
     active_vehicle: str = ""
     ev_assist: bool = False
+    data_health: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     version: str = "1.0.0"
 

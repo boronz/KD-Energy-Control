@@ -50,6 +50,7 @@ from ..core.home_model import HomeModel, HomeModelStore, train_home_model
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.load_profile import default_profile_w
+from ..core.measurements import meter_health
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid
@@ -2473,9 +2474,10 @@ class HemsRuntime:
                     target_info = None
             except (TypeError, ValueError):
                 target_info = None
+        now = datetime.now(UTC)
         return RuntimeStatus(
             started_at=self.started_at,
-            now=datetime.now(UTC),
+            now=now,
             setup_required=not self.config.setup_completed,
             mode=self.mode,
             demo=self.demo,
@@ -2493,6 +2495,7 @@ class HemsRuntime:
             ev_hold=self._ev_hold_info,
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
+            data_health={"meter": meter_health(self.house.meter, now)},
             warnings=warnings,
             version=VERSION,
         )
