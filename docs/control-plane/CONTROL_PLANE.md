@@ -72,3 +72,30 @@ De status bevat:
 - incidenten in de UI;
 - feature flag in de beta testen;
 - daarna de bestaande plannerroutes volledig als intents modelleren.
+
+## Beta-validatie (2026-12-10)
+
+De beta-container is opnieuw gebouwd en gestart met:
+
+```text
+features.control_plane = true
+safe_mode = true
+optimizer.dry_run = true
+Deye control_enabled = false
+```
+
+Gecontroleerd:
+
+```text
+GET /api/control-plane → 200
+feature_enabled       → true
+authorities           → leeg
+history               → 0
+incidents             → 0
+Deye-adapter          → online
+warnings              → geen
+commands              → 0
+```
+
+Er zijn dus nog geen echte intentcommando's uitgevoerd. De feature flag,
+API-route en statusintegratie zijn wel actief en gevalideerd.
