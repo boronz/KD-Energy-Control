@@ -3,7 +3,35 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
-## [Unreleased]
+## [1.145.0] — 2026-12-10
+
+### Toegevoegd
+
+- control-plane met intenties, autoriteit, per-apparaat lock,
+  commandolevenscyclus, observed-feedback en persistent auditlog.
+- meetcontract met bron- en ontvangsttijd, kwaliteit en sequence.
+- Deye-CT-brontijd en data-health-gate.
+- device registry, plugin-actiecontracten en conformanceharness.
+- planvalidatie tegen devicecontracten.
+- API v1 met typed response-modellen en Python/JS-clients.
+- Systeem-pagina met adapter- en meetgezondheid, control-plane, audit,
+  diagnostics, volledige SQLite-back-up en gestagede restore.
+- shadow mode voor de control-plane.
+- configuratiemigraties voor onder meer OCPP.
+
+### Verwijderd
+
+- OCPP-adapter en -plugin zijn voorlopig verwijderd; RAEDIAN en Alfen blijven
+  de EV-route.
+- Meerdere gelijktijdige EV-laadpunten worden voorlopig geweigerd; één actief
+  laadpunt en één actieve auto worden ondersteund.
+
+### Veiligheid
+
+- meerdere live testvensters op Deye, RAEDIAN en DLB uitgevoerd;
+- safety/authority en observed-feedback gevalideerd;
+- volledige productieconfiguratie en database vóór uitrol geback-upt.
+
 
 ### Verwijderd
 
