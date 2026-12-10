@@ -108,3 +108,25 @@ Dus:
 
 De verplichte checks blijven op `main` staan. Overweeg voor beta een lichtere
 ruleset zonder verplichte statuschecks zolang de CI-wachtrij instabiel is.
+
+## Besluit 2026-12-10 — beta voorlopig unprotected
+
+Alleen de gebruiker en de agent werken op `beta/control-plane`. Daarom blijft
+beta voorlopig **zonder branchprotectie**:
+
+- geen verplichte PR;
+- geen verplichte statuschecks;
+- directe pushes toegestaan;
+- alleen `main` blijft streng beschermd.
+
+Dit wordt herzien zodra:
+
+- er meer mensen of agents op beta werken;
+- beta richting productie gaat;
+- de CI-wachttijd stabiel genoeg is.
+
+Tot die tijd geldt als werkafspraak:
+
+- geen force push naar beta;
+- geen deletion van beta;
+- vóór een beta-push lokaal de checks draaien.

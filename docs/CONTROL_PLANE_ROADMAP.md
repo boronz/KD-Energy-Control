@@ -201,7 +201,7 @@ Een fase is klaar als:
 | CP-004 | ADR: measurement quality | ✅ `docs/adr/ADR-002-measurement-quality.md` |
 | CP-005 | ADR: commandolevenscyclus | ✅ `docs/adr/ADR-003-command-lifecycle.md` |
 | CP-006 | Plugin- en capability-inventarisatie | ✅ `docs/control-plane/PLUGIN_CAPABILITY_MATRIX.md` |
-| CP-007 | CI voor beta-branch en branchprotectie | 🟡 Boronz-main beschermd; beta-target tijdelijk verwijderd na PR #1; opnieuw toevoegen |
+| CP-007 | CI voor beta-branch en branchprotectie | 🟡 Boronz-main beschermd; beta bewust unprotected tot later |
 | CP-008 | Rollback-, backup- en herstelprocedure | ✅ `docs/control-plane/ROLLBACK_AND_BACKUP.md` |
 
 **Acceptatie:** beta-omgeving is gedefinieerd en gescheiden van productie;
