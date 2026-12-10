@@ -1082,3 +1082,52 @@ def test_safety_does_not_stop_ev_on_empty_plan_in_external_mode() -> None:
     assert not any(
         command.reason == "Plan vraagt geen EV-lading" for command in commands
     )
+
+
+def test_safety_soft_restarts_ev_in_external_after_stop() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.mode = "external"
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 1.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=3000.0,
+        current_l1_a=10.0,
+        current_l2_a=10.0,
+        current_l3_a=10.0,
+        phases=3,
+    )
+    ev = EvState(
+        asset_id=config.ev.asset_id,
+        connected=True,
+        charging=False,
+        current_a=0.0,
+        power_w=0.0,
+        phases=3,
+    )
+    plan = Plan(
+        plan_id="external-restart",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                ev_power_w=0.0,
+                ev_current_a=0.0,
+            )
+        ],
+    )
+    _, commands = controller.evaluate(meter, ev, plan, now=now)
+    ev_commands = [
+        command
+        for command in commands
+        if command.asset_id == config.ev.asset_id
+        and command.action is CommandAction.SET_CURRENT
+    ]
+    assert ev_commands
+    assert ev_commands[0].value == config.ev.min_current_a

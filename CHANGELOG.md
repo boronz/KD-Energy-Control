@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.139.1] — 2026-12-10
+
+### Opgelost
+
+- Na een DLB-ingreep reset de Extern-slim-vrijgave, zodat een gestopte
+  laadsessie weer zacht kan herstarten.
+- De veiligheidslus start een EV die na DLB op 0 A staat eerst op de
+  minimumstroom; niet direct op het oude maximum.
+- Dit werkt ook zonder van laadmodus te wisselen; de eerdere reset gebeurde
+  alleen bij een modewissel.
+
 ## [1.139.0] — 2026-12-10
 
 ### Gewijzigd

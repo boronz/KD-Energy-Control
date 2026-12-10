@@ -2257,11 +2257,18 @@ class HemsRuntime:
                         self.store.log_command(command, result)
                 previous_dlb = self.safety_status.dlb_active
                 self.safety_status = status
-                if previous_dlb and not status.dlb_active and self.plan is not None:
-                    recovery_slot = self._slot_at(self.plan, datetime.now(UTC))
-                    if recovery_slot is not None:
-                        await self._apply_slot(self.plan, recovery_slot, force=True)
-                        self._last_dispatch_quarter = floor_to(datetime.now(UTC), 15)
+                if previous_dlb and not status.dlb_active:
+                    # Na een DLB-stop mag Extern slim de lader opnieuw zacht
+                    # laten starten. Zonder deze reset blijft
+                    # _external_release_done op True staan en wordt er nooit
+                    # meer een nieuwe laadstroom gestuurd.
+                    self._external_release_done = False
+                    self._external_cap_active = False
+                    if self.plan is not None:
+                        recovery_slot = self._slot_at(self.plan, datetime.now(UTC))
+                        if recovery_slot is not None:
+                            await self._apply_slot(self.plan, recovery_slot, force=True)
+                            self._last_dispatch_quarter = floor_to(datetime.now(UTC), 15)
                 self._last_safety_at = time.monotonic()
             except asyncio.CancelledError:
                 raise

@@ -374,7 +374,15 @@ class SafetyController:
                 recovered = not self._dlb_active
             # Herstel langzaam richting het kwartierplan, met dode band.
             if recovered and ev_connected and headroom > 1.5 and plan_ev > current_ev + 0.4:
-                target = min(plan_ev, current_ev + self.config.safety.ev_reduction_step_a)
+                if current_ev <= 0.1:
+                    # Zachte herstart na een DLB-stop: eerst weer op de
+                    # minimumstroom, niet direct naar het oude maximum.
+                    target = min(plan_ev, min_current)
+                else:
+                    target = min(
+                        plan_ev,
+                        current_ev + self.config.safety.ev_reduction_step_a,
+                    )
                 target = min(target, max_current_limit)
                 if target >= min_current and target != current_ev:
                     commands.append(
