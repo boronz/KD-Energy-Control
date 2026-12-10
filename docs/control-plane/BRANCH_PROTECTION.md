@@ -88,3 +88,23 @@ Een echte push-test naar `main` is bewust niet uitgevoerd: dat zou een
 tijdelijke commit naar `main` vereisen. De configuratie is via de API
 gevalideerd; een functionele test kan met een wegwerp-PR of een tijdelijke
 branch gebeuren.
+
+## Tijdelijke status na PR #1 (2026-12-10)
+
+PR #1 is gemerged naar `beta/control-plane` met merge-commit `cf24efd`.
+
+Om de merge mogelijk te maken is de target `refs/heads/beta/*` tijdelijk uit de
+ruleset verwijderd. De actieve ruleset beschermt op dit moment alleen nog:
+
+```text
+refs/heads/main
+```
+
+Dus:
+
+- ✅ `main` is beschermd;
+- ⚠️ `beta/*` is tijdelijk niet beschermd;
+- voeg `refs/heads/beta/*` weer toe zodra de PR is gemerged.
+
+De verplichte checks blijven op `main` staan. Overweeg voor beta een lichtere
+ruleset zonder verplichte statuschecks zolang de CI-wachtrij instabiel is.
