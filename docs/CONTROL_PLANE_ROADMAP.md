@@ -263,12 +263,12 @@ expliciet eigenaar worden van die contracten.
 | CP-201 | Authority/priority resolver | ✅ live: safety blokkeerde user-commando |
 | CP-202 | Command state machine | ✅ observed, expired en failed |
 | CP-203 | Per-apparaat owner en lock | ✅ per-asset lock en autoriteit |
-| CP-204 | Safety/dead-man als hoogste prioriteit | 🟡 dead-man veilig direct, wel centraal geregistreerd |
+| CP-204 | Safety/dead-man als hoogste prioriteit | ✅ safety blokkeert/ stuurt live; dead-man centraal geregistreerd |
 | CP-205 | Externe EV-planner als intentbron | ⏳ |
 | CP-206 | Hold/self-consumption-semantiek centraal | ⏳ |
 | CP-207 | Incidenten- en auditlog | ✅ in-memory + persistent audit_log + dashboardpaneel |
 | CP-208 | Planner en DLB laten intents sturen | 🟡 planner/veiligheid via `_apply_control` achter flag |
-| CP-209 | Conflictsimulaties en acceptatiedemo | 🟡 unittests + live Deye SET_POWER en EV-authoritytest |
+| CP-209 | Conflictsimulaties en acceptatiedemo | ✅ live Deye SET_POWER, EV-authority en DLB-batterijtest |
 
 **Acceptatie:** DLB versus Extern slim, Hold versus CT, plan versus safety en
 een achtergebleven setpoint leveren één voorspelbaar resultaat. Geen directe

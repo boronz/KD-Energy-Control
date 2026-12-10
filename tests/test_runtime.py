@@ -1240,3 +1240,45 @@ def test_data_health_fresh_reading_still_uses_confirmation_delay() -> None:
     assert status.dlb_active is True
     assert commands == []
     assert any("Wacht" in action for action in status.actions)
+
+
+def test_dlb_curtails_battery_charge_when_no_ev_is_present() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 6.0
+    config.grid.safety_margin_a = 1.0
+    config.ev.enabled = False
+    config.safety.dlb_overload_delay_s = 0.0
+    config.safety.dlb_overload_max_s = 30.0
+    config.assets = [
+        AssetConfig(
+            id="battery",
+            name="Batterij",
+            kind=AssetKind.BATTERY,
+            adapter="deye",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        current_l1_a=7.6,
+        current_l2_a=0.8,
+        current_l3_a=0.8,
+        phases=3,
+    )
+    battery = AssetState(
+        asset_id="battery",
+        kind=AssetKind.BATTERY,
+        power_w=2500.0,
+        soc_pct=50.0,
+    )
+    status, commands = controller.evaluate(meter, None, None, [battery], now=now)
+    assert status.dlb_active is True
+    assert commands
+    battery_commands = [command for command in commands if command.asset_id == "battery"]
+    assert battery_commands
+    assert battery_commands[0].source.value == "safety"
+    assert battery_commands[0].value < 2500.0

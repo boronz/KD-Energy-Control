@@ -217,3 +217,32 @@ Uitlezen:
 ```text
 GET /api/control-plane/audit?limit=50
 ```
+
+## Derde write-test: DLB met batterij als last (2026-12-10)
+
+De DLB-drempel is voor deze test bewust verlaagd:
+
+```text
+grid.fuse_a        = 6 A
+safety_margin_a    = 1 A
+effectieve limiet  = 5 A
+```
+
+De accu werd met een handmatig `SET_POWER` van 2500 W en
+`allow_grid_charge=true` als extra last gebruikt.
+
+Resultaat:
+
+```text
+max. fasecurrent     7,59 A
+DLB actief           ja
+batterij verlaagd    naar 1882 W (source safety)
+manueel 0 W          geblokkeerd door safety-autoriteit
+```
+
+De veiligheidslaag verlaagde de batterijlaadstroom dus automatisch toen de
+verlaagde drempel werd overschreden. Daarna is de test afgebroken, de beta
+gestopt en de productie herstart.
+
+De DLB-test met een echte EV is hiermee niet nodig gebleken voor de
+batterijtak; de EV-tak is eerder al via de authoritytest gevalideerd.
