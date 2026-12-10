@@ -246,6 +246,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - device registry met rollen en expliciete plugin-action-contracten;
 - control-plane-fundering met prioriteiten, per-asset lock,
   commandolevenscyclus en `/api/control-plane`, achter de feature flag;
+- beta draait als lokale Home Assistant-app `KD Energy Control Beta`
+  (eigen slug, Ingress en read-only Deye-configuratie);
 
 ### Volgende stappen
 
