@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1500" viewBox="0 0 1800 1500">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#07101d"/><stop offset="1" stop-color="#0b1728"/></linearGradient>
+<linearGradient id="platform" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#102137"/><stop offset="1" stop-color="#0b1727"/></linearGradient>
+<linearGradient id="cp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f3b45"/><stop offset="1" stop-color="#102b3f"/></linearGradient>
+<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.35"/></filter>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64aaff"/></marker>
+<marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#37d6c5"/></marker>
+<marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#f3b34c"/></marker>
+<marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b58cff"/></marker>
+</defs>
+<rect width="1800" height="1500" fill="url(#bg)"/>
+<text x="48" y="58" font-family="DejaVu Sans, sans-serif" font-size="34" fill="#e9f2ff" font-weight="bold" text-anchor="start" opacity="1.0">KD Energy Control</text>
+<text x="48" y="91" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Productie-architectuur 1.145.1  ·  één woning  ·  control-plane actief</text>
+<rect x="1050" y="33" width="75" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="1087.5" y="53" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">1.145.1</text>
+<rect x="1135" y="33" width="133" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="1201.5" y="53" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">control_plane ✓</text>
+<rect x="1278" y="33" width="118" height="30" rx="15" fill="#37d6c5" fill-opacity="0.12" stroke="#37d6c5" stroke-opacity="0.55"/>
+<text x="1337.0" y="53" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#37d6c5" font-weight="bold" text-anchor="middle" opacity="1.0">data_health ✓</text>
+<rect x="1406" y="33" width="82" height="30" rx="15" fill="#9fb1c9" fill-opacity="0.12" stroke="#9fb1c9" stroke-opacity="0.55"/>
+<text x="1447.0" y="53" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#9fb1c9" font-weight="bold" text-anchor="middle" opacity="1.0">shadow ○</text>
+<rect x="1498" y="33" width="133" height="30" rx="15" fill="#f3b34c" fill-opacity="0.12" stroke="#f3b34c" stroke-opacity="0.55"/>
+<text x="1564.5" y="53" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#f3b34c" font-weight="bold" text-anchor="middle" opacity="1.0">OCPP verwijderd</text>
+<rect x="390" y="120" width="990" height="1165" rx="24" fill="url(#platform)" stroke="#34506f" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="420" y="154" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">HEMS runtime</text>
+<text x="1738" y="154" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#65e09a" font-weight="bold" text-anchor="end" opacity="1.0">productie</text>
+<rect x="45" y="175" width="310" height="150" rx="14" fill="#0e2030" stroke="#2a5165" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="63" y="204" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#64aaff" font-weight="bold" text-anchor="start" opacity="1.0">Home Assistant</text>
+<text x="63" y="231" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Ingress / UI</text>
+<text x="63" y="252" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">MQTT / REST-bridge</text>
+<text x="63" y="273" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">add-on beheer</text>
+<rect x="45" y="355" width="310" height="130" rx="14" fill="#231b2c" stroke="#6b4d7b" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="63" y="384" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#b58cff" font-weight="bold" text-anchor="start" opacity="1.0">Tibber / externe EV-planner</text>
+<text x="63" y="411" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">buiten HEMS om</text>
+<text x="63" y="432" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">bepaalt laadstroom</text>
+<text x="63" y="453" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">HEMS bewaakt zekering</text>
+<rect x="45" y="515" width="310" height="130" rx="14" fill="#2a2418" stroke="#6e5b31" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="63" y="544" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#f3b34c" font-weight="bold" text-anchor="start" opacity="1.0">Markt &amp; weer</text>
+<text x="63" y="571" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">EPEX / EnergyZero</text>
+<text x="63" y="592" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Open-Meteo forecast</text>
+<text x="63" y="613" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">optionele fallback</text>
+<rect x="430" y="175" width="910" height="115" rx="14" fill="#10243a" stroke="#2c5275" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="448" y="204" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#64aaff" font-weight="bold" text-anchor="start" opacity="1.0">Web UI  ·  Ingress  ·  API</text>
+<text x="448" y="231" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Nederlands dashboard</text>
+<text x="448" y="252" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">/api  ·  /api/v1 (flag)  ·  Systeem-pagina</text>
+<text x="448" y="273" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">viewer / admin  ·  auth via HA of token</text>
+<rect x="1160" y="196" width="88" height="30" rx="15" fill="#37d6c5" fill-opacity="0.12" stroke="#37d6c5" stroke-opacity="0.55"/>
+<text x="1204.0" y="216" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#37d6c5" font-weight="bold" text-anchor="middle" opacity="1.0">Systeem</text>
+<rect x="1160" y="235" width="84" height="30" rx="15" fill="#9fb1c9" fill-opacity="0.12" stroke="#9fb1c9" stroke-opacity="0.55"/>
+<text x="1202.0" y="255" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#9fb1c9" font-weight="bold" text-anchor="middle" opacity="1.0">API v1</text>
+<rect x="430" y="320" width="910" height="280" rx="14" fill="url(#cp)" stroke="#37d6c5" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="448" y="349" font-family="DejaVu Sans, sans-serif" font-size="19" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">CONTROL PLANE</text>
+<text x="452" y="372" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">één owner per apparaat  ·  intentvalidatie  ·  audit  ·  shadow</text>
+<rect x="452" y="401" width="198" height="102" rx="12" fill="#123842" stroke="#2b6f74" stroke-width="1.2"/>
+<text x="466" y="428" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">Intent</text>
+<text x="466" y="452" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">gewenste actie</text>
+<text x="466" y="470" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">bron + prioriteit</text>
+<rect x="670" y="401" width="198" height="102" rx="12" fill="#123842" stroke="#2b6f74" stroke-width="1.2"/>
+<text x="684" y="428" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">Authority</text>
+<text x="684" y="452" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">safety &gt; user</text>
+<text x="684" y="470" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">&gt; planner</text>
+<rect x="888" y="401" width="198" height="102" rx="12" fill="#123842" stroke="#2b6f74" stroke-width="1.2"/>
+<text x="902" y="428" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">Lifecycle</text>
+<text x="902" y="452" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">ack → observed</text>
+<text x="902" y="470" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">blocked / expired</text>
+<rect x="1106" y="401" width="198" height="102" rx="12" fill="#123842" stroke="#2b6f74" stroke-width="1.2"/>
+<text x="1120" y="428" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">Audit</text>
+<text x="1120" y="452" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">incidenten</text>
+<text x="1120" y="470" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">dead-man</text>
+<text x="452" y="550" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">shadow mode: beslissing vergelijken zonder hardwareactie  ·  per-asset lock</text>
+<text x="452" y="575" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#f3b34c" font-weight="normal" text-anchor="start" opacity="1.0">safety en dead-man hebben hoogste prioriteit</text>
+<rect x="430" y="640" width="435" height="215" rx="14" fill="#10243a" stroke="#2c5275" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="448" y="669" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#64aaff" font-weight="bold" text-anchor="start" opacity="1.0">Planning &amp; veiligheid</text>
+<text x="448" y="696" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">MPC / MILP optimizer</text>
+<text x="448" y="717" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">15-min · CVXPY + HiGHS</text>
+<text x="448" y="738" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">kosten · self-consumption</text>
+<text x="448" y="759" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0"></text>
+<text x="448" y="780" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Safety / DLB</text>
+<text x="448" y="801" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">1s-lus · zekering · EV</text>
+<rect x="720" y="806" width="112" height="30" rx="15" fill="#b58cff" fill-opacity="0.12" stroke="#b58cff" stroke-opacity="0.55"/>
+<text x="776.0" y="826" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#b58cff" font-weight="bold" text-anchor="middle" opacity="1.0">independent</text>
+<rect x="900" y="640" width="440" height="215" rx="14" fill="#1d1a2d" stroke="#5b4877" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="918" y="669" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#b58cff" font-weight="bold" text-anchor="start" opacity="1.0">Data quality</text>
+<text x="918" y="696" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">source_ts  ·  received_ts</text>
+<text x="918" y="717" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">quality  ·  sequence</text>
+<text x="918" y="738" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">age / stale / unknown</text>
+<text x="918" y="759" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">data_health gate</text>
+<rect x="1140" y="806" width="62" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="1171.0" y="826" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">live</text>
+<rect x="430" y="895" width="910" height="145" rx="14" fill="#132437" stroke="#31506e" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="448" y="924" font-family="DejaVu Sans, sans-serif" font-size="18" fill="#e9f2ff" font-weight="bold" text-anchor="start" opacity="1.0">Device registry &amp; contracten</text>
+<text x="448" y="951" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">rollen: batterij · EV · PV · net · warmtepomp</text>
+<text x="448" y="972" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">capabilities + limieten + veilige stand</text>
+<text x="448" y="993" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">plugin-conformance  ·  actiecontracten</text>
+<text x="448" y="1014" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">één EV-laadpunt / één auto</text>
+<rect x="430" y="1080" width="910" height="150" rx="14" fill="#0e1e30" stroke="#2b4865" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="448" y="1109" font-family="DejaVu Sans, sans-serif" font-size="18" fill="#f3b34c" font-weight="bold" text-anchor="start" opacity="1.0">Adapters &amp; plugins</text>
+<text x="448" y="1136" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Deye  ·  RAEDIAN  ·  Home Assistant / Weheat</text>
+<text x="448" y="1157" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Zigbee2MQTT  ·  Modbus  ·  Alfen</text>
+<text x="448" y="1178" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">OCPP: verwijderd — later correct terugzetten</text>
+<rect x="1190" y="1094" width="66" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="1223.0" y="1114" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">Deye</text>
+<rect x="1266" y="1094" width="92" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="1312.0" y="1114" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">RAEDIAN</text>
+<rect x="1410" y="175" width="340" height="225" rx="14" fill="#102137" stroke="#31506e" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1428" y="204" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#37d6c5" font-weight="bold" text-anchor="start" opacity="1.0">Opslag &amp; ledger</text>
+<text x="1428" y="231" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">SQLite / PostgreSQL</text>
+<text x="1428" y="252" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">configuratie + migraties</text>
+<text x="1428" y="273" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">meetreeksen + energie</text>
+<text x="1428" y="294" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">audit_log  ·  plannen</text>
+<rect x="1410" y="425" width="340" height="205" rx="14" fill="#102137" stroke="#31506e" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1428" y="454" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#64aaff" font-weight="bold" text-anchor="start" opacity="1.0">Operations</text>
+<text x="1428" y="481" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Systeem-pagina</text>
+<text x="1428" y="502" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">diagnostics download</text>
+<text x="1428" y="523" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">volledige SQLite-back-up</text>
+<text x="1428" y="544" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">gestagede restore</text>
+<rect x="1410" y="655" width="340" height="220" rx="14" fill="#0e2030" stroke="#2c5275" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1428" y="684" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#65e09a" font-weight="bold" text-anchor="start" opacity="1.0">Feature flags</text>
+<text x="1428" y="711" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">control_plane        ✓ aan</text>
+<text x="1428" y="732" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">data_health          ✓ aan</text>
+<text x="1428" y="753" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">shadow_control_plane ○ uit</text>
+<text x="1428" y="774" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">api_v1               ○ uit</text>
+<text x="1428" y="795" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0"></text>
+<text x="1428" y="816" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">productie: 1.145.1</text>
+<rect x="1410" y="900" width="340" height="195" rx="14" fill="#102137" stroke="#31506e" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1428" y="929" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#f3b34c" font-weight="bold" text-anchor="start" opacity="1.0">Observability</text>
+<text x="1428" y="956" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">health / status</text>
+<text x="1428" y="977" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">warnings</text>
+<text x="1428" y="998" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">incidenten + audit</text>
+<text x="1428" y="1019" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">adapter- en meetkwaliteit</text>
+<text x="1410" y="1215" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">OCPP is bewust uit de codebase.</text>
+<text x="1410" y="1236" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Later terug als geteste 2.0.1-implementatie.</text>
+<line x1="355" y1="245" x2="430" y2="230" stroke="#64aaff" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrow)" opacity="0.92"/>
+<text x="390" y="214" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#64aaff" font-weight="normal" text-anchor="middle" opacity="1.0">Ingress / REST</text>
+<line x1="355" y1="420" x2="430" y2="720" stroke="#b58cff" stroke-width="2.0" stroke-linecap="round" marker-end="url(#arrow-purple)" opacity="0.92"/>
+<text x="376" y="585" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#b58cff" font-weight="normal" text-anchor="middle" opacity="1.0">extern</text>
+<line x1="355" y1="575" x2="430" y2="690" stroke="#f3b34c" stroke-width="2.0" stroke-linecap="round" marker-end="url(#arrow-amber)" opacity="0.92"/>
+<text x="380" y="650" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#f3b34c" font-weight="normal" text-anchor="middle" opacity="1.0">prijs / weer</text>
+<line x1="885" y1="290" x2="885" y2="320" stroke="#64aaff" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrow)" opacity="0.92"/>
+<line x1="650" y1="640" x2="650" y2="600" stroke="#37d6c5" stroke-width="2.0" stroke-linecap="round" marker-end="url(#arrow-teal)" opacity="0.92"/>
+<text x="690" y="622" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#37d6c5" font-weight="normal" text-anchor="middle" opacity="1.0">intents</text>
+<line x1="885" y1="600" x2="885" y2="895" stroke="#37d6c5" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrow-teal)" opacity="0.92"/>
+<line x1="900" y1="750" x2="865" y2="750" stroke="#b58cff" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-purple)" opacity="0.92"/>
+<text x="882" y="735" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#b58cff" font-weight="normal" text-anchor="middle" opacity="1.0">metingen</text>
+<line x1="885" y1="1040" x2="885" y2="1080" stroke="#37d6c5" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrow-teal)" opacity="0.92"/>
+<line x1="1340" y1="500" x2="1410" y2="400" stroke="#37d6c5" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-teal)" opacity="0.92"/>
+<text x="1372" y="485" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#37d6c5" font-weight="normal" text-anchor="middle" opacity="1.0">audit / ledger</text>
+<line x1="885" y1="1230" x2="885" y2="1290" stroke="#64aaff" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrow)" opacity="0.92"/>
+<text x="940" y="1262" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#64aaff" font-weight="normal" text-anchor="middle" opacity="1.0">commands</text>
+<rect x="390" y="1290" width="990" height="145" rx="20" fill="#0d1b2c" stroke="#2b4865" stroke-width="1.5"/>
+<text x="420" y="1320" font-family="DejaVu Sans, sans-serif" font-size="18" fill="#e9f2ff" font-weight="bold" text-anchor="start" opacity="1.0">Fysieke woning</text>
+<text x="420" y="1346" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">Deye hybride omvormer + batterij  ·  RAEDIAN laadpaal  ·  Weheat warmtepomp  ·  PV / slimme meter</text>
+<rect x="430" y="1375" width="66" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="463.0" y="1395" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">Deye</text>
+<rect x="506" y="1375" width="92" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="552.0" y="1395" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">RAEDIAN</text>
+<rect x="608" y="1375" width="76" height="30" rx="15" fill="#65e09a" fill-opacity="0.12" stroke="#65e09a" stroke-opacity="0.55"/>
+<text x="646.0" y="1395" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#65e09a" font-weight="bold" text-anchor="middle" opacity="1.0">Weheat</text>
+<rect x="694" y="1375" width="102" height="30" rx="15" fill="#64aaff" fill-opacity="0.12" stroke="#64aaff" stroke-opacity="0.55"/>
+<text x="745.0" y="1395" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#64aaff" font-weight="bold" text-anchor="middle" opacity="1.0">PV / meter</text>
+<text x="48" y="1470" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#9fb1c9" font-weight="normal" text-anchor="start" opacity="1.0">KD Energy Control 1.145.1  ·  architectuurbeeld  ·  OCPP verwijderd, één EV  ·  productie control-plane + data-health actief</text>
+</svg>

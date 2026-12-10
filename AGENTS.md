@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.145.1**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
 
 ### Afgerond
 

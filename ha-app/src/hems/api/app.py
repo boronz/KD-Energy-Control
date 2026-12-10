@@ -51,7 +51,6 @@ from ..core.domain import (
     ControlSource,
     DeclarationReport,
     HealthResponse,
-    RuntimeStatus,
     StrategyName,
 )
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
@@ -78,6 +77,7 @@ from .v1_models import (
     V1ControlPlaneResponse,
     V1DevicesResponse,
     V1DiagnosticsResponse,
+    V1StatusResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -610,7 +610,7 @@ def create_app(
     async def control_plane_audit(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
         return {"events": store.recent_audit("control_plane", limit=limit)}
 
-    @app.get("/api/v1/status", response_model=RuntimeStatus)
+    @app.get("/api/v1/status", response_model=V1StatusResponse)
     async def v1_status() -> dict[str, Any]:
         _require_v1()
         return _model(runtime.status())

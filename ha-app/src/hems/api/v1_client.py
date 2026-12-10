@@ -6,13 +6,13 @@ from types import TracebackType
 
 import httpx
 
-from ..core.domain import RuntimeStatus
 from .v1_models import (
     V1AuditResponse,
     V1BackupResponse,
     V1ControlPlaneResponse,
     V1DevicesResponse,
     V1DiagnosticsResponse,
+    V1StatusResponse,
 )
 
 
@@ -51,9 +51,9 @@ class V1Client:
         response.raise_for_status()
         return response
 
-    async def status(self) -> RuntimeStatus:
+    async def status(self) -> V1StatusResponse:
         response = await self._get("/status")
-        return RuntimeStatus.model_validate(response.json())
+        return V1StatusResponse.model_validate(response.json())
 
     async def devices(self) -> V1DevicesResponse:
         response = await self._get("/devices")
