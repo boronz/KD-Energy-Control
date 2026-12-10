@@ -46,6 +46,7 @@ class SafetyController:
         self._ev_command_at: datetime | None = None
         self._overload_since: datetime | None = None
         self._dlb_active = False
+        self._ev_restart_after_dlb = False
         self._last_action = ""
         self._shed: dict[str, datetime] = {}
 
@@ -288,6 +289,7 @@ class SafetyController:
                     self._ev_limit = target
                     self._ev_throttle_target = target
                     self._ev_command_at = now
+                    self._ev_restart_after_dlb = True
                     actions.append(f"EV-laadstroom verlaagd naar {target:.1f} A.")
                     if ev_not_following:
                         actions.append("EV volgt de verlaging niet; batterijlaadstroom wordt begrensd.")
@@ -427,7 +429,13 @@ class SafetyController:
                 self._dlb_recovered_since = None
                 recovered = not self._dlb_active
             # Herstel langzaam richting het kwartierplan, met dode band.
-            if recovered and ev_connected and headroom > 1.5 and plan_ev > current_ev + 0.4:
+            if (
+                recovered
+                and self._ev_restart_after_dlb
+                and ev_connected
+                and headroom > 1.5
+                and plan_ev > current_ev + 0.4
+            ):
                 if current_ev <= 0.1:
                     # Zachte herstart na een DLB-stop: eerst weer op de
                     # minimumstroom, niet direct naar het oude maximum.
@@ -450,7 +458,10 @@ class SafetyController:
                         )
                     )
                     self._ev_limit = target
+                    self._ev_restart_after_dlb = False
                     actions.append(f"EV-laadstroom hersteld naar {target:.1f} A.")
+            if recovered and current_ev > 0.1:
+                self._ev_restart_after_dlb = False
             if recovered:
                 self._dlb_active = False
                 self._dlb_since = None
