@@ -12,7 +12,6 @@ Daardoor werkt installeren via **repository toevoegen → zoeken → installeren
   niet zonder extra credentials klonen.
 * Architectuur `amd64` of `aarch64`.
 * Internet tijdens de eerste build (PyPI, GitHub Container Registry voor het uv-image).
-* Voor OCPP: een laadpaal die de HA-host op poort 9000 kan bereiken.
 * Voor P1: bij voorkeur P1-over-IP. USB-serieel vereist een device-mapping en is niet
   standaard ingeschakeld.
 
@@ -74,7 +73,7 @@ soms niet, gebruik dan het handmatige IP-adres of een `/24`-subnet-scan. De mete
 vraagt eenmalig om op de fysieke knop te drukken voor de API v2-token. Voor
 API v1 zet je **Lokale API** aan in de HomeWizard-app en voeg je de kaart met
 **API 1** toe; dat werkt zonder token. Activeer
-daarna DSMR P1, OCPP, Modbus of de Home Assistant-bridge waar nodig. Koppel bij
+daarna DSMR P1, RAEDIAN/Alfen, Modbus of de Home Assistant-bridge waar nodig. Koppel bij
 **Apparaattoewijzing** elk apparaat aan de juiste adapter. Adapters worden live
 herladen; een herstart is niet nodig.
 
@@ -135,7 +134,6 @@ toegepast. Zie [`CONFIGURATION.md`](CONFIGURATION.md) voor alle velden.
 | Poort | Gebruik |
 |---|---|
 | `8099/tcp` | Webinterface; via Ingress niet rechtstreeks nodig. |
-| `9000/tcp` | OCPP 1.6J Central System voor de laadpaal. |
 
 De App gebruikt geen host-netwerk en is niet privileged. Publiceer poort 9000 niet naar
 internet.
@@ -182,7 +180,6 @@ onderzoeken zonder dat de installatie iets aanstuurt.
 | Build faalt op `COPY src/...` | `ha-app/src` ontbreekt; voer `scripts/sync_ha_app_src.sh` uit en push opnieuw. |
 | Build duurt lang | Eerste build van wetenschappelijke wheels; latere builds zijn sneller. |
 | Geen gegevens | Er is nog geen echt apparaat gekoppeld; voeg de P1-meter toe via discovery. |
-| OCPP-laadpaal verbindt niet | Controleer `ws://<host>:9000/ocpp/<id>`, subprotocol `ocpp1.6` en firewall. |
 | Wijziging niet actief | Adapterwijzigingen vereisen een herstart; tarief/strategie niet. |
 
 ## Verwijderen

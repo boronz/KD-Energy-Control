@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..adapters.base import Adapter
-from ..core.domain import AssetConfig, AssetKind, Capability
+from ..core.domain import AssetConfig, AssetKind, Capability, CommandAction
 from ..core.timeutil import DEFAULT_TZ, UTC
 
 
@@ -30,6 +30,17 @@ class DeviceCategory(StrEnum):
     EV_CHARGER = "ev_charger"
     HEAT_PUMP = "heat_pump"
     SMART_PLUG = "smart_plug"
+
+
+class PluginCommandContract(BaseModel):
+    """Expliciet actiecontract dat een plugin ondersteunt."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    action: CommandAction
+    modes: tuple[str, ...] = ()
+    readback: bool = False
+    notes: str = ""
 
 
 class PluginManifest(BaseModel):
@@ -47,6 +58,8 @@ class PluginManifest(BaseModel):
     models: list[dict[str, Any]] = Field(default_factory=list)
     transports: list[dict[str, Any]] = Field(default_factory=list)
     capabilities: tuple[Capability, ...] = ()
+    #: Expliciete commandocontracten; leeg betekent: afgeleid uit capabilities.
+    commands: tuple[PluginCommandContract, ...] = ()
     discovery: bool = False
     #: Generieke beschrijving van de setupwizard (velden, actie, keuze).
     #: Zie ``docs/PLUGINS.md``; leeg betekent: gebruik het bestaande pad.

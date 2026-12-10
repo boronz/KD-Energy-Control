@@ -43,7 +43,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     HEMS_WEB_DIR=/app/web \
     HEMS_LOG_LEVEL=INFO
 
-EXPOSE 8099 9000
+EXPOSE 8099
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \

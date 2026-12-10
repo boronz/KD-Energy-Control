@@ -19,10 +19,12 @@ import math
 import time
 from datetime import datetime, timedelta
 from typing import Any, Literal
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from ..adapters.base import AdapterEvent
 from ..config import VERSION, HemsConfig, Settings
+from ..core.control_plane import ControlPlane
 from ..core.domain import (
     AssetKind,
     AssetState,
@@ -47,9 +49,12 @@ from ..core.domain import (
 )
 from ..core.forecast import ForecastSeries, ForecastService
 from ..core.home_model import HomeModel, HomeModelStore, train_home_model
+from ..core.intents import Intent
 from ..core.ledger import LedgerRecorder, LedgerStore
 from ..core.limits import effective_grid_limit_a
 from ..core.load_profile import default_profile_w
+from ..core.measurements import meter_health
+from ..core.plan_validation import validate_plan
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid
@@ -85,6 +90,10 @@ class HemsRuntime:
         self.forecast = self._build_forecast()
         self._forecast_series: ForecastSeries | None = None
         self.safety = SafetyController(config)
+        self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
+        self.shadow_control_plane = ControlPlane(
+            config, event_sink=self._control_plane_event, shadow=True
+        )
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
             hysteresis=0.1,
@@ -276,6 +285,8 @@ class HemsRuntime:
         async with self._read_lock:
             self._snapshot = await self.adapters.read_all()
             self.house = self._build_house(self._snapshot)
+            if self.config.features.control_plane:
+                self.control_plane.observe_house(self.house)
             self._last_house_read = time.monotonic()
             # Adapterwaarschuwingen zijn vluchtig: ze gelden alleen voor de
             # laatst gelezen snapshot. Een oude "nog geen meting" mag dus niet
@@ -888,6 +899,12 @@ class HemsRuntime:
             return self.plan
         solve_ms = (time.perf_counter() - started) * 1000.0
         plan.solve_ms = round(plan.solve_ms or solve_ms, 2)
+        try:
+            for issue in validate_plan(plan, self.config):
+                if issue not in plan.warnings:
+                    plan.warnings.append(issue)
+        except Exception:
+            logger.warning("Planvalidatie mislukt", exc_info=True)
         self.plan = plan
         self.optimizer_status = OptimizerStatus(
             last_run=now,
@@ -1401,8 +1418,44 @@ class HemsRuntime:
             and len(self.battery_group.asset_ids) > 1
         )
 
+    def _control_plane_event(self, event: str, payload: dict[str, Any]) -> None:
+        with contextlib.suppress(Exception):
+            self.store.audit("control_plane", event, payload)
+
+    async def _shadow_apply(self, command: ControlCommand) -> CommandResult:
+        """Shadow-callback: registreer een beslissing zonder hardwareactie."""
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id,
+            ok=True,
+            applied=False,
+            message="shadow: geen actuatie",
+        )
+
     async def _apply_control(self, command: ControlCommand) -> CommandResult:
-        """Pas een commando toe; batterijgroepen worden eerst verdeeld."""
+        """Pas een commando toe via de control-plane of de legacy-route."""
+        if self.config.features.control_plane:
+            return await self.control_plane.submit_intent(
+                Intent.from_command(command), self._apply_control_direct
+            )
+        if self.config.features.shadow_control_plane:
+            if not command.command_id:
+                command.command_id = f"shadow-{uuid4().hex[:12]}"
+            await self.shadow_control_plane.submit_intent(
+                Intent.from_command(command), self._shadow_apply
+            )
+            result = await self._apply_control_direct(command)
+            self.shadow_control_plane.record_actual(command.command_id, result)
+            return result
+        return await self._apply_control_direct(command)
+
+    def control_plane_status(self) -> dict[str, Any]:
+        if self.config.features.shadow_control_plane and not self.config.features.control_plane:
+            return self.shadow_control_plane.status()
+        return self.control_plane.status()
+
+    async def _apply_control_direct(self, command: ControlCommand) -> CommandResult:
+        """Pas een commando rechtstreeks toe; batterijgroepen worden verdeeld."""
         if not self._is_battery_group_command(command):
             return await self.adapters.apply(command)
         value = float(command.value or 0.0)
@@ -2252,7 +2305,7 @@ class HemsRuntime:
                     ):
                         continue
                     command.command_id = f"safe-{int(now.timestamp())}-{command.asset_id}"
-                    result = await self.adapters.apply(command)
+                    result = await self._apply_control(command)
                     with contextlib.suppress(Exception):
                         self.store.log_command(command, result)
                 previous_dlb = self.safety_status.dlb_active
@@ -2436,6 +2489,9 @@ class HemsRuntime:
                     self._safe_applied = True
                     self.plan = None
                     results = await self.adapters.safe_defaults()
+                    self.control_plane.record_emergency(
+                        self.watchdog_status.reason or "dead-man geactiveerd", results
+                    )
                     self.warnings.append("Dead-man geactiveerd: veilige standen toegepast.")
                     logger.error("Dead-man: %s resultaten", [result.message for result in results])
                 elif not status.triggered and self._safe_applied:
@@ -2473,9 +2529,10 @@ class HemsRuntime:
                     target_info = None
             except (TypeError, ValueError):
                 target_info = None
+        now = datetime.now(UTC)
         return RuntimeStatus(
             started_at=self.started_at,
-            now=datetime.now(UTC),
+            now=now,
             setup_required=not self.config.setup_completed,
             mode=self.mode,
             demo=self.demo,
@@ -2493,6 +2550,8 @@ class HemsRuntime:
             ev_hold=self._ev_hold_info,
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
+            data_health={"meter": meter_health(self.house.meter, now)},
+            control_plane=self.control_plane_status(),
             warnings=warnings,
             version=VERSION,
         )
@@ -2527,6 +2586,10 @@ class HemsRuntime:
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
         self.safety = SafetyController(config)
+        self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
+        self.shadow_control_plane = ControlPlane(
+            config, event_sink=self._control_plane_event, shadow=True
+        )
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config
         self.ledger.ev_costs.config = config

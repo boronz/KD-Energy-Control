@@ -8,7 +8,7 @@ watchdog, zero-export-limiter en de read-only grens.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -789,3 +789,26 @@ async def test_adapter_self_consumption_releases_remote_mode() -> None:
         assert transport.written(1100)[-1] == 0
     finally:
         await adapter.stop()
+
+
+def test_grid_meter_carries_source_and_received_measurement_times() -> None:
+    adapter, _transport = _test_adapter({})
+    now = datetime.now(UTC)
+    adapter._values = {
+        "grid_power": 1200.0,
+        "grid_l1_power": 400.0,
+        "grid_l2_power": 400.0,
+        "grid_l3_power": 400.0,
+        "grid_l1_voltage": 230.0,
+        "grid_l2_voltage": 230.0,
+        "grid_l3_voltage": 230.0,
+    }
+    adapter._grid_received_ts = now
+    adapter._grid_source_ts = now - timedelta(seconds=4)
+    adapter._grid_sequence = 12
+    meter = adapter._grid_meter(now)
+    assert meter is not None
+    assert meter.received_ts == now
+    assert meter.source_ts == now - timedelta(seconds=4)
+    assert meter.quality.value == "good"
+    assert meter.sequence == 12

@@ -170,7 +170,7 @@ function applyRole() {
 
 function route() {
   const hash = (location.hash || "#overzicht").replace("#", "");
-  const allowed = ["overzicht", "planning", "kosten", "laden", "warmtepomp", "instellingen"];
+  const allowed = ["overzicht", "planning", "kosten", "laden", "warmtepomp", "systeem", "instellingen"];
   state.tab = allowed.includes(hash) ? hash : "overzicht";
   if (state.tab === "instellingen" && state.role !== "admin") state.tab = "overzicht";
   if (state.tab === "warmtepomp" && !hasHeatPump()) state.tab = "overzicht";
@@ -181,6 +181,7 @@ function route() {
   if (state.tab === "instellingen") renderSettings();
   if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); drawFullPlan(); }
   if (state.tab === "warmtepomp") loadHeatPump();
+  if (state.tab === "systeem") loadSystem();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -189,6 +190,16 @@ function initNav() {
   window.addEventListener("hashchange", route);
   $("#themeToggle").addEventListener("click", toggleTheme);
   $("#refreshBtn").addEventListener("click", () => refreshAll(true));
+  $("#systemRefreshBtn")?.addEventListener("click", loadSystem);
+  $("#systemDiagBtn")?.addEventListener("click", () => downloadServerFile("system/diagnostics", "kd-energy-control-diagnostics.json").catch((error) => toast(error.message, "err")));
+  $("#systemBackupBtn")?.addEventListener("click", () => downloadServerFile("system/backup", "kd-energy-control-backup.json").catch((error) => toast(error.message, "err")));
+  $("#systemFullBackupBtn")?.addEventListener("click", () => downloadServerFile("system/backup/full", "kd-energy-control-full-backup.zip").catch((error) => toast(error.message, "err")));
+  $("#systemRestoreBtn")?.addEventListener("click", () => $("#systemRestoreInput")?.click());
+  $("#systemRestoreInput")?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) restoreFullBackup(file).catch((error) => toast(error.message, "err", 6000));
+  });
   $("#planWarningsClose")?.addEventListener("click", acknowledgePlanWarnings);
   $("#alertClose").addEventListener("click", () => {
     const text = $("#alertText").textContent || "";
@@ -262,6 +273,39 @@ async function loadModelHealth() {
     console.warn("Modelgezondheid:", error);
   }
 }
+async function loadControlPlane() {
+  try {
+    const [plane, audit] = await Promise.all([
+      api("control-plane"),
+      api("control-plane/audit?limit=10").catch(() => ({ events: [] })),
+    ]);
+    state.controlPlane = plane;
+    state.controlPlaneAudit = audit;
+    renderControlPlane();
+    renderControlPlaneAudit();
+  } catch (error) {
+    console.warn("Control-plane:", error);
+  }
+}
+
+function renderControlPlaneAudit() {
+  const body = $("#controlPlaneAuditTable tbody");
+  if (!body) return;
+  const events = state.controlPlaneAudit?.events || [];
+  if (!events.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">Nog geen auditgebeurtenissen.</td></tr>';
+    return;
+  }
+  body.innerHTML = events.map((event) => {
+    let detail = {};
+    try { detail = JSON.parse(event.detail_json || "{}"); } catch (_) { detail = {}; }
+    const asset = detail.asset_id || "—";
+    const stateLabel = detail.state || "—";
+    const message = detail.message || "";
+    return `<tr><td>${timeLabel(event.ts)}</td><td>${escapeHtml(event.action || "")}</td><td>${escapeHtml(asset)}</td><td>${escapeHtml(stateLabel)}</td><td>${escapeHtml(message)}</td></tr>`;
+  }).join("");
+}
+
 async function loadForecast() {
   try {
     state.forecast = await api("forecast");
@@ -534,6 +578,7 @@ async function refreshAll(showToast = false) {
   state.pending = true;
   try {
     await loadStatus();
+    await loadControlPlane();
     await loadPrices();
     await loadForecast();
     await loadPlan();
@@ -675,7 +720,13 @@ function renderStatus(status) {
   const chip = $("#modeChip");
   chip.className = `mode-chip ${mode === "simulation" ? "simulation" : mode === "dry_run" ? "dry" : "live"}`;
   $("#modeLabel").textContent = mode === "simulation" ? "Demo" : mode === "dry_run" ? "Dry-run" : "Live";
-  $("#lastUpdate").textContent = timeLabel(status.now);
+  const meterHealth = status.data_health?.meter;
+  $("#lastUpdate").textContent = meterHealth?.available
+    ? `${timeLabel(status.now)} · CT ${num(meterHealth.received_age_s, 0)} s`
+    : timeLabel(status.now);
+  if (meterHealth?.available) {
+    $("#lastUpdate").title = `Meetkwaliteit: ${meterHealth.quality} · bron ${num(meterHealth.source_age_s, 1)} s · sequence ${meterHealth.sequence}`;
+  }
   $("#solverInfo").textContent = status.optimizer?.solver ? `${status.optimizer.solver} · ${num(status.optimizer.last_solve_ms, 0)} ms` : "nog geen solve";
   $("#planInfo").textContent = status.optimizer?.feasible ? `${euro(status.optimizer.objective_eur)} vooruit` : "geen geldig plan";
   $("#strategySelect").value = status.strategy || "cost_minimization";
@@ -1999,6 +2050,124 @@ function renderModelHealth() {
   if (rollback) rollback.disabled = !(state.role === "admin" && health?.previous_available);
 }
 
+function renderControlPlane() {
+  const data = state.controlPlane;
+  if (!data) return;
+  const authorities = Object.entries(data.authorities || {}).filter(([, item]) => item.active);
+  const history = (data.history || []).slice().reverse().slice(0, 10);
+  $("#controlPlaneAuthorities").textContent = String(authorities.length);
+  $("#controlPlaneObserved").textContent = String(data.observed || 0);
+  $("#controlPlaneIncidents").textContent = String((data.incidents || []).length);
+  $("#controlPlaneFeature").textContent = data.feature_enabled ? "aan" : "uit";
+  const labels = { proposed: "voorgesteld", validated: "gevalideerd", dispatched: "verstuurd", acknowledged: "bevestigd", observed: "geobserveerd", failed: "mislukt", blocked: "geblokkeerd", superseded: "vervangen", expired: "verlopen" };
+  const body = $("#controlPlaneTable tbody");
+  if (!history.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">Nog geen commando\'s.</td></tr>';
+  } else {
+    body.innerHTML = history.map((item) => `<tr><td>${timeLabel(item.created_at)}</td><td>${escapeHtml(item.asset_id)}</td><td>${escapeHtml(item.action)}</td><td>${escapeHtml(item.source)}</td><td>${escapeHtml(labels[item.state] || item.state)}</td><td>${escapeHtml(item.message || "")}</td></tr>`).join("");
+  }
+  const notes = [];
+  if (authorities.length) {
+    notes.push(...authorities.map(([asset, item]) => `${asset}: ${item.source} tot ${timeLabel(item.expires_at)}`));
+  } else {
+    notes.push("Geen actieve autoriteit.");
+  }
+  const incidents = data.incidents || [];
+  if (incidents.length) notes.push(`Laatste incident: ${incidents[incidents.length - 1].asset_id} — ${incidents[incidents.length - 1].state}.`);
+  $("#controlPlaneNotes").textContent = notes.join(" ");
+}
+
+async function loadSystem() {
+  try {
+    const client = window.HEMSApiV1;
+    const [diagnostics, plane, audit] = await Promise.all([
+      client.diagnostics(),
+      client.controlPlane(),
+      client.audit(10).catch(() => ({ events: [] })),
+    ]);
+    state.systemDiagnostics = diagnostics;
+    state.systemControlPlane = plane;
+    state.systemAudit = audit;
+    renderSystem();
+  } catch (error) {
+    console.warn("Systeemstatus:", error);
+    toast(`Systeemstatus: ${error.message}`, "err", 5000);
+  }
+}
+
+function renderSystem() {
+  const data = state.systemDiagnostics;
+  if (!data) return;
+  const warnings = data.warnings || [];
+  $("#systemHealth").textContent = warnings.length ? "aandacht" : "ok";
+  $("#systemHealth").className = warnings.length ? "neg" : "pos";
+  $("#systemUptime").textContent = data.uptime_s === undefined ? "—" : `${num(data.uptime_s, 0)} s`;
+  $("#systemMode").textContent = data.mode || "—";
+  const adapters = Object.entries(data.adapters || {});
+  $("#systemAdapterCount").textContent = `${adapters.filter(([, value]) => value === "online").length}/${adapters.length} online`;
+  $("#systemAdapterTable tbody").innerHTML = adapters.length
+    ? adapters.map(([name, status]) => `<tr><td>${esc(name)}</td><td class="${status === "online" ? "pos" : "neg"}">${esc(status)}</td></tr>`).join("")
+    : '<tr><td colspan="2" class="empty">Geen adapters.</td></tr>';
+  $("#systemWarnings").textContent = warnings.length ? warnings.join(" · ") : "Geen waarschuwingen.";
+  const meter = data.data_health?.meter || {};
+  $("#systemMeterQuality").textContent = meter.available ? meter.quality : "—";
+  $("#systemMeterReceivedAge").textContent = meter.received_age_s === undefined ? "—" : `${num(meter.received_age_s, 1)} s`;
+  $("#systemMeterSourceAge").textContent = meter.source_age_s === undefined ? "—" : `${num(meter.source_age_s, 1)} s`;
+  $("#systemMeterSequence").textContent = meter.sequence === undefined ? "—" : String(meter.sequence);
+
+  const plane = state.systemControlPlane || {};
+  const authorities = Object.entries(plane.authorities || {}).filter(([, item]) => item.active);
+  $("#systemControlTable tbody").innerHTML = authorities.length
+    ? authorities.map(([asset, item]) => `<tr><td>${esc(asset)}</td><td>${esc(item.source)}</td><td>${num(item.priority, 0)}</td><td>${timeLabel(item.expires_at)}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="empty">Geen actieve eigenaren.</td></tr>';
+  const incidents = plane.incidents || [];
+  $("#systemControlNotes").textContent = incidents.length
+    ? `Laatste incident: ${incidents[incidents.length - 1].asset_id} — ${incidents[incidents.length - 1].state}.`
+    : "Geen open incidenten.";
+  const events = state.systemAudit?.events || [];
+  $("#systemAuditTable tbody").innerHTML = events.length
+    ? events.map((event) => {
+        let detail = {};
+        try { detail = JSON.parse(event.detail_json || "{}"); } catch (_) { detail = {}; }
+        return `<tr><td>${timeLabel(event.ts)}</td><td>${esc(event.action || "")}</td><td>${esc(detail.asset_id || "—")}</td><td>${esc(detail.state || "—")}</td><td>${esc(detail.message || "")}</td></tr>`;
+      }).join("")
+    : '<tr><td colspan="5" class="empty">Nog geen auditgebeurtenissen.</td></tr>';
+}
+
+async function downloadServerFile(path, filename) {
+  const response = await fetch(`${API}/${path}`, { credentials: "same-origin" });
+  if (response.status === 401) { showLogin(); throw new Error("Authenticatie vereist"); }
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { const payload = await response.json(); detail = payload.detail || detail; } catch (_) { /* leeg */ }
+    throw new Error(detail || `HTTP ${response.status}`);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function restoreFullBackup(file) {
+  if (!confirm("Deze back-up vervangt na herstart de configuratie en database. Doorgaan?")) return;
+  const response = await fetch(`${API}/system/restore`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/zip" },
+    body: await file.arrayBuffer(),
+  });
+  if (response.status === 401) { showLogin(); throw new Error("Authenticatie vereist"); }
+  let payload = {};
+  try { payload = await response.json(); } catch (_) { payload = {}; }
+  if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+  toast("Back-up gestaged. Herstart de add-on om hem toe te passen.", "ok", 12000);
+}
+
 async function comparePresets() {
   const button = $("#comparePresetsBtn");
   const container = $("#presetComparison");
@@ -2144,6 +2313,7 @@ function initPlanning() {
   $("#runPlanBtn").addEventListener("click", run);
   $("#runPlanBtn2").addEventListener("click", run);
   $("#comparePresetsBtn")?.addEventListener("click", comparePresets);
+  $("#controlPlaneRefreshBtn")?.addEventListener("click", loadControlPlane);
   $("#modelRollbackBtn").addEventListener("click", async () => {
     if (!confirm("Vorige modelversie terugzetten? De planner gebruikt daarna het vorige baseload-/PV-model.")) return;
     try {
@@ -3200,14 +3370,6 @@ const ADAPTER_FIELDS = {
     { key: "serial_port", label: "Seriële poort", type: "text" },
     { key: "baudrate", label: "Baudrate", type: "number", step: "1" },
   ],
-  ocpp: [
-    { key: "host", label: "Bind-adres", type: "text" },
-    { key: "port", label: "OCPP-poort", type: "number", step: "1" },
-    { key: "charge_point_id", label: "Laadpaal-ID (optioneel)", type: "text" },
-    { key: "default_profile_a", label: "Veilig terugvalprofiel (A)", type: "number", step: "1" },
-    { key: "max_current_a", label: "Max. stroom (A)", type: "number", step: "1" },
-    { key: "phases", label: "Fasen", type: "select", options: [["1", "1-fase"], ["3", "3-fase"]] },
-  ],
   modbus: [
     { key: "host", label: "Host", type: "text" },
     { key: "port", label: "Poort", type: "number", step: "1" },
@@ -3236,7 +3398,7 @@ const ADAPTER_FIELDS = {
 const ADAPTER_SECTION_TYPES = {
   algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity", "homeassistant"],
   batterij: ["deye", "solis"],
-  ev: ["raedian", "alfen", "ocpp"],
+  ev: ["raedian", "alfen"],
   warmtepomp: ["weheat", "sg_ready"],
   pv: ["modbus"],
 };

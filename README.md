@@ -26,10 +26,10 @@ onafhankelijk van de solver.
 | **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en acht presets (kosten, eigen zon, zelfvoorzienend, piek, comfort, back-up, accu sparen, max-power arbitrage). De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
-| **EV, laadvergoeding & ERE** | OCPP 1.6J-sessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
+| **EV, laadvergoeding & ERE** | RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
 | **PV en voorspelling** | Optionele Open-Meteo forecast voor PV (global tilted irradiance) en temperatuur, met cache en fallback. Zonder forecast: actuele meting en het geleerde profiel. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
-| **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, OCPP, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
+| **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
 | **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
 
@@ -126,7 +126,7 @@ herladen.
 │                                                                               │
 │  plugins/                runtime/              core/                          │
 │  P1 / DSMR ──────────►   1s veiligheidslus ──► prijzen (2026/2027, DST)       │
-│  OCPP / RAEDIAN ─────►   MPC-lus ────────────► actuele meting / 0 W PV       │
+│  RAEDIAN / Alfen ────►   MPC-lus ────────────► actuele meting / 0 W PV       │
 │  Deye / Solis ───────►   dead-man/watchdog ──► optimizer (CVXPY/HiGHS)        │
 │  Zigbee2MQTT ────────►   command gate ───────► grootboek (SQLite/Postgres)    │
 │  HA-bridge ──────────►   MQTT-export ────────► EV/MID/ERE + CSV/PDF           │
@@ -144,7 +144,7 @@ ontwerprichting voor de adaptieve planner staat in
 | Apparaat | Protocol | Status en bijzonderheden |
 |---|---|---|
 | Slimme meter | HomeWizard P1 API v1/v2, DSMR 5.0 P1 serieel of TCP | Read-only; levert fasecurrenten voor de 1s-veiligheidslus. |
-| EV-laadpaal | OCPP 1.6J, RAEDIAN, Alfen | OCPP zonder TLS; RAEDIAN/Alfen via hun eigen koppeling. |
+| EV-laadpaal | RAEDIAN, Alfen | Via hun eigen koppeling. OCPP is voorlopig uit de codebase verwijderd. |
 | Deye hybride | Solarman V5 of Modbus TCP | 3-fase LV/HV; Remote Mode met whitelist en watchdog. |
 | Solis hybride | Modbus TCP of RS485 (9600 8N1) | S5/S6, 1- en 3-fase. Remote Dispatch alleen bij `34502 = 0xAA55`; nog niet op echte hardware getest. |
 | Marstek | Open API (UDP) of Modbus TCP/RTU | Bestaande koppeling; controleer firmware en registers per model. |
@@ -326,7 +326,7 @@ De testsuite dekt onder meer:
 - 92/96/100-kwartierdagen en de salderingsgrens;
 - 2026/2027-belastingberekening en terugleveringsondergrens;
 - MILP-accu-arbitrage, EV-minimumstroom, piekbewaking en fallback;
-- DSMR-parsing/CRC, OCPP-frames en write-throttling;
+- DSMR-parsing/CRC en write-throttling;
 - grootboekintegratie, EV-kostprijs, laadvergoeding, ERE en PDF/CSV-export;
 - Solis-registerdecodering en Remote-Dispatch-encoding;
 - MQTT-discovery en Zigbee2MQTT-payloads;
@@ -372,8 +372,8 @@ belangrijkste beperkingen:
 - De salderingsjaarcap wordt niet per kwartier afgekapt. Bij een bijna volle
   salderingsruimte of netto export kan de planning optimistischer zijn dan de
   werkelijkheid.
-- OCPP 2.0.1, OCPP-TLS en een volledige gebruikersrollenstructuur per HA-gebruiker
-  ontbreken. Er is wel een admin/viewer-rol via token of beheerderscode.
+- OCPP is voorlopig uit de codebase verwijderd; later komt een correcte
+  2.0.1-implementatie terug. Er is wel een admin/viewer-rol via token of beheerderscode.
 - De generieke Modbus-adapter kan zonder registers starten maar levert dan geen data;
   registers raden is bewust niet toegestaan.
 - Een externe EV die niet als actief autoprofiel bekend is, kan niet betrouwbaar aan
@@ -383,8 +383,6 @@ belangrijkste beperkingen:
 
 - De app is geen vervanging voor de fabrieksveiligheid van omvormer, laadpaal of
   batterij. Gebruik safe mode en test setpoints eerst kleinschalig.
-- De OCPP-poort staat standaard open op `0.0.0.0:9000` zonder TLS. Publiceer die
-  poort niet naar internet.
 - Maak back-ups van `data/` en controleer na een update of adapters en
   MQTT-verbindingen weer online zijn.
 

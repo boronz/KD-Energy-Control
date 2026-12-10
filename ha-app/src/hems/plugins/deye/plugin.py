@@ -14,9 +14,9 @@ from zoneinfo import ZoneInfo
 
 from ...adapters.base import Adapter
 from ...config import HemsConfig
-from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability
+from ...core.domain import AssetConfig, AssetKind, AssetLimits, Capability, CommandAction
 from ...core.timeutil import DEFAULT_TZ
-from ..contract import DeviceCategory, DevicePlugin, PluginManifest
+from ..contract import DeviceCategory, DevicePlugin, PluginCommandContract, PluginManifest
 from .adapter import DeyeAdapter
 from .identity import (
     ALLOW_REMOTE_REGISTER,
@@ -109,6 +109,13 @@ class DeyePlugin(DevicePlugin):
             Capability.READ_SOC,
             Capability.READ_TEMPERATURE,
             Capability.SET_POWER,
+        ),
+        commands=(
+            PluginCommandContract(
+                action=CommandAction.SET_POWER,
+                modes=("setpoint", "hold", "self_consumption"),
+                readback=True,
+            ),
         ),
         discovery=False,
         docs_url="https://github.com/boronz/KD-Energy-Control/blob/main/docs/PLUGINS.md",

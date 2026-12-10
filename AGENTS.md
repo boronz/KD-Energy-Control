@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.145.0**.
 
 ### Afgerond
 
@@ -238,6 +238,38 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - individuele apparaatreeksen met kleurchips in de historische energiegrafiek;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
+- control-plane-roadmap en fase 0-voorbereiding op `beta/control-plane`
+  (feature flags, ADR's, pluginmatrix, beta-testomgeving);
+- fase 1 (deel 1): meetcontract met bron-/ontvangsttijd, kwaliteit en sequence;
+  Deye-CT-brontijd, stale-helper en data-health-gate achter de feature flag;
+- fase 1 (deel 1) live read-only gevalideerd op de Deye/Waveshare;
+- device registry met rollen en expliciete plugin-action-contracten;
+- control-plane-fundering met prioriteiten, per-asset lock,
+  commandolevenscyclus en `/api/control-plane`, achter de feature flag;
+- beta draait als lokale Home Assistant-app `KD Energy Control Beta`
+  (eigen slug, Ingress en Deye-configuratie);
+- eerste live Deye SET_POWER-test uitgevoerd en productie veilig hersteld;
+- live EV/authoritytest: safety blokkeerde een user-commando, daarna veilig
+  afgerond en productie hersteld;
+- control-plane observe-feedback, commandoverloop, dead-man-registratie,
+  persistent auditlog en een incidentenpaneel in het dashboard;
+- DLB-batterijtest met verlaagde drempel: safety verlaagde de laadstroom en
+  blokkeerde het handmatige 0 W-commando; productie daarna hersteld;
+- fase 2 afgerond: expliciete intentlaag, contractvalidatie en live
+  autoriteits-/DLB-tests;
+- fase 3: plugincontracten, conformanceharness en pluginbouwdocumentatie;
+- API v1 achter feature flag met status, devices, control-plane en audit;
+- planvalidatie tegen devicecontracten en een complexe-woningtest;
+- persistent control-plane-audit zichtbaar in het dashboard;
+- OCPP is voorlopig uit de codebase verwijderd; RAEDIAN/Alfen blijven de
+  EV-route. Oude OCPP-configuraties worden bij het laden opgeruimd. Later komt
+  OCPP 2.0.1 terug met een testcharger/CSMS.
+- API v1 heeft typed response-modellen en Python/JS-clients;
+- aparte Systeem-pagina met adapterhealth, meetkwaliteit, control-plane,
+  audit, diagnostics, volledige SQLite-back-up en gestagede restore;
+- voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
+- shadow mode voor de control-plane met vergelijking van gewenste en echte
+  commandoresultaten, live gevalideerd op de Deye zonder productie-impact.
 
 ### Volgende stappen
 
@@ -247,7 +279,7 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - forecastkwaliteit op lange historie valideren en in shadow mode draaien;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
-- OCPP 2.0.1/TLS en verdere operationele hardening.
+- OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase.
 
 ## 4. Repositorykaart
 

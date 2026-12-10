@@ -491,30 +491,6 @@ HomeWizard P1 toe via discovery. De simulator bestaat alleen voor tests.
 `mode` is `tcp` of `serial`. P1-over-IP is aanbevolen in een container; USB-serieel
 vereist een device-mapping.
 
-### OCPP (`ocpp`)
-
-```json
-{
-  "id": "ocpp",
-  "type": "ocpp",
-  "enabled": true,
-  "options": {
-    "host": "0.0.0.0",
-    "port": 9000,
-    "charge_point_id": "",
-    "default_profile_a": 6,
-    "max_current_a": 16,
-    "min_current_a": 6,
-    "phases": 3,
-    "connector_id": 1
-  }
-}
-```
-
-De laadpaal verbindt met `ws://<hems-host>:9000/ocpp/<charge-point-id>` en subprotocol
-`ocpp1.6`. Zet in de laadpaal een veilig lokaal laadprofiel als terugval. De app stuurt
-bij boot een `TxDefaultProfile` van `default_profile_a` ampère.
-
 ### Modbus (`modbus`)
 
 ```json
@@ -610,3 +586,13 @@ EV-ingreep wacht de veiligheidslus daarom `safety.ev_feedback_settle_s`
 zekeringgrens en de batterij-eerst-cap mogen de EV begrenzen. Vol vermogen
 wordt pas vrijgegeven als DLB inactief is en er minimaal 2 A fasehoofdruimte
 is.
+
+### Eén EV-laadpunt en één auto
+
+Deze versie ondersteunt voorlopig **één actief EV-laadpunt en één actieve
+auto**. Meerdere gelijktijdig ingeschakelde EV-assets worden bij het laden van
+de configuratie geweigerd. Meerdere autoprofielen mogen wel bestaan; er is één
+actief profiel.
+
+Multi-EV is bewust uitgesteld tot de keuzes rond prioriteit, DLB-verdeling en
+externe laadsturing zijn vastgelegd.

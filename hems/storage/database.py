@@ -73,6 +73,19 @@ class Database:
             self._conn.execute("PRAGMA busy_timeout=5000")
         self.init_schema()
 
+    def backup_to(self, target: Path) -> None:
+        """Maak een consistente SQLite-kopie voor een back-up."""
+        if self.is_postgres:
+            raise DatabaseError("volledige back-up wordt alleen voor SQLite ondersteund")
+        self.connect()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        destination = sqlite3.connect(str(target))
+        try:
+            with self._lock:
+                self._conn.backup(destination)
+        finally:
+            destination.close()
+
     def close(self) -> None:
         with self._lock:
             if self._conn is not None:

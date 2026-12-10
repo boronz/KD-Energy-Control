@@ -12,6 +12,7 @@ from .api.app import create_app
 from .config import Settings, apply_ha_options, load_config, save_config
 from .core.ledger import LedgerStore
 from .runtime.engine import HemsRuntime
+from .storage.backup import apply_pending_restore
 from .storage.database import Database
 
 
@@ -38,6 +39,9 @@ def configure_logging(settings: Settings) -> None:
 def main() -> None:
     settings = Settings()
     settings.ensure_directories()
+    restore_message = apply_pending_restore(settings)
+    if restore_message:
+        logging.getLogger("hems").warning(restore_message)
 
     config_path = settings.resolved_config_file
     config_exists = config_path.exists()

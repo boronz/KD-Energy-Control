@@ -102,6 +102,14 @@ class LedgerStore:
     def recent_commands(self, limit: int = 50) -> list[dict[str, Any]]:
         return self.db.query("SELECT * FROM control_commands ORDER BY id DESC LIMIT ?", (limit,))
 
+    def recent_audit(self, actor: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        if actor is None:
+            return self.db.query("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))
+        return self.db.query(
+            "SELECT * FROM audit_log WHERE actor = ? ORDER BY id DESC LIMIT ?",
+            (actor, limit),
+        )
+
     # -- prijzen --------------------------------------------------------------
 
     def save_prices(self, series: PriceSeries) -> None:

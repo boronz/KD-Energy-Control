@@ -26,7 +26,7 @@ webinterface. Dezelfde image draait:
 * als Home Assistant App met een dunne verpakkingslaag (`config.yaml`, Ingress-poort,
   `/data`-persistentie).
 
-Kritieke protocollen (DSMR P1, OCPP, Modbus) koppelen rechtstreeks op de container. Home
+Kritieke protocollen (DSMR P1, Modbus, RAEDIAN) koppelen rechtstreeks op de container. Home
 Assistant is een optionele gebruikersinterface en bridge voor minder kritieke apparaten.
 Een eventuele Custom Integration is later alleen nodig om sensoren naar het
 HA-energiedashboard te spiegelen; de kern blijft erbuiten.

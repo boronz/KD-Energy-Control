@@ -9,7 +9,6 @@ services:
     init: true
     ports:
       - "8099:8099"   # webinterface
-      - "9000:9000"   # OCPP 1.6J Central System
     environment:
       HEMS_DATA_DIR: /data
       HEMS_DATABASE_URL: sqlite:////data/hems.db

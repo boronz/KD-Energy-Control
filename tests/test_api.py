@@ -394,3 +394,31 @@ def test_ledger_energy_endpoint_returns_bucketed_series(tmp_path) -> None:
     assert payload["bucket_s"] == 900
     assert payload["series"] == []
     assert payload["devices"] == []
+
+
+def test_versioned_api_is_off_by_default(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        assert client.get("/api/v1/status").status_code == 404
+        runtime.config.features.api_v1 = True
+        assert client.get("/api/v1/status").status_code == 200
+        assert client.get("/api/v1/control-plane").status_code == 200
+        assert client.get("/api/v1/devices").status_code == 200
+
+
+def test_system_diagnostics_and_backup_do_not_leak_tokens(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path, token="geheim")
+    runtime.config.home_assistant.token = "ha-geheim"
+    runtime.config.ere.api_token = "ere-geheim"
+    with client:
+        diagnostics = client.get("/api/system/diagnostics")
+        assert diagnostics.status_code == 200
+        assert "ha-geheim" not in diagnostics.text
+        assert "ere-geheim" not in diagnostics.text
+        assert client.get("/api/system/backup").status_code == 403
+        client.post("/api/auth/login", json={"token": "geheim"})
+        backup = client.get("/api/system/backup")
+        assert backup.status_code == 200
+        assert "ha-geheim" not in backup.text
+        assert "ere-geheim" not in backup.text
+        assert backup.json()["manifest"]["format"] == "kd-energy-control-config-backup"

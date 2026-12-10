@@ -1186,3 +1186,99 @@ def test_dlb_emergency_overload_bypasses_confirmation_delay() -> None:
     status, commands = controller.evaluate(meter, ev, None, now=now)
     assert status.dlb_active is True
     assert commands
+
+
+def test_data_health_stale_meter_skips_dlb_wait_when_enabled() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 0.0
+    config.safety.dlb_overload_delay_s = 30.0
+    config.features.data_health = True
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now - timedelta(seconds=30),
+        received_ts=now - timedelta(seconds=30),
+        source_ts=now - timedelta(seconds=30),
+        quality="stale",
+        current_l1_a=26.0,
+        current_l2_a=16.0,
+        current_l3_a=16.0,
+        phases=3,
+    )
+    ev = EvState(asset_id=config.ev.asset_id, connected=True, current_a=16.0, phases=3)
+    status, commands = controller.evaluate(meter, ev, None, now=now)
+    assert status.dlb_active is True
+    assert commands
+    assert any("verouderd" in action for action in status.actions)
+
+
+def test_data_health_fresh_reading_still_uses_confirmation_delay() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 0.0
+    config.safety.dlb_overload_delay_s = 30.0
+    config.features.data_health = True
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        received_ts=now,
+        source_ts=now,
+        quality="good",
+        current_l1_a=26.0,
+        current_l2_a=16.0,
+        current_l3_a=16.0,
+        phases=3,
+    )
+    ev = EvState(asset_id=config.ev.asset_id, connected=True, current_a=16.0, phases=3)
+    status, commands = controller.evaluate(meter, ev, None, now=now)
+    assert status.dlb_active is True
+    assert commands == []
+    assert any("Wacht" in action for action in status.actions)
+
+
+def test_dlb_curtails_battery_charge_when_no_ev_is_present() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 6.0
+    config.grid.safety_margin_a = 1.0
+    config.ev.enabled = False
+    config.safety.dlb_overload_delay_s = 0.0
+    config.safety.dlb_overload_max_s = 30.0
+    config.assets = [
+        AssetConfig(
+            id="battery",
+            name="Batterij",
+            kind=AssetKind.BATTERY,
+            adapter="deye",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        current_l1_a=7.6,
+        current_l2_a=0.8,
+        current_l3_a=0.8,
+        phases=3,
+    )
+    battery = AssetState(
+        asset_id="battery",
+        kind=AssetKind.BATTERY,
+        power_w=2500.0,
+        soc_pct=50.0,
+    )
+    status, commands = controller.evaluate(meter, None, None, [battery], now=now)
+    assert status.dlb_active is True
+    assert commands
+    battery_commands = [command for command in commands if command.asset_id == "battery"]
+    assert battery_commands
+    assert battery_commands[0].source.value == "safety"
+    assert battery_commands[0].value < 2500.0

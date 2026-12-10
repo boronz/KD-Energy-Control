@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from ...adapters.sg_ready import SgReadyAdapter
-from ...core.domain import AssetKind, Capability
-from ..contract import PluginManifest
+from ...core.domain import AssetKind, Capability, CommandAction
+from ..contract import PluginCommandContract, PluginManifest
 from ..legacy import LegacyAdapterPlugin
 
 PLUGIN = LegacyAdapterPlugin(
@@ -15,6 +15,10 @@ PLUGIN = LegacyAdapterPlugin(
         description="SG-Ready-koppeling via twee relais (4 standen).",
         kinds=(AssetKind.HEAT_PUMP,),
         capabilities=(Capability.SET_ON_OFF, Capability.SG_READY, Capability.READ_TEMPERATURE,),
+        commands=(
+            PluginCommandContract(action=CommandAction.SET_ON_OFF),
+            PluginCommandContract(action=CommandAction.SG_READY, modes=("0", "1", "2", "3")),
+        ),
     ),
     SgReadyAdapter,
 )

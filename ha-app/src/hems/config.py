@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.144.0"
+VERSION = "1.145.0"
 
 
 # ---------------------------------------------------------------------------
@@ -967,11 +967,23 @@ def _legacy_ha_entities(kind: AssetKind, entities: dict[str, Any]) -> dict[str, 
         }
     return source
 
+class FeatureFlags(BaseModel):
+    """Nieuwe architectuurfasen zijn standaard uit."""
+
+    model_config = ConfigDict(extra="forbid")
+    control_plane: bool = False
+    shadow_control_plane: bool = False
+    data_health: bool = False
+    multi_asset: bool = False
+    api_v1: bool = False
+
+
 class HemsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int = 1
     setup_completed: bool = False
+    features: FeatureFlags = Field(default_factory=FeatureFlags)
     site: SiteConfig = Field(default_factory=SiteConfig)
     grid: GridConfig = Field(default_factory=GridConfig)
     tariffs: TariffConfig = Field(default_factory=TariffConfig)
@@ -989,6 +1001,20 @@ class HemsConfig(BaseModel):
     mqtt: MqttConfig = Field(default_factory=MqttConfig)
     adapters: list[AdapterConfig] = Field(default_factory=list)
     assets: list[AssetConfig] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _single_active_ev(self) -> HemsConfig:
+        ev_assets = [
+            asset
+            for asset in self.assets
+            if asset.kind is AssetKind.EV_CHARGER and asset.enabled
+        ]
+        if len(ev_assets) > 1:
+            raise ValueError(
+                "Meerdere EV-laadpunten worden nog niet ondersteund; "
+                "gebruik voorlopig één laadpunt en één auto."
+            )
+        return self
 
     @model_validator(mode="after")
     def _migrate_home_assistant(self) -> HemsConfig:
@@ -1285,10 +1311,10 @@ def strip_simulated_devices(config: HemsConfig) -> HemsConfig:
     data = config.model_dump(mode="json")
     assets = data.get("assets", [])
     used_adapters = {str(asset.get("adapter")) for asset in assets}
-    # De simulator is altijd test-only. De oude lege DSMR/OCPP/Modbus/HA/SG-
+    # De simulator is altijd test-only. De oude lege DSMR/Modbus/HA/SG-
     # placeholders worden alleen opgeruimd als ze uitgeschakeld zijn en geen
     # assets beheren; een echt geconfigureerde adapter blijft dus staan.
-    placeholder_types = {"dsmr_p1", "ocpp", "modbus", "ha_bridge", "sg_ready"}
+    placeholder_types = {"dsmr_p1", "modbus", "ha_bridge", "sg_ready"}
     removed_ids: set[str] = set()
     kept_adapters: list[dict] = []
     for adapter in data.get("adapters", []):
@@ -1312,6 +1338,35 @@ def strip_simulated_devices(config: HemsConfig) -> HemsConfig:
         data.setdefault("ev", {})["enabled"] = False
     if not any(asset.get("kind") == AssetKind.HEAT_PUMP.value for asset in assets):
         data.setdefault("heat_pump", {})["enabled"] = False
+    data.setdefault("ui", {})["show_demo_banner"] = False
+    return HemsConfig.model_validate(data)
+
+
+def strip_removed_ocpp(config: HemsConfig) -> HemsConfig:
+    """Verwijder OCPP-adapters en bijbehorende assets uit oude configuraties.
+
+    OCPP is tijdelijk uit de codebase verwijderd. Een bestaande configuratie
+    mag daardoor niet stilzwijgend een onbekende adapter of spook-EV houden.
+    """
+    data = config.model_dump(mode="json")
+    adapters = data.get("adapters", [])
+    removed_ids = {
+        str(adapter.get("id"))
+        for adapter in adapters
+        if str(adapter.get("type", "")).lower() == "ocpp"
+    }
+    if not removed_ids:
+        return config
+    data["adapters"] = [
+        adapter for adapter in adapters if str(adapter.get("id")) not in removed_ids
+    ]
+    data["assets"] = [
+        asset
+        for asset in data.get("assets", [])
+        if str(asset.get("adapter")) not in removed_ids
+    ]
+    if not any(asset.get("kind") == AssetKind.EV_CHARGER.value for asset in data["assets"]):
+        data.setdefault("ev", {})["enabled"] = False
     data.setdefault("ui", {})["show_demo_banner"] = False
     return HemsConfig.model_validate(data)
 
@@ -1349,7 +1404,9 @@ def load_config(path: Path | None = None) -> HemsConfig:
         raw = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return APP_DEFAULT_CONFIG.model_copy(deep=True)
-    return normalize_homewizard_config(strip_simulated_devices(config_from_dict(raw)))
+    return normalize_homewizard_config(
+        strip_simulated_devices(strip_removed_ocpp(config_from_dict(raw)))
+    )
 
 
 def heat_pump_is_controllable(config: HemsConfig) -> bool:

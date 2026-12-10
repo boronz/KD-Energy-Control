@@ -10,7 +10,7 @@ uitgewerkt in [ADR-002](ADR-002-adaptive-planner.md).
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ 1. Edge control (adapters + runtime)                                         │
-│    DSMR P1 · OCPP 1.6J · Modbus TCP · HA REST · SG-Ready · HomeWizard         │
+│    DSMR P1 · RAEDIAN · Modbus TCP · HA REST · SG-Ready · HomeWizard            │
 │    veiligheidslus 1 s  ·  MPC-lus 5–15 min  ·  dead-man  ·  write-throttling  │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 2. Optimalisatie (core/optimizer)                                            │
@@ -38,7 +38,7 @@ uitgewerkt in [ADR-002](ADR-002-adaptive-planner.md).
 4. De **grootboeklus** sluit afgeronde kwartieren, integreert vermogens naar energie,
    alloceert naar net/zon/batterij en schrijft kosten, EV-sessies en laadvergoedingscredits.
 5. De **watchdog** controleert of de veiligheidslus recent heeft gedraaid. Zo niet, dan
-   gaan OCPP, batterij en SG-Ready naar veilige standen.
+   gaan laadpaal, batterij en SG-Ready naar veilige standen.
 
 ## UTC-first tijd
 
@@ -180,7 +180,7 @@ dode band, met een minimuminterval en een maximum per uur. Dit beschermt EEPROM/
 omvormers en batterijen. Veiligheidscommando's kunnen de gate met `force` passeren.
 
 De dead-man's switch controleert of de veiligheidslus recent heeft gedraaid. Bij uitval:
-OCPP-laadstroom naar 0 A, batterij passief, SG-Ready stand 2 (Normaal).
+EV-laadstroom naar 0 A, batterij passief, SG-Ready stand 2 (Normaal).
 Daarnaast heeft de laadpaal zelf een lokaal veilig terugvalprofiel.
 
 ## Per-woning model
@@ -237,7 +237,7 @@ meterrekening. Het dashboard toont beide naast elkaar.
 
 ## EV, MID, laadvergoeding en ERE
 
-OCPP `StartTransaction`/`MeterValues`/`StopTransaction` worden omgezet naar
+RAEDIAN/Alfen-sessies worden omgezet naar
 `EvSession`-events. Het grootboek bewaart:
 
 * sessie-ID, tag, voertuig, start/eind,
@@ -271,14 +271,14 @@ def capabilities(asset_id) -> set[Capability]
 
 `read()` en `apply()` mogen nooit een exception naar de runtime laten ontsnappen. Een
 kapotte kabel of een offline laadpaal wordt een warning en een `ok=False`-resultaat.
-Events zijn de enige weg waarlangs OCPP-sessies het grootboek bereiken.
+Events zijn de enige weg waarlangs EV-sessies het grootboek bereiken.
 
 ## Packaging
 
 Dezelfde image draait zelfstandig en als HA App:
 
 * `Dockerfile` — multi-stage, non-root, healthcheck, `/data`-volume.
-* `docker-compose.yml` — lokale installatie met OCPP-poort.
+* `docker-compose.yml` — lokale installatie met web/API-poort.
 * `ha-app/config.yaml` — App-manifest met Ingress, opties en schema (zonder image).
 * `ha-app/Dockerfile` — bouwt de App lokaal uit `ha-app/src`.
 * `ha-app/src/` — versiegebonden kopie van `hems/`, `web/`, `pyproject.toml` en
@@ -286,6 +286,6 @@ Dezelfde image draait zelfstandig en als HA App:
 * `scripts/sync_ha_app_src.sh` — houdt die kopie gelijk aan de rootbron.
 * `scripts/stage_ha_app.sh` — kopieert de complete App naar `/addons` of `dist/`.
 
-De App draait niet privileged en gebruikt geen host-netwerk. P1-over-IP, OCPP en Modbus
+De App draait niet privileged en gebruikt geen host-netwerk. P1-over-IP, RAEDIAN en Modbus
 verlopen via gewone TCP-poorten; USB-serieel vereist in HA OS een expliciete device-mapping
 (buiten deze standaardconfiguratie).

@@ -8,6 +8,7 @@ import pytest
 from hems.config import (
     APP_DEFAULT_CONFIG,
     DEFAULT_CONFIG,
+    HemsConfig,
     apply_ha_options,
     capacity_tariff_for,
     config_from_dict,
@@ -17,6 +18,14 @@ from hems.config import (
     tax_table_for,
 )
 from hems.core.domain import AssetConfig, AssetKind, AssetLimits
+
+
+def test_beta_feature_flags_default_off() -> None:
+    assert DEFAULT_CONFIG.features.control_plane is False
+    assert DEFAULT_CONFIG.features.shadow_control_plane is False
+    assert DEFAULT_CONFIG.features.data_health is False
+    assert DEFAULT_CONFIG.features.multi_asset is False
+    assert DEFAULT_CONFIG.features.api_v1 is False
 
 
 def test_tax_tables_and_capacity_tariffs() -> None:
@@ -193,7 +202,6 @@ def test_load_config_removes_disabled_placeholders(tmp_path: Path) -> None:
     data = APP_DEFAULT_CONFIG.model_dump(mode="json")
     data["adapters"] = [
         {"id": "dsmr", "type": "dsmr_p1", "enabled": False, "options": {}},
-        {"id": "ocpp", "type": "ocpp", "enabled": False, "options": {}},
         {"id": "modbus", "type": "modbus", "enabled": False, "options": {}},
     ]
     path = tmp_path / "config.json"
@@ -220,3 +228,40 @@ def test_legacy_horizon_option_is_ignored() -> None:
     data["optimizer"]["horizon_h"] = 72
     config = config_from_dict(data)
     assert "horizon_h" not in config.optimizer.model_dump()
+
+
+def test_load_config_removes_ocpp_adapter_and_asset(tmp_path: Path) -> None:
+    data = APP_DEFAULT_CONFIG.model_dump(mode="json")
+    data["adapters"] = [
+        {"id": "ocpp", "type": "ocpp", "enabled": True, "options": {"port": 9000}}
+    ]
+    data["assets"] = [
+        {
+            "id": "ev_ocpp",
+            "name": "OCPP-lader",
+            "kind": "ev_charger",
+            "adapter": "ocpp",
+            "capabilities": ["set_current"],
+        }
+    ]
+    data["ev"]["enabled"] = True
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    config = load_config(path)
+    assert config.adapters == []
+    assert config.assets == []
+    assert config.ev.enabled is False
+
+
+def test_multiple_enabled_ev_assets_are_rejected_for_now() -> None:
+    import pytest
+
+    from hems.core.domain import AssetConfig, AssetKind
+
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["assets"] = [
+        AssetConfig(id="ev_a", name="Auto A", kind=AssetKind.EV_CHARGER, adapter="ev").model_dump(mode="json"),
+        AssetConfig(id="ev_b", name="Auto B", kind=AssetKind.EV_CHARGER, adapter="ev").model_dump(mode="json"),
+    ]
+    with pytest.raises(ValueError, match="Meerdere EV-laadpunten"):
+        HemsConfig.model_validate(data)

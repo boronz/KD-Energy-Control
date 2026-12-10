@@ -98,6 +98,7 @@ het resultaat en de gebruiker bevestigt met **Voeg toe als slimme meter**.
 
 | Methode | Pad | Omschrijving |
 |---|---|---|
+| GET | `/api/control-plane` | Actieve autoriteit, commando-levenscyclus en incidenten. |
 | GET | `/api/devices` | Assets, laatste toestand, adapterhealth, schrijfbaarheid. |
 | POST | `/api/devices/{asset_id}/command` | Handmatig commando. |
 
@@ -216,3 +217,69 @@ curl -s -X PUT http://localhost:8099/api/strategy \
   -d '{"strategy":"max_self_consumption"}'
 curl -s "http://localhost:8099/api/ev/declaration?period=2026-11" | jq '.integral_cost_eur'
 ```
+
+## API v1
+
+De versioned API is standaard uit en wordt per configuratie aangezet:
+
+```json
+{
+  "features": {
+    "api_v1": true
+  }
+}
+```
+
+Beschikbare endpoints:
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/v1/status` | Volledige runtime-status. |
+| GET | `/api/v1/devices` | Apparaten, registry en contracten. |
+| GET | `/api/v1/control-plane` | Autoriteit, commando-historie en incidenten. |
+| GET | `/api/v1/control-plane/audit` | Persistent control-plane-auditlog. |
+
+Zonder de feature flag geven deze endpoints `404`.
+
+De v1-endpoints gebruiken expliciete response-modellen:
+
+```text
+V1DevicesResponse
+V1ControlPlaneResponse
+V1AuditResponse
+RuntimeStatus
+```
+
+Daarmee blijven veldnamen en types stabiel voor externe integraties.
+
+## Systeem en operations
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/system/diagnostics` | Geanonimiseerde runtime-, adapter- en meetgezondheid. |
+| GET | `/api/system/backup` | Configback-up als download; vereist beheerdersrechten en redigeert secrets. |
+| GET | `/api/v1/system/diagnostics` | Zelfde diagnostics via de versioned API. |
+
+De webinterface heeft een aparte **Systeem**-tab met adapterstatus,
+meetgezondheid, control-plane-autoriteit, audit en downloadknoppen.
+
+## Volledige back-up en restore
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/system/backup/full` | Zip met volledige configuratie en consistente SQLite-kopie. Alleen beheerder. |
+| POST | `/api/system/restore` | Upload een volledige back-up; wordt gestaged en pas na herstart toegepast. Alleen beheerder. |
+
+De restore wordt bewust niet live doorgevoerd: de app schrijft de nieuwe
+configuratie en database klaar, waarna een herstart nodig is. Bij de volgende
+start worden de bestanden vervangen voordat configuratie en database worden
+geopend.
+
+Alleen SQLite wordt ondersteund voor volledige back-up/restore. Voor PostgreSQL
+gebruikt u de database-eigen back-upvoorziening.
+
+## Remote diagnostics
+
+De Systeem-pagina en `/api/system/diagnostics` zijn via de HA-Ingress bereikbaar,
+dus ook op afstand via de beveiligde Home Assistant-toegang. De volledige
+configback-up en restore vereisen beheerdersrechten.

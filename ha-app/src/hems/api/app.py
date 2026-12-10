@@ -26,6 +26,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket,
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from ..config import (
     CAPACITY_TARIFFS,
@@ -39,6 +40,7 @@ from ..config import (
     save_config,
 )
 from ..core.backtest import compare_presets, run_backtest
+from ..core.device_registry import DeviceRegistry
 from ..core.domain import (
     AssetConfig,
     AssetKind,
@@ -49,6 +51,7 @@ from ..core.domain import (
     ControlSource,
     DeclarationReport,
     HealthResponse,
+    RuntimeStatus,
     StrategyName,
 )
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
@@ -66,7 +69,16 @@ from ..plugins.registry import plugin_for, plugin_manifests
 from ..runtime.engine import HemsRuntime
 from ..runtime.mqtt import MqttExporter
 from ..runtime.vehicle_soc import _ha_credentials
+from ..storage.backup import create_full_backup, stage_restore
+from ..storage.database import DatabaseError
 from .dev import build_dev_router
+from .v1_models import (
+    V1AuditResponse,
+    V1BackupResponse,
+    V1ControlPlaneResponse,
+    V1DevicesResponse,
+    V1DiagnosticsResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +117,7 @@ class CommandRequest(BaseModel):
     value: float | None = None
     reason: str = "Handmatige bediening via webinterface"
     force: bool = True
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class StrategyRequest(BaseModel):
@@ -525,6 +538,10 @@ def create_app(
     # ------------------------------------------------------------------
     # Authenticatie en gezondheid
     # ------------------------------------------------------------------
+    def _require_v1() -> None:
+        if not runtime.config.features.api_v1:
+            raise HTTPException(status_code=404, detail="API v1 staat uit")
+
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
         database_ok = True
@@ -584,6 +601,106 @@ def create_app(
     @app.get("/api/status")
     async def status() -> dict[str, Any]:
         return _model(runtime.status())
+
+    @app.get("/api/control-plane")
+    async def control_plane() -> dict[str, Any]:
+        return runtime.control_plane_status()
+
+    @app.get("/api/control-plane/audit")
+    async def control_plane_audit(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
+        return {"events": store.recent_audit("control_plane", limit=limit)}
+
+    @app.get("/api/v1/status", response_model=RuntimeStatus)
+    async def v1_status() -> dict[str, Any]:
+        _require_v1()
+        return _model(runtime.status())
+
+    @app.get("/api/v1/control-plane", response_model=V1ControlPlaneResponse)
+    async def v1_control_plane() -> dict[str, Any]:
+        _require_v1()
+        return runtime.control_plane.status()
+
+    @app.get("/api/v1/control-plane/audit", response_model=V1AuditResponse)
+    async def v1_control_plane_audit(
+        limit: int = Query(default=50, ge=1, le=500)
+    ) -> dict[str, Any]:
+        _require_v1()
+        return {"events": store.recent_audit("control_plane", limit=limit)}
+
+    def _diagnostics_payload() -> dict[str, Any]:
+        status = runtime.status()
+        return {
+            "version": VERSION,
+            "uptime_s": round((datetime.now(UTC) - runtime.started_at).total_seconds(), 1),
+            "mode": runtime.mode,
+            "safe_mode": bool(settings.safe_mode),
+            "database": True,
+            "optimizer": _model(status.optimizer),
+            "adapters": runtime.adapters.health_map(),
+            "warnings": list(status.warnings),
+            "data_health": status.data_health,
+            "control_plane": status.control_plane,
+            "features": _model(runtime.config.features),
+        }
+
+    @app.get("/api/system/diagnostics", response_model=V1DiagnosticsResponse)
+    async def system_diagnostics() -> dict[str, Any]:
+        return _diagnostics_payload()
+
+    @app.get("/api/v1/system/diagnostics", response_model=V1DiagnosticsResponse)
+    async def v1_system_diagnostics() -> dict[str, Any]:
+        _require_v1()
+        return _diagnostics_payload()
+
+    @app.get("/api/system/backup", response_model=V1BackupResponse)
+    async def system_backup(request: Request) -> JSONResponse:
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Backup vereist beheerdersrechten")
+        payload = {
+            "created_at": datetime.now(UTC).isoformat(),
+            "version": VERSION,
+            "config": _redact_config(_public_config(runtime.config)),
+            "manifest": {
+                "format": "kd-energy-control-config-backup",
+                "schema": runtime.config.version,
+                "files": ["config.json"],
+            },
+        }
+        return JSONResponse(
+            payload,
+            headers={
+                "Content-Disposition": (
+                    'attachment; filename="kd-energy-control-backup-'
+                    + datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+                    + '.json"'
+                )
+            },
+        )
+
+    @app.get("/api/system/backup/full")
+    async def system_backup_full(request: Request) -> FileResponse:
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Volledige back-up vereist beheerdersrechten")
+        try:
+            path = create_full_backup(settings, runtime.config, store.db)
+        except DatabaseError as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+        return FileResponse(
+            path,
+            media_type="application/zip",
+            filename=path.name,
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
+
+    @app.post("/api/system/restore")
+    async def system_restore(request: Request) -> dict[str, Any]:
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Restore vereist beheerdersrechten")
+        raw = await request.body()
+        try:
+            return stage_restore(settings, raw)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/mqtt/test")
     async def mqtt_test(config: MqttConfig) -> dict[str, Any]:
@@ -1045,21 +1162,31 @@ def create_app(
     @app.get("/api/devices")
     async def devices() -> dict[str, Any]:
         states = {state.asset_id: state for state in runtime.house.assets}
+        manifests = {manifest.id: manifest for manifest in plugin_manifests()}
+        registry = DeviceRegistry(runtime.config, manifests)
         items = []
         for asset in runtime.config.assets:
             state = states.get(asset.id)
+            descriptor = registry.get(asset.id)
             items.append(
                 {
                     "config": _model(asset),
                     "state": _model(state) if state else None,
+                    "descriptor": descriptor.as_dict() if descriptor else None,
                     "adapter_health": runtime.adapters.health_map().get(asset.adapter, "unknown"),
-                    "writable": bool(
-                        {Capability.SET_POWER, Capability.SET_CURRENT, Capability.SET_ON_OFF, Capability.CURTAIL}
-                        & set(asset.capabilities)
-                    ),
+                    "writable": bool(descriptor and descriptor.writable),
                 }
             )
-        return {"devices": items, "adapters": runtime.adapters.health_map()}
+        return {
+            "devices": items,
+            "registry": registry.as_list(),
+            "adapters": runtime.adapters.health_map(),
+        }
+
+    @app.get("/api/v1/devices", response_model=V1DevicesResponse)
+    async def v1_devices() -> dict[str, Any]:
+        _require_v1()
+        return await devices()
 
     @app.get("/api/heatpump")
     async def heatpump() -> dict[str, Any]:
@@ -1202,9 +1329,10 @@ def create_app(
             value=body.value,
             source=ControlSource.USER,
             reason=body.reason,
+            payload=body.payload,
         )
         runtime.gate.mark(asset_id, body.action.value, float(body.value or 0.0))
-        result = await runtime.adapters.apply(command)
+        result = await runtime._apply_control(command)
         store.log_command(command, result)
         store.audit("ui", "manual_command", {"asset_id": asset_id, "action": body.action.value, "value": body.value})
         return _model(result)

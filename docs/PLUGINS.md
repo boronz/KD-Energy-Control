@@ -39,7 +39,6 @@ hems/plugins/
 │   └── homewizard-ca.pem
 ├── simulator/plugin.py
 ├── dsmr_p1/plugin.py
-├── ocpp/plugin.py
 ├── modbus/plugin.py
 ├── ha_bridge/plugin.py
 ├── marstek/           Marstek Venus via Open API en Modbus
@@ -428,3 +427,39 @@ overgeslagen met een logregel.
 ## Solis
 
 Zie [SOLIS.md](SOLIS.md) voor de S5/S6-plugin, Remote Dispatch en de testprocedure.
+
+## Actiecontracten publiceren
+
+Een plugin die kan schrijven, publiceert zijn commando's expliciet in het
+manifest:
+
+```python
+from ...core.domain import CommandAction
+from ..contract import PluginCommandContract
+
+manifest = PluginManifest(
+    ...,
+    capabilities=(Capability.SET_POWER,),
+    commands=(
+        PluginCommandContract(
+            action=CommandAction.SET_POWER,
+            modes=("setpoint", "hold", "self_consumption"),
+            readback=True,
+        ),
+    ),
+)
+```
+
+De control-plane valideert een intent vóór dispatch tegen het devicecontract:
+
+- de actie moet in `commands` staan;
+- de mode moet in `modes` voorkomen;
+- een apparaat zonder contract is read-only voor de control-plane.
+
+De conformance-test `tests/test_plugin_conformance.py` controleert dat:
+
+- iedere gedeclareerde actie een bijbehorende capability heeft;
+- `SET_POWER` altijd expliciete modes heeft;
+- plugin-id's uniek zijn.
+
+Voeg bij een nieuwe plugin altijd een contract en conformance-test toe.

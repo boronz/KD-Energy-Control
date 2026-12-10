@@ -175,7 +175,7 @@ def test_ev_session_cost_with_ere_and_without_allocations(tmp_path) -> None:
         start_meter_kwh=1000.0,
         end_meter_kwh=1010.0,
         energy_kwh=10.0,
-        meter_source="ocpp_mid",
+        meter_source="mid_meter",
     )
     store.upsert_ev_session(session)
     service = EvCostService(store, config)
@@ -198,7 +198,7 @@ def test_ev_session_without_mid_gets_no_ere(tmp_path) -> None:
         started_at=start,
         ended_at=start + timedelta(hours=1),
         energy_kwh=5.0,
-        meter_source="ocpp_session",
+        meter_source="ev_session",
     )
     store.upsert_ev_session(session)
     service = EvCostService(store, config)
@@ -220,7 +220,7 @@ def test_declaration_csv_and_pdf(tmp_path) -> None:
         started_at=start,
         ended_at=start + timedelta(hours=1),
         energy_kwh=4.0,
-        meter_source="ocpp_mid",
+        meter_source="mid_meter",
     )
     store.upsert_ev_session(session)
     service = EvCostService(store, config)
@@ -244,7 +244,7 @@ def test_period_bounds_month_and_custom_range() -> None:
     assert end2 - start2 == timedelta(days=2)
 
 
-def test_ocpp_events_reach_ledger_and_finalize_session(tmp_path) -> None:
+def test_ev_events_reach_ledger_and_finalize_session(tmp_path) -> None:
     from hems.adapters.base import AdapterEvent
 
     config = make_config(compensation={"enabled": True, "mode": "fixed", "rate_eur_kwh": 0.05})
