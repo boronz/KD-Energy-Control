@@ -69,7 +69,13 @@ from ..runtime.engine import HemsRuntime
 from ..runtime.mqtt import MqttExporter
 from ..runtime.vehicle_soc import _ha_credentials
 from .dev import build_dev_router
-from .v1_models import V1AuditResponse, V1ControlPlaneResponse, V1DevicesResponse
+from .v1_models import (
+    V1AuditResponse,
+    V1BackupResponse,
+    V1ControlPlaneResponse,
+    V1DevicesResponse,
+    V1DiagnosticsResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -617,6 +623,56 @@ def create_app(
     ) -> dict[str, Any]:
         _require_v1()
         return {"events": store.recent_audit("control_plane", limit=limit)}
+
+    def _diagnostics_payload() -> dict[str, Any]:
+        status = runtime.status()
+        return {
+            "version": VERSION,
+            "uptime_s": round((datetime.now(UTC) - runtime.started_at).total_seconds(), 1),
+            "mode": runtime.mode,
+            "safe_mode": bool(settings.safe_mode),
+            "database": True,
+            "optimizer": _model(status.optimizer),
+            "adapters": runtime.adapters.health_map(),
+            "warnings": list(status.warnings),
+            "data_health": status.data_health,
+            "control_plane": status.control_plane,
+            "features": _model(runtime.config.features),
+        }
+
+    @app.get("/api/system/diagnostics", response_model=V1DiagnosticsResponse)
+    async def system_diagnostics() -> dict[str, Any]:
+        return _diagnostics_payload()
+
+    @app.get("/api/v1/system/diagnostics", response_model=V1DiagnosticsResponse)
+    async def v1_system_diagnostics() -> dict[str, Any]:
+        _require_v1()
+        return _diagnostics_payload()
+
+    @app.get("/api/system/backup", response_model=V1BackupResponse)
+    async def system_backup(request: Request) -> JSONResponse:
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Backup vereist beheerdersrechten")
+        payload = {
+            "created_at": datetime.now(UTC).isoformat(),
+            "version": VERSION,
+            "config": _redact_config(_public_config(runtime.config)),
+            "manifest": {
+                "format": "kd-energy-control-config-backup",
+                "schema": runtime.config.version,
+                "files": ["config.json"],
+            },
+        }
+        return JSONResponse(
+            payload,
+            headers={
+                "Content-Disposition": (
+                    'attachment; filename="kd-energy-control-backup-'
+                    + datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+                    + '.json"'
+                )
+            },
+        )
 
     @app.post("/api/mqtt/test")
     async def mqtt_test(config: MqttConfig) -> dict[str, Any]:

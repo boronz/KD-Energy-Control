@@ -170,7 +170,7 @@ function applyRole() {
 
 function route() {
   const hash = (location.hash || "#overzicht").replace("#", "");
-  const allowed = ["overzicht", "planning", "kosten", "laden", "warmtepomp", "instellingen"];
+  const allowed = ["overzicht", "planning", "kosten", "laden", "warmtepomp", "systeem", "instellingen"];
   state.tab = allowed.includes(hash) ? hash : "overzicht";
   if (state.tab === "instellingen" && state.role !== "admin") state.tab = "overzicht";
   if (state.tab === "warmtepomp" && !hasHeatPump()) state.tab = "overzicht";
@@ -181,6 +181,7 @@ function route() {
   if (state.tab === "instellingen") renderSettings();
   if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); drawFullPlan(); }
   if (state.tab === "warmtepomp") loadHeatPump();
+  if (state.tab === "systeem") loadSystem();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -189,6 +190,9 @@ function initNav() {
   window.addEventListener("hashchange", route);
   $("#themeToggle").addEventListener("click", toggleTheme);
   $("#refreshBtn").addEventListener("click", () => refreshAll(true));
+  $("#systemRefreshBtn")?.addEventListener("click", loadSystem);
+  $("#systemDiagBtn")?.addEventListener("click", () => downloadServerFile("system/diagnostics", "kd-energy-control-diagnostics.json").catch((error) => toast(error.message, "err")));
+  $("#systemBackupBtn")?.addEventListener("click", () => downloadServerFile("system/backup", "kd-energy-control-backup.json").catch((error) => toast(error.message, "err")));
   $("#planWarningsClose")?.addEventListener("click", acknowledgePlanWarnings);
   $("#alertClose").addEventListener("click", () => {
     const text = $("#alertText").textContent || "";
@@ -2064,6 +2068,81 @@ function renderControlPlane() {
   const incidents = data.incidents || [];
   if (incidents.length) notes.push(`Laatste incident: ${incidents[incidents.length - 1].asset_id} — ${incidents[incidents.length - 1].state}.`);
   $("#controlPlaneNotes").textContent = notes.join(" ");
+}
+
+async function loadSystem() {
+  try {
+    const [diagnostics, plane, audit] = await Promise.all([
+      api("system/diagnostics"),
+      api("control-plane"),
+      api("control-plane/audit?limit=10").catch(() => ({ events: [] })),
+    ]);
+    state.systemDiagnostics = diagnostics;
+    state.systemControlPlane = plane;
+    state.systemAudit = audit;
+    renderSystem();
+  } catch (error) {
+    console.warn("Systeemstatus:", error);
+    toast(`Systeemstatus: ${error.message}`, "err", 5000);
+  }
+}
+
+function renderSystem() {
+  const data = state.systemDiagnostics;
+  if (!data) return;
+  const warnings = data.warnings || [];
+  $("#systemHealth").textContent = warnings.length ? "aandacht" : "ok";
+  $("#systemHealth").className = warnings.length ? "neg" : "pos";
+  $("#systemUptime").textContent = data.uptime_s === undefined ? "—" : `${num(data.uptime_s, 0)} s`;
+  $("#systemMode").textContent = data.mode || "—";
+  const adapters = Object.entries(data.adapters || {});
+  $("#systemAdapterCount").textContent = `${adapters.filter(([, value]) => value === "online").length}/${adapters.length} online`;
+  $("#systemAdapterTable tbody").innerHTML = adapters.length
+    ? adapters.map(([name, status]) => `<tr><td>${esc(name)}</td><td class="${status === "online" ? "pos" : "neg"}">${esc(status)}</td></tr>`).join("")
+    : '<tr><td colspan="2" class="empty">Geen adapters.</td></tr>';
+  $("#systemWarnings").textContent = warnings.length ? warnings.join(" · ") : "Geen waarschuwingen.";
+  const meter = data.data_health?.meter || {};
+  $("#systemMeterQuality").textContent = meter.available ? meter.quality : "—";
+  $("#systemMeterReceivedAge").textContent = meter.received_age_s === undefined ? "—" : `${num(meter.received_age_s, 1)} s`;
+  $("#systemMeterSourceAge").textContent = meter.source_age_s === undefined ? "—" : `${num(meter.source_age_s, 1)} s`;
+  $("#systemMeterSequence").textContent = meter.sequence === undefined ? "—" : String(meter.sequence);
+
+  const plane = state.systemControlPlane || {};
+  const authorities = Object.entries(plane.authorities || {}).filter(([, item]) => item.active);
+  $("#systemControlTable tbody").innerHTML = authorities.length
+    ? authorities.map(([asset, item]) => `<tr><td>${esc(asset)}</td><td>${esc(item.source)}</td><td>${num(item.priority, 0)}</td><td>${timeLabel(item.expires_at)}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="empty">Geen actieve eigenaren.</td></tr>';
+  const incidents = plane.incidents || [];
+  $("#systemControlNotes").textContent = incidents.length
+    ? `Laatste incident: ${incidents[incidents.length - 1].asset_id} — ${incidents[incidents.length - 1].state}.`
+    : "Geen open incidenten.";
+  const events = state.systemAudit?.events || [];
+  $("#systemAuditTable tbody").innerHTML = events.length
+    ? events.map((event) => {
+        let detail = {};
+        try { detail = JSON.parse(event.detail_json || "{}"); } catch (_) { detail = {}; }
+        return `<tr><td>${timeLabel(event.ts)}</td><td>${esc(event.action || "")}</td><td>${esc(detail.asset_id || "—")}</td><td>${esc(detail.state || "—")}</td><td>${esc(detail.message || "")}</td></tr>`;
+      }).join("")
+    : '<tr><td colspan="5" class="empty">Nog geen auditgebeurtenissen.</td></tr>';
+}
+
+async function downloadServerFile(path, filename) {
+  const response = await fetch(`${API}/${path}`, { credentials: "same-origin" });
+  if (response.status === 401) { showLogin(); throw new Error("Authenticatie vereist"); }
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { const payload = await response.json(); detail = payload.detail || detail; } catch (_) { /* leeg */ }
+    throw new Error(detail || `HTTP ${response.status}`);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 async function comparePresets() {

@@ -26,6 +26,7 @@
       <button class="nav-btn" data-tab="kosten">Kosten</button>
       <button class="nav-btn hidden" data-tab="warmtepomp" id="navWarmtepomp">Warmtepomp</button>
       <button class="nav-btn" data-tab="laden">Laden &amp; declaratie</button>
+      <button class="nav-btn" data-tab="systeem">Systeem</button>
       <button class="nav-btn" data-tab="instellingen">Instellingen</button>
     </nav>
     <div class="topbar-tools">
@@ -581,6 +582,56 @@
       <article class="panel">
         <div class="panel-head"><div><h2>ERE-certificaten</h2><p>Jaaroverzicht via Joulo; ERE wordt niet per afzonderlijke laadsessie toegewezen.</p></div><button class="secondary-btn" id="ereSummaryRefresh">Verversen</button></div>
         <div id="ereSummary" class="muted">—</div>
+      </article>
+    </section>
+
+    <!-- ================= SYSTEEM ================= -->
+    <section class="tab-page" id="tab-systeem">
+      <div class="page-head">
+        <div><p class="eyebrow">Operations</p><h1>Systeem en gezondheid</h1><p class="lede">Adapterstatus, meetkwaliteit, control-plane-incidenten en diagnostiek.</p></div>
+        <div class="head-actions">
+          <button class="secondary-btn" type="button" id="systemRefreshBtn">Verversen</button>
+          <button class="secondary-btn" type="button" id="systemDiagBtn">Diagnostiek downloaden</button>
+          <button class="secondary-btn" type="button" id="systemBackupBtn">Configback-up</button>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric"><span>Status</span><strong id="systemHealth">—</strong></div>
+        <div class="metric"><span>Uptime</span><strong id="systemUptime">—</strong></div>
+        <div class="metric"><span>Modus</span><strong id="systemMode">—</strong></div>
+        <div class="metric"><span>Adapters</span><strong id="systemAdapterCount">—</strong></div>
+      </div>
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">Hardware</p><h2>Adaptergezondheid</h2></div></div>
+        <div class="table-wrap"><table class="data-table" id="systemAdapterTable">
+          <thead><tr><th>Adapter</th><th>Status</th></tr></thead>
+          <tbody><tr><td colspan="2" class="empty">Nog geen adaptergegevens.</td></tr></tbody>
+        </table></div>
+        <p class="form-note" id="systemWarnings">Geen waarschuwingen.</p>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">Data quality</p><h2>Meetgezondheid</h2></div></div>
+        <div class="metric-row">
+          <div class="metric"><span>Meterkwaliteit</span><strong id="systemMeterQuality">—</strong></div>
+          <div class="metric"><span>Ontvangen leeftijd</span><strong id="systemMeterReceivedAge">—</strong></div>
+          <div class="metric"><span>Bronleeftijd</span><strong id="systemMeterSourceAge">—</strong></div>
+          <div class="metric"><span>Sequence</span><strong id="systemMeterSequence">—</strong></div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">Control plane</p><h2>Autoriteit en incidenten</h2></div></div>
+        <div class="table-wrap"><table class="data-table" id="systemControlTable">
+          <thead><tr><th>Apparaat</th><th>Bron</th><th>Prioriteit</th><th>Actief tot</th></tr></thead>
+          <tbody><tr><td colspan="4" class="empty">Geen actieve eigenaren.</td></tr></tbody>
+        </table></div>
+        <p class="form-note" id="systemControlNotes">—</p>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">Audit</p><h2>Laatste gebeurtenissen</h2></div></div>
+        <div class="table-wrap"><table class="data-table" id="systemAuditTable">
+          <thead><tr><th>Tijd</th><th>Gebeurtenis</th><th>Apparaat</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody><tr><td colspan="5" class="empty">Nog geen auditgebeurtenissen.</td></tr></tbody>
+        </table></div>
       </article>
     </section>
 

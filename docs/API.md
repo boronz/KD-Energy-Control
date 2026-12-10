@@ -251,3 +251,14 @@ RuntimeStatus
 ```
 
 Daarmee blijven veldnamen en types stabiel voor externe integraties.
+
+## Systeem en operations
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/system/diagnostics` | Geanonimiseerde runtime-, adapter- en meetgezondheid. |
+| GET | `/api/system/backup` | Configback-up als download; vereist beheerdersrechten en redigeert secrets. |
+| GET | `/api/v1/system/diagnostics` | Zelfde diagnostics via de versioned API. |
+
+De webinterface heeft een aparte **Systeem**-tab met adapterstatus,
+meetgezondheid, control-plane-autoriteit, audit en downloadknoppen.
