@@ -99,3 +99,30 @@ commands              → 0
 
 Er zijn dus nog geen echte intentcommando's uitgevoerd. De feature flag,
 API-route en statusintegratie zijn wel actief en gevalideerd.
+
+## Eerste echte write-test (2026-12-10)
+
+Tijdens een kort testvenster is de productie-add-on gestopt en heeft de beta
+tijdelijk mogen schrijven.
+
+Uitgevoerd op de Deye:
+
+```text
+SET_POWER    0 W    → ok, hold 0 W
+SET_POWER +300 W    → ok, toegepast 0 W door zero-export/laadlimiter
+SET_POWER -200 W    → ok, toegepast -200 W, Remote Mode actief
+SET_POWER    0 W    → ok, hold 0 W
+```
+
+Na de test is de beta gestopt en is de productie-add-on herstart:
+
+```text
+productie: gestart
+Deye: online
+battery: hold 0 W
+EV: 0 A
+warnings: geen
+```
+
+De handmatige commandoroute loopt nu ook via `_apply_control`, zodat
+control-plane-autoriteit en historie bij handmatige opdrachten worden gevolgd.

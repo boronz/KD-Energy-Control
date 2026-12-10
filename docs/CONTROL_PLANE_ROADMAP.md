@@ -268,7 +268,7 @@ expliciet eigenaar worden van die contracten.
 | CP-206 | Hold/self-consumption-semantiek centraal | ⏳ |
 | CP-207 | Incidenten- en auditlog | 🟡 in-memory incidentenhistorie |
 | CP-208 | Planner en DLB laten intents sturen | 🟡 planner/veiligheid via `_apply_control` achter flag |
-| CP-209 | Conflictsimulaties en acceptatiedemo | 🟡 unittests; live demo volgt |
+| CP-209 | Conflictsimulaties en acceptatiedemo | 🟡 unittests + eerste live Deye SET_POWER-test |
 
 **Acceptatie:** DLB versus Extern slim, Hold versus CT, plan versus safety en
 een achtergebleven setpoint leveren één voorspelbaar resultaat. Geen directe

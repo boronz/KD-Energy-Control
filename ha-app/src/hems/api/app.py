@@ -1214,7 +1214,7 @@ def create_app(
             reason=body.reason,
         )
         runtime.gate.mark(asset_id, body.action.value, float(body.value or 0.0))
-        result = await runtime.adapters.apply(command)
+        result = await runtime._apply_control(command)
         store.log_command(command, result)
         store.audit("ui", "manual_command", {"asset_id": asset_id, "action": body.action.value, "value": body.value})
         return _model(result)
