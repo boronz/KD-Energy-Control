@@ -593,3 +593,13 @@ De API retourneert bij een fout een 422 met Pydantic-details. Veelvoorkomende fo
 
 Na opslaan van adapterwijzigingen toont de interface een herstartbanner. Een
 tariefwijziging of strategiewissel werkt zonder herstart.
+
+### DLB-meetfeedback
+
+De Deye-CT en de EV-adapter leveren niet elke seconde nieuwe waarden. Na een
+EV-ingreep wacht de veiligheidslus daarom `safety.ev_feedback_settle_s`
+(standaard 5 seconden) voordat opnieuw een target wordt berekend. In
+`external`-modus is het plan-EV-vermogen niet leidend: alleen DLB, de harde
+zekeringgrens en de batterij-eerst-cap mogen de EV begrenzen. Vol vermogen
+wordt pas vrijgegeven als DLB inactief is en er minimaal 2 A fasehoofdruimte
+is.

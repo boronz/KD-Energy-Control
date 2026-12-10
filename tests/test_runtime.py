@@ -111,7 +111,7 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     )
     controller.evaluate(meter, ev, None, [battery], now=now)
     _, commands = controller.evaluate(
-        meter, ev, None, [battery], now=now + timedelta(seconds=4)
+        meter, ev, None, [battery], now=now + timedelta(seconds=6)
     )
     battery_commands = [
         command for command in commands if command.asset_id == "battery" and command.action is CommandAction.SET_POWER
@@ -1002,3 +1002,83 @@ async def test_external_three_phase_room_uses_phase_headroom(tmp_path) -> None:
         }
     )
     assert runtime._external_three_phase_has_room() is False
+
+
+def test_safety_waits_for_feedback_after_ev_command() -> None:
+    from hems.runtime.safety import SafetyController
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 1.0
+    config.safety.ev_feedback_settle_s = 5.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=20000.0,
+        current_l1_a=30.5,
+        current_l2_a=10.0,
+        current_l3_a=10.0,
+        phases=3,
+    )
+    ev = EvState(
+        asset_id=config.ev.asset_id,
+        connected=True,
+        charging=True,
+        current_a=16.0,
+        power_w=11000.0,
+        phases=3,
+    )
+    first_status, first_commands = controller.evaluate(meter, ev, None, now=now)
+    assert first_status.dlb_active is True
+    assert any(command.action is CommandAction.SET_CURRENT for command in first_commands)
+
+    second_status, second_commands = controller.evaluate(
+        meter, ev, None, now=now + timedelta(seconds=1)
+    )
+    assert second_status.dlb_active is True
+    assert second_commands == []
+    assert any("Wacht" in action for action in second_status.actions)
+
+
+def test_safety_does_not_stop_ev_on_empty_plan_in_external_mode() -> None:
+    from hems.runtime.safety import SafetyController
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.mode = "external"
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 1.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=3000.0,
+        current_l1_a=10.0,
+        current_l2_a=10.0,
+        current_l3_a=10.0,
+        phases=3,
+    )
+    ev = EvState(
+        asset_id=config.ev.asset_id,
+        connected=True,
+        charging=True,
+        current_a=6.0,
+        power_w=4140.0,
+        phases=3,
+    )
+    plan = Plan(
+        plan_id="external-empty-ev",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                ev_power_w=0.0,
+                ev_current_a=0.0,
+            )
+        ],
+    )
+    controller._ev_limit = 0.0
+    _, commands = controller.evaluate(meter, ev, plan, now=now)
+    assert not any(
+        command.reason == "Plan vraagt geen EV-lading" for command in commands
+    )

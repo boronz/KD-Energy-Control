@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.138.0**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.139.0**.
 
 ### Afgerond
 
@@ -222,6 +222,11 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.138.0**.
   dead-man wordt niet meer onbedoeld geactiveerd door een ontbrekende meting;
 - extern slim herstelt 3-fase laden wanneer het externe maximum op alle fasen
   binnen de zekeringgrens past;
+- DLB wacht na een EV-commando op meetfeedback en voorkomt stapelen op oude
+  CT-data;
+- extern slim negeert plan-EV en wacht met vrijgave op DLB-herstel en
+  fasehoofdruimte;
+- batterij-eerst-cap blijft stabiel actief in extern slim;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

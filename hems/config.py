@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.138.0"
+VERSION = "1.139.0"
 
 
 # ---------------------------------------------------------------------------
@@ -750,6 +750,7 @@ class SafetyConfig(BaseModel):
     write_throttle_s: float = 30.0
     ev_reduction_step_a: float = 1.0
     ev_throttle_grace_s: float = 8.0
+    ev_feedback_settle_s: float = 5.0
     dlb_recovery_s: float = 30.0
     max_ev_pause_s: int = 900
     watchdog_enabled: bool = True
@@ -767,6 +768,13 @@ class SafetyConfig(BaseModel):
     def _dlb_recovery(cls, value: float) -> float:
         if not 5.0 <= value <= 600.0:
             raise ValueError("DLB-hersteltijd moet tussen 5 en 600 seconden liggen")
+        return value
+
+    @field_validator("ev_feedback_settle_s")
+    @classmethod
+    def _ev_feedback_settle(cls, value: float) -> float:
+        if not 0.0 <= value <= 30.0:
+            raise ValueError("EV-feedbackwachttijd moet tussen 0 en 30 seconden liggen")
         return value
 
     @field_validator("interval_s")

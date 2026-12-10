@@ -42,6 +42,7 @@ class SafetyController:
         self._dlb_recovered_since: datetime | None = None
         self._ev_throttle_target = 0.0
         self._ev_min_since: datetime | None = None
+        self._ev_command_at: datetime | None = None
         self._dlb_active = False
         self._last_action = ""
         self._shed: dict[str, datetime] = {}
@@ -148,6 +149,10 @@ class SafetyController:
         current_ev = float(ev_state.current_a or 0.0) if ev_state else 0.0
         min_current = self.config.ev.min_current_a
         max_current_limit = self.config.ev.max_current_a
+        # In Extern slim is het EV-vermogen niet plan-gestuurd; alleen DLB en
+        # de absolute zekeringgrens mogen de EV dan begrenzen.
+        if self.config.ev.mode == "external":
+            plan_ev = max_current_limit
         voltage = self.config.grid.voltage_v
         phases = max(1, int(ev_state.phases or self.config.ev.phases)) if ev_state else max(1, self.config.ev.phases)
         remaining_excess = 0.0
@@ -160,6 +165,35 @@ class SafetyController:
             excess = max_current - limit
             remaining_excess = excess
             actions.append(f"Fasecurrent {max_current:.1f} A boven grens {limit:.1f} A.")
+            # De Deye-CT en de EV-adapter leveren niet sneller dan enkele
+            # seconden. Stuur na een ingreep niet elke seconde een nieuw
+            # target op dezelfde oude meting; wacht op echte feedback.
+            settle_s = max(0.0, float(self.config.safety.ev_feedback_settle_s))
+            feedback_age_s = (
+                (now - self._ev_command_at).total_seconds()
+                if self._ev_command_at is not None
+                else settle_s
+            )
+            if settle_s > 0 and feedback_age_s < settle_s and max_current < limit + 8.0:
+                actions.append(
+                    f"Wacht {settle_s - feedback_age_s:.0f} s op CT/EV-feedback."
+                )
+                self._last_action = actions[-1]
+                status = SafetyStatus(
+                    last_check=now,
+                    fuse_limit_a=self.fuse_limit_a,
+                    effective_limit_a=limit,
+                    phase_currents_a=[round(value, 2) for value in currents],
+                    max_current_a=round(max_current, 2),
+                    headroom_a=round(headroom, 2),
+                    dlb_active=True,
+                    tripped=False,
+                    actions=actions,
+                    last_action=self._last_action,
+                    watchdog_ok=True,
+                )
+                logger.warning("Veiligheidsingreep: %s", "; ".join(actions))
+                return status, commands
             ev_not_following = (
                 (now - self._dlb_since).total_seconds()
                 >= max(1.0, float(self.config.safety.ev_throttle_grace_s))
@@ -200,6 +234,7 @@ class SafetyController:
                     )
                     self._ev_limit = target
                     self._ev_throttle_target = target
+                    self._ev_command_at = now
                     actions.append(f"EV-laadstroom verlaagd naar {target:.1f} A.")
                     if ev_not_following:
                         actions.append("EV volgt de verlaging niet; batterijlaadstroom wordt begrensd.")
@@ -323,6 +358,7 @@ class SafetyController:
             self._last_action = actions[-1] if actions else self._last_action
         else:
             self._ev_min_since = None
+            self._ev_command_at = None
             # Na een DLB-ingreep eerst een rustperiode aanhouden. Anders gaat de
             # EV direct weer op het planvermogen, waarna dezelfde piek opnieuw
             # optreedt en de lader gaat pendelen.

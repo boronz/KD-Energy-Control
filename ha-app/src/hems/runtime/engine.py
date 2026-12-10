@@ -124,6 +124,7 @@ class HemsRuntime:
         self._ev_last_current = 0.0
         self._ev_status_reason = ""
         self._external_release_done = False
+        self._external_cap_active = False
         self._ev_mode_seen = ""
         self._ev_startup_pending: float | None = None
         self._ev_hold_active = False
@@ -1921,6 +1922,7 @@ class HemsRuntime:
         if mode != self._ev_mode_seen:
             self._ev_mode_seen = mode
             self._external_release_done = False
+            self._external_cap_active = False
         if self.house.ev is None or not self.house.ev.connected:
             self._ev_assist_active = False
         await self._sync_ev_hold(datetime.now(UTC))
@@ -1953,15 +1955,23 @@ class HemsRuntime:
                 and abs(cap - self._ev_last_current) >= 0.4
             ):
                 await self._apply_ev_current(cap, "accu eerst: EV begrensd voor batterij", mode)
-                self._external_release_done = False
+                self._external_release_done = True
+                self._external_cap_active = True
                 _, reason = self._effective_energy_priority(datetime.now(UTC), ev_state)
                 self._ev_status_reason = f"extern slim: accu eerst · EV begrensd ({reason})"
                 return
+            if cap is None:
+                self._external_cap_active = False
+            safety_ok = (
+                not self.safety_status.dlb_active
+                and self.safety_status.headroom_a >= 2.0
+            )
             if (
                 not self._external_release_done
+                and not self._external_cap_active
+                and safety_ok
                 and ev_state is not None
                 and ev_state.connected
-                and not self.safety_status.dlb_active
                 and Capability.SET_CURRENT
                 in self._asset_capabilities(self.config.ev.asset_id)
             ):

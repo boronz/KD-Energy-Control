@@ -3,6 +3,23 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.139.0] — 2026-12-10
+
+### Gewijzigd
+
+- **Meetfeedback-settletijd voor DLB**: na een EV-commando wacht de
+  veiligheidslus standaard 5 seconden op nieuwe CT-/EV-data voordat hij
+  opnieuw een target berekent. Zo worden geen meerdere verlagingen op
+  dezelfde oude meting gestapeld.
+- **Extern slim negeert plan-EV**: in deze modus mag alleen DLB of de harde
+  zekeringgrens de EV begrenzen; “plan vraagt geen EV-lading” geldt niet meer.
+- **Externe vrijgave wacht op herstel**: vol vermogen wordt pas vrijgegeven
+  als DLB niet actief is en er minstens 2 A fasehoofdruimte is.
+- **Batterij-eerst-cap blijft actief** zolang die geldt, zodat Extern slim niet
+  elke 5 seconden tussen begrenzen en vol vermogen pendelt.
+- Deye-pollinterval is configureerbaar op 2 seconden; de Waveshare RS485-
+  gateway hoeft daarvoor niet van modus te veranderen.
+
 ## [1.138.0] — 2026-12-10
 
 ### Toegevoegd
