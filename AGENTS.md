@@ -242,6 +242,7 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
   (feature flags, ADR's, pluginmatrix, beta-testomgeving);
 - fase 1 (deel 1): meetcontract met bron-/ontvangsttijd, kwaliteit en sequence;
   Deye-CT-brontijd, stale-helper en data-health-gate achter de feature flag;
+- fase 1 (deel 1) live read-only gevalideerd op de Deye/Waveshare;
 
 ### Volgende stappen
 

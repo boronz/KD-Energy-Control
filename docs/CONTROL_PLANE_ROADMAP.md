@@ -1,6 +1,6 @@
 # Control Plane Roadmap — van één woning naar een generaliseerbaar HEMS
 
-> **Status:** ✅ Fase 0 afgerond · 🟡 Fase 1 deels afgerond (meetcontract + Deye-CT)
+> **Status:** ✅ Fase 0 afgerond · 🟡 Fase 1 deels afgerond (meetcontract + live Deye-CT-validatie)
 > **Branch:** `beta/control-plane`
 > **Baseline:** `main` op 1.144.0
 > **Laatst bijgewerkt:** 2026-12-10
@@ -232,13 +232,13 @@ branchprotectie moet nog in GitHub worden aangezet.
 | ID | Taak | Status |
 |---|---|---|
 | CP-100 | `Measurement`-model met bron- en ontvangsttijd | ✅ |
-| CP-101 | Source-timestamps in alle adapters | 🟡 Deye + meter; overige adapters volgen |
+| CP-101 | Source-timestamps in alle adapters | 🟡 Deye live gevalideerd; overige adapters volgen |
 | CP-102 | Stale/unknown/quality-detectie | ✅ basis in `measurements.py` |
 | CP-103 | Actuatie blokkeren bij onbetrouwbare meting | 🟡 safety-gate achter `features.data_health` |
 | CP-104 | Device registry met rollen | ⏳ |
 | CP-105 | Capability-descriptors per plugin | ⏳ |
 | CP-106 | Deye CT-timestamp en meetleeftijd corrigeren | ✅ |
-| CP-107 | Gezondheid zichtbaar in UI/API | ✅ status + laatste meting |
+| CP-107 | Gezondheid zichtbaar in UI/API | ✅ status + laatste meting; live gevalideerd |
 
 **Acceptatie:** een oude CT-waarde kan niet meer als “vers” doorgaan; de
 veiligheidslaag wacht of grijpt veilig in; een apparaat heeft één rol en één
@@ -479,3 +479,29 @@ Fase 0 is afgerond. De eerstvolgende actie is fase 1, in deze volgorde:
 
 Werkafspraak: kleine, afzonderlijke wijzigingen op beta; geen main-wijzigingen
 zonder expliciete toestemming.
+
+## Fase 1 — live beta-meting (2026-12-10)
+
+Beta read-only gevalideerd tegen dezelfde Deye/Waveshare als productie:
+
+- `safe_mode=true`;
+- `optimizer.dry_run=true`;
+- alleen de Deye-adapter actief;
+- `control_enabled=false`;
+- `features.data_health=true`;
+- geen commando's verstuurd;
+- productie bleef ongewijzigd.
+
+Gemeten via `/api/status`:
+
+```text
+received_ts   : elke ~2,4 s
+source_ts     : elke ~4,9 s, alleen bij gewijzigde CT-waarden
+sequence      : loopt op bij nieuwe CT-waarde
+received_age  : 0,3–2,3 s
+source_age    : 0,3–5,9 s
+```
+
+Dat bevestigt dat de Deye-CT ongeveer elke 4–5 seconden nieuwe
+vermogensregisters publiceert en dat `received_ts` daar niet meer mee wordt
+verward.
