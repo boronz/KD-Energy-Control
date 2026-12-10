@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.142.0] — 2026-12-10
+
+### Vernieuwd
+
+- **Kwartierprijzen-grafiek** opnieuw opgebouwd met dezelfde vijf
+  prijsniveaus als de EV-prijsmodus: zeer goedkoop, goedkoop, normaal, duur
+  en zeer duur.
+- Prijsniveaus zijn ook als zachte horizontale banden zichtbaar; negatieve
+  prijzen blijven paars en terugvalprijzen grijs.
+- Huidige kwartier krijgt een “nu”-markering; de grafiek toont het laagste en
+  hoogste kwartier in de subtitel.
+- Tooltip toont prijsniveau, inkoop/verkoop, plan en batterijactie.
+- Compacte planningsstrip boven de grafiek: blauw = laden, amber = ontladen.
+
 ## [1.141.0] — 2026-12-10
 
 ### Toegevoegd

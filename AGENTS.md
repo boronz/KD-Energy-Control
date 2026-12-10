@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.141.0**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.142.0**.
 
 ### Afgerond
 
@@ -232,6 +232,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.141.0**.
   laad-/ontlaadblokken en automatische presetvergelijking;
 - DLB-bevestigingstijd, noodgrens en maximale wachttijd zijn instelbaar;
   verouderde CT-data schakelt de wachttijd uit;
+- kwartierprijzengrafiek met vijf prijsniveaus, niveaubanden, nu-marker en
+  uitgebreide tooltip;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

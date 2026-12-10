@@ -1259,6 +1259,43 @@ function priceSlotsForChart() {
   return future.length ? future : slots;
 }
 
+function priceChartThresholds(values) {
+  const known = values.filter((value) => Number.isFinite(value));
+  const min = known.length ? Math.min(...known) : 0;
+  const max = known.length ? Math.max(...known) : 0;
+  return { min, max, span: Math.max(0, max - min) };
+}
+
+function priceChartLevel(value, thresholds) {
+  if (!Number.isFinite(value)) return "normal";
+  if (value < 0) return "negative";
+  const { min, max, span } = thresholds;
+  const flatSpanCt = Math.max(0, Number(state.config?.ev?.flat_price_span_eur_kwh ?? 0.03) * 100);
+  if (span <= 0 || span < flatSpanCt) return "normal";
+  const position = (value - min) / (max - min);
+  if (position <= 0.20) return "very_cheap";
+  if (position <= 0.40) return "cheap";
+  if (position <= 0.60) return "normal";
+  if (position <= 0.80) return "expensive";
+  return "very_expensive";
+}
+
+function priceChartLevelLabel(level) {
+  if (level === "negative") return "Negatief";
+  if (level === "fallback") return "Terugval";
+  return PRICE_LEVEL_LABELS[level] || "Normaal";
+}
+
+function priceChartColor(level) {
+  if (level === "very_cheap") return cssVar("--price-very-cheap");
+  if (level === "cheap") return cssVar("--price-cheap");
+  if (level === "normal") return cssVar("--price-normal");
+  if (level === "expensive") return cssVar("--price-expensive");
+  if (level === "very_expensive") return cssVar("--price-very-expensive");
+  if (level === "negative") return cssVar("--purple");
+  return cssVar("--muted-2");
+}
+
 function drawPriceChart() {
   const canvas = $("#priceChart");
   const setup = setupCanvas(canvas);
@@ -1269,127 +1306,162 @@ function drawPriceChart() {
   installChartZoom(canvas, "priceChart", drawPriceChart);
   const slots = chartSlice("priceChart", allSlots);
   if (!slots.length) { drawEmpty(ctx, width, height); return; }
-  const pad = { left: 42, right: 14, top: 16, bottom: 24 };
+
+  const pad = { left: 42, right: 16, top: 22, bottom: 28 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
   const values = slots.map((slot) => Number(slot.import_eur_kwh) * 100);
   const knownValues = slots
     .filter((slot) => String(slot.source || "").toLowerCase() !== "fallback")
-    .map((slot) => Number(slot.import_eur_kwh) * 100);
-  const sorted = [...(knownValues.length ? knownValues : values)].sort((a, b) => a - b);
-  const q33 = sorted[Math.floor(sorted.length * 0.33)] ?? 0;
-  const q66 = sorted[Math.floor(sorted.length * 0.66)] ?? 0;
+    .map((slot) => Number(slot.import_eur_kwh) * 100)
+    .filter((value) => Number.isFinite(value));
+  const thresholds = priceChartThresholds(knownValues.length ? knownValues : values);
   const priceBounds = planPriceBounds(values);
   const min = priceBounds.min;
   const max = priceBounds.max;
   const range = max - min || 1;
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const barW = Math.max(2, plotW / slots.length - 2);
   const y = (value) => pad.top + plotH * (1 - (value - min) / range);
+  const barStep = plotW / slots.length;
+  const barW = Math.max(2, barStep - Math.min(3, Math.max(1, barStep * 0.18)));
+
   drawGrid(ctx, width, height, pad, min, max, 4);
+
+  // Prijsniveaus als zachte horizontale banden, zodat de vijf klassen ook
+  // zonder de legenda direct zichtbaar zijn.
+  const bands = [
+    ["very_cheap", thresholds.min, thresholds.min + thresholds.span * 0.20],
+    ["cheap", thresholds.min + thresholds.span * 0.20, thresholds.min + thresholds.span * 0.40],
+    ["normal", thresholds.min + thresholds.span * 0.40, thresholds.min + thresholds.span * 0.60],
+    ["expensive", thresholds.min + thresholds.span * 0.60, thresholds.min + thresholds.span * 0.80],
+    ["very_expensive", thresholds.min + thresholds.span * 0.80, thresholds.max],
+  ];
+  if (thresholds.span > 0) {
+    bands.forEach(([level, low, high]) => {
+      const top = y(Math.min(max, high));
+      const bottom = y(Math.max(min, low));
+      if (bottom <= top) return;
+      ctx.fillStyle = priceChartColor(level);
+      ctx.globalAlpha = 0.055;
+      ctx.fillRect(pad.left, top, plotW, bottom - top);
+      ctx.globalAlpha = 1;
+    });
+  }
 
   const planSlots = state.plan?.slots || [];
   const planByStart = new Map(planSlots.map((slot) => [new Date(slot.start).getTime(), slot]));
   let hasPlannedCharge = false;
   let hasPlannedDischarge = false;
-  // Achtergrondbanden maken laad-/ontlaadvensters ook zonder naar de lijn te
-  // kijken direct zichtbaar.
+
+  // Compacte planningsstrip boven de grafiek: blauw = laden, amber = ontladen.
+  const stripY = pad.top - 10;
   slots.forEach((slot, index) => {
     const planSlot = planByStart.get(new Date(slot.start).getTime());
     if (!planSlot) return;
     const charge = Number(planSlot.battery_charge_w || 0);
     const discharge = Number(planSlot.battery_discharge_w || 0);
     if (charge <= 50 && discharge <= 50) return;
-    const x = pad.left + (plotW * index) / slots.length;
     ctx.fillStyle = charge > 50 ? cssVar("--blue") : cssVar("--amber");
-    ctx.globalAlpha = 0.16;
-    ctx.fillRect(x, pad.top, Math.max(2, plotW / slots.length), plotH);
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(pad.left + index * barStep, stripY, Math.max(2, barStep - 0.5), 4);
     ctx.globalAlpha = 1;
-  });
-  slots.forEach((slot, index) => {
-    const value = values[index];
-    const x = pad.left + (plotW * index) / slots.length;
-    const zero = y(0);
-    const top = y(Math.max(value, 0));
-    const bottom = y(Math.min(value, 0));
-    const isFallback = String(slot.source || "").toLowerCase() === "fallback";
-    const color = isFallback ? cssVar("--muted-2") : value < 0 ? cssVar("--purple") : value <= q33 ? cssVar("--accent") : value >= q66 ? cssVar("--danger") : cssVar("--amber");
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.9;
-    roundedRect(ctx, x + 1, top, barW, Math.max(2, bottom - top), 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    const planSlot = planByStart.get(new Date(slot.start).getTime());
-    if (planSlot) {
-      const charge = Number(planSlot.battery_charge_w || 0);
-      const discharge = Number(planSlot.battery_discharge_w || 0);
-      if (charge > 50 || discharge > 50) {
-        ctx.strokeStyle = charge > 50 ? cssVar("--blue") : cssVar("--amber");
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, top, barW, Math.max(2, bottom - top));
-        if (charge > 50) hasPlannedCharge = true;
-        if (discharge > 50) hasPlannedDischarge = true;
-      }
-    }
+    if (charge > 50) hasPlannedCharge = true;
+    if (discharge > 50) hasPlannedDischarge = true;
   });
 
-  // planningsoverlay: netafname als lijn
-  if (planSlots.length) {
-    const byStart = planByStart;
+  const zero = y(0);
+  const pointY = [];
+  slots.forEach((slot, index) => {
+    const value = values[index];
+    const x = pad.left + index * barStep;
+    const level = String(slot.source || "").toLowerCase() === "fallback"
+      ? "fallback"
+      : priceChartLevel(value, thresholds);
+    const top = y(Math.max(value, 0));
+    const bottom = y(Math.min(value, 0));
+    ctx.fillStyle = priceChartColor(level);
+    ctx.globalAlpha = level === "fallback" ? 0.55 : 0.95;
+    roundedRect(ctx, x + Math.max(0.5, (barStep - barW) / 2), top, barW, Math.max(2, bottom - top), Math.min(2.5, barW / 2));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    pointY.push({ x: x + barStep / 2, y: y(value) });
+  });
+
+  // Dunne trendlijn over de bar-toppen.
+  if (pointY.length > 1) {
     ctx.beginPath();
-    let started = false;
-    slots.forEach((slot, index) => {
-      const planSlot = byStart.get(new Date(slot.start).getTime());
-      if (!planSlot) return;
-      const x = pad.left + (plotW * (index + 0.5)) / slots.length;
-      const gridKw = Number(planSlot.grid_import_w - planSlot.grid_export_w) / 1000;
-      const price = Number(planSlot.price_import_eur_kwh) * 100;
-      const lineY = y(clamp(price + gridKw, min, max));
-      if (!started) { ctx.moveTo(x, lineY); started = true; } else ctx.lineTo(x, lineY);
+    pointY.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
     });
-    ctx.strokeStyle = cssVar("--blue");
-    ctx.lineWidth = 1.4;
-    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = cssVar("--text");
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.28;
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  // nullijn
-  ctx.strokeStyle = cssVar("--line-strong");
-  ctx.beginPath();
-  ctx.moveTo(pad.left, y(0));
-  ctx.lineTo(width - pad.right, y(0));
-  ctx.stroke();
+  // Huidig kwartier markeren.
+  const now = Date.now();
+  const currentIndex = slots.findIndex((slot) => {
+    const start = new Date(slot.start).getTime();
+    const end = new Date(slot.end).getTime();
+    return start <= now && now < end;
+  });
+  if (currentIndex >= 0) {
+    const x = pad.left + currentIndex * barStep;
+    ctx.fillStyle = cssVar("--text");
+    ctx.globalAlpha = 0.055;
+    ctx.fillRect(x, pad.top, Math.max(2, barStep), plotH);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = cssVar("--text");
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x + barStep / 2, pad.top);
+    ctx.lineTo(x + barStep / 2, height - pad.bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = cssVar("--text");
+    ctx.font = "9px " + cssVar("--font");
+    ctx.textAlign = "center";
+    ctx.fillText("nu", x + barStep / 2, pad.top - 5);
+  }
 
-  // x-labels
+  // x-as
   ctx.fillStyle = cssVar("--muted-2");
   ctx.font = "10px " + cssVar("--font");
   ctx.textAlign = "center";
-  const step = Math.ceil(slots.length / 8);
+  const labelStep = Math.max(1, Math.ceil(slots.length / 7));
   slots.forEach((slot, index) => {
-    if (index % step !== 0) return;
-    const x = pad.left + (plotW * (index + 0.5)) / slots.length;
+    if (index % labelStep !== 0 && index !== slots.length - 1) return;
+    const x = pad.left + (index + 0.5) * barStep;
     ctx.fillText(timeLabel(slot.start), x, height - 8);
   });
-  const fallback = slots.some((slot) => String(slot.source || "").toLowerCase() === "fallback")
-    ? " · grijs = terugvalprijs (nog niet gepubliceerd)"
-    : "";
-  const planLegend = hasPlannedCharge || hasPlannedDischarge
-    ? " · batterij: blauw = laden, oranje = ontladen"
-    : "";
-  const noBatteryPlan = planSlots.length && !hasPlannedCharge && !hasPlannedDischarge
-    ? " · geen batterijactie in plan"
-    : "";
-  $("#priceChartSub").textContent = `${slots.length} kwartieren · ${timeLabel(slots[0].start)}–${timeLabel(slots[slots.length - 1].end)}${fallback}${planLegend}${noBatteryPlan}`;
 
-  if (!canvas.dataset.bound) {
-    canvas.dataset.bound = "1";
+  const current = currentIndex >= 0 ? slots[currentIndex] : null;
+  const minSlot = slots.reduce((best, slot) => Number(slot.import_eur_kwh) < Number(best.import_eur_kwh) ? slot : best, slots[0]);
+  const maxSlot = slots.reduce((best, slot) => Number(slot.import_eur_kwh) > Number(best.import_eur_kwh) ? slot : best, slots[0]);
+  const currentLevel = current ? priceChartLevel(Number(current.import_eur_kwh) * 100, thresholds) : null;
+  const currentLabel = currentLevel ? ` · nu ${priceChartLevelLabel(currentLevel).toLowerCase()}` : "";
+  const fallback = slots.some((slot) => String(slot.source || "").toLowerCase() === "fallback")
+    ? " · grijs = terugvalprijs"
+    : "";
+  const planNote = hasPlannedCharge || hasPlannedDischarge ? " · strip: laden/ontladen" : "";
+  $("#priceChartSub").textContent = `${slots.length} kwartieren · ${timeLabel(slots[0].start)}–${timeLabel(slots[slots.length - 1].end)} · laag ${num(Number(minSlot.import_eur_kwh) * 100, 1)} ct om ${timeLabel(minSlot.start)} · hoog ${num(Number(maxSlot.import_eur_kwh) * 100, 1)} ct om ${timeLabel(maxSlot.start)}${currentLabel}${fallback}${planNote}`;
+
+  if (!canvas.dataset.priceBound) {
+    canvas.dataset.priceBound = "1";
     canvas.addEventListener("mousemove", (event) => {
       const rect = canvas.getBoundingClientRect();
-      const currentSlots = priceSlotsForChart();
-      const index = clamp(Math.floor(((event.clientX - rect.left - pad.left) / plotW) * currentSlots.length), 0, currentSlots.length - 1);
+      const currentSlots = chartSlice("priceChart", priceSlotsForChart());
+      if (!currentSlots.length) return;
+      const index = clamp(Math.floor((event.clientX - rect.left - pad.left) / plotW * currentSlots.length), 0, currentSlots.length - 1);
       const slot = currentSlots[index];
       if (!slot) return;
       const tooltip = $("#priceTooltip");
+      const level = String(slot.source || "").toLowerCase() === "fallback"
+        ? "fallback"
+        : priceChartLevel(Number(slot.import_eur_kwh) * 100, thresholds);
       const planSlot = (state.plan?.slots || []).find((item) => new Date(item.start).getTime() === new Date(slot.start).getTime());
       let planText = "";
       if (planSlot) {
@@ -1398,9 +1470,11 @@ function drawPriceChart() {
         planText = `<br>plan: ${label} · SOC ${num(planSlot.soc_pct, 0)}%`;
       }
       const fallbackText = String(slot.source || "").toLowerCase() === "fallback" ? " · terugvalprijs" : "";
-      tooltip.innerHTML = `<strong>${timeLabel(slot.start)}–${timeLabel(slot.end)}</strong><br>inkoop ${num(slot.import_eur_kwh * 100, 1)} ct · verkoop ${num(slot.export_eur_kwh * 100, 1)} ct${fallbackText}${planText}`;
-      tooltip.style.left = `${clamp(event.clientX - rect.left + 10, 8, rect.width - 180)}px`;
-      tooltip.style.top = `${clamp(event.clientY - rect.top - 48, 4, rect.height - 60)}px`;
+      tooltip.innerHTML = `<strong>${timeLabel(slot.start)}–${timeLabel(slot.end)}</strong><br>` +
+        `<span style="color:${priceChartColor(level)}">● ${priceChartLevelLabel(level)}</span> · inkoop ${num(slot.import_eur_kwh * 100, 1)} ct<br>` +
+        `verkoop ${num(slot.export_eur_kwh * 100, 1)} ct${fallbackText}${planText}`;
+      tooltip.style.left = `${clamp(event.clientX - rect.left + 10, 8, rect.width - 205)}px`;
+      tooltip.style.top = `${clamp(event.clientY - rect.top - 74, 4, rect.height - 90)}px`;
       tooltip.classList.remove("hidden");
     });
     canvas.addEventListener("mouseleave", () => $("#priceTooltip").classList.add("hidden"));

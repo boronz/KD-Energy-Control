@@ -20,6 +20,11 @@
   --danger-soft: rgba(255, 107, 129, 0.14);
   --purple: #b18cff;
   --purple-soft: rgba(177, 140, 255, 0.15);
+  --price-very-cheap: #2ee6a6;
+  --price-cheap: #7bd88f;
+  --price-normal: #4aa8ff;
+  --price-expensive: #ffb84d;
+  --price-very-expensive: #ff6b81;
   --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
   --radius: 20px;
   --radius-sm: 12px;
@@ -48,6 +53,11 @@
   --danger-soft: rgba(201, 54, 77, 0.1);
   --purple: #7147d6;
   --purple-soft: rgba(113, 71, 214, 0.1);
+  --price-very-cheap: #087e58;
+  --price-cheap: #3e9f55;
+  --price-normal: #1673d2;
+  --price-expensive: #b46e00;
+  --price-very-expensive: #c9364d;
   --shadow: 0 20px 50px rgba(38, 70, 112, 0.13);
 }
 
@@ -283,6 +293,20 @@ select option { background: var(--panel-solid); color: var(--text); }
 .legend-dot.amber { background: var(--amber); }
 .legend-dot.price { background: var(--muted-2); }
 .legend-dot.solar { background: var(--solar); }
+.legend-dot.price-very-cheap { background: var(--price-very-cheap); }
+.legend-dot.price-cheap { background: var(--price-cheap); }
+.legend-dot.price-normal { background: var(--price-normal); }
+.legend-dot.price-expensive { background: var(--price-expensive); }
+.legend-dot.price-very-expensive { background: var(--price-very-expensive); }
+.price-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  font-size: 10px;
+  color: var(--muted-2);
+}
 
 .chart-wrap { position: relative; width: 100%; }
 canvas { width: 100%; display: block; }
