@@ -22,6 +22,7 @@ from hems.core.domain import AssetConfig, AssetKind, AssetLimits
 
 def test_beta_feature_flags_default_off() -> None:
     assert DEFAULT_CONFIG.features.control_plane is False
+    assert DEFAULT_CONFIG.features.shadow_control_plane is False
     assert DEFAULT_CONFIG.features.data_health is False
     assert DEFAULT_CONFIG.features.multi_asset is False
     assert DEFAULT_CONFIG.features.api_v1 is False

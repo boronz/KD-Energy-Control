@@ -972,6 +972,7 @@ class FeatureFlags(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     control_plane: bool = False
+    shadow_control_plane: bool = False
     data_health: bool = False
     multi_asset: bool = False
     api_v1: bool = False

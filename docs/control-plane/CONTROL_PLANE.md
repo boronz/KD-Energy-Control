@@ -246,3 +246,24 @@ gestopt en de productie herstart.
 
 De DLB-test met een echte EV is hiermee niet nodig gebleken voor de
 batterijtak; de EV-tak is eerder al via de authoritytest gevalideerd.
+
+## Shadow mode
+
+Met `features.shadow_control_plane=true` draait de control-plane naast de
+bestaande regeling:
+
+- de control-plane bepaalt wat hij zou doen;
+- er wordt **geen hardwareactie** uitgevoerd vanuit de shadow-plane;
+- de bestaande legacy-route voert het echte commando uit;
+- het echte resultaat wordt aan de shadow-beslissing gekoppeld.
+
+In `/api/control-plane` zijn zichtbaar:
+
+```text
+shadow: true
+shadow:        per record
+actual_ok / actual_applied / actual_message
+```
+
+Zo kan een uitrol periode langzaam worden vergeleken zonder het bestaande
+gedrag te veranderen.

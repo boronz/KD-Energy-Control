@@ -90,6 +90,9 @@ class HemsRuntime:
         self._forecast_series: ForecastSeries | None = None
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
+        self.shadow_control_plane = ControlPlane(
+            config, event_sink=self._control_plane_event, shadow=True
+        )
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
             hysteresis=0.1,
@@ -1418,13 +1421,35 @@ class HemsRuntime:
         with contextlib.suppress(Exception):
             self.store.audit("control_plane", event, payload)
 
+    async def _shadow_apply(self, command: ControlCommand) -> CommandResult:
+        """Shadow-callback: registreer een beslissing zonder hardwareactie."""
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id,
+            ok=True,
+            applied=False,
+            message="shadow: geen actuatie",
+        )
+
     async def _apply_control(self, command: ControlCommand) -> CommandResult:
-        """Pas een commando toe via de control-plane als die actief is."""
+        """Pas een commando toe via de control-plane of de legacy-route."""
         if self.config.features.control_plane:
             return await self.control_plane.submit_intent(
                 Intent.from_command(command), self._apply_control_direct
             )
+        if self.config.features.shadow_control_plane:
+            await self.shadow_control_plane.submit_intent(
+                Intent.from_command(command), self._shadow_apply
+            )
+            result = await self._apply_control_direct(command)
+            self.shadow_control_plane.record_actual(command.command_id, result)
+            return result
         return await self._apply_control_direct(command)
+
+    def control_plane_status(self) -> dict[str, Any]:
+        if self.config.features.shadow_control_plane and not self.config.features.control_plane:
+            return self.shadow_control_plane.status()
+        return self.control_plane.status()
 
     async def _apply_control_direct(self, command: ControlCommand) -> CommandResult:
         """Pas een commando rechtstreeks toe; batterijgroepen worden verdeeld."""
@@ -2523,7 +2548,7 @@ class HemsRuntime:
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
             data_health={"meter": meter_health(self.house.meter, now)},
-            control_plane=self.control_plane.status(),
+            control_plane=self.control_plane_status(),
             warnings=warnings,
             version=VERSION,
         )
@@ -2559,6 +2584,9 @@ class HemsRuntime:
         self._last_dispatch_quarter = None
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
+        self.shadow_control_plane = ControlPlane(
+            config, event_sink=self._control_plane_event, shadow=True
+        )
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config
         self.ledger.ev_costs.config = config

@@ -285,3 +285,46 @@ async def test_control_plane_rejects_mode_outside_contract() -> None:
     result = await plane.submit(command, lambda _command: None)  # type: ignore[arg-type]
     assert result.ok is False
     assert "mode" in result.message
+
+
+@pytest.mark.asyncio
+async def test_shadow_plane_records_decision_and_actual_result() -> None:
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = False
+    config.features.shadow_control_plane = True
+    plane = ControlPlane(config, shadow=True)
+
+    async def no_hardware(command: ControlCommand) -> CommandResult:
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id,
+            ok=True,
+            applied=False,
+            message="shadow: geen actuatie",
+        )
+
+    command = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_POWER,
+        value=-100.0,
+        source=ControlSource.OPTIMIZER,
+        reason="shadow-test",
+    )
+    await plane.submit(command, no_hardware)
+    plane.record_actual(
+        command.command_id,
+        CommandResult(
+            asset_id="battery",
+            command_id=command.command_id,
+            ok=True,
+            applied=True,
+            message="echte actuatie",
+        ),
+    )
+    status = plane.status()
+    assert status["shadow"] is True
+    record = status["history"][-1]
+    assert record["shadow"] is True
+    assert record["actual_ok"] is True
+    assert record["actual_applied"] is True
+    assert record["actual_message"] == "echte actuatie"

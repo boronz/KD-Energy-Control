@@ -347,10 +347,10 @@ veilig migreren en terugrollen; de UI is modulair uitbreidbaar.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-600 | Shadow mode naast bestaande regeling | ⏳ |
-| CP-601 | Vergelijking plan versus werkelijkheid | ⏳ |
+| CP-600 | Shadow mode naast bestaande regeling | ✅ shadow-plane + echte-resultaatvergelijking |
+| CP-601 | Vergelijking plan versus werkelijkheid | 🟡 shadow-records tonen echte uitkomst; uitgebreide rapportage volgt |
 | CP-602 | Gefaseerde activering per feature flag | ⏳ |
-| CP-603 | Storingstests en herstelvalidatie | ⏳ |
+| CP-603 | Storingstests en herstelvalidatie | 🟡 tests voor authority, backup/restore en contractfouten |
 | CP-604 | Productie-uitrol en rollback | ⏳ |
 | CP-605 | Documentatie en beheeroverdracht | ⏳ |
 

@@ -70,6 +70,10 @@ class CommandRecord:
     mode: str = ""
     observed_value: float | None = None
     observed_at: datetime | None = None
+    shadow: bool = False
+    actual_ok: bool | None = None
+    actual_applied: bool | None = None
+    actual_message: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -88,6 +92,10 @@ class CommandRecord:
             "mode": self.mode,
             "observed_value": self.observed_value,
             "observed_at": self.observed_at.isoformat() if self.observed_at else None,
+            "shadow": self.shadow,
+            "actual_ok": self.actual_ok,
+            "actual_applied": self.actual_applied,
+            "actual_message": self.actual_message,
         }
 
 
@@ -112,10 +120,12 @@ class ControlPlane:
         history_limit: int = 100,
         event_sink: EventSink | None = None,
         registry: DeviceRegistry | None = None,
+        shadow: bool = False,
     ) -> None:
         self.config = config
         self._event_sink = event_sink
         self._registry = registry or DeviceRegistry(config)
+        self.shadow = shadow
         self._locks: dict[str, asyncio.Lock] = {}
         self._authority: dict[str, AssetAuthority] = {}
         self._history: deque[CommandRecord] = deque(maxlen=max(10, history_limit))
@@ -221,6 +231,7 @@ class ControlPlane:
                     message=validation_error,
                     requested_value=command.value,
                     mode=command.mode,
+                    shadow=self.shadow,
                 )
                 self._record(record)
                 return CommandResult(
@@ -252,6 +263,7 @@ class ControlPlane:
                     message=message,
                     requested_value=command.value,
                     mode=command.mode,
+                    shadow=self.shadow,
                 )
                 self._record(record)
                 return CommandResult(
@@ -279,6 +291,7 @@ class ControlPlane:
                 valid_until=command.valid_until,
                 requested_value=command.value,
                 mode=command.mode,
+                shadow=self.shadow,
             )
             record.state = CommandState.DISPATCHED
             try:
@@ -385,6 +398,17 @@ class ControlPlane:
                 record.command_id,
             )
 
+    def record_actual(self, command_id: str, result: CommandResult) -> bool:
+        """Koppel het echte resultaat aan een shadow-beslissing."""
+        for record in reversed(self._history):
+            if record.command_id == command_id:
+                record.actual_ok = result.ok
+                record.actual_applied = result.applied
+                record.actual_message = result.message
+                self._emit("shadow_actual", record.as_dict())
+                return True
+        return False
+
     def observe(self, asset_id: str, command_id: str, observed: bool, detail: str = "") -> bool:
         for record in reversed(self._history):
             if record.command_id == command_id and record.asset_id == asset_id:
@@ -399,6 +423,7 @@ class ControlPlane:
         self._prune_expired(now)
         return {
             "feature_enabled": bool(self.config.features.control_plane),
+            "shadow": self.shadow,
             "authorities": {
                 asset_id: {
                     "source": authority.source.value,

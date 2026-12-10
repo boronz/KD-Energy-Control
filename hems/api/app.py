@@ -604,7 +604,7 @@ def create_app(
 
     @app.get("/api/control-plane")
     async def control_plane() -> dict[str, Any]:
-        return runtime.control_plane.status()
+        return runtime.control_plane_status()
 
     @app.get("/api/control-plane/audit")
     async def control_plane_audit(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
