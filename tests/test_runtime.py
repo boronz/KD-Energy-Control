@@ -916,3 +916,38 @@ async def test_local_self_consumption_only_on_explicit_self_consumption(tmp_path
         await runtime._apply_slot(plan, slot, force=True)
         battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
         assert battery.mode == expected_mode
+
+
+@pytest.mark.asyncio
+async def test_thermal_state_tolerates_null_heat_pump_fields(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'thermal-null.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = APP_DEFAULT_CONFIG.model_copy(deep=True)
+    config.heat_pump.enabled = True
+    config.assets.append(
+        AssetConfig(
+            id="heat_pump",
+            name="Weheat",
+            kind=AssetKind.HEAT_PUMP,
+            adapter="ha_bridge_x",
+            capabilities=[Capability.MEASURE_POWER, Capability.READ_TEMPERATURE],
+        )
+    )
+    runtime = HemsRuntime(settings, config, store)
+    state = AssetState(
+        asset_id="heat_pump",
+        kind=AssetKind.HEAT_PUMP,
+        power_w=0.0,
+        extra={
+            "setpoint_c": None,
+            "buffer_setpoint_c": None,
+            "dhw_setpoint_c": None,
+            "sg_ready_state": None,
+        },
+    )
+    thermal = runtime._thermal_state([state])
+    assert thermal is not None
+    assert thermal.setpoint_c == 20.0
+    assert thermal.buffer_setpoint_c == 45.0
+    assert thermal.dhw_setpoint_c == 55.0
+    assert thermal.sg_ready_state == 2

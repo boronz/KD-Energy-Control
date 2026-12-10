@@ -334,7 +334,7 @@ class HemsRuntime:
         soc_updated_at: datetime | None = state.ts
         soc_stale = soc is None
         profile = self._ev_profile()
-        target_soc = float(extra.get("target_soc_pct", profile.target_soc_pct))
+        target_soc = _float_or(extra.get("target_soc_pct"), profile.target_soc_pct)
         range_km = _optional_float(extra.get("range_km"))
         if self.config.ev.soc_source == "home_assistant":
             external = self.vehicle_soc.usable(self.config, profile)
@@ -404,12 +404,12 @@ class HemsRuntime:
             dhw_temp_c=_optional_float(extra.get("dhw_temp_c")),
             indoor_temp_c=_optional_float(extra.get("indoor_temp_c")),
             outdoor_temp_c=_optional_float(extra.get("outdoor_temp_c")),
-            setpoint_c=float(extra.get("setpoint_c", 20.0)),
-            buffer_setpoint_c=float(extra.get("buffer_setpoint_c", 45.0)),
-            dhw_setpoint_c=float(extra.get("dhw_setpoint_c", 55.0)),
+            setpoint_c=_float_or(extra.get("setpoint_c"), 20.0),
+            buffer_setpoint_c=_float_or(extra.get("buffer_setpoint_c"), 45.0),
+            dhw_setpoint_c=_float_or(extra.get("dhw_setpoint_c"), 55.0),
             on=bool(extra.get("on", state.power_w > 0)),
             power_w=state.power_w,
-            sg_ready_state=int(extra.get("sg_ready_state", 2)),
+            sg_ready_state=int(_float_or(extra.get("sg_ready_state"), 2.0)),
             phase=self._asset_phase(self.config.heat_pump.asset_id),
         )
 
@@ -2532,6 +2532,16 @@ class HemsRuntime:
         except Exception as exc:
             self.warnings.append(f"Huistoestand na adapterherlaad mislukt: {exc}")
         return False
+
+
+def _float_or(value: Any, default: float) -> float:
+    """Gebruik een numerieke waarde of een veilige default bij None/rommel."""
+    if value is None:
+        return float(default)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
 
 
 def _optional_float(value: Any) -> float | None:

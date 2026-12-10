@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.137.3] — 2026-12-10
+
+### Opgelost
+
+- **Null-waarden van de warmtepomp** (`setpoint_c`, `buffer_setpoint_c`,
+  `dhw_setpoint_c`, `sg_ready_state`) laten de veiligheids- en grootboeklus
+  niet meer crashen. Een ontbrekende meting valt terug op veilige standaard-
+  waarden.
+- Hierdoor kon de dead-man onbedoeld afgaan en werd de EV veilig op 0 A
+  gehouden terwijl de auto wel aangesloten was.
+
 ## [1.137.2] — 2026-12-09
 
 ### Gewijzigd
