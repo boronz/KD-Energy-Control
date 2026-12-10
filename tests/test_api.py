@@ -422,3 +422,22 @@ def test_system_diagnostics_and_backup_do_not_leak_tokens(tmp_path) -> None:
         assert "ha-geheim" not in backup.text
         assert "ere-geheim" not in backup.text
         assert backup.json()["manifest"]["format"] == "kd-energy-control-config-backup"
+
+
+def test_v1_status_accepts_live_meter_computed_fields(tmp_path) -> None:
+    from hems.core.domain import HouseState, MeterReading
+
+    client, runtime, _ = make_client(tmp_path)
+    runtime.config.features.api_v1 = True
+    runtime.house = HouseState(
+        meter=MeterReading(
+            power_import_w=1200.0,
+            current_l1_a=3.2,
+            current_l2_a=2.0,
+            current_l3_a=1.0,
+        )
+    )
+    with client:
+        response = client.get("/api/v1/status")
+        assert response.status_code == 200
+        assert response.json()["house"]["meter"]["net_power_w"] == 1200.0

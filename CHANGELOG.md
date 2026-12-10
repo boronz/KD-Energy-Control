@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.2] — 2026-12-10
+
+### Opgelost
+
+- `/api/v1/status` gaf een 500 wanneer live meetwaarden computed velden
+  bevatten. De response gebruikt nu een expliciet top-level model met flexibele
+  geneste statusobjecten.
+
 ## [1.145.1] — 2026-12-10
 
 ### Opgelost
