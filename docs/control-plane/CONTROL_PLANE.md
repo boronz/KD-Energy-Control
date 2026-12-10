@@ -126,3 +126,36 @@ warnings: geen
 
 De handmatige commandoroute loopt nu ook via `_apply_control`, zodat
 control-plane-autoriteit en historie bij handmatige opdrachten worden gevolgd.
+
+## Tweede write-test: EV en autoriteit (2026-12-10)
+
+Tijdens een tweede testvenster is de productie-add-on gestopt en heeft de beta
+de RAEDIAN tijdelijk mogen aansturen.
+
+Uitgangssituatie:
+
+```text
+EV: aangesloten, extern slim, ~15,6 A aan het laden
+```
+
+Resultaat:
+
+```text
+SET_CURRENT 0 A  → geblokkeerd door safety (prioriteit 90)
+                   control-plane: ev_charger authority = safety
+SET_CURRENT 0 A  → na afloop autoriteitsvenster: ok, toegepast
+                   authority = user
+```
+
+Daarna is de beta gestopt en de productie herstart. Productie nam de externe
+EV-aansturing weer over; de EV ging terug naar ongeveer 15,6 A.
+
+Belangrijke conclusies:
+
+- de control-plane blokkeerde een handmatig user-commando zolang safety
+  eigenaar was;
+- na het autoriteitsvenster werd het user-commando alsnog uitgevoerd;
+- de RAEDIAN-currentwrite en readback werken;
+- de productie is veilig hersteld.
+
+De DLB-terugregeling is nog niet met een geforceerde overbelasting getest.
