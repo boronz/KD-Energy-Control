@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.140.0"
+VERSION = "1.141.0"
 
 
 # ---------------------------------------------------------------------------
@@ -751,6 +751,9 @@ class SafetyConfig(BaseModel):
     ev_reduction_step_a: float = 1.0
     ev_throttle_grace_s: float = 8.0
     ev_feedback_settle_s: float = 5.0
+    dlb_overload_delay_s: float = 5.0
+    dlb_emergency_extra_a: float = 5.0
+    dlb_overload_max_s: float = 30.0
     dlb_recovery_s: float = 30.0
     max_ev_pause_s: int = 900
     watchdog_enabled: bool = True
@@ -776,6 +779,26 @@ class SafetyConfig(BaseModel):
         if not 0.0 <= value <= 30.0:
             raise ValueError("EV-feedbackwachttijd moet tussen 0 en 30 seconden liggen")
         return value
+
+    @field_validator("dlb_overload_delay_s", "dlb_overload_max_s")
+    @classmethod
+    def _dlb_delay(cls, value: float) -> float:
+        if not 0.0 <= value <= 120.0:
+            raise ValueError("DLB-wachttijd moet tussen 0 en 120 seconden liggen")
+        return value
+
+    @field_validator("dlb_emergency_extra_a")
+    @classmethod
+    def _dlb_emergency(cls, value: float) -> float:
+        if not 0.5 <= value <= 20.0:
+            raise ValueError("DLB-noodmarge moet tussen 0,5 en 20 A liggen")
+        return value
+
+    @model_validator(mode="after")
+    def _dlb_max_after_delay(self) -> SafetyConfig:
+        if self.dlb_overload_max_s < self.dlb_overload_delay_s:
+            raise ValueError("DLB-maximale wachttijd moet groter zijn dan de normale wachttijd")
+        return self
 
     @field_validator("interval_s")
     @classmethod

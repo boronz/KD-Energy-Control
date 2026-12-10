@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.140.0">
-  <script src="static/app.js?v=1.140.0" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.141.0">
+  <script src="static/app.js?v=1.141.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -584,8 +584,11 @@
                 <label><span>Fasen</span><select data-config="grid.phases"><option value="1">1-fase</option><option value="3">3-fase</option></select></label>
                 <label><span>Hoofdzekering (A)</span><input type="number" step="1" data-config="grid.fuse_a"></label>
                 <label><span>Veiligheidsmarge (A)</span><input type="number" step="0.5" data-config="grid.safety_margin_a"></label>
+                <label><span>DLB-wachttijd (s)</span><input type="number" step="0.5" min="0" max="120" data-config="safety.dlb_overload_delay_s"></label>
+                <label><span>DLB-noodgrens extra (A)</span><input type="number" step="0.5" min="0.5" max="20" data-config="safety.dlb_emergency_extra_a"></label>
+                <label><span>DLB maximale wachttijd (s)</span><input type="number" step="1" min="0" max="120" data-config="safety.dlb_overload_max_s"></label>
               </div>
-              <p class="form-note">De veiligheidslaag gebruikt hoofdzekering minus marge als harde grens per fase.</p>
+              <p class="form-note">De veiligheidslaag gebruikt hoofdzekering minus marge als harde grens per fase. Bij een kleine overbelasting wacht DLB de ingestelde tijd op bevestiging; bij een grotere overschrijding dan de noodgrens grijpt hij direct in. Na de maximale wachttijd gaat de EV naar 0 A.</p>
             </div>
 
             <div class="settings-group">

@@ -536,6 +536,7 @@ def test_safety_throttles_only_the_overloaded_phase() -> None:
             _battery_asset("battery_2", phase=2),
         ],
     )
+    config.safety.dlb_overload_delay_s = 0.0
     controller = SafetyController(config)
     meter = MeterReading(
         current_l1_a=6.0,

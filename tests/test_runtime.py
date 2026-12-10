@@ -560,6 +560,7 @@ def test_dlb_holds_throttle_before_restoring_ev() -> None:
     config.grid.fuse_a = 25
     config.grid.safety_margin_a = 0
     config.safety.dlb_recovery_s = 30.0
+    config.safety.dlb_overload_delay_s = 0.0
     controller = SafetyController(config)
     now = datetime.now(UTC)
     ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
@@ -1131,3 +1132,57 @@ def test_safety_soft_restarts_ev_in_external_after_stop() -> None:
     ]
     assert ev_commands
     assert ev_commands[0].value == config.ev.min_current_a
+
+
+def test_dlb_waits_for_confirmation_before_small_overload_action() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 0.0
+    config.safety.dlb_overload_delay_s = 5.0
+    config.safety.dlb_emergency_extra_a = 5.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=18000.0,
+        current_l1_a=26.0,
+        current_l2_a=16.0,
+        current_l3_a=16.0,
+        phases=3,
+    )
+    status, commands = controller.evaluate(meter, ev, None, now=now)
+    assert status.dlb_active is True
+    assert commands == []
+    assert any("Wacht" in action for action in status.actions)
+
+    _, commands_after = controller.evaluate(
+        meter, ev, None, now=now + timedelta(seconds=5)
+    )
+    assert commands_after
+
+
+def test_dlb_emergency_overload_bypasses_confirmation_delay() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 0.0
+    config.safety.dlb_overload_delay_s = 30.0
+    config.safety.dlb_emergency_extra_a = 5.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=22000.0,
+        current_l1_a=31.0,
+        current_l2_a=16.0,
+        current_l3_a=16.0,
+        phases=3,
+    )
+    status, commands = controller.evaluate(meter, ev, None, now=now)
+    assert status.dlb_active is True
+    assert commands

@@ -43,6 +43,7 @@ class SafetyController:
         self._ev_throttle_target = 0.0
         self._ev_min_since: datetime | None = None
         self._ev_command_at: datetime | None = None
+        self._overload_since: datetime | None = None
         self._dlb_active = False
         self._last_action = ""
         self._shed: dict[str, datetime] = {}
@@ -162,9 +163,44 @@ class SafetyController:
             self._dlb_recovered_since = None
             if self._dlb_since is None:
                 self._dlb_since = now
+            if self._overload_since is None:
+                self._overload_since = now
             excess = max_current - limit
             remaining_excess = excess
             actions.append(f"Fasecurrent {max_current:.1f} A boven grens {limit:.1f} A.")
+            delay_s = max(0.0, float(self.config.safety.dlb_overload_delay_s))
+            max_delay_s = max(delay_s, float(self.config.safety.dlb_overload_max_s))
+            emergency_extra = max(0.0, float(self.config.safety.dlb_emergency_extra_a))
+            overload_age_s = (now - self._overload_since).total_seconds()
+            meter_age_s = (
+                (now - ensure_utc(meter.ts)).total_seconds()
+                if meter.ts is not None
+                else 0.0
+            )
+            stale = meter_age_s > max(4.0, 3.0 * float(self.config.safety.interval_s))
+            emergency = excess > emergency_extra
+            if stale:
+                actions.append("CT-meting verouderd; direct ingrijpen zonder wachttijd.")
+            elif not emergency and delay_s > 0.0 and overload_age_s < delay_s:
+                actions.append(
+                    f"Wacht {delay_s - overload_age_s:.0f} s op bevestiging overbelasting."
+                )
+                self._last_action = actions[-1]
+                status = SafetyStatus(
+                    last_check=now,
+                    fuse_limit_a=self.fuse_limit_a,
+                    effective_limit_a=limit,
+                    phase_currents_a=[round(value, 2) for value in currents],
+                    max_current_a=round(max_current, 2),
+                    headroom_a=round(headroom, 2),
+                    dlb_active=True,
+                    tripped=False,
+                    actions=actions,
+                    last_action=self._last_action,
+                    watchdog_ok=True,
+                )
+                logger.warning("Veiligheidsingreep: %s", "; ".join(actions))
+                return status, commands
             # De Deye-CT en de EV-adapter leveren niet sneller dan enkele
             # seconden. Stuur na een ingreep niet elke seconde een nieuw
             # target op dezelfde oude meting; wacht op echte feedback.
@@ -201,25 +237,32 @@ class SafetyController:
             )
 
             if ev_connected and current_ev > 0:
-                target = max(0.0, current_ev - excess - 0.2)
-                if target < min_current:
-                    # Eerst terug naar de minimumlaadstroom. Pas als de
-                    # zekering dan nog steeds overbelast is, na de grace-tijd
-                    # naar 0 A. Een directe 0 A kan een laadsessie afbreken.
-                    target = min_current
-                    if current_ev <= min_current + 0.1:
-                        if self._ev_min_since is None:
-                            self._ev_min_since = now
-                        grace = max(1.0, float(self.config.safety.ev_throttle_grace_s))
-                        if (now - self._ev_min_since).total_seconds() >= grace:
-                            target = 0.0
-                            actions.append(
-                                f"EV na {grace:.0f} s op minimum nog te hoog; naar 0 A."
-                            )
-                    else:
-                        self._ev_min_since = now
+                force_zero = overload_age_s >= max_delay_s
+                if force_zero:
+                    target = 0.0
+                    actions.append(
+                        f"DLB: maximale wachttijd {max_delay_s:.0f} s overschreden; EV naar 0 A."
+                    )
                 else:
-                    self._ev_min_since = None
+                    target = max(0.0, current_ev - excess - 0.2)
+                    if target < min_current:
+                        # Eerst terug naar de minimumlaadstroom. Pas als de
+                        # zekering dan nog steeds overbelast is, na de grace-tijd
+                        # naar 0 A. Een directe 0 A kan een laadsessie afbreken.
+                        target = min_current
+                        if current_ev <= min_current + 0.1:
+                            if self._ev_min_since is None:
+                                self._ev_min_since = now
+                            grace = max(1.0, float(self.config.safety.ev_throttle_grace_s))
+                            if (now - self._ev_min_since).total_seconds() >= grace:
+                                target = 0.0
+                                actions.append(
+                                    f"EV na {grace:.0f} s op minimum nog te hoog; naar 0 A."
+                                )
+                        else:
+                            self._ev_min_since = now
+                    else:
+                        self._ev_min_since = None
                 target = min(target, max_current_limit)
                 if target != current_ev:
                     commands.append(
@@ -359,6 +402,7 @@ class SafetyController:
         else:
             self._ev_min_since = None
             self._ev_command_at = None
+            self._overload_since = None
             # Na een DLB-ingreep eerst een rustperiode aanhouden. Anders gaat de
             # EV direct weer op het planvermogen, waarna dezelfde piek opnieuw
             # optreedt en de lader gaat pendelen.
@@ -440,6 +484,7 @@ class SafetyController:
         self._dlb_since = None
         self._dlb_recovered_since = None
         self._ev_throttle_target = 0.0
+        self._overload_since = None
         self._last_action = ""
         self._shed.clear()
 

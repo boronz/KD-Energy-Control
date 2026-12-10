@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.141.0] — 2026-12-10
+
+### Toegevoegd
+
+- **DLB-bevestigingstijd**: bij een kleine overbelasting wacht de
+  veiligheidslus standaard 5 seconden voordat hij terugregelt.
+- **DLB-noodgrens**: boven de ingestelde extra stroom (standaard 5 A) grijpt
+  DLB direct in, zonder wachttijd.
+- **DLB-maximale wachttijd**: na 30 seconden gaat de EV alsnog naar 0 A.
+- Een verouderde CT-meting schakelt de wachttijd uit; DLB wacht nooit
+  eindeloos op oude data.
+- De drie waarden zijn instelbaar onder **Instellingen → Algemeen & net**.
+
 ## [1.140.0] — 2026-12-10
 
 ### Toegevoegd

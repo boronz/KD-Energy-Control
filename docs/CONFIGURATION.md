@@ -47,6 +47,13 @@ stroomverlaging te volgen voordat de batterijlaadstroom wordt verlaagd.
 `safety.dlb_recovery_s` (standaard 30 s) houdt de verlaging vast voordat de EV
 weer mag opschalen, zodat de lader niet gaat pendelen.
 
+`safety.dlb_overload_delay_s` (standaard 5 s) is de bevestigingstijd voor een
+kleine overbelasting. `safety.dlb_emergency_extra_a` (standaard 5 A) bepaalt
+wanneer DLB zonder wachttijd mag ingrijpen. Na
+`safety.dlb_overload_max_s` (standaard 30 s) gaat de EV naar 0 A. Een
+verouderde CT-meting schakelt de wachttijd uit, zodat de beveiliging niet op
+oude data blijft wachten.
+
 ## Eerste installatie: prijsbron-wizard
 
 Bij een nieuwe installatie en na een update van een oude EnergyZero/ENTSO-E-configuratie

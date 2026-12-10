@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.140.0**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.141.0**.
 
 ### Afgerond
 
@@ -230,6 +230,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.140.0**.
 - na DLB herstart een gestopte EV in extern slim zacht op de minimumstroom;
 - max-power arbitrage als experimentele achtste strategie met volledige
   laad-/ontlaadblokken en automatische presetvergelijking;
+- DLB-bevestigingstijd, noodgrens en maximale wachttijd zijn instelbaar;
+  verouderde CT-data schakelt de wachttijd uit;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 
