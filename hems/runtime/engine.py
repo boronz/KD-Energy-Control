@@ -87,7 +87,7 @@ class HemsRuntime:
         self.forecast = self._build_forecast()
         self._forecast_series: ForecastSeries | None = None
         self.safety = SafetyController(config)
-        self.control_plane = ControlPlane(config)
+        self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
             hysteresis=0.1,
@@ -1406,6 +1406,10 @@ class HemsRuntime:
             and len(self.battery_group.asset_ids) > 1
         )
 
+    def _control_plane_event(self, event: str, payload: dict[str, Any]) -> None:
+        with contextlib.suppress(Exception):
+            self.store.audit("control_plane", event, payload)
+
     async def _apply_control(self, command: ControlCommand) -> CommandResult:
         """Pas een commando toe via de control-plane als die actief is."""
         if self.config.features.control_plane:
@@ -2544,7 +2548,7 @@ class HemsRuntime:
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
         self.safety = SafetyController(config)
-        self.control_plane = ControlPlane(config)
+        self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config
         self.ledger.ev_costs.config = config

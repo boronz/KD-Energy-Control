@@ -251,8 +251,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - eerste live Deye SET_POWER-test uitgevoerd en productie veilig hersteld;
 - live EV/authoritytest: safety blokkeerde een user-commando, daarna veilig
   afgerond en productie hersteld;
-- control-plane observe-feedback, dead-man-registratie en een
-  incidentenpaneel in het dashboard;
+- control-plane observe-feedback, commandoverloop, dead-man-registratie,
+  persistent auditlog en een incidentenpaneel in het dashboard;
 
 ### Volgende stappen
 

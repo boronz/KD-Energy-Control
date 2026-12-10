@@ -196,3 +196,24 @@ In het dashboard staat nu een **Control-plane**-paneel met:
 - aantal geobserveerde commando's;
 - incidenten;
 - laatste commando's met bron en status.
+
+## Verlopen en persistent auditlog
+
+Commando's met een `valid_until` die niet binnen die tijd `observed` zijn
+geworden, gaan automatisch naar `expired`. Dat gebeurt bij de volgende
+`submit()` of statusopvraag.
+
+Incidenten en observaties worden naast de in-memory historie ook naar het
+bestaande `audit_log` geschreven:
+
+```text
+actor:  control_plane
+action: incident / superseded / expired / observed
+detail: commando-record
+```
+
+Uitlezen:
+
+```text
+GET /api/control-plane/audit?limit=50
+```

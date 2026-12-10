@@ -590,6 +590,10 @@ def create_app(
     async def control_plane() -> dict[str, Any]:
         return runtime.control_plane.status()
 
+    @app.get("/api/control-plane/audit")
+    async def control_plane_audit(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
+        return {"events": store.recent_audit("control_plane", limit=limit)}
+
     @app.post("/api/mqtt/test")
     async def mqtt_test(config: MqttConfig) -> dict[str, Any]:
         return await MqttExporter.test_connection(config)

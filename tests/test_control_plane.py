@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta
 
 import pytest
@@ -191,3 +192,22 @@ def test_control_plane_records_deadman_safe_defaults_as_highest_authority() -> N
     assert status["authorities"]["battery"]["priority"] == 100
     assert status["history"][-2]["action"] == "safe_default"
     assert any(item["state"] == "failed" for item in status["incidents"])
+
+
+@pytest.mark.asyncio
+async def test_control_plane_expires_acknowledged_command_after_valid_until() -> None:
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.control_plane = True
+    events: list[str] = []
+    plane = ControlPlane(config, event_sink=lambda event, _payload: events.append(event))
+
+    async def apply(command: ControlCommand) -> CommandResult:
+        return CommandResult(asset_id=command.asset_id, command_id=command.command_id, ok=True, applied=True)
+
+    command = _command("battery", ControlSource.OPTIMIZER)
+    command.valid_until = datetime.now(UTC) + timedelta(milliseconds=20)
+    await plane.submit(command, apply)
+    await asyncio.sleep(0.03)
+    status = plane.status()
+    assert any(item["state"] == "expired" for item in status["incidents"])
+    assert "expired" in events

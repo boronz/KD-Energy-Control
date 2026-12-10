@@ -8,6 +8,7 @@ die het uiteindelijke adaptercommando uitvoert.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -97,13 +98,20 @@ class AssetAuthority:
 
 
 ApplyCallback = Callable[[ControlCommand], Awaitable[CommandResult]]
+EventSink = Callable[[str, dict[str, Any]], None]
 
 
 class ControlPlane:
     """Eén owner en één levenscyclus per asset."""
 
-    def __init__(self, config: HemsConfig, history_limit: int = 100) -> None:
+    def __init__(
+        self,
+        config: HemsConfig,
+        history_limit: int = 100,
+        event_sink: EventSink | None = None,
+    ) -> None:
         self.config = config
+        self._event_sink = event_sink
         self._locks: dict[str, asyncio.Lock] = {}
         self._authority: dict[str, AssetAuthority] = {}
         self._history: deque[CommandRecord] = deque(maxlen=max(10, history_limit))
@@ -133,9 +141,35 @@ class ControlPlane:
         self._history.append(record)
         if record.state in (CommandState.FAILED, CommandState.BLOCKED, CommandState.EXPIRED, CommandState.SUPERSEDED):
             self._incidents.append(record.as_dict())
+            self._emit("incident", record.as_dict())
+        elif record.state is CommandState.OBSERVED:
+            self._emit("observed", record.as_dict())
+
+    def _emit(self, event: str, payload: dict[str, Any]) -> None:
+        if self._event_sink is None:
+            return
+        # Een kapotte audit-sink mag de besturing niet blokkeren.
+        with contextlib.suppress(Exception):
+            self._event_sink(event, payload)
+
+    def _prune_expired(self, now: datetime) -> None:
+        for record in self._history:
+            if record.state not in (
+                CommandState.VALIDATED,
+                CommandState.DISPATCHED,
+                CommandState.ACKNOWLEDGED,
+            ):
+                continue
+            if record.valid_until is None or now <= ensure_utc(record.valid_until):
+                continue
+            record.state = CommandState.EXPIRED
+            record.message = f"verlopen om {now.isoformat()}"
+            self._incidents.append(record.as_dict())
+            self._emit("expired", record.as_dict())
 
     async def submit(self, command: ControlCommand, apply: ApplyCallback) -> CommandResult:
         now = datetime.now(UTC)
+        self._prune_expired(now)
         asset_id = command.asset_id
         priority = SOURCE_AUTHORITY.get(command.source, AuthorityLevel.ADAPTER)
         command_id = command.command_id or f"cp-{uuid4().hex[:12]}"
@@ -232,6 +266,7 @@ class ControlPlane:
                 record.state = CommandState.SUPERSEDED
                 record.message = f"vervangen om {now.isoformat()}"
                 self._incidents.append(record.as_dict())
+                self._emit("superseded", record.as_dict())
                 return
 
     @staticmethod
@@ -262,6 +297,7 @@ class ControlPlane:
                 record.observed_value = round(actual, 2)
                 record.observed_at = current
                 record.message = f"effect bevestigd: {actual:.2f}"
+                self._emit("observed", record.as_dict())
                 observed += 1
         return observed
 
@@ -306,6 +342,7 @@ class ControlPlane:
 
     def status(self) -> dict[str, Any]:
         now = datetime.now(UTC)
+        self._prune_expired(now)
         return {
             "feature_enabled": bool(self.config.features.control_plane),
             "authorities": {

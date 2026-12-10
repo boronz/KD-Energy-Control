@@ -261,12 +261,12 @@ expliciet eigenaar worden van die contracten.
 |---|---|---|
 | CP-200 | Intent-model | 🟡 `ControlCommand` als intent + centrale API |
 | CP-201 | Authority/priority resolver | ✅ live: safety blokkeerde user-commando |
-| CP-202 | Command state machine | ✅ inclusief observed-feedback |
+| CP-202 | Command state machine | ✅ observed, expired en failed |
 | CP-203 | Per-apparaat owner en lock | ✅ per-asset lock en autoriteit |
 | CP-204 | Safety/dead-man als hoogste prioriteit | 🟡 dead-man veilig direct, wel centraal geregistreerd |
 | CP-205 | Externe EV-planner als intentbron | ⏳ |
 | CP-206 | Hold/self-consumption-semantiek centraal | ⏳ |
-| CP-207 | Incidenten- en auditlog | ✅ in-memory historie + dashboardpaneel |
+| CP-207 | Incidenten- en auditlog | ✅ in-memory + persistent audit_log + dashboardpaneel |
 | CP-208 | Planner en DLB laten intents sturen | 🟡 planner/veiligheid via `_apply_control` achter flag |
 | CP-209 | Conflictsimulaties en acceptatiedemo | 🟡 unittests + live Deye SET_POWER en EV-authoritytest |
 
