@@ -235,8 +235,8 @@ branchprotectie moet nog in GitHub worden aangezet.
 | CP-101 | Source-timestamps in alle adapters | 🟡 Deye live gevalideerd; overige adapters volgen |
 | CP-102 | Stale/unknown/quality-detectie | ✅ basis in `measurements.py` |
 | CP-103 | Actuatie blokkeren bij onbetrouwbare meting | 🟡 safety-gate achter `features.data_health` |
-| CP-104 | Device registry met rollen | ⏳ |
-| CP-105 | Capability-descriptors per plugin | ⏳ |
+| CP-104 | Device registry met rollen | ✅ `device_registry.py` + API |
+| CP-105 | Capability-descriptors per plugin | 🟡 afgeleid contract; pluginmanifesten volgen |
 | CP-106 | Deye CT-timestamp en meetleeftijd corrigeren | ✅ |
 | CP-107 | Gezondheid zichtbaar in UI/API | ✅ status + laatste meting; live gevalideerd |
 
@@ -245,8 +245,9 @@ veiligheidslaag wacht of grijpt veilig in; een apparaat heeft één rol en één
 contract.
 
 **Tussenstand:** meetcontract, Deye-CT-brontijd, sequence, stale-helper,
-data-health-gate achter de flag en status/UI-uitvoer zijn gebouwd. Device
-registry en capability-descriptors volgen in de volgende slice.
+data-health-gate achter de flag, status/UI-uitvoer, device registry en
+afgeleide action-contracten zijn gebouwd. De pluginmanifests moeten nog
+expliciet eigenaar worden van die contracten.
 
 ---
 

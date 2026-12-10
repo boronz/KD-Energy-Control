@@ -39,6 +39,7 @@ from ..config import (
     save_config,
 )
 from ..core.backtest import compare_presets, run_backtest
+from ..core.device_registry import DeviceRegistry
 from ..core.domain import (
     AssetConfig,
     AssetKind,
@@ -1045,21 +1046,25 @@ def create_app(
     @app.get("/api/devices")
     async def devices() -> dict[str, Any]:
         states = {state.asset_id: state for state in runtime.house.assets}
+        registry = DeviceRegistry(runtime.config)
         items = []
         for asset in runtime.config.assets:
             state = states.get(asset.id)
+            descriptor = registry.get(asset.id)
             items.append(
                 {
                     "config": _model(asset),
                     "state": _model(state) if state else None,
+                    "descriptor": descriptor.as_dict() if descriptor else None,
                     "adapter_health": runtime.adapters.health_map().get(asset.adapter, "unknown"),
-                    "writable": bool(
-                        {Capability.SET_POWER, Capability.SET_CURRENT, Capability.SET_ON_OFF, Capability.CURTAIL}
-                        & set(asset.capabilities)
-                    ),
+                    "writable": bool(descriptor and descriptor.writable),
                 }
             )
-        return {"devices": items, "adapters": runtime.adapters.health_map()}
+        return {
+            "devices": items,
+            "registry": registry.as_list(),
+            "adapters": runtime.adapters.health_map(),
+        }
 
     @app.get("/api/heatpump")
     async def heatpump() -> dict[str, Any]:
