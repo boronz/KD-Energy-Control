@@ -9,6 +9,7 @@
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="static/styles.css?v=1.144.0">
+  <script src="static/api-client.js?v=1.144.0" defer></script>
   <script src="static/app.js?v=1.144.0" defer></script>
 </head>
 <body>
@@ -593,6 +594,9 @@
           <button class="secondary-btn" type="button" id="systemRefreshBtn">Verversen</button>
           <button class="secondary-btn" type="button" id="systemDiagBtn">Diagnostiek downloaden</button>
           <button class="secondary-btn" type="button" id="systemBackupBtn">Configback-up</button>
+          <button class="secondary-btn" type="button" id="systemFullBackupBtn">Volledige back-up</button>
+          <button class="secondary-btn" type="button" id="systemRestoreBtn">Back-up terugzetten</button>
+          <input type="file" id="systemRestoreInput" accept=".zip,application/zip" class="hidden">
         </div>
       </div>
       <div class="metric-row">

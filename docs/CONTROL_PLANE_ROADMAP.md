@@ -328,11 +328,11 @@ uitvoerbaar plan.
 | ID | Taak | Status |
 |---|---|---|
 | CP-500 | Versioned API `/api/v1` en typed modellen | ✅ typed response-modellen achter flag |
-| CP-501 | UI-componenten en typed client | 🟡 systeempagina + Python v1-client |
+| CP-501 | UI-componenten en typed client | ✅ systeempagina + Python- en JS-v1-client |
 | CP-502 | Alerting en externe watchdog | ⏳ |
 | CP-503 | Configuratiemigraties en secrets | ✅ OCPP-migratie en geredigeerde configback-up |
-| CP-504 | Backup/restore en remote diagnostics | 🟡 configback-up en diagnostics; volledige DB-restore volgt |
-| CP-505 | Incidenten- en gezondheidspagina | ✅ aparte Systeem-tab met adapters, data-health, autoriteit en audit |
+| CP-504 | Backup/restore en remote diagnostics | ✅ volledige SQLite-back-up + gestagede restore + diagnostics |
+| CP-505 | Incidenten- en gezondheidspagina | ✅ Systeem-tab met adapters, data-health, autoriteit, audit en back-up |
 
 **Acceptatie:** een storing is zonder SSH te diagnosticeren; configuratie kan
 veilig migreren en terugrollen; de UI is modulair uitbreidbaar.

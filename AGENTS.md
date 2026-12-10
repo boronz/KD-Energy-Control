@@ -264,9 +264,9 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - OCPP is voorlopig uit de codebase verwijderd; RAEDIAN/Alfen blijven de
   EV-route. Oude OCPP-configuraties worden bij het laden opgeruimd. Later komt
   OCPP 2.0.1 terug met een testcharger/CSMS.
-- API v1 heeft typed response-modellen en een Python-client;
+- API v1 heeft typed response-modellen en Python/JS-clients;
 - aparte Systeem-pagina met adapterhealth, meetkwaliteit, control-plane,
-  audit, diagnostics en een geredigeerde configback-up.
+  audit, diagnostics, volledige SQLite-back-up en gestagede restore.
 
 ### Volgende stappen
 

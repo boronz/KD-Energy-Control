@@ -262,3 +262,24 @@ Daarmee blijven veldnamen en types stabiel voor externe integraties.
 
 De webinterface heeft een aparte **Systeem**-tab met adapterstatus,
 meetgezondheid, control-plane-autoriteit, audit en downloadknoppen.
+
+## Volledige back-up en restore
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/system/backup/full` | Zip met volledige configuratie en consistente SQLite-kopie. Alleen beheerder. |
+| POST | `/api/system/restore` | Upload een volledige back-up; wordt gestaged en pas na herstart toegepast. Alleen beheerder. |
+
+De restore wordt bewust niet live doorgevoerd: de app schrijft de nieuwe
+configuratie en database klaar, waarna een herstart nodig is. Bij de volgende
+start worden de bestanden vervangen voordat configuratie en database worden
+geopend.
+
+Alleen SQLite wordt ondersteund voor volledige back-up/restore. Voor PostgreSQL
+gebruikt u de database-eigen back-upvoorziening.
+
+## Remote diagnostics
+
+De Systeem-pagina en `/api/system/diagnostics` zijn via de HA-Ingress bereikbaar,
+dus ook op afstand via de beveiligde Home Assistant-toegang. De volledige
+configback-up en restore vereisen beheerdersrechten.

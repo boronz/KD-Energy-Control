@@ -68,3 +68,19 @@ Na een rollback controleren:
 - `.hems-backups/` en `.hems-beta/` blijven genegeerd;
 - geen tokens of wachtwoorden in back-upnotities;
 - back-updatum en versie vastleggen.
+
+## Volledige back-up via de UI
+
+De Systeem-pagina biedt:
+
+- **Volledige back-up**: zip met `config.json`, `hems.db` en `manifest.json`;
+- **Back-up terugzetten**: uploadt een zip, valideert de inhoud en zet deze klaar
+  voor de volgende start.
+
+Een restore wordt nooit live toegepast. Na de upload moet de add-on opnieuw
+worden gestart. Bij de start worden de configuratie en SQLite-database vervangen
+voordat de runtime ze opent. De oude database blijft als
+`hems.db.pre-restore` bewaard.
+
+Alleen SQLite wordt ondersteund. Bewaar volledige back-ups veilig: ze bevatten
+de volledige configuratie, inclusief secrets.

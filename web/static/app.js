@@ -193,6 +193,13 @@ function initNav() {
   $("#systemRefreshBtn")?.addEventListener("click", loadSystem);
   $("#systemDiagBtn")?.addEventListener("click", () => downloadServerFile("system/diagnostics", "kd-energy-control-diagnostics.json").catch((error) => toast(error.message, "err")));
   $("#systemBackupBtn")?.addEventListener("click", () => downloadServerFile("system/backup", "kd-energy-control-backup.json").catch((error) => toast(error.message, "err")));
+  $("#systemFullBackupBtn")?.addEventListener("click", () => downloadServerFile("system/backup/full", "kd-energy-control-full-backup.zip").catch((error) => toast(error.message, "err")));
+  $("#systemRestoreBtn")?.addEventListener("click", () => $("#systemRestoreInput")?.click());
+  $("#systemRestoreInput")?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) restoreFullBackup(file).catch((error) => toast(error.message, "err", 6000));
+  });
   $("#planWarningsClose")?.addEventListener("click", acknowledgePlanWarnings);
   $("#alertClose").addEventListener("click", () => {
     const text = $("#alertText").textContent || "";
@@ -2072,10 +2079,11 @@ function renderControlPlane() {
 
 async function loadSystem() {
   try {
+    const client = window.HEMSApiV1;
     const [diagnostics, plane, audit] = await Promise.all([
-      api("system/diagnostics"),
-      api("control-plane"),
-      api("control-plane/audit?limit=10").catch(() => ({ events: [] })),
+      client.diagnostics(),
+      client.controlPlane(),
+      client.audit(10).catch(() => ({ events: [] })),
     ]);
     state.systemDiagnostics = diagnostics;
     state.systemControlPlane = plane;
@@ -2143,6 +2151,21 @@ async function downloadServerFile(path, filename) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+async function restoreFullBackup(file) {
+  if (!confirm("Deze back-up vervangt na herstart de configuratie en database. Doorgaan?")) return;
+  const response = await fetch(`${API}/system/restore`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/zip" },
+    body: await file.arrayBuffer(),
+  });
+  if (response.status === 401) { showLogin(); throw new Error("Authenticatie vereist"); }
+  let payload = {};
+  try { payload = await response.json(); } catch (_) { payload = {}; }
+  if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+  toast("Back-up gestaged. Herstart de add-on om hem toe te passen.", "ok", 12000);
 }
 
 async function comparePresets() {

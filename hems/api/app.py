@@ -26,6 +26,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket,
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from ..config import (
     CAPACITY_TARIFFS,
@@ -68,6 +69,8 @@ from ..plugins.registry import plugin_for, plugin_manifests
 from ..runtime.engine import HemsRuntime
 from ..runtime.mqtt import MqttExporter
 from ..runtime.vehicle_soc import _ha_credentials
+from ..storage.backup import create_full_backup, stage_restore
+from ..storage.database import DatabaseError
 from .dev import build_dev_router
 from .v1_models import (
     V1AuditResponse,
@@ -673,6 +676,31 @@ def create_app(
                 )
             },
         )
+
+    @app.get("/api/system/backup/full")
+    async def system_backup_full(request: Request) -> FileResponse:
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Volledige back-up vereist beheerdersrechten")
+        try:
+            path = create_full_backup(settings, runtime.config, store.db)
+        except DatabaseError as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+        return FileResponse(
+            path,
+            media_type="application/zip",
+            filename=path.name,
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
+
+    @app.post("/api/system/restore")
+    async def system_restore(request: Request) -> dict[str, Any]:
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Restore vereist beheerdersrechten")
+        raw = await request.body()
+        try:
+            return stage_restore(settings, raw)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/mqtt/test")
     async def mqtt_test(config: MqttConfig) -> dict[str, Any]:
