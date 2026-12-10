@@ -527,6 +527,10 @@ def create_app(
     # ------------------------------------------------------------------
     # Authenticatie en gezondheid
     # ------------------------------------------------------------------
+    def _require_v1() -> None:
+        if not runtime.config.features.api_v1:
+            raise HTTPException(status_code=404, detail="API v1 staat uit")
+
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
         database_ok = True
@@ -593,6 +597,23 @@ def create_app(
 
     @app.get("/api/control-plane/audit")
     async def control_plane_audit(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
+        return {"events": store.recent_audit("control_plane", limit=limit)}
+
+    @app.get("/api/v1/status")
+    async def v1_status() -> dict[str, Any]:
+        _require_v1()
+        return _model(runtime.status())
+
+    @app.get("/api/v1/control-plane")
+    async def v1_control_plane() -> dict[str, Any]:
+        _require_v1()
+        return runtime.control_plane.status()
+
+    @app.get("/api/v1/control-plane/audit")
+    async def v1_control_plane_audit(
+        limit: int = Query(default=50, ge=1, le=500)
+    ) -> dict[str, Any]:
+        _require_v1()
         return {"events": store.recent_audit("control_plane", limit=limit)}
 
     @app.post("/api/mqtt/test")
@@ -1075,6 +1096,11 @@ def create_app(
             "registry": registry.as_list(),
             "adapters": runtime.adapters.health_map(),
         }
+
+    @app.get("/api/v1/devices")
+    async def v1_devices() -> dict[str, Any]:
+        _require_v1()
+        return await devices()
 
     @app.get("/api/heatpump")
     async def heatpump() -> dict[str, Any]:

@@ -1,6 +1,6 @@
 # Control Plane Roadmap — van één woning naar een generaliseerbaar HEMS
 
-> **Status:** ✅ Fase 0 afgerond · 🟡 Fase 1 deels afgerond (meetcontract + live Deye-CT-validatie)
+> **Status:** ✅ Fase 0 · ✅ Fase 1-kern · ✅ Fase 2 · 🟡 Fase 3/5
 > **Branch:** `beta/control-plane`
 > **Baseline:** `main` op 1.144.0
 > **Laatst bijgewerkt:** 2026-12-10
@@ -290,7 +290,7 @@ adapterwrite meer buiten de control-plane.
 | CP-303 | Batterijcontract: signed power, modes, readback | ✅ modes/readback gevalideerd |
 | CP-304 | PV-curtail en warmtepomp/SG-Ready-contract | ✅ manifestcontracten |
 | CP-305 | Plugin-conformanceharness | ✅ pytest-conformance |
-| CP-306 | OCPP 2.0.1-verkenning en phase-support | ⏳ |
+| CP-306 | OCPP 2.0.1-verkenning en phase-support | 🔬 verkenning nodig; huidige OCPP 1.6J blijft leidend |
 | CP-307 | Documentatie voor pluginbouwers | ✅ contractuitleg in `docs/PLUGINS.md` |
 
 **Acceptatie:** een nieuwe plugin toevoegen vereist geen wijziging in
@@ -306,9 +306,9 @@ adapterwrite meer buiten de control-plane.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-400 | Multi-battery, multi-EV en multi-PV | ⏳ |
+| CP-400 | Multi-battery, multi-EV en multi-PV | 🟡 multi-battery bestaat; multi-EV volgt |
 | CP-401 | Rolgebaseerde planningsdoelen | ⏳ |
-| CP-402 | Planvalidatie tegen device-contracten | ⏳ |
+| CP-402 | Planvalidatie tegen device-contracten | 🟡 intentvalidatie vóór dispatch; planvalidatie volgt |
 | CP-403 | Optionele forecastlaag en onzekerheid | ⏳ |
 | CP-404 | Strategieën als losse plugins | ⏳ |
 | CP-405 | Simulatie van een complexe woning | ⏳ |
@@ -327,12 +327,12 @@ uitvoerbaar plan.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-500 | Versioned API `/api/v1` en typed modellen | ⏳ |
+| CP-500 | Versioned API `/api/v1` en typed modellen | 🟡 status/devices/control-plane achter flag |
 | CP-501 | UI-componenten en typed client | ⏳ |
 | CP-502 | Alerting en externe watchdog | ⏳ |
 | CP-503 | Configuratiemigraties en secrets | ⏳ |
 | CP-504 | Backup/restore en remote diagnostics | ⏳ |
-| CP-505 | Incidenten- en gezondheidspagina | ⏳ |
+| CP-505 | Incidenten- en gezondheidspagina | 🟡 control-plane-paneel aanwezig |
 
 **Acceptatie:** een storing is zonder SSH te diagnosticeren; configuratie kan
 veilig migreren en terugrollen; de UI is modulair uitbreidbaar.

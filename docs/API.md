@@ -217,3 +217,26 @@ curl -s -X PUT http://localhost:8099/api/strategy \
   -d '{"strategy":"max_self_consumption"}'
 curl -s "http://localhost:8099/api/ev/declaration?period=2026-11" | jq '.integral_cost_eur'
 ```
+
+## API v1
+
+De versioned API is standaard uit en wordt per configuratie aangezet:
+
+```json
+{
+  "features": {
+    "api_v1": true
+  }
+}
+```
+
+Beschikbare endpoints:
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/v1/status` | Volledige runtime-status. |
+| GET | `/api/v1/devices` | Apparaten, registry en contracten. |
+| GET | `/api/v1/control-plane` | Autoriteit, commando-historie en incidenten. |
+| GET | `/api/v1/control-plane/audit` | Persistent control-plane-auditlog. |
+
+Zonder de feature flag geven deze endpoints `404`.

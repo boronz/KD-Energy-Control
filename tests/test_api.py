@@ -394,3 +394,13 @@ def test_ledger_energy_endpoint_returns_bucketed_series(tmp_path) -> None:
     assert payload["bucket_s"] == 900
     assert payload["series"] == []
     assert payload["devices"] == []
+
+
+def test_versioned_api_is_off_by_default(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        assert client.get("/api/v1/status").status_code == 404
+        runtime.config.features.api_v1 = True
+        assert client.get("/api/v1/status").status_code == 200
+        assert client.get("/api/v1/control-plane").status_code == 200
+        assert client.get("/api/v1/devices").status_code == 200

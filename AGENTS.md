@@ -258,6 +258,7 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - fase 2 afgerond: expliciete intentlaag, contractvalidatie en live
   autoriteits-/DLB-tests;
 - fase 3: plugincontracten, conformanceharness en pluginbouwdocumentatie;
+- API v1 achter feature flag met status, devices, control-plane en audit;
 
 ### Volgende stappen
 
