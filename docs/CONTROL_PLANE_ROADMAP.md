@@ -1,6 +1,6 @@
 # Control Plane Roadmap — van één woning naar een generaliseerbaar HEMS
 
-> **Status:** 🟡 Fase 0 — voorbereiding (CP-000 t/m CP-006 en CP-008 afgerond; branchprotectie nog handmatig)
+> **Status:** ✅ Fase 0 afgerond · 🟡 Fase 1 gestart
 > **Branch:** `beta/control-plane`
 > **Baseline:** `main` op 1.144.0
 > **Laatst bijgewerkt:** 2026-12-10
@@ -201,7 +201,7 @@ Een fase is klaar als:
 | CP-004 | ADR: measurement quality | ✅ `docs/adr/ADR-002-measurement-quality.md` |
 | CP-005 | ADR: commandolevenscyclus | ✅ `docs/adr/ADR-003-command-lifecycle.md` |
 | CP-006 | Plugin- en capability-inventarisatie | ✅ `docs/control-plane/PLUGIN_CAPABILITY_MATRIX.md` |
-| CP-007 | CI voor beta-branch en branchprotectie | 🟡 Boronz-main beschermd; beta bewust unprotected tot later |
+| CP-007 | CI voor beta-branch en branchprotectie | ✅ main beschermd; beta bewust unprotected tot later |
 | CP-008 | Rollback-, backup- en herstelprocedure | ✅ `docs/control-plane/ROLLBACK_AND_BACKUP.md` |
 
 **Acceptatie:** beta-omgeving is gedefinieerd en gescheiden van productie;
@@ -231,7 +231,7 @@ branchprotectie moet nog in GitHub worden aangezet.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-100 | `Measurement`-model met bron- en ontvangsttijd | ⏳ |
+| CP-100 | `Measurement`-model met bron- en ontvangsttijd | 🟡 |
 | CP-101 | Source-timestamps in alle adapters | ⏳ |
 | CP-102 | Stale/unknown/quality-detectie | ⏳ |
 | CP-103 | Actuatie blokkeren bij onbetrouwbare meting | ⏳ |
@@ -463,9 +463,15 @@ Naast de control-plane is dit nodig:
 
 ## 12. Eerstvolgende actie
 
-Na goedkeuring van dit plan:
+Fase 0 is afgerond. De eerstvolgende actie is fase 1, in deze volgorde:
 
-1. CP-001 t/m CP-008 afronden;
-2. een lege beta-add-on naast productie laten draaien;
-3. fase 1 starten met het `Measurement`-contract;
-4. na elke fase een demo en acceptatieverslag toevoegen aan dit document.
+1. **CP-100** — `Measurement`-model met bron- en ontvangsttijd.
+2. **CP-101** — source-timestamps in de Deye-adapter en de relevante
+   meetbronnen.
+3. **CP-102** — stale/quality-detectie.
+4. **CP-103** — data-health-gate achter `features.data_health`.
+5. **CP-104/105** — device registry en capability-descriptors.
+6. **CP-106/107** — Deye CT-leeftijd corrigeren en gezondheid zichtbaar maken.
+
+Werkafspraak: kleine, afzonderlijke wijzigingen op beta; geen main-wijzigingen
+zonder expliciete toestemming.
