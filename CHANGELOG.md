@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.1] — 2026-12-10
+
+### Opgelost
+
+- De veiligheidslaag herstart de EV niet meer elke seconde wanneer een externe
+  slimme planner (zoals Tibber) het laden bewust op 0 A houdt. Een zachte
+  herstart gebeurt alleen nog na een echte DLB-ingreep.
+
 ## [1.145.0] — 2026-12-10
 
 ### Toegevoegd

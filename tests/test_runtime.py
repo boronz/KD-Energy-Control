@@ -1093,6 +1093,7 @@ def test_safety_soft_restarts_ev_in_external_after_stop() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 1.0
     controller = SafetyController(config)
+    controller._ev_restart_after_dlb = True
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
@@ -1282,3 +1283,21 @@ def test_dlb_curtails_battery_charge_when_no_ev_is_present() -> None:
     assert battery_commands
     assert battery_commands[0].source.value == "safety"
     assert battery_commands[0].value < 2500.0
+
+
+def test_external_ev_mode_does_not_force_restart_without_dlb() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "external"
+    config.ev.asset_id = "ev_charger"
+    config.ev.min_current_a = 6.0
+    config.ev.max_current_a = 16.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(ts=now, current_l1_a=1.2, current_l2_a=1.0, current_l3_a=0.8, phases=3)
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=0.0, phases=3)
+    status, commands = controller.evaluate(meter, ev, None, now=now)
+    assert commands == []
+    assert not any("hersteld" in action for action in status.actions)
