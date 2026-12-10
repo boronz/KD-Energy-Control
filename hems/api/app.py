@@ -106,6 +106,7 @@ class CommandRequest(BaseModel):
     value: float | None = None
     reason: str = "Handmatige bediening via webinterface"
     force: bool = True
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class StrategyRequest(BaseModel):
@@ -1216,6 +1217,7 @@ def create_app(
             value=body.value,
             source=ControlSource.USER,
             reason=body.reason,
+            payload=body.payload,
         )
         runtime.gate.mark(asset_id, body.action.value, float(body.value or 0.0))
         result = await runtime._apply_control(command)
