@@ -290,7 +290,7 @@ adapterwrite meer buiten de control-plane.
 | CP-303 | Batterijcontract: signed power, modes, readback | ✅ modes/readback gevalideerd |
 | CP-304 | PV-curtail en warmtepomp/SG-Ready-contract | ✅ manifestcontracten |
 | CP-305 | Plugin-conformanceharness | ✅ pytest-conformance |
-| CP-306 | OCPP 2.0.1-verkenning en phase-support | 🔬 verkenning nodig; huidige OCPP 1.6J blijft leidend |
+| CP-306 | OCPP 2.0.1-verkenning en phase-support | ❓ beslissing en testcharger nodig; 1.6J blijft leidend |
 | CP-307 | Documentatie voor pluginbouwers | ✅ contractuitleg in `docs/PLUGINS.md` |
 
 **Acceptatie:** een nieuwe plugin toevoegen vereist geen wijziging in
