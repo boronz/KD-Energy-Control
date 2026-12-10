@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.143.0] — 2026-12-10
+
+### Toegevoegd
+
+- **Historische energiegrafiek op de Kosten-tab** met net, batterij, EV,
+  zon, prijs en batterij-SoC.
+- De grafiek volgt de periodekeuze Dag/Week/Maand/Jaar en downsamplet
+  automatisch: kwartieren, uren, 6-uursblokken of dagen.
+- Nieuwe read-only endpoint `/api/ledger/energy`.
+- Tooltip, zoom/pan en een “nu”-markering op de historische reeks.
+
 ## [1.142.1] — 2026-12-10
 
 ### Verbeterd

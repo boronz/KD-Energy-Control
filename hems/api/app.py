@@ -1266,6 +1266,103 @@ def create_app(
             }
         return data
 
+    @app.get("/api/ledger/energy")
+    async def ledger_energy(start: str, end: str) -> dict[str, Any]:
+        try:
+            start_dt = parse_datetime(start)
+            end_dt = parse_datetime(end)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if end_dt <= start_dt:
+            raise HTTPException(status_code=400, detail="Einde moet na het begin liggen")
+        if end_dt - start_dt > timedelta(days=366):
+            raise HTTPException(status_code=400, detail="Periode is maximaal één jaar")
+
+        duration_s = (end_dt - start_dt).total_seconds()
+        if duration_s <= 2 * 86400:
+            bucket_s = 900
+        elif duration_s <= 14 * 86400:
+            bucket_s = 3600
+        elif duration_s <= 60 * 86400:
+            bucket_s = 6 * 3600
+        else:
+            bucket_s = 86400
+
+        rows = store.energy_intervals(start_dt, end_dt)
+        buckets: dict[int, dict[str, float]] = {}
+        for row in rows:
+            moment = parse_datetime(row["interval_start"])
+            key = int(moment.timestamp() // bucket_s) * bucket_s
+            try:
+                slot_end = parse_datetime(row["interval_end"])
+                seconds = max(1.0, (slot_end - moment).total_seconds())
+            except (TypeError, ValueError):
+                seconds = float(bucket_s)
+            bucket = buckets.setdefault(
+                key,
+                {
+                    "seconds": 0.0,
+                    "import_kwh": 0.0,
+                    "export_kwh": 0.0,
+                    "solar_kwh": 0.0,
+                    "battery_charge_kwh": 0.0,
+                    "battery_discharge_kwh": 0.0,
+                    "ev_kwh": 0.0,
+                    "heat_pump_kwh": 0.0,
+                    "price_weighted": 0.0,
+                    "price_weight_kwh": 0.0,
+                },
+            )
+            bucket["seconds"] += seconds
+            bucket["import_kwh"] += float(row["grid_import_kwh"] or 0.0)
+            bucket["export_kwh"] += float(row["grid_export_kwh"] or 0.0)
+            bucket["solar_kwh"] += float(row["solar_kwh"] or 0.0)
+            bucket["battery_charge_kwh"] += float(row["battery_charge_kwh"] or 0.0)
+            bucket["battery_discharge_kwh"] += float(row["battery_discharge_kwh"] or 0.0)
+            bucket["ev_kwh"] += float(row["ev_kwh"] or 0.0)
+            bucket["heat_pump_kwh"] += float(row["heat_pump_kwh"] or 0.0)
+            import_kwh = float(row["grid_import_kwh"] or 0.0)
+            bucket["price_weighted"] += float(row["import_price_eur_kwh"] or 0.0) * import_kwh
+            bucket["price_weight_kwh"] += import_kwh
+
+        battery_id = runtime.config.battery.asset_id
+        soc_by_bucket: dict[int, float] = {}
+        with contextlib.suppress(Exception):
+            for sample in store.asset_soc_between(start_dt, end_dt, battery_id):
+                sample_ts = parse_datetime(sample["ts"])
+                key = int(sample_ts.timestamp() // bucket_s) * bucket_s
+                soc_by_bucket[key] = float(sample["soc_pct"])
+
+        series: list[dict[str, Any]] = []
+        last_soc: float | None = None
+        for key in sorted(buckets):
+            bucket = buckets[key]
+            hours = max(bucket["seconds"] / 3600.0, 1e-9)
+            if key in soc_by_bucket:
+                last_soc = soc_by_bucket[key]
+            price = (
+                bucket["price_weighted"] / bucket["price_weight_kwh"]
+                if bucket["price_weight_kwh"] > 0.0
+                else 0.0
+            )
+            series.append(
+                {
+                    "start": datetime.fromtimestamp(key, UTC).isoformat(),
+                    "grid_import_w": round(bucket["import_kwh"] / hours * 1000.0, 1),
+                    "grid_export_w": round(bucket["export_kwh"] / hours * 1000.0, 1),
+                    "grid_w": round((bucket["import_kwh"] - bucket["export_kwh"]) / hours * 1000.0, 1),
+                    "battery_charge_w": round(bucket["battery_charge_kwh"] / hours * 1000.0, 1),
+                    "battery_discharge_w": round(bucket["battery_discharge_kwh"] / hours * 1000.0, 1),
+                    "battery_w": round((bucket["battery_charge_kwh"] - bucket["battery_discharge_kwh"]) / hours * 1000.0, 1),
+                    "ev_w": round(bucket["ev_kwh"] / hours * 1000.0, 1),
+                    "solar_w": round(bucket["solar_kwh"] / hours * 1000.0, 1),
+                    "heat_pump_w": round(bucket["heat_pump_kwh"] / hours * 1000.0, 1),
+                    "price_import_eur_kwh": round(price, 6),
+                    "soc_pct": round(last_soc, 2) if last_soc is not None else None,
+                }
+            )
+        return {"bucket_s": bucket_s, "start": start_dt.isoformat(), "end": end_dt.isoformat(), "series": series}
+
     @app.get("/api/ledger/day")
     async def ledger_day(day: str) -> dict[str, Any]:
         try:

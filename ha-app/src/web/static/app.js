@@ -17,6 +17,7 @@ const state = {
   dayIntervals: null,
   batteryHistory: [],
   costs: null,
+  costEnergy: null,
   costMode: "month",
   costAnchor: new Date(),
   costMetric: "total_eur",
@@ -1913,6 +1914,7 @@ function drawCostOverview() {
 function redrawCharts() {
   drawPriceChart(); drawPlanChart(); drawFullPlan();
   drawCostOverview();
+  drawCostEnergyChart();
   if (state.heatpump) drawHeatPumpChart();
 }
 
@@ -2216,8 +2218,120 @@ async function loadCosts() {
   try {
     state.costs = await api(`ledger/overview?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}&group=${costGroup()}&compare=${compare}`);
     renderCosts();
+    await loadCostEnergySeries(start, end);
   } catch (error) {
     toast(error.message, "err");
+  }
+}
+
+async function loadCostEnergySeries(start, end) {
+  try {
+    state.costEnergy = await api(`ledger/energy?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
+  } catch (error) {
+    console.warn("Energieverloop laden mislukt", error);
+    state.costEnergy = null;
+  }
+  drawCostEnergyChart();
+}
+
+function costEnergyTickLabel(value, bucketS) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  if (bucketS >= 86400) return new Intl.DateTimeFormat("nl-NL", { day: "2-digit", month: "short" }).format(date);
+  if (bucketS >= 3600) {
+    return new Intl.DateTimeFormat("nl-NL", { day: "2-digit", month: "short", hour: "2-digit" }).format(date);
+  }
+  return timeLabel(value);
+}
+
+function drawCostEnergyChart() {
+  const canvas = $("#costEnergyChart");
+  const setup = setupCanvas(canvas);
+  if (!setup) return;
+  const { ctx, width, height } = setup;
+  const allSeries = state.costEnergy?.series || [];
+  canvas.dataset.points = String(allSeries.length);
+  installChartZoom(canvas, "costEnergyChart", drawCostEnergyChart);
+  const series = chartSlice("costEnergyChart", allSeries);
+  if (!series.length) {
+    drawEmpty(ctx, width, height, "Nog geen energie-intervallen in deze periode");
+    if ($("#costEnergySub")) $("#costEnergySub").textContent = "Geen energie-intervallen in deze periode.";
+    return;
+  }
+  const bucketS = Number(state.costEnergy?.bucket_s || 900);
+  const net = series.map((item) => Number(item.grid_w || 0) / 1000);
+  const battery = series.map((item) => Number(item.battery_w || 0) / 1000);
+  const ev = series.map((item) => Number(item.ev_w || 0) / 1000);
+  const pv = series.map((item) => Number(item.solar_w || 0) / 1000);
+  const soc = series.map((item) => (item.soc_pct === null || item.soc_pct === undefined ? NaN : Number(item.soc_pct)));
+  const price = series.map((item) => Number(item.price_import_eur_kwh || 0) * 100);
+  const pad = { left: 46, right: 52, top: 18, bottom: 28 };
+  const bounds = planPowerBounds([net, battery, ev, pv]);
+  const min = bounds.min, max = bounds.max, range = max - min || 1;
+  const priceBounds = planPriceBounds(price);
+  const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
+  const y = (value) => pad.top + plotH * (1 - (value - min) / range);
+  const ySoc = (value) => pad.top + plotH * (1 - value / 100);
+  const yPrice = (value) => pad.top + plotH * (1 - (value - priceBounds.min) / (priceBounds.max - priceBounds.min || 1));
+  drawGrid(ctx, width, height, pad, min, max, 4);
+  ctx.strokeStyle = cssVar("--line-strong");
+  ctx.beginPath(); ctx.moveTo(pad.left, y(0)); ctx.lineTo(width - pad.right, y(0)); ctx.stroke();
+  const firstMs = new Date(series[0].start).getTime();
+  const lastMs = new Date(series[series.length - 1].start).getTime() + bucketS * 1000;
+  if (Date.now() > firstMs && Date.now() < lastMs) {
+    const nowX = pad.left + plotW * (Date.now() - firstMs) / Math.max(1, lastMs - firstMs);
+    ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = cssVar("--danger"); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(nowX, pad.top); ctx.lineTo(nowX, pad.top + plotH); ctx.stroke(); ctx.restore();
+  }
+  const drawLine = (values, color, scale = y, widthPx = 1.9, dash = []) => {
+    ctx.beginPath();
+    let started = false;
+    values.forEach((value, index) => {
+      if (!Number.isFinite(value)) { started = false; return; }
+      const x = pad.left + (plotW * index) / (values.length - 1 || 1);
+      const yy = scale(value);
+      if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+    });
+    ctx.save(); ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.globalAlpha = dash.length ? 0.85 : 1; ctx.stroke(); ctx.restore();
+  };
+  drawLine(soc, cssVar("--purple"), ySoc, 1.4);
+  drawLine(pv, cssVar("--solar"), y, 1.8);
+  drawLine(battery, cssVar("--amber"), y, 1.9);
+  drawLine(ev, cssVar("--accent"), y, 2);
+  drawLine(net, cssVar("--blue"), y, 2.3);
+  drawLine(price, cssVar("--muted-2"), yPrice, 1.1, [4, 3]);
+  ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font"); ctx.textAlign = "center";
+  const step = Math.max(1, Math.ceil(series.length / 9));
+  series.forEach((item, index) => {
+    if (index % step !== 0 && index !== series.length - 1) return;
+    ctx.fillText(costEnergyTickLabel(item.start, bucketS), pad.left + (plotW * index) / (series.length - 1 || 1), height - 8);
+  });
+  ctx.textAlign = "right";
+  ctx.fillStyle = cssVar("--muted-2");
+  ctx.fillText(`${Math.round(priceBounds.max)} ct`, width - 5, pad.top + 4);
+  ctx.fillText(`${Math.round(priceBounds.min)} ct`, width - 5, pad.top + plotH);
+  const bucketLabel = bucketS >= 86400 ? "per dag" : bucketS >= 21600 ? "per 6 uur" : bucketS >= 3600 ? "per uur" : "per kwartier";
+  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${bucketLabel} · net, batterij, EV, zon, prijs en SoC`;
+  if (!canvas.dataset.costEnergyBound) {
+    canvas.dataset.costEnergyBound = "1";
+    canvas.addEventListener("mousemove", (event) => {
+      const currentSlots = chartSlice("costEnergyChart", state.costEnergy?.series || []);
+      if (!currentSlots.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const index = clamp(Math.floor((event.clientX - rect.left - pad.left) / plotW * currentSlots.length), 0, currentSlots.length - 1);
+      const item = currentSlots[index];
+      const tooltip = $("#costEnergyTooltip");
+      if (!item || !tooltip) return;
+      const socLabel = item.soc_pct === null || item.soc_pct === undefined ? "—" : `${num(item.soc_pct, 0)}%`;
+      tooltip.innerHTML = `<strong>${costEnergyTickLabel(item.start, bucketS)}</strong><br>` +
+        `net ${num(Number(item.grid_w || 0) / 1000, 2)} kW · batterij ${num(Number(item.battery_w || 0) / 1000, 2)} kW<br>` +
+        `EV ${num(Number(item.ev_w || 0) / 1000, 2)} kW · zon ${num(Number(item.solar_w || 0) / 1000, 2)} kW<br>` +
+        `prijs ${num(Number(item.price_import_eur_kwh || 0) * 100, 1)} ct · SoC ${socLabel}`;
+      tooltip.style.left = `${clamp(event.clientX - rect.left + 12, 8, rect.width - 230)}px`;
+      tooltip.style.top = `${clamp(event.clientY - rect.top - 74, 4, rect.height - 92)}px`;
+      tooltip.classList.remove("hidden");
+    });
+    canvas.addEventListener("mouseleave", () => $("#costEnergyTooltip")?.classList.add("hidden"));
   }
 }
 

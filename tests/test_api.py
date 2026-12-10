@@ -377,3 +377,19 @@ def test_battery_history_endpoint_returns_soc_samples(tmp_path) -> None:
     assert payload["asset_id"] == runtime.config.battery.asset_id
     assert len(payload["samples"]) == 2
     assert payload["samples"][0]["soc_pct"] == 64.0
+
+
+def test_ledger_energy_endpoint_returns_bucketed_series(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        response = client.get(
+            "/api/ledger/energy",
+            params={
+                "start": "2026-12-10T00:00:00+01:00",
+                "end": "2026-12-11T00:00:00+01:00",
+            },
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["bucket_s"] == 900
+    assert payload["series"] == []

@@ -8,8 +8,8 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.142.1">
-  <script src="static/app.js?v=1.142.1" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.143.0">
+  <script src="static/app.js?v=1.143.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -431,6 +431,21 @@
           <div id="costInsights" class="cost-insights"></div>
         </article>
       </div>
+
+      <article class="panel chart-panel" id="costEnergyPanel">
+        <div class="panel-head">
+          <div><h2>Energieverloop</h2><p id="costEnergySub">Net, batterij, EV, zon, prijs en SoC over de gekozen periode.</p></div>
+          <div class="legend cost-energy-legend">
+            <span><span class="legend-dot blue"></span>net</span>
+            <span><span class="legend-dot amber"></span>batterij</span>
+            <span><span class="legend-dot green"></span>EV</span>
+            <span><span class="legend-dot solar"></span>zon</span>
+            <span><span class="legend-dot purple"></span>SoC</span>
+            <span><span class="legend-dot price"></span>prijs</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="costEnergyChart" height="300"></canvas><div class="chart-tooltip hidden" id="costEnergyTooltip"></div></div>
+      </article>
 
       <article class="panel">
         <div class="panel-head"><div><h2>Perioden</h2><p>Klik op een rij voor details</p></div><span class="muted" id="costPeriodMeta">—</span></div>

@@ -316,6 +316,16 @@ class LedgerStore:
             (_ts(start), _ts(end)),
         )
 
+    def asset_soc_between(
+        self, start: datetime, end: datetime, asset_id: str
+    ) -> list[dict[str, Any]]:
+        """Alleen tijd en SoC, zodat een jaarhistorie niet onnodig zwaar is."""
+        return self.db.query(
+            "SELECT ts, soc_pct FROM asset_samples "
+            "WHERE asset_id = ? AND ts >= ? AND ts <= ? AND soc_pct IS NOT NULL ORDER BY ts",
+            (asset_id, _ts(start), _ts(end)),
+        )
+
     # -- intervallen en toerekening ------------------------------------------
 
     def save_energy_interval(self, interval: dict[str, Any], allocations: list[LedgerInterval]) -> None:
