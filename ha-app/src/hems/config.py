@@ -1002,6 +1002,20 @@ class HemsConfig(BaseModel):
     assets: list[AssetConfig] = Field(default_factory=list)
 
     @model_validator(mode="after")
+    def _single_active_ev(self) -> HemsConfig:
+        ev_assets = [
+            asset
+            for asset in self.assets
+            if asset.kind is AssetKind.EV_CHARGER and asset.enabled
+        ]
+        if len(ev_assets) > 1:
+            raise ValueError(
+                "Meerdere EV-laadpunten worden nog niet ondersteund; "
+                "gebruik voorlopig één laadpunt en één auto."
+            )
+        return self
+
+    @model_validator(mode="after")
     def _migrate_home_assistant(self) -> HemsConfig:
         legacy = [adapter for adapter in self.adapters if adapter.type in ("ha_bridge", "weheat", "ha_entity")]
         if not self.home_assistant.url or not self.home_assistant.token:

@@ -586,3 +586,13 @@ EV-ingreep wacht de veiligheidslus daarom `safety.ev_feedback_settle_s`
 zekeringgrens en de batterij-eerst-cap mogen de EV begrenzen. Vol vermogen
 wordt pas vrijgegeven als DLB inactief is en er minimaal 2 A fasehoofdruimte
 is.
+
+### Eén EV-laadpunt en één auto
+
+Deze versie ondersteunt voorlopig **één actief EV-laadpunt en één actieve
+auto**. Meerdere gelijktijdig ingeschakelde EV-assets worden bij het laden van
+de configuratie geweigerd. Meerdere autoprofielen mogen wel bestaan; er is één
+actief profiel.
+
+Multi-EV is bewust uitgesteld tot de keuzes rond prioriteit, DLB-verdeling en
+externe laadsturing zijn vastgelegd.

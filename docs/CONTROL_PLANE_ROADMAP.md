@@ -285,7 +285,7 @@ adapterwrite meer buiten de control-plane.
 | ID | Taak | Status |
 |---|---|---|
 | CP-300 | Generieke intent-naar-pluginvertaling | ✅ contractvalidatie vóór dispatch |
-| CP-301 | Meerdere assets per rol | 🟡 registry ondersteunt het; planner volgt in fase 4 |
+| CP-301 | Meerdere assets per rol | 🟡 registry kan het; actieve EV-limiet is één |
 | CP-302 | EV-contract: current, phase, profile, start/stop | ✅ expliciete plugincontracten + conformance |
 | CP-303 | Batterijcontract: signed power, modes, readback | ✅ modes/readback gevalideerd |
 | CP-304 | PV-curtail en warmtepomp/SG-Ready-contract | ✅ manifestcontracten |
@@ -306,7 +306,7 @@ adapterwrite meer buiten de control-plane.
 
 | ID | Taak | Status |
 |---|---|---|
-| CP-400 | Multi-battery, multi-EV en multi-PV | 🟡 multi-battery bestaat; multi-EV volgt |
+| CP-400 | Multi-battery, multi-EV en multi-PV | ⛔ multi-EV uitgesteld; één laadpunt/auto wordt afgedwongen |
 | CP-401 | Rolgebaseerde planningsdoelen | 🟡 registryrollen aanwezig; optimizerdoelen volgen |
 | CP-402 | Planvalidatie tegen device-contracten | ✅ `plan_validation.py` + runtime-integratie |
 | CP-403 | Optionele forecastlaag en onzekerheid | ⏳ |

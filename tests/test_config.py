@@ -8,6 +8,7 @@ import pytest
 from hems.config import (
     APP_DEFAULT_CONFIG,
     DEFAULT_CONFIG,
+    HemsConfig,
     apply_ha_options,
     capacity_tariff_for,
     config_from_dict,
@@ -249,3 +250,17 @@ def test_load_config_removes_ocpp_adapter_and_asset(tmp_path: Path) -> None:
     assert config.adapters == []
     assert config.assets == []
     assert config.ev.enabled is False
+
+
+def test_multiple_enabled_ev_assets_are_rejected_for_now() -> None:
+    import pytest
+
+    from hems.core.domain import AssetConfig, AssetKind
+
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["assets"] = [
+        AssetConfig(id="ev_a", name="Auto A", kind=AssetKind.EV_CHARGER, adapter="ev").model_dump(mode="json"),
+        AssetConfig(id="ev_b", name="Auto B", kind=AssetKind.EV_CHARGER, adapter="ev").model_dump(mode="json"),
+    ]
+    with pytest.raises(ValueError, match="Meerdere EV-laadpunten"):
+        HemsConfig.model_validate(data)
