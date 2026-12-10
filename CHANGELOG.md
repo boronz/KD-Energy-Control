@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.142.1] — 2026-12-10
+
+### Verbeterd
+
+- De vijf prijsniveaus in de kwartierprijzengrafiek worden nu over de
+  volledige prijsreeks bepaald. Inzoomen verandert de kleuren en niveau-indeling
+  daardoor niet meer.
+
 ## [1.142.0] — 2026-12-10
 
 ### Vernieuwd

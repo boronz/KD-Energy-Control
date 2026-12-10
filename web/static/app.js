@@ -1311,11 +1311,13 @@ function drawPriceChart() {
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const values = slots.map((slot) => Number(slot.import_eur_kwh) * 100);
-  const knownValues = slots
+  const allKnownValues = allSlots
     .filter((slot) => String(slot.source || "").toLowerCase() !== "fallback")
     .map((slot) => Number(slot.import_eur_kwh) * 100)
     .filter((value) => Number.isFinite(value));
-  const thresholds = priceChartThresholds(knownValues.length ? knownValues : values);
+  const thresholds = priceChartThresholds(
+    allKnownValues.length ? allKnownValues : allSlots.map((slot) => Number(slot.import_eur_kwh) * 100)
+  );
   const priceBounds = planPriceBounds(values);
   const min = priceBounds.min;
   const max = priceBounds.max;
