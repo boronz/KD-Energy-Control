@@ -1296,10 +1296,10 @@ def strip_simulated_devices(config: HemsConfig) -> HemsConfig:
     data = config.model_dump(mode="json")
     assets = data.get("assets", [])
     used_adapters = {str(asset.get("adapter")) for asset in assets}
-    # De simulator is altijd test-only. De oude lege DSMR/OCPP/Modbus/HA/SG-
+    # De simulator is altijd test-only. De oude lege DSMR/Modbus/HA/SG-
     # placeholders worden alleen opgeruimd als ze uitgeschakeld zijn en geen
     # assets beheren; een echt geconfigureerde adapter blijft dus staan.
-    placeholder_types = {"dsmr_p1", "ocpp", "modbus", "ha_bridge", "sg_ready"}
+    placeholder_types = {"dsmr_p1", "modbus", "ha_bridge", "sg_ready"}
     removed_ids: set[str] = set()
     kept_adapters: list[dict] = []
     for adapter in data.get("adapters", []):

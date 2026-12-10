@@ -303,7 +303,7 @@ class LedgerRecorder:
                     start_meter_kwh=meter_start,
                     energy_kwh=0.0,
                     status=SessionStatus.ACTIVE,
-                    meter_source=str(data.get("meter_source", "ocpp_session")),
+                    meter_source=str(data.get("meter_source", "ev_session")),
                     notes=str(data.get("notes", "")),
                 )
             else:
@@ -311,7 +311,7 @@ class LedgerRecorder:
             if session.start_meter_kwh is None and meter_start is not None:
                 session.start_meter_kwh = meter_start
             self.store.upsert_ev_session(session)
-            self.store.audit("ocpp", "ev_session_started", {"session_id": incoming_id, **data})
+            self.store.audit("ev", "ev_session_started", {"session_id": incoming_id, **data})
         elif kind == "ev_meter":
             incoming_id = str(data.get("session_id") or "")
             if not incoming_id:
@@ -339,7 +339,7 @@ class LedgerRecorder:
                 meter_kwh,
                 _optional_float(data.get("power_w")),
                 _optional_float(data.get("soc_pct")),
-                str(data.get("source", "ocpp")),
+                str(data.get("source", "ev")),
             )
             self.store.upsert_ev_session(meter_session)
         elif kind == "ev_session_stopped":
@@ -363,7 +363,7 @@ class LedgerRecorder:
             self.store.upsert_ev_session(stopped_session)
             self.ev_costs.finalize_session(session_id, prices_from_ledger=True)
             self.store.audit(
-                "ocpp", "ev_session_stopped", {"session_id": session_id, "energy_kwh": stopped_session.energy_kwh}
+                "ev", "ev_session_stopped", {"session_id": session_id, "energy_kwh": stopped_session.energy_kwh}
             )
 
 

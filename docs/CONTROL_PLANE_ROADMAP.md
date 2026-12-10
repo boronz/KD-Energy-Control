@@ -122,7 +122,7 @@ control-plane niet**.
                 │ typed intents
 ┌───────────────▼─────────────────────────────────────────────┐
 │                        PLUGINS                              │
-│ Deye · Solis · Marstek · RAEDIAN · OCPP · Zigbee · HA · ...  │
+│ Deye · Solis · Marstek · RAEDIAN · Zigbee · HA · ...          │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -290,7 +290,7 @@ adapterwrite meer buiten de control-plane.
 | CP-303 | Batterijcontract: signed power, modes, readback | ✅ modes/readback gevalideerd |
 | CP-304 | PV-curtail en warmtepomp/SG-Ready-contract | ✅ manifestcontracten |
 | CP-305 | Plugin-conformanceharness | ✅ pytest-conformance |
-| CP-306 | OCPP 2.0.1-verkenning en phase-support | ❓ beslissing en testcharger nodig; 1.6J blijft leidend |
+| CP-306 | OCPP 2.0.1-verkenning en phase-support | ⛔ OCPP tijdelijk verwijderd; later opnieuw toevoegen met testcharger |
 | CP-307 | Documentatie voor pluginbouwers | ✅ contractuitleg in `docs/PLUGINS.md` |
 
 **Acceptatie:** een nieuwe plugin toevoegen vereist geen wijziging in
@@ -367,7 +367,7 @@ gesimuleerde woning, daarna gecontroleerde activering in de echte woning.
 | Planner/veiligheid-scheiding | ✅ |
 | Grootboek en kosten | ✅ |
 | EV-sessies | ✅ |
-| Deye/Solis/Marstek/RAEDIAN/OCPP/HA-adapters | ✅ |
+| Deye/Solis/Marstek/RAEDIAN/HA-adapters | ✅ |
 | DLB, dead-man en watchdog | ✅ |
 | Meerdere strategieën en backtest | ✅ |
 | Webinterface en HA-add-on | ✅ |
@@ -435,7 +435,7 @@ Naast de control-plane is dit nodig:
 | D-001 | Langdurige beta-branch of trunk+flags? | Beta-branch, met wekelijkse rebase en kleine PR's |
 | D-002 | SQLite of PostgreSQL als standaard? | SQLite voor één woning; Postgres voor multi-home |
 | D-003 | API-versie nu invoeren? | Ja, `/api/v1` vóór externe integraties |
-| D-004 | OCPP 2.0.1 nu of later? | Later, eerst devicecontracten |
+| D-004 | OCPP 2.0.1 nu of later? | OCPP voorlopig verwijderd; later correct terugzetten |
 | D-005 | Warmtepomp volledig besturen? | Alleen via expliciete capability en veilige fallback |
 | D-006 | Meerdere woningen in één proces? | Niet in fase 1–4; aparte deployment per woning |
 | D-007 | UI-framework vervangen? | Niet nu; eerst componenten en typed API |
@@ -454,8 +454,6 @@ Naast de control-plane is dit nodig:
 
 ## 11. Referenties en ontwerprichtingen
 
-- OCPP 2.0.1 device model: componenten, variabelen en monitoring —
-  <https://ocpp-spec.org/docs/ocpp_2_0/architecture/device-model/>
 - OpenADR 3 en DER-flexibiliteit —
   <https://www.openadr.org/der_v2g>
 - SunSpec DER Information Model / IEEE 1547 —

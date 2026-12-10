@@ -1,9 +1,9 @@
 """Dead-man's switch en watchdog.
 
 Als de veiligheids- of MPC-lus te lang niet heeft gedraaid, valt de installatie
-terug op veilige standen: OCPP krijgt een laag TxDefaultProfile, de batterij
-gaat passief en SG-Ready gaat naar stand 2 (Normaal). De supervisor en de
-OCPP-server in de laadpaal zorgen daarnaast voor hun eigen terugval.
+terug op veilige standen: de batterij gaat passief en SG-Ready gaat naar
+stand 2 (Normaal). Externe laadpalen en hun eigen beveiliging zorgen daarnaast
+voor hun eigen terugval.
 """
 
 from __future__ import annotations

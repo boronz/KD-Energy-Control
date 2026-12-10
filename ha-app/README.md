@@ -27,7 +27,6 @@ Daarna verschijnt de App onder **Local add-ons**.
 |---|---|
 | 8099 | Interne webinterface (via Ingress) |
 | 8098 | Gepubliceerde directe web/API-poort; standaard geblokkeerd |
-| 9000 | OCPP 1.6J Central System voor de laadpaal |
 
 ## Directe API tijdelijk openzetten
 

@@ -1,14 +1,11 @@
 """Tests voor de hardware-adapters — geen echte hardware of netwerk.
 
 Alles wat normaal via TCP, serieel of HTTP gaat, is hier vervangen door
-in-memory fakes. De OCPP-test gebruikt een ``FakeConnection`` die frames
-opvangt en automatisch een CallResult terugstuurt; de HA-test injecteert een
-nep-``httpx``-client.
+in-memory fakes. De HA-test injecteert een nep-``httpx``-client.
 """
 
 from __future__ import annotations
 
-import json
 import struct
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -37,7 +34,6 @@ from hems.adapters.modbus import (
     parse_points,
     sunspec_header_valid,
 )
-from hems.adapters.ocpp import OcppAdapter, OCPPHandler
 from hems.adapters.registry import build_adapters
 from hems.adapters.sg_ready import SgReadyAdapter
 from hems.adapters.simulator import SimulatorAdapter, solar_elevation_deg
@@ -49,7 +45,6 @@ from hems.core.domain import (
     AssetLimits,
     Capability,
     CommandAction,
-    CommandResult,
     ControlCommand,
     DeviceHealth,
 )
@@ -455,315 +450,6 @@ async def test_dsmr_adapter_verouderde_meting_wordt_offline() -> None:
     assert adapter.health() is DeviceHealth.ONLINE
     assert snapshot.meter is not None
     assert snapshot.meter.import_energy_kwh == pytest.approx(3580.245)
-
-
-# ---------------------------------------------------------------------------
-# OCPP 1.6J
-# ---------------------------------------------------------------------------
-class FakeConnection:
-    """Minimale WebSocket-vervanger die Calls automatisch beantwoordt."""
-
-    def __init__(self, handler: OCPPHandler, charge_point_id: str = "CP1") -> None:
-        self.handler = handler
-        self.charge_point_id = charge_point_id
-        self.sent: list[list[Any]] = []
-
-    async def send(self, raw: str) -> None:
-        frame = json.loads(raw)
-        self.sent.append(frame)
-        if frame[0] == 2:
-            action = frame[2]
-            if action in {"SetChargingProfile", "ClearChargingProfile"} or action in {"RemoteStartTransaction", "RemoteStopTransaction"}:
-                payload = {"status": "Accepted"}
-            else:
-                payload = {}
-            await self.handler.process_frame(
-                self.charge_point_id, json.dumps([3, frame[1], payload])
-            )
-
-
-def make_ocpp_adapter(**options: Any) -> OcppAdapter:
-    config = AdapterConfig(
-        id="ocpp",
-        type="ocpp",
-        enabled=True,
-        options={
-            "host": "127.0.0.1",
-            "port": 0,
-            "charge_point_id": "CP1",
-            "default_profile_a": 6,
-            "max_current_a": 16,
-            "min_current_a": 6,
-            "phases": 3,
-            **options,
-        },
-    )
-    assets = [asset for asset in make_assets("ocpp") if asset.kind is AssetKind.EV_CHARGER]
-    return OcppAdapter("ocpp", config, assets, TZ)
-
-
-async def test_ocpp_handler_boot_authorize_start_meter_stop() -> None:
-    handler = OCPPHandler()
-    events: list[tuple[str, str, dict[str, Any], datetime]] = []
-    handler.emit = lambda kind, asset, data, ts: events.append((kind, asset, data, ts))
-
-    response = await handler.process_frame(
-        "CP1",
-        json.dumps([2, "1", "BootNotification", {"chargePointVendor": "Test", "chargePointModel": "X"}]),
-    )
-    assert response is not None
-    boot = json.loads(response)
-    assert boot[0] == 3
-    assert boot[2]["status"] == "Accepted"
-    assert boot[2]["interval"] == 60
-    queued = handler.states["CP1"].queued
-    assert queued and queued[0][0] == "SetChargingProfile"
-    profile = queued[0][1]["csChargingProfiles"]
-    assert profile["chargingProfilePurpose"] == "TxDefaultProfile"
-    assert profile["chargingSchedule"]["chargingRateUnit"] == "A"
-    assert profile["chargingSchedule"]["chargingSchedulePeriod"][0]["limit"] == pytest.approx(6.0)
-    assert profile["chargingSchedule"]["chargingSchedulePeriod"][0]["numberPhases"] == 3
-
-    response = await handler.process_frame("CP1", json.dumps([2, "2", "Authorize", {"idTag": "TAG"}]))
-    assert response is not None
-    assert json.loads(response)[2]["idTagInfo"]["status"] == "Accepted"
-
-    response = await handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "3",
-                "StartTransaction",
-                {
-                    "connectorId": 1,
-                    "idTag": "TAG",
-                    "meterStart": 100_000,
-                    "timestamp": "2026-11-28T10:00:00Z",
-                },
-            ]
-        ),
-    )
-    assert response is not None
-    assert json.loads(response)[2]["transactionId"] == 1
-    assert handler.states["CP1"].transaction_id == 1
-
-    response = await handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "4",
-                "MeterValues",
-                {
-                    "connectorId": 1,
-                    "transactionId": 1,
-                    "meterValue": [
-                        {
-                            "timestamp": "2026-11-28T10:05:00Z",
-                            "sampledValue": [
-                                {
-                                    "value": "101500",
-                                    "measurand": "Energy.Active.Import.Register",
-                                    "unit": "Wh",
-                                },
-                                {"value": "7000", "measurand": "Power.Active.Import", "unit": "W"},
-                                {"value": "55", "measurand": "SoC", "unit": "Percent"},
-                            ],
-                        }
-                    ],
-                },
-            ]
-        ),
-    )
-    assert response is not None
-    state = handler.states["CP1"]
-    assert state.last_meter_wh == pytest.approx(101_500)
-    assert state.last_power_w == pytest.approx(7000)
-    assert state.last_soc_pct == pytest.approx(55)
-
-    response = await handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "5",
-                "StopTransaction",
-                {
-                    "transactionId": 1,
-                    "meterStop": 102_000,
-                    "timestamp": "2026-11-28T10:10:00Z",
-                    "reason": "EVDisconnected",
-                },
-            ]
-        ),
-    )
-    assert response is not None
-    assert handler.states["CP1"].transaction_id is None
-    kinds = [event[0] for event in events]
-    assert "ev_session_started" in kinds
-    assert "ev_meter" in kinds
-    assert "ev_session_stopped" in kinds
-    stopped = next(event for event in events if event[0] == "ev_session_stopped")
-    assert stopped[2]["energy_kwh"] == pytest.approx(2.0)
-    assert stopped[2]["meter_start_kwh"] == pytest.approx(100.0)
-    assert stopped[2]["meter_stop_kwh"] == pytest.approx(102.0)
-
-
-async def test_ocpp_set_charging_profile_json_en_txprofile() -> None:
-    adapter = make_ocpp_adapter()
-    fake = FakeConnection(adapter.handler)
-    adapter.handler.attach("CP1", fake)
-
-    result = await adapter.apply(
-        ControlCommand(asset_id="ev_charger", action=CommandAction.SET_CURRENT, value=10)
-    )
-    assert result.ok and result.applied
-    sent = [frame for frame in fake.sent if frame[2] == "SetChargingProfile"]
-    assert len(sent) == 1
-    payload = sent[0][3]
-    assert payload["connectorId"] == 1
-    profile = payload["csChargingProfiles"]
-    schedule = profile["chargingSchedule"]
-    assert schedule["chargingRateUnit"] == "A"
-    assert schedule["chargingSchedulePeriod"][0]["limit"] == pytest.approx(10.0)
-    assert schedule["chargingSchedulePeriod"][0]["numberPhases"] == 3
-    assert profile["chargingProfilePurpose"] == "TxDefaultProfile"
-
-    await adapter.handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "tx-1",
-                "StartTransaction",
-                {"connectorId": 1, "idTag": "TAG", "meterStart": 1000, "timestamp": "2026-11-28T10:00:00Z"},
-            ]
-        ),
-    )
-    result = await adapter.apply(
-        ControlCommand(asset_id="ev_charger", action=CommandAction.SET_CURRENT, value=8)
-    )
-    assert result.ok and result.applied
-    profiles = [frame[3]["csChargingProfiles"] for frame in fake.sent if frame[2] == "SetChargingProfile"]
-    purposes = [profile["chargingProfilePurpose"] for profile in profiles]
-    assert "TxProfile" in purposes
-    tx_profile = next(profile for profile in profiles if profile["chargingProfilePurpose"] == "TxProfile")
-    assert tx_profile["transactionId"] == 1
-    assert tx_profile["chargingSchedule"]["chargingSchedulePeriod"][0]["limit"] == pytest.approx(8.0)
-
-
-async def test_ocpp_set_power_naar_ampere_en_remote_on_off() -> None:
-    adapter = make_ocpp_adapter()
-    fake = FakeConnection(adapter.handler)
-    adapter.handler.attach("CP1", fake)
-
-    result = await adapter.apply(
-        ControlCommand(asset_id="ev_charger", action=CommandAction.SET_POWER, value=6900)
-    )
-    assert result.ok and result.applied
-    payload = [frame for frame in fake.sent if frame[2] == "SetChargingProfile"][-1][3]
-    assert payload["csChargingProfiles"]["chargingSchedule"]["chargingSchedulePeriod"][0]["limit"] == pytest.approx(
-        10.0
-    )
-
-    result = await adapter.apply(
-        ControlCommand(asset_id="ev_charger", action=CommandAction.SET_ON_OFF, value=1)
-    )
-    assert result.ok and result.applied
-    assert any(frame[2] == "RemoteStartTransaction" for frame in fake.sent)
-
-    await adapter.handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "tx-2",
-                "StartTransaction",
-                {"connectorId": 1, "idTag": "TAG", "meterStart": 1000, "timestamp": "2026-11-28T10:00:00Z"},
-            ]
-        ),
-    )
-    result = await adapter.apply(
-        ControlCommand(asset_id="ev_charger", action=CommandAction.SET_ON_OFF, value=0)
-    )
-    assert result.ok and result.applied
-    remote_stop = [frame for frame in fake.sent if frame[2] == "RemoteStopTransaction"]
-    assert remote_stop and remote_stop[-1][3]["transactionId"] == 1
-
-
-async def test_ocpp_zonder_laadpaal_geeft_nette_afwijzing() -> None:
-    adapter = make_ocpp_adapter()
-    result = await adapter.apply(
-        ControlCommand(asset_id="ev_charger", action=CommandAction.SET_CURRENT, value=10)
-    )
-    assert isinstance(result, CommandResult)
-    assert result.ok is False
-    assert result.applied is False
-    assert "niet verbonden" in result.message
-    assert adapter._desired_current_a["ev_charger"] == pytest.approx(10.0)
-
-
-async def test_ocpp_read_met_meterwaarden_en_extra_velden() -> None:
-    adapter = make_ocpp_adapter()
-    fake = FakeConnection(adapter.handler)
-    adapter.handler.attach("CP1", fake)
-    await adapter.handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "tx-3",
-                "StartTransaction",
-                {"connectorId": 1, "idTag": "TAG", "meterStart": 10_000, "timestamp": "2026-11-28T10:00:00Z"},
-            ]
-        ),
-    )
-    await adapter.handler.process_frame(
-        "CP1",
-        json.dumps(
-            [
-                2,
-                "mv-3",
-                "MeterValues",
-                {
-                    "connectorId": 1,
-                    "transactionId": 1,
-                    "meterValue": [
-                        {
-                            "timestamp": "2026-11-28T10:05:00Z",
-                            "sampledValue": [
-                                {"value": "12500", "measurand": "Energy.Active.Import.Register", "unit": "Wh"},
-                                {"value": "11000", "measurand": "Power.Active.Import", "unit": "W"},
-                                {"value": "64", "measurand": "SoC", "unit": "Percent"},
-                            ],
-                        }
-                    ],
-                },
-            ]
-        ),
-    )
-    snapshot = await adapter.read()
-    ev = state_by_id(snapshot, "ev_charger")
-    assert ev.extra["connected"] is True
-    assert ev.extra["charging"] is True
-    assert ev.extra["transaction_id"] == 1
-    assert ev.extra["session_id"] == "CP1-1"
-    assert ev.extra["meter_start_kwh"] == pytest.approx(10.0)
-    assert ev.extra["energy_kwh"] == pytest.approx(2.5)
-    assert ev.soc_pct == pytest.approx(64.0)
-    assert ev.extra["last_meter_ts"] is not None
-    events = [event.kind for event in adapter.drain_events()]
-    assert "ev_session_started" in events and "ev_meter" in events
-
-
-async def test_ocpp_onbekende_actie_geeft_call_error() -> None:
-    handler = OCPPHandler()
-    response = await handler.process_frame("CP1", json.dumps([2, "1", "Onbekend", {}]))
-    assert response is not None
-    frame = json.loads(response)
-    assert frame[0] == 4
-    assert frame[2] == "NotImplemented"
 
 
 # ---------------------------------------------------------------------------
@@ -1301,16 +987,6 @@ def test_registry_bouwt_alleen_ingeschakelde_adapters() -> None:
     assets = make_assets("sim")
     assets.append(
         AssetConfig(
-            id="ev_ocpp",
-            name="OCPP-lader",
-            kind=AssetKind.EV_CHARGER,
-            adapter="ocpp",
-            capabilities=[Capability.SET_CURRENT],
-            limits=AssetLimits(phases=3, min_current_a=6, max_current_a=16),
-        )
-    )
-    assets.append(
-        AssetConfig(
             id="pv_uit",
             name="Uitgeschakelde PV",
             kind=AssetKind.PV_INVERTER,
@@ -1327,20 +1003,16 @@ def test_registry_bouwt_alleen_ingeschakelde_adapters() -> None:
                 enabled=True,
                 options={"ev_connected_hours": [], "seed": 1},
             ),
-            AdapterConfig(id="ocpp", type="ocpp", enabled=True, options={"host": "127.0.0.1"}),
             AdapterConfig(id="ha", type="ha_bridge", enabled=False, options={"url": "http://x"}),
         ],
         assets=assets,
     )
     adapters = build_adapters(config)
-    assert set(adapters) == {"sim", "ocpp"}
+    assert set(adapters) == {"sim"}
     assert isinstance(adapters["sim"], SimulatorAdapter)
-    assert isinstance(adapters["ocpp"], OcppAdapter)
     sim_asset_ids = {asset.id for asset in adapters["sim"].assets}
     assert "pv_uit" not in sim_asset_ids
-    assert "ev_ocpp" not in sim_asset_ids
     assert adapters["sim"].tz.key == "Europe/Amsterdam"
-    assert adapters["ocpp"].assets[0].id == "ev_ocpp"
 
 
 # ---------------------------------------------------------------------------

@@ -200,7 +200,6 @@ def test_load_config_removes_disabled_placeholders(tmp_path: Path) -> None:
     data = APP_DEFAULT_CONFIG.model_dump(mode="json")
     data["adapters"] = [
         {"id": "dsmr", "type": "dsmr_p1", "enabled": False, "options": {}},
-        {"id": "ocpp", "type": "ocpp", "enabled": False, "options": {}},
         {"id": "modbus", "type": "modbus", "enabled": False, "options": {}},
     ]
     path = tmp_path / "config.json"

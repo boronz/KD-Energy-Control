@@ -195,7 +195,7 @@ class RaedianAdapter(Adapter):
                 await asyncio.wait_for(self._stop.wait(), timeout=self.interval_s)
 
     def _update_session(self, status_code: int, power_w: float, currents: list[float]) -> None:
-        """Maak en bewaak een laadsessie zonder OCPP-transacties.
+        """Maak en bewaak een laadsessie zonder externe laadpaaltransacties.
 
         De RAEDIAN-adapter leest alleen Modbus-registers. Zonder deze vertaling
         zou het grootboek nooit een actieve sessie zien, ook al laadt de auto.

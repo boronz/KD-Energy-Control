@@ -39,7 +39,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     HEMS_LOG_LEVEL=INFO \
     HEMS_OPTIONS_FILE=/data/options.json
 
-EXPOSE 8099 9000
+EXPOSE 8099
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${HEMS_PORT}/api/health" >/dev/null || exit 1

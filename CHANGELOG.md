@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [Unreleased]
+
+### Verwijderd
+
+- OCPP 1.6J-adapter en -plugin zijn voorlopig uit de codebase verwijderd.
+  RAEDIAN en Alfen blijven de ondersteunde EV-laadpalen. OCPP komt later terug
+  als aparte, geteste 2.0.1-implementatie.
+
 ## [1.144.0] — 2026-12-10
 
 ### Toegevoegd

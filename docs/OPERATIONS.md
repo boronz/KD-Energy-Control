@@ -51,7 +51,7 @@ niet bereikbaar was. De veiligheidslus blijft onafhankelijk doorwerken.
 * **Handmatig:** `POST /api/safety/safe` of de knop in de webinterface.
 * **Dead-man:** automatisch na `safety.deadman_timeout_s` zonder besturingscyclus.
 * **Bij afsluiten:** de container zet EV op 0 A, batterij passief en SG-Ready op normaal, en stopt de adapters.
-* **Laadpaal:** OCPP TxDefaultProfile blijft lokaal als terugval actief.
+* **Laadpaal:** zet de laadpaal lokaal op een veilige stroom/UIT als terugval.
 
 ## Write-throttling
 
@@ -94,7 +94,7 @@ Controleer na een update:
    verdacht zijn.
 2. Gebruik **Veilige standen** om EV, batterij en warmtepomp passief te zetten.
 3. Controleer de laadpaal en omvormer lokaal; de HEMS is nooit de enige beveiliging.
-4. Bij twijfel: container stoppen. De OCPP-terugval en SG-Ready-stand 2 blijven in de
+4. Bij twijfel: container stoppen. De laadpaal-terugval en SG-Ready-stand 2 blijven in de
    hardware actief.
 
 ## Privacy en beveiliging
@@ -107,5 +107,4 @@ Controleer na een update:
 * Zet `HEMS_AUTH_TOKEN` als de webinterface buiten Ingress bereikbaar is.
 * De tijdelijke dev-API staat standaard uit, is alleen-lezen en vereist een
   beheerderstoken; zie [DEV_API.md](DEV_API.md). Publiceer hem niet op internet.
-* Publiceer poort 9000 (OCPP) niet op internet.
 * De container draait als niet-root (UID 1000) na de entrypoint.

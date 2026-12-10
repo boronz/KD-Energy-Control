@@ -15,10 +15,8 @@ panel_icon: mdi:home-lightning-bolt
 panel_title: KD Energy
 panel_admin: false
 ports:
-  9000/tcp: 9000
   8099/tcp: 8098
 ports_description:
-  9000/tcp: OCPP 1.6J Central System (laadpaal)
   8099/tcp: Directe HEMS web/API-poort (standaard geblokkeerd; zie direct_api)
 options:
   log_level: info

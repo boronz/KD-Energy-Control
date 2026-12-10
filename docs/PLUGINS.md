@@ -39,7 +39,6 @@ hems/plugins/
 │   └── homewizard-ca.pem
 ├── simulator/plugin.py
 ├── dsmr_p1/plugin.py
-├── ocpp/plugin.py
 ├── modbus/plugin.py
 ├── ha_bridge/plugin.py
 ├── marstek/           Marstek Venus via Open API en Modbus

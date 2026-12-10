@@ -261,8 +261,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - API v1 achter feature flag met status, devices, control-plane en audit;
 - planvalidatie tegen devicecontracten en een complexe-woningtest;
 - persistent control-plane-audit zichtbaar in het dashboard;
-- OCPP 2.0.1-verkenning vastgelegd; implementatie wacht op testcharger/CSMS
-  en een expliciete keuze;
+- OCPP is voorlopig uit de codebase verwijderd; RAEDIAN/Alfen blijven de
+  EV-route. Later komt OCPP 2.0.1 terug met een testcharger/CSMS.
 
 ### Volgende stappen
 
@@ -272,7 +272,7 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 - forecastkwaliteit op lange historie valideren en in shadow mode draaien;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
-- OCPP 2.0.1/TLS en verdere operationele hardening.
+- OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase.
 
 ## 4. Repositorykaart
 

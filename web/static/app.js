@@ -3268,14 +3268,6 @@ const ADAPTER_FIELDS = {
     { key: "serial_port", label: "Seriële poort", type: "text" },
     { key: "baudrate", label: "Baudrate", type: "number", step: "1" },
   ],
-  ocpp: [
-    { key: "host", label: "Bind-adres", type: "text" },
-    { key: "port", label: "OCPP-poort", type: "number", step: "1" },
-    { key: "charge_point_id", label: "Laadpaal-ID (optioneel)", type: "text" },
-    { key: "default_profile_a", label: "Veilig terugvalprofiel (A)", type: "number", step: "1" },
-    { key: "max_current_a", label: "Max. stroom (A)", type: "number", step: "1" },
-    { key: "phases", label: "Fasen", type: "select", options: [["1", "1-fase"], ["3", "3-fase"]] },
-  ],
   modbus: [
     { key: "host", label: "Host", type: "text" },
     { key: "port", label: "Poort", type: "number", step: "1" },
@@ -3304,7 +3296,7 @@ const ADAPTER_FIELDS = {
 const ADAPTER_SECTION_TYPES = {
   algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity", "homeassistant"],
   batterij: ["deye", "solis"],
-  ev: ["raedian", "alfen", "ocpp"],
+  ev: ["raedian", "alfen"],
   warmtepomp: ["weheat", "sg_ready"],
   pv: ["modbus"],
 };

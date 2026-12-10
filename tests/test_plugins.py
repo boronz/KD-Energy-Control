@@ -35,7 +35,6 @@ def test_plugin_registry_contains_all_builtins() -> None:
         "raedian",
         "simulator",
         "dsmr_p1",
-        "ocpp",
         "modbus",
         "ha_bridge",
         "sg_ready",
@@ -566,7 +565,7 @@ def test_alfen_state_mapping() -> None:
 
 
 
-def test_raedian_emits_ev_session_events_without_ocpp() -> None:
+def test_raedian_emits_ev_session_events_without_external_transactions() -> None:
     config = AdapterConfig(
         id="ev", type="raedian", enabled=True,
         options={"transport": "tcpip", "host": "192.0.2.20", "port": 502},

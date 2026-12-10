@@ -37,7 +37,6 @@ self_consumption  lokale CT/zero-export volgen
 | **Generieke Modbus** | Modbus | power, energy, SOC, SET_POWER, CURTAIL | `SET_POWER`, `CURTAIL`, eventueel `SET_ON_OFF` | registermapping per asset |
 | **RAEDIAN** | Modbus TCP/RTU/RS485 | power, energy, fasen, SET_CURRENT, SET_ON_OFF, SET_PHASE_MODE | `SET_CURRENT`, `SET_ON_OFF`, `SET_PHASE_MODE`, `SET_CHARGING_PROFILE` | één globale stroom; geen aparte stroom per fase |
 | **Alfen** | Modbus | power, energy, fasen, SET_CURRENT, SET_ON_OFF, SET_PHASE_MODE | `SET_CURRENT`, `SET_ON_OFF`, `SET_PHASE_MODE` | geen aparte stroom per fase |
-| **OCPP** | WebSocket/OCPP 1.6J | power, energy, SET_CURRENT, SET_CHARGING_PROFILE, SET_ON_OFF, RFID, MID | `SET_CURRENT`, `SET_POWER`, `SET_CHARGING_PROFILE`, `SET_ON_OFF`, `CURTAIL` | geen `SET_PHASE_MODE`; SoC-doel is no-op |
 | **Zigbee2MQTT** | MQTT | power, energy, SET_ON_OFF | `SET_ON_OFF` | slimme stekker/schakelaar |
 | **Home Assistant universeel** | HA REST | afhankelijk van asset | `SET_POWER`, `SET_CURRENT`, `SET_CHARGING_PROFILE`, `SET_ON_OFF`, `CURTAIL` | `SET_SOC_TARGET` wordt niet aangeroepen |
 | **SG-Ready** | Modbus/relais | SET_ON_OFF, SG_READY, temperatuur | `SG_READY`, `SET_ON_OFF` | warmtepomp/back-up |
@@ -111,10 +110,9 @@ prioriteit voor lastafschakeling
 2. **Geen per-fase EV-sturing.** RAEDIAN en Alfen ondersteunen alleen totale
    stroom en 1/3-fase.
 3. **Geen uniforme readback.** Niet elk commando heeft dezelfde bevestiging.
-4. **OCPP 1.6 kent geen SoC-doel.** Dat moet expliciet een no-op blijven.
-5. **Warmtepomp is vaak read-only.** Dat moet een capability zijn, geen
+4. **Warmtepomp is vaak read-only.** Dat moet een capability zijn, geen
    aanname.
-6. **Plugin-specifieke modes lekken naar de kern.** `hold` en
+5. **Plugin-specifieke modes lekken naar de kern.** `hold` en
    `self_consumption` worden nu op meerdere plekken geïnterpreteerd.
 
 ## 5. Conformance-eisen voor nieuwe plugins
