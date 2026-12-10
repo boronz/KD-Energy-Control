@@ -285,6 +285,11 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 `fuse_a − grid.safety_margin_a` per fase. Zet de optie alleen aan als je bewust
 elke fase apart op nul wilt regelen.
 
+`auto_phases` schakelt in `pv`, `min_pv` en `fast` automatisch tussen 1 en 3
+fase. In `external` herstelt HEMS na het vrijgeven van het externe vermogen
+alsnog 3 fase wanneer het externe maximum op alle drie de fasen binnen de
+zekeringgrens past; anders blijft de huidige fase staan.
+
 `local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren
 waarin de planner **expliciet self-consumption** kiest, of bij de
 `max_self_consumption`-strategie in een rustig kwartier. De Deye-adapter laat

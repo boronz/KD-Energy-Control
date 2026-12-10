@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.137.3**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.138.0**.
 
 ### Afgerond
 
@@ -220,6 +220,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.137.3**.
   `max_self_consumption`; een Hold blijft Hold;
 - warmtepomp-nullwaarden crashen de veiligheids- en grootboeklus niet meer;
   dead-man wordt niet meer onbedoeld geactiveerd door een ontbrekende meting;
+- extern slim herstelt 3-fase laden wanneer het externe maximum op alle fasen
+  binnen de zekeringgrens past;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

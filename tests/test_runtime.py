@@ -951,3 +951,54 @@ async def test_thermal_state_tolerates_null_heat_pump_fields(tmp_path) -> None:
     assert thermal.buffer_setpoint_c == 45.0
     assert thermal.dhw_setpoint_c == 55.0
     assert thermal.sg_ready_state == 2
+
+
+@pytest.mark.asyncio
+async def test_external_three_phase_room_uses_phase_headroom(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-phase.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = APP_DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.grid.safety_margin_a = 1.0
+    config.ev.max_current_a = 16.0
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    ev = EvState(
+        asset_id=config.ev.asset_id,
+        connected=True,
+        charging=True,
+        current_a=15.8,
+        power_w=3630.0,
+        phases=1,
+        phase=1,
+    )
+    # L1 bevat de huidige 1-fase-EV; zonder EV is er op alle fasen ruimte
+    # voor 3-fase laden op 16 A.
+    runtime.house = runtime.house.model_copy(
+        update={
+            "ev": ev,
+            "meter": MeterReading(
+                ts=now,
+                power_import_w=7385.0,
+                current_l1_a=21.4,
+                current_l2_a=4.8,
+                current_l3_a=5.2,
+                phases=3,
+            ),
+        }
+    )
+    assert runtime._external_three_phase_has_room() is True
+
+    runtime.house = runtime.house.model_copy(
+        update={
+            "meter": MeterReading(
+                ts=now,
+                power_import_w=9000.0,
+                current_l1_a=14.0,
+                current_l2_a=9.0,
+                current_l3_a=9.0,
+                phases=3,
+            ),
+        }
+    )
+    assert runtime._external_three_phase_has_room() is False

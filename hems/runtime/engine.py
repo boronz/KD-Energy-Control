@@ -1942,6 +1942,8 @@ class HemsRuntime:
         if mode == "external":
             self._ev_policy.reset()
             ev_state = self.house.ev
+            if await self._maybe_restore_external_phases(ev_state):
+                return
             cap = self._battery_first_ev_cap_current(datetime.now(UTC))
             if (
                 cap is not None
@@ -2027,6 +2029,46 @@ class HemsRuntime:
         if not changed and not (decision.current_a <= 0.0 < self._ev_last_current):
             return
         await self._apply_ev_current(decision.current_a, decision.reason, mode)
+
+    def _external_three_phase_has_room(self) -> bool:
+        """Controleer of 3-fase laden bij het externe maximum past.
+
+        De gemeten fasestroom bevat de huidige (eventueel 1-fase) EV-bijdrage.
+        Die tellen we eerst weg, waarna we per fase de maximale EV-stroom
+        erbij optellen. Zo schakelen we niet naar 3 fase als een van de
+        fasezekeringen dan alsnog overbelast raakt.
+        """
+        ev = self.house.ev
+        meter = self.house.meter
+        if ev is None or meter is None or not ev.connected:
+            return False
+        currents = list(meter.per_phase_current())
+        if len(currents) < 3:
+            return False
+        phase = getattr(ev, "phase", None)
+        ev_current = float(ev.current_a or 0.0)
+        if phase in (1, 2, 3) and ev_current > 0.0:
+            idx = int(phase) - 1
+            currents[idx] = max(0.0, currents[idx] - ev_current)
+        limit = effective_grid_limit_a(self.config)
+        target = max(0.0, float(self.config.ev.max_current_a))
+        # Kleine marge voor meetruis en de 1s-regellus.
+        return all(current + target <= limit - 0.2 for current in currents[:3])
+
+    async def _maybe_restore_external_phases(self, ev_state) -> bool:
+        if (
+            not self.config.ev.auto_phases
+            or ev_state is None
+            or not ev_state.connected
+            or int(ev_state.phases or 1) >= 3
+            or self.safety_status.dlb_active
+            or Capability.SET_PHASE_MODE not in self._asset_capabilities(self.config.ev.asset_id)
+            or time.monotonic() - self._ev_phase_switch_at <= 12.0
+            or not self._external_three_phase_has_room()
+        ):
+            return False
+        await self._switch_ev_phases(3, "external")
+        return True
 
     async def _switch_ev_phases(self, phases: int, mode: str) -> None:
         phases = 3 if phases >= 3 else 1

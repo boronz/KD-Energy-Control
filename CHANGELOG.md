@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.138.0] — 2026-12-10
+
+### Toegevoegd
+
+- **Extern slim herstelt nu 3-fase laden** wanneer de fasezekeringen daar
+  ruimte voor hebben. HEMS telt de huidige EV-bijdrage per fase eraf en
+  controleert of het externe maximum (16 A) op alle drie de fasen past.
+  Is er geen ruimte, dan blijft de lader op de huidige fase staan en houdt de
+  veiligheidslus de regie.
+
 ## [1.137.3] — 2026-12-10
 
 ### Opgelost
