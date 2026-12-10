@@ -137,7 +137,7 @@ warmtepomp-asset is `asset` `null` en zijn de reeksen leeg.
 | GET | `/api/ledger/daily?days=30` | Dagreeksen voor grafieken. |
 | GET | `/api/ledger/overview?start=&end=&group=day` | KPI's, reeksen, apparaatverdeling, inzichten en vergelijking voor de Kosten-tab. |
 | GET | `/api/ledger/day?day=2026-12-04` | Dagdetail met duurste kwartieren en toerekening. |
-| GET | `/api/ledger/energy?start=...&end=...` | Gedownsamplede energiereeks (net, batterij, EV, zon, prijs, SoC) voor de historische energiegrafiek op de Kosten-tab. |
+| GET | `/api/ledger/energy?start=...&end=...` | Gedownsamplede energiereeks (net, batterij, EV, zon, prijs, SoC) en per-apparaatreeksen voor de historische energiegrafiek op de Kosten-tab. |
 | GET | `/api/commands?limit=30` | Recente besturingscommando's met resultaat. |
 
 Periodeformaten: `today`, `yesterday`, `week`, `month`, `30d`, `YYYY-MM`,

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.143.0**.
+Laatst bijgewerkt: **2026-12-10**, versie **1.144.0**.
 
 ### Afgerond
 
@@ -235,6 +235,7 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.143.0**.
 - kwartierprijzengrafiek met vijf prijsniveaus, niveaubanden, nu-marker en
   uitgebreide tooltip;
 - historische energiegrafiek op de kostenpagina voor dag/week/maand/jaar;
+- individuele apparaatreeksen met kleurchips in de historische energiegrafiek;
 - prijsmodus-paneel op de laadpagina en opruiming van de oude Hold-berekening;
 - publieke repository-URL's naar `boronz/KD-Energy-Control`.
 

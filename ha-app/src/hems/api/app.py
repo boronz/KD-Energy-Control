@@ -1361,7 +1361,55 @@ def create_app(
                     "soc_pct": round(last_soc, 2) if last_soc is not None else None,
                 }
             )
-        return {"bucket_s": bucket_s, "start": start_dt.isoformat(), "end": end_dt.isoformat(), "series": series}
+        allocation_rows = store.allocations_between(start_dt, end_dt)
+        device_buckets: dict[str, dict[int, float]] = {}
+        device_totals: dict[str, float] = {}
+        for row in allocation_rows:
+            try:
+                moment = parse_datetime(row["interval_start"])
+            except (TypeError, ValueError):
+                continue
+            asset_id = str(row["asset_id"])
+            key = int(moment.timestamp() // bucket_s) * bucket_s
+            kwh = float(row["total_kwh"] or 0.0)
+            device_buckets.setdefault(asset_id, {})[key] = (
+                device_buckets.setdefault(asset_id, {}).get(key, 0.0) + kwh
+            )
+            device_totals[asset_id] = device_totals.get(asset_id, 0.0) + kwh
+        names = {asset.id: asset.name for asset in runtime.config.assets}
+        devices: list[dict[str, Any]] = []
+        for asset_id, per_bucket in sorted(
+            device_buckets.items(),
+            key=lambda item: device_totals.get(item[0], 0.0),
+            reverse=True,
+        ):
+            if device_totals.get(asset_id, 0.0) <= 0.0:
+                continue
+            device_series: list[dict[str, Any]] = []
+            for key in sorted(buckets):
+                bucket = buckets[key]
+                hours = max(bucket["seconds"] / 3600.0, 1e-9)
+                device_series.append(
+                    {
+                        "start": datetime.fromtimestamp(key, UTC).isoformat(),
+                        "power_w": round(per_bucket.get(key, 0.0) / hours * 1000.0, 1),
+                    }
+                )
+            devices.append(
+                {
+                    "asset_id": asset_id,
+                    "name": names.get(asset_id, asset_id),
+                    "kwh": round(device_totals[asset_id], 3),
+                    "series": device_series,
+                }
+            )
+        return {
+            "bucket_s": bucket_s,
+            "start": start_dt.isoformat(),
+            "end": end_dt.isoformat(),
+            "series": series,
+            "devices": devices,
+        }
 
     @app.get("/api/ledger/day")
     async def ledger_day(day: str) -> dict[str, Any]:

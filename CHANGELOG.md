@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.144.0] — 2026-12-10
+
+### Toegevoegd
+
+- **Individuele apparaten in de historische energiegrafiek** op de Kosten-tab.
+- Apparaatkeuze met kleurchips; meerdere apparaten kunnen tegelijk worden
+  getoond.
+- De reeks komt uit de bestaande per-apparaat-toerekening van het grootboek.
+- De tooltip toont de geselecteerde apparaatvermogens naast net, batterij, EV,
+  zon, prijs en SoC.
+
 ## [1.143.0] — 2026-12-10
 
 ### Toegevoegd

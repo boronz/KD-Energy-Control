@@ -393,3 +393,4 @@ def test_ledger_energy_endpoint_returns_bucketed_series(tmp_path) -> None:
     payload = response.json()
     assert payload["bucket_s"] == 900
     assert payload["series"] == []
+    assert payload["devices"] == []

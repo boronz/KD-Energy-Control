@@ -976,3 +976,29 @@ canvas { width: 100%; display: block; }
   .hp-live-strip { grid-template-columns: 1fr 1fr; }
   .hp-live-strip > div:last-child { grid-column: 1 / -1; }
 }
+
+/* ---------- Historische energiereeks: apparaatkeuze ---------- */
+.device-chip-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+.device-chip-label { color: var(--muted-2); font-size: 10px; text-transform: uppercase; letter-spacing: .7px; margin-right: 2px; }
+.device-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.device-chip:hover { border-color: var(--line-strong); color: var(--text); }
+.device-chip.active { color: var(--text); border-color: var(--device-color); background: color-mix(in srgb, var(--device-color) 12%, var(--panel-2)); }
+.device-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--device-color); flex: 0 0 auto; }

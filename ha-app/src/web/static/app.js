@@ -18,6 +18,7 @@ const state = {
   batteryHistory: [],
   costs: null,
   costEnergy: null,
+  costEnergySelection: new Set(),
   costMode: "month",
   costAnchor: new Date(),
   costMetric: "total_eur",
@@ -2231,7 +2232,38 @@ async function loadCostEnergySeries(start, end) {
     console.warn("Energieverloop laden mislukt", error);
     state.costEnergy = null;
   }
+  renderCostEnergyDevices();
   drawCostEnergyChart();
+}
+
+const COST_DEVICE_COLORS = ["--blue", "--amber", "--accent", "--solar", "--purple", "--danger"];
+
+function costDeviceColor(index) {
+  return cssVar(COST_DEVICE_COLORS[index % COST_DEVICE_COLORS.length]);
+}
+
+function renderCostEnergyDevices() {
+  const wrap = $("#costEnergyDevices");
+  if (!wrap) return;
+  const devices = state.costEnergy?.devices || [];
+  if (!devices.length) {
+    wrap.innerHTML = "";
+    return;
+  }
+  wrap.innerHTML = '<span class="device-chip-label">Apparaten</span>' + devices.map((device, index) => {
+    const active = state.costEnergySelection.has(device.asset_id);
+    return `<button type="button" class="device-chip${active ? " active" : ""}" data-cost-device="${esc(device.asset_id)}" style="--device-color:${costDeviceColor(index)}" aria-pressed="${active}">` +
+      `<span class="device-chip-dot"></span>${esc(device.name)}</button>`;
+  }).join("");
+  wrap.querySelectorAll("[data-cost-device]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.costDevice;
+      if (state.costEnergySelection.has(id)) state.costEnergySelection.delete(id);
+      else state.costEnergySelection.add(id);
+      renderCostEnergyDevices();
+      drawCostEnergyChart();
+    });
+  });
 }
 
 function costEnergyTickLabel(value, bucketS) {
@@ -2265,8 +2297,17 @@ function drawCostEnergyChart() {
   const pv = series.map((item) => Number(item.solar_w || 0) / 1000);
   const soc = series.map((item) => (item.soc_pct === null || item.soc_pct === undefined ? NaN : Number(item.soc_pct)));
   const price = series.map((item) => Number(item.price_import_eur_kwh || 0) * 100);
+  const allDevices = state.costEnergy?.devices || [];
+  const selectedDevices = allDevices
+    .map((device, index) => ({ device, index }))
+    .filter(({ device }) => state.costEnergySelection.has(device.asset_id));
+  const deviceSeries = selectedDevices.map(({ device, index }) => ({
+    device,
+    index,
+    values: chartSlice("costEnergyChart", device.series || []).map((item) => Number(item.power_w || 0) / 1000),
+  }));
   const pad = { left: 46, right: 52, top: 18, bottom: 28 };
-  const bounds = planPowerBounds([net, battery, ev, pv]);
+  const bounds = planPowerBounds([net, battery, ev, pv, ...deviceSeries.map((entry) => entry.values)]);
   const min = bounds.min, max = bounds.max, range = max - min || 1;
   const priceBounds = planPriceBounds(price);
   const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
@@ -2299,6 +2340,7 @@ function drawCostEnergyChart() {
   drawLine(battery, cssVar("--amber"), y, 1.9);
   drawLine(ev, cssVar("--accent"), y, 2);
   drawLine(net, cssVar("--blue"), y, 2.3);
+  deviceSeries.forEach((entry) => drawLine(entry.values, costDeviceColor(entry.index), y, 1.7, [5, 2]));
   drawLine(price, cssVar("--muted-2"), yPrice, 1.1, [4, 3]);
   ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font"); ctx.textAlign = "center";
   const step = Math.max(1, Math.ceil(series.length / 9));
@@ -2311,7 +2353,8 @@ function drawCostEnergyChart() {
   ctx.fillText(`${Math.round(priceBounds.max)} ct`, width - 5, pad.top + 4);
   ctx.fillText(`${Math.round(priceBounds.min)} ct`, width - 5, pad.top + plotH);
   const bucketLabel = bucketS >= 86400 ? "per dag" : bucketS >= 21600 ? "per 6 uur" : bucketS >= 3600 ? "per uur" : "per kwartier";
-  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${bucketLabel} · net, batterij, EV, zon, prijs en SoC`;
+  const deviceNote = deviceSeries.length ? ` · ${deviceSeries.length} apparaat/apparaten` : "";
+  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${bucketLabel} · net, batterij, EV, zon, prijs en SoC${deviceNote}`;
   if (!canvas.dataset.costEnergyBound) {
     canvas.dataset.costEnergyBound = "1";
     canvas.addEventListener("mousemove", (event) => {
@@ -2323,10 +2366,15 @@ function drawCostEnergyChart() {
       const tooltip = $("#costEnergyTooltip");
       if (!item || !tooltip) return;
       const socLabel = item.soc_pct === null || item.soc_pct === undefined ? "—" : `${num(item.soc_pct, 0)}%`;
+      const deviceRows = deviceSeries.map((entry) => {
+        const value = entry.values[index];
+        return `<span style="color:${costDeviceColor(entry.index)}">${esc(entry.device.name)}</span> ${num(value, 2)} kW`;
+      }).join("<br>");
       tooltip.innerHTML = `<strong>${costEnergyTickLabel(item.start, bucketS)}</strong><br>` +
         `net ${num(Number(item.grid_w || 0) / 1000, 2)} kW · batterij ${num(Number(item.battery_w || 0) / 1000, 2)} kW<br>` +
         `EV ${num(Number(item.ev_w || 0) / 1000, 2)} kW · zon ${num(Number(item.solar_w || 0) / 1000, 2)} kW<br>` +
-        `prijs ${num(Number(item.price_import_eur_kwh || 0) * 100, 1)} ct · SoC ${socLabel}`;
+        `prijs ${num(Number(item.price_import_eur_kwh || 0) * 100, 1)} ct · SoC ${socLabel}` +
+        (deviceRows ? `<br>${deviceRows}` : "");
       tooltip.style.left = `${clamp(event.clientX - rect.left + 12, 8, rect.width - 230)}px`;
       tooltip.style.top = `${clamp(event.clientY - rect.top - 74, 4, rect.height - 92)}px`;
       tooltip.classList.remove("hidden");
