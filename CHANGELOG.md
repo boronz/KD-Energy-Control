@@ -7,7 +7,7 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 
 ### Gewijzigd
 
-- Documentatie: merkverwijzingen naar Homey zijn uit README, `docs/TASKS.md`
+- Documentatie: merkverwijzingen naar een derde partij zijn uit README, `docs/TASKS.md`
   en de changelog gehaald en vervangen door neutrale beschrijvingen
   ("visueel canvas", "node-gebaseerde regeleditor").
 - ADR-004 bevat nu één feitelijke prior-art-vermelding met een expliciete
