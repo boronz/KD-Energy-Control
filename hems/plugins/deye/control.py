@@ -551,6 +551,18 @@ class DeyeRemoteController:
         else:
             await self._set_charge(new_limit, "laadlimiter")
 
+    @staticmethod
+    def _setpoint_mismatch(target: float, measured: float) -> bool:
+        """Bepaal of een setpoint echt niet gevolgd wordt.
+
+        Een kleine afwijking is normaal door CT-ruis, zero-export en
+        meetvertraging. De oude vaste 300 W-marge maakte elk setpoint onder
+        ongeveer 300 W onhaalbaar: de omvormer werd dan onterecht als
+        "gedegradeerd" gemarkeerd en Remote Mode werd losgelaten.
+        """
+        tolerance = max(60.0, abs(target) * 0.30)
+        return abs(measured - target) > tolerance
+
     async def _check_effectiveness(
         self, values: dict[str, float], now: datetime
     ) -> None:
@@ -562,19 +574,7 @@ class DeyeRemoteController:
         if measured is None:
             return
         target = self._pending_target
-        tolerance = max(300.0, abs(target) * 0.3)
-        if abs(target) < 1.0:
-            mismatch = abs(measured) > tolerance
-        elif target > 0:
-            # Nul, ontladen of veel te veel is fout; gedeeltelijke levering
-            # (0 < gemeten < target) is toegestaan bij zero export.
-            mismatch = measured <= tolerance or measured > target + tolerance
-            if tolerance < measured <= target + tolerance:
-                mismatch = False
-        else:
-            mismatch = measured >= -tolerance or measured < target - tolerance
-            if target - tolerance <= measured < -tolerance:
-                mismatch = False
+        mismatch = self._setpoint_mismatch(target, measured)
         if mismatch:
             self._mismatch_count += 1
         else:

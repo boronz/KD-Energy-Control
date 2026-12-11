@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.3] — 2026-12-11
+
+### Opgelost
+
+- Deye Remote Mode werd onterecht losgelaten bij kleine afwijkingen tussen
+  setpoint en gemeten batterijvermogen. De effectiviteitscontrole gebruikt nu
+  een proportionele tolerantie met een ondergrens van 60 W.
+- De waarschuwing "Batterij niet in plan" blijft niet meer hangen nadat de
+  batterij weer bestuurbaar is; daardoor gaat `/api/health` niet onterecht op
+  degraded.
+
 ## [1.145.2] — 2026-12-10
 
 ### Opgelost

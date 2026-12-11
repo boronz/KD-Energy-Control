@@ -812,3 +812,16 @@ def test_grid_meter_carries_source_and_received_measurement_times() -> None:
     assert meter.source_ts == now - timedelta(seconds=4)
     assert meter.quality.value == "good"
     assert meter.sequence == 12
+
+
+def test_setpoint_mismatch_accepts_small_real_world_deviation() -> None:
+    assert DeyeRemoteController._setpoint_mismatch(258.0, 249.0) is False
+    assert DeyeRemoteController._setpoint_mismatch(37.0, 34.0) is False
+    assert DeyeRemoteController._setpoint_mismatch(0.0, -6.0) is False
+    assert DeyeRemoteController._setpoint_mismatch(-150.0, -155.0) is False
+
+
+def test_setpoint_mismatch_detects_large_deviation() -> None:
+    assert DeyeRemoteController._setpoint_mismatch(600.0, 300.0) is True
+    assert DeyeRemoteController._setpoint_mismatch(-600.0, -300.0) is True
+    assert DeyeRemoteController._setpoint_mismatch(0.0, 500.0) is True

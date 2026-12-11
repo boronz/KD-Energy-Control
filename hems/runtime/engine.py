@@ -931,15 +931,20 @@ class HemsRuntime:
                 plan.warnings.append(message)
             if message not in self.warnings:
                 self.warnings.append(message)
+        battery_warning = (
+            "Batterij niet in plan: besturing (SET_POWER) is niet beschikbaar "
+            "of de batterij is offline."
+        )
         if self.config.battery.enabled and not data.params.battery_enabled:
-            message = (
-                "Batterij niet in plan: besturing (SET_POWER) is niet beschikbaar "
-                "of de batterij is offline."
-            )
-            if message not in plan.warnings:
-                plan.warnings.append(message)
-            if message not in self.warnings:
-                self.warnings.append(message)
+            if battery_warning not in plan.warnings:
+                plan.warnings.append(battery_warning)
+            if battery_warning not in self.warnings:
+                self.warnings.append(battery_warning)
+        elif battery_warning in self.warnings:
+            # Voorraadwaarschuwing uit een eerdere run opruimen zodra de
+            # batterij weer bestuurbaar is; anders blijft /api/health onterecht
+            # degraded na een trage Deye-start.
+            self.warnings = [warning for warning in self.warnings if warning != battery_warning]
         self.deadman.touch(now)
         if self.config.optimizer.dry_run:
             logger.info("MPC dry-run: plan %s, € %.4f, solver %s", plan.plan_id, plan.objective_eur, plan.solver)
