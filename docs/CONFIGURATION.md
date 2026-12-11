@@ -444,9 +444,11 @@ De takenfunctie staat achter `features.tasks` en is standaard uit. Zie
 | `tasks.items` | Lijst met taken; zie het voorbeeld hieronder. |
 
 Een taak heeft `id`, `name`, `kind` (`policy` of `event`), `enabled`,
-`priority` (0–100), `triggers`, `conditions`, `actions` en optioneel
-`cooldown_s`. Kaarten hebben een `id`, `type` en `args`; voorwaarden kunnen
-`for_s` en `negate` hebben.
+`priority` (0–100), `nodes`, `edges` en optioneel `cooldown_s`. Een knoop heeft
+een `id`, `type`, `args`, `x`/`y` en — alleen bij voorwaarden — `for_s` en
+`negate`. Een verbinding heeft `source`, `port` (`next`, `true`, `false` of
+`error`) en `target`. Oude configuraties met `triggers`, `conditions` en
+`actions` worden bij het laden automatisch als lineaire graaf ingelezen.
 
 ```json
 {
@@ -460,13 +462,16 @@ Een taak heeft `id`, `name`, `kind` (`policy` of `event`), `enabled`,
         "kind": "policy",
         "enabled": true,
         "priority": 60,
-        "conditions": [
-          {"id": "c1", "type": "ev_connected", "args": {}},
-          {"id": "c2", "type": "ev_mode_is", "args": {"mode": "fast"}},
-          {"id": "c3", "type": "price_is_above", "args": {"ct": 22}, "for_s": 300}
+        "nodes": [
+          {"id": "c1", "type": "ev_connected", "args": {}, "x": 40, "y": 120},
+          {"id": "c2", "type": "ev_mode_is", "args": {"mode": "fast"}, "x": 320, "y": 120},
+          {"id": "c3", "type": "price_is_above", "args": {"ct": 22}, "for_s": 300, "x": 600, "y": 120},
+          {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}, "x": 880, "y": 120}
         ],
-        "actions": [
-          {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}}
+        "edges": [
+          {"source": "c1", "port": "true", "target": "c2"},
+          {"source": "c2", "port": "true", "target": "c3"},
+          {"source": "c3", "port": "true", "target": "a1"}
         ]
       }
     ]

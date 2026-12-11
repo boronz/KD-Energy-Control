@@ -257,7 +257,7 @@ respectievelijk 100 kwartieren opleveren.
 | Planning | Strategie, horizon, solverstatistieken en kwartiertabel. |
 | Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
 | Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
-| Taken | Zelf regels maken met kaarten (Als/En/Dan), sjablonen, uitleg en testknop. |
+| Taken | Zelf regels maken op een canvas met Ja/Nee/Onbekend-vertakkingen, sjablonen, uitleg en testknop. |
 | Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
 | Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
 
@@ -266,10 +266,12 @@ externe CDN's of buildstappen nodig.
 
 ## Taken (beta)
 
-Op de tab **Taken** stel je zelf regels samen zonder code. Een **beleid** geldt
-zolang de voorwaarden kloppen; een **gebeurtenis** vuurt één keer. De
-kaartcatalogus komt uit de capabilities van de plugins, dus een nieuwe plugin
-krijgt automatisch de bijbehorende kaarten.
+Op de tab **Taken** stel je zelf regels samen zonder code, op een canvas zoals
+Homey Advanced Flow. Je sleept kaarten, verbindt ze en kiest per voorwaarde
+**Ja**, **Nee** of **Onbekend**. Een **beleid** geldt zolang de route klopt; een
+**gebeurtenis** start bij één `Als`-kaart en vuurt één keer. De kaartcatalogus
+komt uit de capabilities van de plugins, dus een nieuwe plugin krijgt
+automatisch de bijbehorende kaarten.
 
 Voorbeeld: *zolang de auto op snel laden staat en de stroom duur is, mag de
 accu de auto niet ondersteunen*. Dat is een planner-randvoorwaarde, geen

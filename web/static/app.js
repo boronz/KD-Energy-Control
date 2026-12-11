@@ -48,7 +48,9 @@ const state = {
   tasks: {
     loaded: false, loadedAt: 0, enabled: false, items: [], catalog: [], templates: [],
     assets: [], capabilities: {}, status: null, max: 25,
-    draft: null, editorNew: false, picker: { column: null, search: "" },
+    draft: null, editorNew: false,
+    view: { scale: 0.9, x: 30, y: 20, selected: null, fitted: false },
+    picker: { mode: "root", source: "", port: "", search: "" },
   },
   ereStep: "connect",
   ereEditing: false,
@@ -5703,24 +5705,6 @@ function uniqueTaskId(base) {
   while (used.has(`${candidate}_${index}`)) index += 1;
   return `${candidate}_${index}`;
 }
-function taskPayload(task) {
-  return {
-    id: task.id,
-    name: task.name,
-    description: task.description || "",
-    kind: task.kind,
-    enabled: Boolean(task.enabled),
-    priority: taskNumber(task.priority, 50),
-    triggers: (task.triggers || []).map((card) => ({ id: card.id, type: card.type, args: card.args || {} })),
-    conditions: (task.conditions || []).map((card) => ({
-      id: card.id, type: card.type, args: card.args || {},
-      for_s: card.for_s === null || card.for_s === undefined ? null : taskNumber(card.for_s, 0),
-      negate: Boolean(card.negate),
-    })),
-    actions: (task.actions || []).map((card) => ({ id: card.id, type: card.type, args: card.args || {} })),
-    cooldown_s: taskNumber(task.cooldown_s, 0),
-  };
-}
 function cloneTask(task) {
   return JSON.parse(JSON.stringify(task));
 }
@@ -5921,7 +5905,8 @@ async function onTemplateClick(event) {
   const draft = cloneTask(template.task);
   draft.id = uniqueTaskId(draft.id.replace(/^template_/, ""));
   state.tasks.editorNew = true;
-  state.tasks.draft = draft;
+  state.tasks.draft = taskPayload(draft);
+  state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, fitted: false };
   renderTaskEditor();
   $("#taskModal").classList.remove("hidden");
 }
@@ -5945,11 +5930,96 @@ async function explainTaskById(taskId) {
   } catch (error) { toast(error.message, "err", 5000); }
 }
 
-/* --------------------------- editor ------------------------------- */
+/* --------------------------- editor: canvas ----------------------- */
+const TASK_NODE_WIDTH = 252;
+const TASK_NODE_HEIGHT = 112;
+const TASK_PORT_Y = { true: 30, false: 56, error: 82, next: 56 };
+const TASK_PORT_LABEL = { true: "Ja", false: "Nee", error: "Onbekend", next: "" };
+const TASK_NODE_ICONS = {
+  price: "€", ev: "EV", battery: "A", schedule: "T", time: "T",
+  notify: "!", plan: "P", hp: "WP", grid: "N", pv: "Z", asset: "•",
+};
+
 function taskDraft() { return state.tasks.draft; }
+
+function taskNodeIcon(node) {
+  const type = String(node.type || "");
+  if (type.startsWith("price")) return TASK_NODE_ICONS.price;
+  if (type.startsWith("ev_")) return TASK_NODE_ICONS.ev;
+  if (type.startsWith("battery")) return TASK_NODE_ICONS.battery;
+  if (type.startsWith("schedule") || type === "time_window") return TASK_NODE_ICONS.schedule;
+  if (type === "notify") return TASK_NODE_ICONS.notify;
+  if (type.startsWith("plan") || type === "dlb_active") return TASK_NODE_ICONS.plan;
+  if (type.startsWith("hp_")) return TASK_NODE_ICONS.hp;
+  if (type.startsWith("grid")) return TASK_NODE_ICONS.grid;
+  if (type === "pv_above") return TASK_NODE_ICONS.pv;
+  return TASK_NODE_ICONS.asset;
+}
+
+function taskNodeSummary(node) {
+  const spec = taskSpec(node.type);
+  if (!spec) return "onbekende kaart";
+  const parts = [];
+  for (const arg of spec.args || []) {
+    const value = node.args && Object.prototype.hasOwnProperty.call(node.args, arg.name) ? node.args[arg.name] : arg.default;
+    if (value === undefined || value === null || value === "") continue;
+    if (arg.type === "weekdays" && Array.isArray(value)) {
+      parts.push(value.map((day) => TASK_DAY_LABELS[day] || day).join(""));
+    } else if (arg.type === "asset") {
+      const asset = (state.tasks.assets || []).find((item) => item.id === String(value));
+      parts.push(asset ? asset.name : value);
+    } else if (arg.type === "enum") {
+      const option = (arg.options || []).find((item) => String(item.value) === String(value));
+      parts.push(option ? option.label : value);
+    } else if (arg.unit) {
+      const digits = arg.type === "integer" || Number.isInteger(Number(value)) ? 0 : 1;
+      parts.push(`${num(value, digits)} ${arg.unit}`);
+    } else {
+      parts.push(String(value));
+    }
+    if (parts.length >= 2) break;
+  }
+  if (spec.kind === "condition" && node.for_s) parts.push(`≥ ${Math.round(Number(node.for_s) / 60)} min`);
+  if (spec.kind === "condition" && node.negate) parts.unshift("niet");
+  return parts.filter(Boolean).join(" · ") || spec.description || "";
+}
+
+function taskRoots(draft) {
+  const targets = new Set((draft.edges || []).map((edge) => edge.target));
+  return (draft.nodes || []).filter((node) => !targets.has(node.id));
+}
+
+function taskStartPosition(draft) {
+  if (draft.kind !== "policy") return { x: 0, y: 0 };
+  const roots = taskRoots(draft);
+  if (!roots.length) return { x: 80, y: 120 };
+  const minX = Math.min(...roots.map((node) => node.x));
+  const minY = Math.min(...roots.map((node) => node.y));
+  const avgY = roots.reduce((sum, node) => sum + node.y, 0) / roots.length;
+  if (minX >= 320) return { x: minX - 300, y: avgY };
+  // Oude lineaire taken beginnen op x=40; zet de start dan boven de eerste kaart.
+  return { x: Math.max(20, minX + 20), y: Math.max(20, minY - 200) };
+}
+
+function taskPortHasEdge(draft, source, port) {
+  return (draft.edges || []).some((edge) => edge.source === source && edge.port === port);
+}
+
+function taskNodeAt(draft, nodeId) {
+  return (draft.nodes || []).find((node) => node.id === nodeId) || null;
+}
+
+function nextCardId() {
+  const draft = taskDraft();
+  const used = new Set((draft?.nodes || []).map((node) => node.id));
+  let index = 1;
+  while (used.has(`c${index}`)) index += 1;
+  return `c${index}`;
+}
 
 function openTaskEditor(taskId, isNew) {
   if (state.role !== "admin") return;
+  state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, fitted: false };
   if (!isNew) {
     const task = (state.tasks.items || []).find((item) => item.id === taskId);
     if (!task) return;
@@ -5958,7 +6028,7 @@ function openTaskEditor(taskId, isNew) {
   } else {
     state.tasks.draft = {
       id: "", name: "", description: "", kind: "policy", enabled: true, priority: 50,
-      triggers: [], conditions: [], actions: [], cooldown_s: 0,
+      nodes: [], edges: [], cooldown_s: 0,
     };
     state.tasks.editorNew = true;
   }
@@ -5969,6 +6039,7 @@ function openTaskEditor(taskId, isNew) {
 
 function closeTaskEditor() {
   state.tasks.draft = null;
+  state.tasks.view.selected = null;
   $("#taskModal").classList.add("hidden");
 }
 
@@ -5977,7 +6048,6 @@ function renderTaskEditor() {
   const host = $("#taskEditor");
   if (!draft || !host) return;
   const isEvent = draft.kind === "event";
-  const columns = isEvent ? ["triggers", "conditions", "actions"] : ["conditions", "actions"];
   host.innerHTML = `
     <div class="task-editor">
       <div class="task-form-grid">
@@ -6011,11 +6081,25 @@ function renderTaskEditor() {
         </div>` : ""}
       </div>
       <p class="form-note">${isEvent
-        ? "Een gebeurtenis vuurt één keer wanneer de Als-kaart waar wordt en alle En-voorwaarden kloppen. Gebruik dit voor meldingen en eenmalige schakelingen."
-        : "Een beleid geldt zolang alle En-voorwaarden kloppen. Zodra een voorwaarde vervalt, vervalt de actie automatisch. Gebruik dit voor blijvende grenzen."}</p>
-      <div class="task-columns ${isEvent ? "" : "two"}">
-        ${columns.map((column) => renderTaskColumn(draft, column)).join("")}
+        ? "Een gebeurtenis start bij de Als-kaart. Daarna kies je per voorwaarde de Ja-, Nee- of Onbekend-uitgang. Gebruik dit voor meldingen en eenmalige schakelingen."
+        : "Een beleid wordt elke ronde opnieuw gevolgd. Sleep kaarten, verbind uitgangen en laat een tak leeg om daar niets te doen. Onbekende data gaat naar de Onbekend-uitgang."}</p>
+      <div class="task-canvas-toolbar">
+        <button class="secondary-btn compact" type="button" data-canvas-add="root">+ kaart toevoegen</button>
+        <span class="task-canvas-hint">Sleep kaarten · klik op een poort om te verbinden · klik op een kaart om in te stellen</span>
+        <div class="task-canvas-zoom">
+          <button class="secondary-btn compact" type="button" data-canvas-zoom="out" title="Uitzoomen">−</button>
+          <span id="taskZoomLabel">100%</span>
+          <button class="secondary-btn compact" type="button" data-canvas-zoom="in" title="Inzoomen">+</button>
+          <button class="secondary-btn compact" type="button" data-canvas-zoom="fit">Passend</button>
+        </div>
       </div>
+      <div class="task-canvas" id="taskCanvas">
+        <div class="task-canvas-world" id="taskCanvasWorld">
+          <svg class="task-canvas-edges" id="taskCanvasEdges" viewBox="0 0 14000 4000" preserveAspectRatio="none"></svg>
+          <div id="taskCanvasNodes"></div>
+        </div>
+      </div>
+      <div id="taskInspector"></div>
       <div id="taskEditorErrors"></div>
       <div class="task-editor-actions">
         ${state.tasks.editorNew ? "" : `<button class="secondary-btn" type="button" data-task-action="delete">Verwijderen</button>`}
@@ -6024,45 +6108,137 @@ function renderTaskEditor() {
         <button class="primary-btn" type="button" data-task-action="save">Opslaan</button>
       </div>
     </div>`;
+  renderTaskCanvas();
+  if (!state.tasks.view.fitted) {
+    state.tasks.view.fitted = true;
+    requestAnimationFrame(fitTaskCanvas);
+  }
 }
 
-function renderTaskColumn(draft, column) {
-  const cards = draft[column] || [];
-  const specKind = column === "triggers" ? "trigger" : column === "conditions" ? "condition" : "action";
-  const canAdd = column !== "triggers" || cards.length === 0;
-  const cardsHtml = cards.length
-    ? cards.map((card) => renderTaskCardEditor(draft, card, column)).join("")
-    : `<p class="muted" style="font-size:11.5px;margin:0 0 8px">Nog geen kaarten.</p>`;
+function renderTaskCanvas() {
+  const draft = taskDraft();
+  const world = $("#taskCanvasWorld");
+  if (!draft || !world) return;
+  applyCanvasTransform();
+  const html = [];
+  if (draft.kind === "policy") {
+    const start = taskStartPosition(draft);
+    html.push(renderStartNode(start, !draft.nodes.length));
+  }
+  const hasTrigger = draft.nodes.some((node) => (taskSpec(node.type)?.kind) === "trigger");
+  if (draft.kind === "event" && !hasTrigger) {
+    html.push(renderStartNode({ x: 80, y: 120 }, true, "Voeg een Als-kaart toe"));
+  }
+  html.push(...draft.nodes.map((node) => renderTaskNode(node)));
+  $("#taskCanvasNodes").innerHTML = html.join("");
+  drawTaskEdges();
+  renderTaskInspector();
+  const label = $("#taskZoomLabel");
+  if (label) label.textContent = `${Math.round(state.tasks.view.scale * 100)}%`;
+}
+
+function renderStartNode(position, empty, label = "Start") {
   return `
-    <div class="task-column">
-      <div class="task-column-head">
-        <h4>${TASK_COLUMN_LABELS[column]}</h4>
-        <small>${specKind === "trigger" ? "gebeurtenis" : specKind === "condition" ? "voorwaarde" : "actie"}</small>
+    <div class="task-node task-node-start" style="left:${position.x}px;top:${position.y}px">
+      <div class="task-node-head">
+        <span class="task-node-icon start">▶</span>
+        <div class="task-node-text"><strong>${esc(label)}</strong><small>${empty ? "Voeg je eerste kaart toe" : "Begin van het beleid"}</small></div>
       </div>
-      ${cardsHtml}
-      ${canAdd ? `<button class="task-add" type="button" data-task-add="${column}">+ kaart toevoegen</button>` : ""}
+      <button class="task-add-port" type="button" data-canvas-add="root" title="Kaart toevoegen">+</button>
+      <span class="task-port out next" style="top:50px"></span>
     </div>`;
 }
 
-function renderTaskCardEditor(draft, card, column) {
-  const spec = taskSpec(card.type);
-  if (!spec) {
-    return `<div class="task-card-edit"><div class="task-card-edit-head"><strong>Onbekende kaart: ${esc(card.type)}</strong><button type="button" data-task-remove="${esc(card.id)}" title="Verwijderen">×</button></div></div>`;
-  }
-  const args = (spec.args || []).map((arg) => renderTaskArg(card, arg)).join("");
-  const isCondition = spec.kind === "condition";
-  const negate = isCondition ? `<label class="task-check"><input type="checkbox" data-card-negate="${esc(card.id)}" ${card.negate ? "checked" : ""}> niet</label>` : "";
-  const dwell = isCondition && spec.supports_for
-    ? `<div class="task-dwell"><input type="number" min="0" max="1440" step="1" data-card-for="${esc(card.id)}" value="${card.for_s ? num(Number(card.for_s) / 60, 0) : ""}" placeholder="0"><span>minuten achtereen</span></div>`
-    : "";
+function renderTaskNode(node) {
+  const spec = taskSpec(node.type);
+  const role = spec?.kind || "unknown";
+  const selected = state.tasks.view.selected === node.id ? "selected" : "";
+  const ports = role === "condition"
+    ? ["true", "false", "error"].map((port) => renderTaskPort(node, port)).join("")
+    : renderTaskPort(node, "next");
   return `
-    <div class="task-card-edit">
-      <div class="task-card-edit-head">
-        <strong>${esc(spec.label)}</strong>
-        <button type="button" data-task-remove="${esc(card.id)}" title="Kaart verwijderen">×</button>
+    <div class="task-node role-${role} ${selected}" data-node-id="${esc(node.id)}" style="left:${node.x}px;top:${node.y}px">
+      <div class="task-node-head">
+        <span class="task-node-icon role-${role}">${esc(taskNodeIcon(node))}</span>
+        <div class="task-node-text"><strong>${esc(spec?.label || node.type)}</strong><small>${esc(taskNodeSummary(node))}</small></div>
+      </div>
+      <span class="task-port in"></span>
+      ${ports}
+    </div>`;
+}
+
+function renderTaskPort(node, port) {
+  const y = TASK_PORT_Y[port] ?? 56;
+  const connected = taskPortHasEdge(taskDraft(), node.id, port);
+  const label = TASK_PORT_LABEL[port] || "";
+  return `
+    <span class="task-port-label ${port}" style="top:${y - 7}px">${label}</span>
+    <button class="task-port out ${port} ${connected ? "connected" : ""}" type="button"
+      style="top:${y - 6}px" data-port-source="${esc(node.id)}" data-port="${port}"
+      title="${connected ? "Deze uitgang is al verbonden" : "Kaart toevoegen aan deze uitgang"}"></button>`;
+}
+
+function taskEdgePath(source, port, target, virtual = false) {
+  const sx = Number(source.x) + TASK_NODE_WIDTH;
+  const sy = Number(source.y) + (TASK_PORT_Y[port] ?? 56);
+  const tx = Number(target.x);
+  const ty = Number(target.y) + 56;
+  const dx = Math.max(50, Math.abs(tx - sx) * 0.45);
+  const path = `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
+  const cls = virtual ? "task-edge virtual" : `task-edge port-${port}`;
+  return `<path class="${cls}" d="${path}" />`;
+}
+
+function drawTaskEdges() {
+  const svg = $("#taskCanvasEdges");
+  const draft = taskDraft();
+  if (!svg || !draft) return;
+  const paths = [];
+  for (const edge of draft.edges || []) {
+    const source = taskNodeAt(draft, edge.source);
+    const target = taskNodeAt(draft, edge.target);
+    if (!source || !target) continue;
+    paths.push(taskEdgePath(source, edge.port, target));
+  }
+  if (draft.kind === "policy") {
+    const start = taskStartPosition(draft);
+    for (const root of taskRoots(draft)) {
+      paths.push(taskEdgePath({ ...start }, "next", root, true));
+    }
+  }
+  svg.innerHTML = paths.join("");
+}
+
+function renderTaskInspector() {
+  const host = $("#taskInspector");
+  const draft = taskDraft();
+  if (!host || !draft) return;
+  const node = draft.nodes.find((item) => item.id === state.tasks.view.selected);
+  if (!node) {
+    host.innerHTML = `<p class="task-inspector-hint">Klik op een kaart om de instellingen te wijzigen. Klik op een gekleurde poort om een vertakking te maken.</p>`;
+    return;
+  }
+  const spec = taskSpec(node.type);
+  if (!spec) { host.innerHTML = `<p class="task-inspector-hint">Onbekende kaart.</p>`; return; }
+  const args = (spec.args || []).map((arg) => renderTaskArg(node, arg)).join("");
+  const isCondition = spec.kind === "condition";
+  const negate = isCondition
+    ? `<label class="task-check"><input type="checkbox" data-card-negate="${esc(node.id)}" ${node.negate ? "checked" : ""}> niet</label>`
+    : "";
+  const dwell = isCondition && spec.supports_for
+    ? `<div class="task-dwell"><input type="number" min="0" max="1440" step="1" data-card-for="${esc(node.id)}" value="${node.for_s ? Math.round(Number(node.for_s) / 60) : ""}" placeholder="0"><span>minuten achtereen</span></div>`
+    : "";
+  host.innerHTML = `
+    <div class="task-inspector">
+      <div class="task-inspector-head">
+        <div><strong>${esc(spec.label)}</strong><small>${esc(spec.description || "")}</small></div>
+        <div class="task-card-actions">
+          <button class="secondary-btn compact" type="button" data-node-remove="${esc(node.id)}">Verwijderen</button>
+          <button class="secondary-btn compact" type="button" data-inspector-close>Sluiten</button>
+        </div>
       </div>
       <div class="task-args">${args}</div>
-      ${negate}${dwell}
+      <div class="task-inspector-flags">${negate}${dwell}</div>
     </div>`;
 }
 
@@ -6093,16 +6269,7 @@ function renderTaskArg(card, arg) {
     const step = arg.type === "integer" ? "1" : "any";
     return `<label class="task-arg">${label}<input type="number" step="${step}" ${arg.min !== null && arg.min !== undefined ? `min="${arg.min}"` : ""} ${arg.max !== null && arg.max !== undefined ? `max="${arg.max}"` : ""} ${attrs} value="${value ?? ""}"></label>`;
   }
-  const inputType = arg.type === "text" ? "text" : "text";
-  return `<label class="task-arg">${label}<input type="${inputType}" ${attrs} value="${esc(value ?? "")}" ${arg.type === "text" ? 'maxlength="200"' : ""}></label>`;
-}
-
-function nextCardId() {
-  const draft = taskDraft();
-  const used = new Set([...(draft.triggers || []), ...(draft.conditions || []), ...(draft.actions || [])].map((card) => card.id));
-  let index = 1;
-  while (used.has(`c${index}`)) index += 1;
-  return `c${index}`;
+  return `<label class="task-arg">${label}<input type="text" ${attrs} value="${esc(value ?? "")}" maxlength="200"></label>`;
 }
 
 function defaultCardArgs(spec) {
@@ -6120,12 +6287,80 @@ function defaultCardArgs(spec) {
   return args;
 }
 
-function openTaskPicker(column) {
+function applyCanvasTransform() {
+  const world = $("#taskCanvasWorld");
+  if (!world) return;
+  const view = state.tasks.view;
+  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+}
+
+function fitTaskCanvas() {
+  const canvas = $("#taskCanvas");
+  const draft = taskDraft();
+  if (!canvas || !draft) return;
+  const positions = (draft.nodes || []).map((node) => ({ x: node.x, y: node.y }));
+  if (draft.kind === "policy") positions.push(taskStartPosition(draft));
+  if (!positions.length) {
+    state.tasks.view.scale = 1;
+    state.tasks.view.x = 60;
+    state.tasks.view.y = 40;
+    applyCanvasTransform();
+    return;
+  }
+  const minX = Math.min(...positions.map((item) => item.x));
+  const minY = Math.min(...positions.map((item) => item.y));
+  const maxX = Math.max(...positions.map((item) => item.x)) + TASK_NODE_WIDTH;
+  const maxY = Math.max(...positions.map((item) => item.y)) + TASK_NODE_HEIGHT;
+  const width = Math.max(240, maxX - minX);
+  const height = Math.max(180, maxY - minY);
+  const scale = clamp(Math.min((canvas.clientWidth - 80) / width, (canvas.clientHeight - 80) / height), 0.45, 1.05);
+  state.tasks.view.scale = scale;
+  state.tasks.view.x = (canvas.clientWidth - width * scale) / 2 - minX * scale;
+  state.tasks.view.y = (canvas.clientHeight - height * scale) / 2 - minY * scale;
+  applyCanvasTransform();
+  const label = $("#taskZoomLabel");
+  if (label) label.textContent = `${Math.round(scale * 100)}%`;
+}
+
+function zoomTaskCanvas(factor, originX, originY) {
+  const view = state.tasks.view;
+  const next = clamp(view.scale * factor, 0.35, 1.8);
+  const ratio = next / view.scale;
+  view.x = originX - (originX - view.x) * ratio;
+  view.y = originY - (originY - view.y) * ratio;
+  view.scale = next;
+  applyCanvasTransform();
+  const label = $("#taskZoomLabel");
+  if (label) label.textContent = `${Math.round(next * 100)}%`;
+}
+
+function selectTaskNode(nodeId) {
+  state.tasks.view.selected = nodeId;
+  $$(".task-node[data-node-id]").forEach((element) => {
+    element.classList.toggle("selected", element.dataset.nodeId === nodeId);
+  });
+  renderTaskInspector();
+}
+
+function openTaskPicker(mode, source = "", port = "") {
   const draft = taskDraft();
   if (!draft) return;
-  state.tasks.picker = { column, search: "" };
-  $("#taskPickerSearch").value = "";
-  $("#taskPickerTitle").textContent = `Kaart toevoegen aan ${TASK_COLUMN_LABELS[column]}`;
+  if (mode === "port" && taskPortHasEdge(draft, source, port)) {
+    toast("Deze uitgang is al verbonden.", "err", 3000);
+    return;
+  }
+  if (mode === "root" && draft.kind === "event" && draft.nodes.some((node) => taskSpec(node.type)?.kind === "trigger")) {
+    toast("Een gebeurtenis heeft al een Als-kaart.", "err", 3000);
+    return;
+  }
+  state.tasks.picker = { mode, source, port, search: "" };
+  const input = $("#taskPickerSearch");
+  if (input) input.value = "";
+  const portLabel = port === "next" ? "Volgende" : (TASK_PORT_LABEL[port] || "");
+  $("#taskPickerTitle").textContent = mode === "root" ? "Kaart toevoegen" : `Vertakking ${portLabel}`;
+  $("#taskPickerSub").textContent = mode === "root"
+    ? (draft.kind === "event" ? "Kies de gebeurtenis die de taak start." : "Kies een voorwaarde of actie.")
+    : "Kies wat er na deze uitgang gebeurt.";
   renderTaskPicker();
   $("#taskPickerModal").classList.remove("hidden");
 }
@@ -6147,12 +6382,16 @@ function renderTaskPicker() {
   const draft = taskDraft();
   const body = $("#taskPickerBody");
   if (!draft || !body) return;
-  const column = state.tasks.picker.column;
-  const kind = column === "triggers" ? "trigger" : column === "conditions" ? "condition" : "action";
-  const search = (state.tasks.picker.search || "").toLowerCase();
-  const cards = (state.tasks.catalog || []).filter((card) => card.kind === kind)
-    .filter((card) => (card.task_kinds || []).includes(draft.kind))
-    .filter((card) => card.available !== false)
+  const picker = state.tasks.picker;
+  const search = (picker.search || "").toLowerCase();
+  let cards = (state.tasks.catalog || []).filter((card) => (card.task_kinds || []).includes(draft.kind));
+  if (picker.mode === "root") {
+    if (draft.kind === "event") cards = cards.filter((card) => card.kind === "trigger");
+    else cards = cards.filter((card) => card.kind !== "trigger");
+  } else {
+    cards = cards.filter((card) => card.kind !== "trigger");
+  }
+  cards = cards.filter((card) => card.available !== false)
     .filter((card) => !search || `${card.label} ${card.description}`.toLowerCase().includes(search));
   if (!cards.length) {
     body.innerHTML = '<div class="task-empty">Geen kaarten gevonden. Controleer of de benodigde apparaten zijn geconfigureerd.</div>';
@@ -6178,73 +6417,216 @@ function addTaskCard(type) {
   const draft = taskDraft();
   const spec = taskSpec(type);
   if (!draft || !spec) return;
-  const column = state.tasks.picker.column;
-  const card = { id: nextCardId(), type: spec.type, args: defaultCardArgs(spec) };
-  if (column === "triggers") draft.triggers = [card];
-  else if (column === "conditions") draft.conditions = [...(draft.conditions || []), card];
-  else draft.actions = [...(draft.actions || []), card];
-  $("#taskPickerModal").classList.add("hidden");
-  renderTaskEditor();
-}
-
-function findDraftCard(cardId) {
-  const draft = taskDraft();
-  if (!draft) return null;
-  return [...(draft.triggers || []), ...(draft.conditions || []), ...(draft.actions || [])].find((card) => card.id === cardId) || null;
-}
-
-function removeDraftCard(cardId) {
-  const draft = taskDraft();
-  if (!draft) return;
-  for (const column of ["triggers", "conditions", "actions"]) {
-    draft[column] = (draft[column] || []).filter((card) => card.id !== cardId);
+  const picker = state.tasks.picker;
+  let x = 80;
+  let y = 120;
+  if (picker.mode === "port") {
+    const source = draft.nodes.find((node) => node.id === picker.source);
+    if (!source) return;
+    x = source.x + 340;
+    y = source.y + (picker.port === "true" ? -80 : picker.port === "false" ? 80 : picker.port === "error" ? 170 : 0);
+  } else {
+    const canvas = $("#taskCanvas");
+    if (canvas && draft.kind === "policy") {
+      x = Math.max(40, (canvas.clientWidth / 2 - state.tasks.view.x) / state.tasks.view.scale - TASK_NODE_WIDTH / 2);
+      y = Math.max(40, (canvas.clientHeight / 2 - state.tasks.view.y) / state.tasks.view.scale - 60);
+    }
   }
-  renderTaskEditor();
+  x = Math.max(0, x);
+  y = Math.max(0, y);
+  while (draft.nodes.some((node) => Math.abs(node.x - x) < 40 && Math.abs(node.y - y) < 40)) {
+    x += 60;
+    y += 20;
+  }
+  const node = { id: nextCardId(), type: spec.type, args: defaultCardArgs(spec), x, y };
+  draft.nodes.push(node);
+  if (picker.mode === "port") {
+    draft.edges.push({ source: picker.source, port: picker.port, target: node.id });
+  }
+  state.tasks.view.selected = node.id;
+  $("#taskPickerModal").classList.add("hidden");
+  renderTaskCanvas();
+  setTimeout(() => $("#taskInspector input, #taskInspector select")?.focus(), 60);
 }
 
-function pruneTaskCards() {
+function removeTaskNode(nodeId) {
   const draft = taskDraft();
   if (!draft) return;
-  const allowed = (card) => {
-    const spec = taskSpec(card.type);
+  draft.nodes = draft.nodes.filter((node) => node.id !== nodeId);
+  draft.edges = draft.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId);
+  if (state.tasks.view.selected === nodeId) state.tasks.view.selected = null;
+  renderTaskCanvas();
+}
+
+function pruneTaskNodes() {
+  const draft = taskDraft();
+  if (!draft) return;
+  const allowed = (node) => {
+    const spec = taskSpec(node.type);
     if (!spec || !(spec.task_kinds || []).includes(draft.kind)) return false;
+    if (spec.kind === "trigger") return draft.kind === "event";
     if (spec.kind === "action") {
       return draft.kind === "policy" ? spec.effect !== "event" : spec.effect === "event";
     }
     return true;
   };
-  draft.triggers = (draft.triggers || []).filter(allowed);
-  draft.conditions = (draft.conditions || []).filter(allowed);
-  draft.actions = (draft.actions || []).filter(allowed);
-  if (draft.kind === "policy") draft.triggers = [];
+  const kept = [];
+  let triggerSeen = false;
+  for (const node of draft.nodes) {
+    if (!allowed(node)) continue;
+    const spec = taskSpec(node.type);
+    if (spec?.kind === "trigger") {
+      if (triggerSeen) continue;
+      triggerSeen = true;
+    }
+    kept.push(node);
+  }
+  const ids = new Set(kept.map((node) => node.id));
+  draft.nodes = kept;
+  draft.edges = draft.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target));
+  if (state.tasks.view.selected && !ids.has(state.tasks.view.selected)) {
+    state.tasks.view.selected = null;
+  }
 }
 
-async function onEditorClick(event) {
-  const add = event.target.closest("[data-task-add]");
-  if (add) { openTaskPicker(add.dataset.taskAdd); return; }
-  const remove = event.target.closest("[data-task-remove]");
-  if (remove) { removeDraftCard(remove.dataset.taskRemove); return; }
-  const action = event.target.closest("[data-task-action]")?.dataset.taskAction;
-  if (!action) return;
-  if (action === "cancel") { closeTaskEditor(); return; }
-  if (action === "delete") {
-    const draft = taskDraft();
-    if (draft && !state.tasks.editorNew) {
-      closeTaskEditor();
-      await deleteTaskById(draft.id);
+function onEditorClick(event) {
+  const port = event.target.closest("[data-port]");
+  if (port) {
+    event.preventDefault();
+    openTaskPicker("port", port.dataset.portSource, port.dataset.port);
+    return;
+  }
+  const add = event.target.closest("[data-canvas-add]");
+  if (add) { openTaskPicker("root"); return; }
+  const zoom = event.target.closest("[data-canvas-zoom]");
+  if (zoom) {
+    const canvas = $("#taskCanvas");
+    if (zoom.dataset.canvasZoom === "fit") {
+      fitTaskCanvas();
+    } else {
+      const factor = zoom.dataset.canvasZoom === "in" ? 1.15 : 0.87;
+      zoomTaskCanvas(factor, canvas ? canvas.clientWidth / 2 : 0, canvas ? canvas.clientHeight / 2 : 0);
     }
     return;
   }
-  if (action === "save") { await saveTaskDraft(); return; }
-  if (action === "test") { await testTaskDraft(); }
+  const remove = event.target.closest("[data-node-remove]");
+  if (remove) { removeTaskNode(remove.dataset.nodeRemove); return; }
+  if (event.target.closest("[data-inspector-close]")) {
+    selectTaskNode(null);
+    renderTaskInspector();
+    return;
+  }
+  const removeEdge = event.target.closest("[data-edge-remove]");
+  if (removeEdge) {
+    const draft = taskDraft();
+    if (draft) {
+      draft.edges = draft.edges.filter((edge, index) => String(index) !== removeEdge.dataset.edgeRemove);
+      renderTaskCanvas();
+    }
+    return;
+  }
+  const action = event.target.closest("[data-task-action]")?.dataset.taskAction;
+  if (action) {
+    if (action === "cancel") { closeTaskEditor(); return; }
+    if (action === "delete") {
+      const draft = taskDraft();
+      if (draft && !state.tasks.editorNew) {
+        closeTaskEditor();
+        deleteTaskById(draft.id);
+      }
+      return;
+    }
+    if (action === "save") { saveTaskDraft(); return; }
+    if (action === "test") { testTaskDraft(); }
+    return;
+  }
+  if (event.target.closest("#taskCanvas") && !event.target.closest(".task-node")) {
+    selectTaskNode(null);
+    renderTaskInspector();
+  }
+}
+
+function onEditorPointerDown(event) {
+  if (event.button !== 0) return;
+  if (event.target.closest("[data-port]") || event.target.closest("button")) return;
+  const nodeElement = event.target.closest(".task-node[data-node-id]");
+  const canvas = $("#taskCanvas");
+  if (!nodeElement || !canvas) {
+    if (event.target.closest("#taskCanvas")) startCanvasPan(event);
+    return;
+  }
+  const draft = taskDraft();
+  const node = draft?.nodes.find((item) => item.id === nodeElement.dataset.nodeId);
+  if (!draft || !node) return;
+  event.preventDefault();
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const originX = node.x;
+  const originY = node.y;
+  let moved = false;
+  const onMove = (moveEvent) => {
+    const dx = (moveEvent.clientX - startX) / state.tasks.view.scale;
+    const dy = (moveEvent.clientY - startY) / state.tasks.view.scale;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+    node.x = clamp(originX + dx, 0, 13700);
+    node.y = clamp(originY + dy, 0, 3850);
+    nodeElement.style.left = `${node.x}px`;
+    nodeElement.style.top = `${node.y}px`;
+    drawTaskEdges();
+  };
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    if (!moved) selectTaskNode(node.id);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
+
+function startCanvasPan(event) {
+  const canvas = $("#taskCanvas");
+  if (!canvas) return;
+  event.preventDefault();
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const originX = state.tasks.view.x;
+  const originY = state.tasks.view.y;
+  const onMove = (moveEvent) => {
+    state.tasks.view.x = originX + (moveEvent.clientX - startX);
+    state.tasks.view.y = originY + (moveEvent.clientY - startY);
+    applyCanvasTransform();
+  };
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
+
+function onEditorWheel(event) {
+  if (!event.target.closest("#taskCanvas")) return;
+  event.preventDefault();
+  const canvas = $("#taskCanvas");
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const originX = event.clientX - rect.left;
+  const originY = event.clientY - rect.top;
+  zoomTaskCanvas(event.deltaY < 0 ? 1.1 : 0.9, originX, originY);
 }
 
 function onEditorInput(event) {
   const draft = taskDraft();
   if (!draft) return;
   const field = event.target.closest("[data-task-field]")?.dataset.taskField;
-  if (field && (field === "name" || field === "description")) {
+  if (field === "name" || field === "description") {
     draft[field] = event.target.value;
+    return;
+  }
+  const cardId = event.target.dataset.cardId;
+  const arg = event.target.dataset.cardArg;
+  if (cardId && arg) {
+    updateTaskArg(cardId, arg, event.target);
   }
 }
 
@@ -6256,7 +6638,8 @@ function onEditorChange(event) {
   if (field) {
     if (field === "kind") {
       draft.kind = target.value;
-      pruneTaskCards();
+      pruneTaskNodes();
+      state.tasks.view.fitted = false;
       renderTaskEditor();
       return;
     }
@@ -6266,33 +6649,74 @@ function onEditorChange(event) {
     return;
   }
   const cardId = target.dataset.cardId;
-  if (cardId) {
-    const card = findDraftCard(cardId);
-    if (!card) return;
-    if (target.dataset.cardDay) {
-      const day = target.dataset.cardDay;
-      const days = Array.isArray(card.args.days) ? [...card.args.days] : [];
-      card.args.days = target.checked ? [...new Set([...days, day])] : days.filter((item) => item !== day);
-      return;
-    }
-    if (target.dataset.cardNegate !== undefined && target.dataset.cardNegate !== "") {
-      card.negate = target.checked;
-      return;
-    }
-    if (target.dataset.cardFor !== undefined && target.dataset.cardFor !== "") {
-      const minutes = taskNumber(target.value, 0);
-      card.for_s = minutes > 0 ? Math.round(minutes * 60) : null;
-      return;
-    }
-    const arg = target.dataset.cardArg;
-    if (!arg) return;
-    const spec = taskSpec(card.type);
-    const argSpec = (spec?.args || []).find((item) => item.name === arg);
-    if (!argSpec) return;
-    if (argSpec.type === "number" || argSpec.type === "integer") card.args[arg] = taskNumber(target.value, 0);
-    else if (argSpec.type === "boolean") card.args[arg] = target.checked;
-    else card.args[arg] = target.value;
+  if (!cardId) return;
+  const node = taskNodeAt(draft, cardId);
+  if (!node) return;
+  if (target.dataset.cardDay) {
+    const day = target.dataset.cardDay;
+    const days = Array.isArray(node.args.days) ? [...node.args.days] : [];
+    node.args.days = target.checked ? [...new Set([...days, day])] : days.filter((item) => item !== day);
+    updateTaskNodeSummary(cardId);
+    return;
   }
+  if (target.dataset.cardNegate !== undefined && target.dataset.cardNegate !== "") {
+    node.negate = target.checked;
+    updateTaskNodeSummary(cardId);
+    return;
+  }
+  if (target.dataset.cardFor !== undefined && target.dataset.cardFor !== "") {
+    const minutes = taskNumber(target.value, 0);
+    node.for_s = minutes > 0 ? Math.round(minutes * 60) : null;
+    updateTaskNodeSummary(cardId);
+    return;
+  }
+  if (target.dataset.cardArg) {
+    updateTaskArg(cardId, target.dataset.cardArg, target);
+  }
+}
+
+function updateTaskArg(cardId, argName, target) {
+  const draft = taskDraft();
+  const node = draft ? taskNodeAt(draft, cardId) : null;
+  if (!node) return;
+  const spec = taskSpec(node.type);
+  const argSpec = (spec?.args || []).find((item) => item.name === argName);
+  if (!argSpec) return;
+  if (!node.args) node.args = {};
+  if (argSpec.type === "number" || argSpec.type === "integer") node.args[argName] = taskNumber(target.value, 0);
+  else if (argSpec.type === "boolean") node.args[argName] = target.checked;
+  else node.args[argName] = target.value;
+  updateTaskNodeSummary(cardId);
+}
+
+function updateTaskNodeSummary(cardId) {
+  const draft = taskDraft();
+  const node = draft ? taskNodeAt(draft, cardId) : null;
+  if (!node) return;
+  const summary = document.querySelector(`.task-node[data-node-id="${CSS.escape(cardId)}"] .task-node-text small`);
+  if (summary) summary.textContent = taskNodeSummary(node);
+}
+
+function taskPayload(task) {
+  return {
+    id: task.id,
+    name: task.name,
+    description: task.description || "",
+    kind: task.kind,
+    enabled: Boolean(task.enabled),
+    priority: taskNumber(task.priority, 50),
+    nodes: (task.nodes || []).map((node) => ({
+      id: node.id,
+      type: node.type,
+      args: node.args || {},
+      x: taskNumber(node.x, 0),
+      y: taskNumber(node.y, 0),
+      for_s: node.for_s === null || node.for_s === undefined ? null : taskNumber(node.for_s, 0),
+      negate: Boolean(node.negate),
+    })),
+    edges: (task.edges || []).map((edge) => ({ source: edge.source, port: edge.port, target: edge.target })),
+    cooldown_s: taskNumber(task.cooldown_s, 0),
+  };
 }
 
 async function saveTaskDraft() {
@@ -6335,6 +6759,10 @@ async function testTaskDraft() {
   }
 }
 
+function taskPortLabel(port) {
+  return TASK_PORT_LABEL[port] || port || "";
+}
+
 function showTaskResult(data, title, trace) {
   const body = $("#taskResultBody");
   if (!body) return;
@@ -6346,16 +6774,28 @@ function showTaskResult(data, title, trace) {
     return;
   }
   const explanation = data.explanation || {};
-  const rows = (explanation.conditions || []).map((condition) => {
+  const nodeRows = (explanation.nodes || []).map((item) => {
+    if (item.role === "trigger") {
+      return `<div class="task-result-row"><span class="ok">als</span><div>${esc(item.label)}<small>gebeurtenis</small></div></div>`;
+    }
+    if (item.role === "condition") {
+      const result = item.result;
+      const cls = result === true ? "ok" : result === false ? "bad" : "unknown";
+      const label = result === true ? "waar" : result === false ? "onwaar" : "onbekend";
+      const port = item.port ? ` → ${taskPortLabel(item.port)}` : "";
+      return `<div class="task-result-row"><span class="${cls}">${label}</span><div>${esc(item.label)}${esc(port)}</div></div>`;
+    }
+    if (item.role === "action") {
+      return `<div class="task-result-row"><span class="ok">dan</span><div>${esc(item.label)}</div></div>`;
+    }
+    return `<div class="task-result-row"><span class="unknown">?</span><div>${esc(item.label)}</div></div>`;
+  }).join("");
+  const fallback = (explanation.conditions || []).map((condition) => {
     const result = condition.result;
     const cls = result === true ? "ok" : result === false ? "bad" : "unknown";
     const label = result === true ? "waar" : result === false ? "onwaar" : "onbekend";
-    const dwell = condition.for_s ? ` · minstens ${Math.round(Number(condition.for_s) / 60)} min` : "";
-    return `<div class="task-result-row"><span class="${cls}">${label}</span><div>${esc(condition.label)}${esc(dwell)}</div></div>`;
+    return `<div class="task-result-row"><span class="${cls}">${label}</span><div>${esc(condition.label)}</div></div>`;
   }).join("");
-  const trigger = explanation.trigger
-    ? `<div class="task-result-row"><span class="ok">als</span><div>${esc(explanation.trigger.label)}</div></div>`
-    : "";
   const actions = (explanation.actions || []).map((action) => `<div class="task-result-row"><span class="${explanation.matched === true ? "ok" : "unknown"}">dan</span><div>${esc(action)}</div></div>`).join("");
   body.innerHTML = `
     <p class="form-note" style="margin-top:0">${explanation.matched === true
@@ -6363,7 +6803,7 @@ function showTaskResult(data, title, trace) {
       : explanation.matched === false
         ? "De taak is nu niet actief."
         : "De taak kan nu niet worden beoordeeld; er ontbreken gegevens."}</p>
-    <div class="task-result-list">${trigger}${rows}${actions}</div>
+    <div class="task-result-list">${nodeRows || fallback}${actions}</div>
     ${trace ? `<p class="form-note">Laatste ronde: ${esc(taskTraceText(trace))}</p>` : ""}`;
   $("#taskResultModal").classList.remove("hidden");
 }
@@ -6406,6 +6846,8 @@ function initTasks() {
   $("#taskEditor")?.addEventListener("click", onEditorClick);
   $("#taskEditor")?.addEventListener("change", onEditorChange);
   $("#taskEditor")?.addEventListener("input", onEditorInput);
+  $("#taskEditor")?.addEventListener("pointerdown", onEditorPointerDown);
+  $("#taskEditor")?.addEventListener("wheel", onEditorWheel, { passive: false });
 }
 
 document.addEventListener("DOMContentLoaded", () => {

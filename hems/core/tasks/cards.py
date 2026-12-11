@@ -15,7 +15,7 @@ from typing import Any, Literal
 from pydantic import Field, field_validator
 
 from ..domain import AssetConfig, AssetKind, Capability, DomainModel
-from .models import CardEffect, CardKind, Task, TaskCard, TaskKind
+from .models import CardEffect, CardKind, Port, Task, TaskCard, TaskKind
 
 ArgType = Literal["number", "integer", "boolean", "enum", "asset", "time", "weekdays", "text"]
 
@@ -755,34 +755,50 @@ def _validate_value(label: str, arg: CardArg, value: Any, assets: list[AssetConf
     return [f"{label}: onbekend veldtype {arg.type}"]
 
 
+def _allowed_ports(kind: CardKind) -> set[Port]:
+    if kind is CardKind.CONDITION:
+        return {Port.TRUE, Port.FALSE, Port.ERROR}
+    return {Port.NEXT}
+
+
 def validate_task(task: Task, assets: list[AssetConfig]) -> list[str]:
     """Valideer een volledige taak; geeft Nederlandse foutmeldingen terug."""
     errors: list[str] = []
     seen: set[str] = set()
-    for expected, cards in (
-        (CardKind.TRIGGER, task.triggers),
-        (CardKind.CONDITION, task.conditions),
-        (CardKind.ACTION, task.actions),
-    ):
-        for card in cards:
-            if card.id in seen:
-                errors.append(f"dubbel kaart-id {card.id!r}")
-            seen.add(card.id)
-            spec = get_card(card.type)
-            if spec is None:
-                errors.append(f"onbekend kaarttype {card.type!r}")
-                continue
-            if spec.kind is not expected:
-                kolom = {
-                    CardKind.TRIGGER: "Als",
-                    CardKind.CONDITION: "En",
-                    CardKind.ACTION: "Dan",
-                }[spec.kind]
-                errors.append(f"kaart {card.type!r} hoort bij {kolom}")
-            errors.extend(validate_card(card, spec, assets, task.kind))
-    if task.kind is TaskKind.EVENT and not task.triggers:
-        errors.append("een gebeurtenistaak heeft een 'Als'-kaart nodig")
-    if task.kind is TaskKind.POLICY and task.triggers:
+    for node in task.nodes:
+        if node.id in seen:
+            errors.append(f"dubbel kaart-id {node.id!r}")
+        seen.add(node.id)
+        spec = get_card(node.type)
+        if spec is None:
+            errors.append(f"onbekend kaarttype {node.type!r}")
+            continue
+        errors.extend(validate_card(node, spec, assets, task.kind))
+
+    trigger = task.trigger_node()
+    for node in task.nodes:
+        spec = get_card(node.type)
+        if spec is None:
+            continue
+        if spec.kind is CardKind.TRIGGER and node.id != (trigger.id if trigger else ""):
+            errors.append("een 'Als'-kaart kan alleen als start van een gebeurtenis worden gebruikt")
+        for edge in (item for item in task.edges if item.source == node.id):
+            if edge.port not in _allowed_ports(spec.kind):
+                if spec.kind is CardKind.ACTION:
+                    errors.append(f"kaart {node.type!r} hoort bij Dan")
+                elif spec.kind is CardKind.CONDITION:
+                    errors.append(f"kaart {node.type!r} hoort bij En")
+                else:
+                    errors.append(f"kaart {node.type!r} hoort bij Als")
+
+    if task.kind is TaskKind.EVENT:
+        if trigger is None:
+            errors.append("een gebeurtenistaak heeft een 'Als'-kaart nodig")
+        else:
+            spec = get_card(trigger.type)
+            if spec is not None and spec.kind is not CardKind.TRIGGER:
+                errors.append("de startkaart van een gebeurtenis moet een 'Als'-kaart zijn")
+    elif trigger is not None:
         errors.append("een beleidstaak gebruikt geen 'Als'-kaart")
     return errors
 

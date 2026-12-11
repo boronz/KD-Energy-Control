@@ -94,11 +94,8 @@ def test_tasks_api_rejects_invalid_task(tmp_path) -> None:
     client, _ = make_client(tmp_path)
     with client:
         task = template_task(client)
-        task["conditions"][0] = {
-            "id": "c1",
-            "type": "price_is_above",
-            "args": {"ct": "duur"},
-        }
+        node = next(item for item in task["nodes"] if item["type"] == "price_is_above")
+        node["args"] = {"ct": "duur"}
         response = client.post("/api/tasks", json=task)
         assert response.status_code == 400
         assert "getal" in response.json()["detail"]

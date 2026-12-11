@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.2**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.3**.
 
 ### Afgerond
 
@@ -274,14 +274,18 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.2**.
   eerste CT-meting lokt geen valse DLB-ingreep uit.
 - **Taken** (branch `beta/tasks`, feature flag `features.tasks`, standaard
   uit): gebruikers stellen zelf beleid- en gebeurtenistaken samen uit een
-  gesloten kaartcatalogus (Als/En/Dan) zonder code per randgeval;
+  gesloten kaartcatalogus op een canvas met Ja/Nee/Onbekend-vertakkingen
+  zonder code per randgeval;
   - planner-randvoorwaarden voor EV-accusteun, netladen, maximale laadprijs en
     een SOC-vloer tot een tijdstip, gerespecteerd door zowel de MILP als de
     heuristische fallback;
   - `ControlSource.TASK` met autoriteit 60 voor eenmalige acties; aangehouden
     acties gaan als override door de bestaande EV-, accu- en warmtepompregelaars;
-  - REST-API, Taken-tab met kolommen-editor, kaartkiezer, sjablonen, uitleg-
-    en testknop, trace en meldingen;
+  - REST-API, Taken-tab met **canvas-editor** (sleepbare kaarten,
+    Ja/Nee/Onbekend-poorten, actieketens, pan/zoom, inspector), sjablonen,
+    uitleg- en testknop, trace en meldingen;
+  - taken zijn een graaf (`nodes`/`edges`); het oude kolommenmodel wordt bij
+    het laden automatisch als lineaire graaf gemigreerd;
   - drie-waarden-logica (onbekend blokkeert), stapelende grenzen,
     prioriteit voor tegenstrijdige standen en een circuit breaker na vijf
     mislukte opdrachten;
@@ -289,7 +293,10 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.2**.
     `docker-compose.tasks-beta.yml`;
   - een back-up van de `feat/full-power-blocks`-branch wordt bij het laden
     gemigreerd: `optimizer.prefer_full_power` en
-    `optimizer.full_power_penalty_eur_kwh` blokkeren de start niet meer.
+    `optimizer.full_power_penalty_eur_kwh` blokkeren de start niet meer;
+  - graafvalidatie weigert cycli, dubbele inkomende verbindingen, meerdere
+    verbindingen per poort, onbereikbare kaarten en een tweede startpunt bij
+    een gebeurtenis.
 
 ### Volgende stappen
 
@@ -303,7 +310,7 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.2**.
 - taken op echte hardware en met echte gebruikers valideren;
 - kaartcatalogus uitbreiden (stekkers, notificaties, warmtepomp) en
   YAML-import/export toevoegen;
-- een visuele graaf-editor op het bestaande taakmodel overwegen.
+- samenvoegen, ANY/ALL-blokken en slepen van poort naar poort toevoegen.
 
 ## 4. Repositorykaart
 

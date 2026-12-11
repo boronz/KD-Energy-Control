@@ -34,7 +34,7 @@ def _task_errors(runtime: HemsRuntime, task: Task) -> list[str]:
     errors = validate_task(task, config.assets)
     capabilities = runtime.tasks.capabilities()
     missing: list[str] = []
-    for card in [*task.triggers, *task.conditions, *task.actions]:
+    for card in task.nodes:
         spec = get_card(card.type)
         if spec is not None and not is_available(spec, capabilities):
             missing.append(spec.label)

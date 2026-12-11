@@ -604,7 +604,7 @@ def test_event_requires_conditions_true() -> None:
     assert not store.step([task], make_context(prices_ct=[10]), LIMITS, TZ).events
     fired = store.step([task], make_context(prices_ct=[20]), LIMITS, TZ)
     assert not fired.events
-    assert any("voorwaarde niet vervuld" in failure for failure in fired.traces[0].failed)
+    assert any("onbekend" in failure for failure in fired.traces[0].failed)
 
 
 def test_explain_task_reports_conditions_and_actions() -> None:

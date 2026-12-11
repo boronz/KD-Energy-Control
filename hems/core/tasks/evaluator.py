@@ -33,7 +33,7 @@ from .evaluate import (
     rising_edge,
     trigger_signal,
 )
-from .models import CardEffect, Task, TaskCard, TaskKind
+from .models import CardEffect, Port, Task, TaskCard, TaskKind, TaskNode
 
 
 @dataclass(slots=True)
@@ -130,6 +130,9 @@ class TaskTrace:
     failed: list[str] = field(default_factory=list)
     applied: list[str] = field(default_factory=list)
     overruled: list[str] = field(default_factory=list)
+    path: list[dict[str, Any]] = field(default_factory=list)
+    reached_action: bool = False
+    unknown: bool = False
     error: str = ""
 
     def as_dict(self) -> dict[str, Any]:
@@ -143,6 +146,9 @@ class TaskTrace:
             "failed": list(self.failed),
             "applied": list(self.applied),
             "overruled": list(self.overruled),
+            "path": list(self.path),
+            "reached_action": self.reached_action,
+            "unknown": self.unknown,
             "error": self.error,
         }
 
@@ -293,115 +299,151 @@ class TaskStateStore:
         step: TaskStep,
     ) -> None:
         trace = TaskTrace(task_id=task.id, name=task.name, kind=task.kind)
-        matched, failed = self._conditions(task, ctx)
-        trace.matched = matched
-        trace.failed = failed
-
         if task.kind is TaskKind.EVENT:
-            fired, trigger_text = self._trigger(task, ctx, tz)
+            trigger = task.trigger_node()
+            if trigger is None:
+                trace.error = "geen 'Als'-kaart"
+                step.traces.append(trace)
+                return
+            fired, trigger_text = self._trigger(task, trigger, ctx, tz)
             trace.trigger = trigger_text
             trace.fired = fired
-            if fired:
-                last = self._last_run.get(task.id)
-                if last is not None and (ctx.now - last).total_seconds() < task.cooldown_s:
-                    trace.fired = False
-                    trace.failed.append("cooldown actief")
-                elif matched is not True:
-                    trace.fired = False
-                    trace.failed.append("voorwaarde niet vervuld; gebeurtenis overgeslagen")
-                else:
-                    self._last_run[task.id] = ctx.now
-                    for card in task.actions:
-                        spec = get_card(card.type)
-                        if spec is None or spec.effect is not CardEffect.EVENT:
-                            continue
-                        step.events.append(TaskEvent(task.id, task.name, card))
-                        trace.applied.append(describe_action(card))
+            if not fired:
+                step.traces.append(trace)
+                return
+            last = self._last_run.get(task.id)
+            if last is not None and (ctx.now - last).total_seconds() < task.cooldown_s:
+                trace.fired = False
+                trace.failed.append("cooldown actief")
+                step.traces.append(trace)
+                return
+            self._walk(task, trigger, ctx, limits, trace, step)
+            trace.matched = True if trace.reached_action else (None if trace.unknown else False)
+            if trace.reached_action:
+                self._last_run[task.id] = ctx.now
             step.traces.append(trace)
             return
 
-        if matched is not True:
-            step.traces.append(trace)
-            return
-
-        for card in task.actions:
-            spec = get_card(card.type)
-            if spec is None:
-                trace.failed.append(f"onbekend kaarttype {card.type!r}")
-                continue
-            if spec.effect is CardEffect.SUSTAINED:
-                self._apply_sustained(task, card, trace, step.overrides, limits)
-            elif spec.effect is CardEffect.PLANNER:
-                self._apply_planner(task, card, trace, step.planner, ctx)
-            else:
-                trace.failed.append(f"actie {card.type!r} hoort niet in een beleidstaak")
+        for root in task.roots:
+            self._walk(task, root, ctx, limits, trace, step)
+        trace.matched = True if trace.reached_action else (None if trace.unknown else False)
         step.traces.append(trace)
 
-    # -- voorwaarden --------------------------------------------------------
+    # -- grafiek ------------------------------------------------------------
 
-    def _conditions(self, task: Task, ctx: TaskContext) -> tuple[bool | None, list[str]]:
-        results: list[bool | None] = []
-        failed: list[str] = []
-        for card in task.conditions:
-            raw = evaluate_condition(card, ctx)
-            if card.negate and raw is not None:
-                raw = not raw
-            key = (task.id, card.id)
-            dwell = max(0.0, float(card.for_s or 0.0))
-            if raw is not True:
-                self._condition_since.pop(key, None)
-                satisfied: bool | None = raw
-            else:
-                since = self._condition_since.get(key)
-                if since is None:
-                    since = ctx.now
-                    self._condition_since[key] = since
-                elapsed = max(0.0, (ctx.now - since).total_seconds())
-                satisfied = elapsed + 1e-6 >= dwell
-            results.append(satisfied)
-            if satisfied is False:
-                if raw is True:
-                    failed.append(
-                        f"duur nog niet gehaald: {describe_condition(card)} "
-                        f"(minstens {int(dwell)} s)"
-                    )
+    def _walk(
+        self,
+        task: Task,
+        start: TaskNode,
+        ctx: TaskContext,
+        limits: TaskLimits,
+        trace: TaskTrace,
+        step: TaskStep,
+    ) -> None:
+        """Loop de graaf af vanaf één startpunt en voer bereikte acties uit."""
+        node: TaskNode | None = start
+        visited: set[str] = set()
+        while node is not None and node.id not in visited:
+            visited.add(node.id)
+            spec = get_card(node.type)
+            role = spec.kind.value if spec is not None else "unknown"
+            label = spec.label if spec is not None else node.type
+            if role == "trigger":
+                trace.path.append(
+                    {"node_id": node.id, "type": node.type, "label": label, "role": "trigger"}
+                )
+                node = task.outgoing(node.id, Port.NEXT)
+                continue
+            if role == "condition":
+                result = self._evaluate_condition(task, node, ctx)
+                port = Port.TRUE if result is True else Port.FALSE if result is False else Port.ERROR
+                trace.path.append(
+                    {
+                        "node_id": node.id,
+                        "type": node.type,
+                        "label": describe_condition(node),
+                        "role": "condition",
+                        "result": result,
+                        "port": port.value,
+                    }
+                )
+                target = task.outgoing(node.id, port)
+                if result is None:
+                    trace.unknown = True
+                if target is None:
+                    if result is False:
+                        trace.failed.append(f"niet waar: {describe_condition(node)}")
+                    elif result is None:
+                        trace.failed.append(f"onbekend: {describe_condition(node)}")
+                node = target
+                continue
+            if role == "action":
+                trace.reached_action = True
+                trace.path.append(
+                    {
+                        "node_id": node.id,
+                        "type": node.type,
+                        "label": label,
+                        "role": "action",
+                    }
+                )
+                if task.kind is TaskKind.EVENT:
+                    if spec is not None and spec.effect is CardEffect.EVENT:
+                        step.events.append(TaskEvent(task.id, task.name, node))
+                        trace.applied.append(describe_action(node))
+                    else:
+                        trace.failed.append(f"actie {node.type!r} hoort niet in een gebeurtenistaak")
+                elif spec is not None and spec.effect is CardEffect.SUSTAINED:
+                    self._apply_sustained(task, node, trace, step.overrides, limits)
+                elif spec is not None and spec.effect is CardEffect.PLANNER:
+                    self._apply_planner(task, node, trace, step.planner, ctx)
                 else:
-                    failed.append(f"niet waar: {describe_condition(card)}")
-            elif satisfied is None:
-                failed.append(f"onbekend: {describe_condition(card)}")
-        if any(result is False for result in results):
-            return False, failed
-        if any(result is None for result in results):
-            return None, failed
-        return True, failed
+                    trace.failed.append(f"actie {node.type!r} hoort niet in een beleidstaak")
+                node = task.outgoing(node.id, Port.NEXT)
+                continue
+            trace.failed.append(f"onbekende kaart {node.type!r}")
+            node = None
+
+    def _evaluate_condition(self, task: Task, node: TaskNode, ctx: TaskContext) -> bool | None:
+        raw = evaluate_condition(node, ctx)
+        if node.negate and raw is not None:
+            raw = not raw
+        key = (task.id, node.id)
+        dwell = max(0.0, float(node.for_s or 0.0))
+        if raw is not True:
+            self._condition_since.pop(key, None)
+            return raw
+        since = self._condition_since.get(key)
+        if since is None:
+            since = ctx.now
+            self._condition_since[key] = since
+        elapsed = max(0.0, (ctx.now - since).total_seconds())
+        return elapsed + 1e-6 >= dwell
 
     # -- triggers -----------------------------------------------------------
 
-    def _trigger(self, task: Task, ctx: TaskContext, tz: ZoneInfo) -> tuple[bool, str]:
-        if not task.triggers:
-            return False, ""
-        card = task.triggers[0]
-        state = self._triggers.setdefault((task.id, card.id), _TriggerState())
-        if card.type == "schedule_daily":
-            return self._schedule_daily(card, ctx, state)
-        if card.type == "schedule_interval":
-            return self._schedule_interval(card, ctx, state)
-        current = trigger_signal(card, ctx)
+    def _trigger(self, task: Task, node: TaskNode, ctx: TaskContext, tz: ZoneInfo) -> tuple[bool, str]:
+        state = self._triggers.setdefault((task.id, node.id), _TriggerState())
+        if node.type == "schedule_daily":
+            return self._schedule_daily(node, ctx, state)
+        if node.type == "schedule_interval":
+            return self._schedule_interval(node, ctx, state)
+        current = trigger_signal(node, ctx)
         previous = state.signal
         fired = False
         if state.initialized:
-            if card.type in ("ev_disconnected", "ev_charging_stopped"):
+            if node.type in ("ev_disconnected", "ev_charging_stopped"):
                 fired = falling_edge(previous, current)
-            elif card.type in ("new_plan", "price_level_changed"):
+            elif node.type in ("new_plan", "price_level_changed"):
                 fired = changed_edge(previous, current)
-                if card.type == "price_level_changed":
-                    target = _arg_text(card, "level")
+                if node.type == "price_level_changed":
+                    target = _arg_text(node, "level")
                     fired = fired and (target == "any" or current == target)
             else:
                 fired = rising_edge(previous, current)
         state.signal = current
         state.initialized = True
-        return fired, _trigger_text(card)
+        return fired, _trigger_text(node)
 
     @staticmethod
     def _schedule_daily(card: TaskCard, ctx: TaskContext, state: _TriggerState) -> tuple[bool, str]:
@@ -577,44 +619,87 @@ def _trigger_text(card: TaskCard) -> str:
 
 
 def explain_task(task: Task, ctx: TaskContext) -> dict[str, Any]:
-    """Leg uit wat een taak nu zou doen, zonder iets toe te passen."""
-    conditions: list[dict[str, Any]] = []
-    matched: bool | None = True
-    for card in task.conditions:
-        raw = evaluate_condition(card, ctx)
-        if card.negate and raw is not None:
-            raw = not raw
-        conditions.append(
-            {
-                "card_id": card.id,
-                "type": card.type,
-                "label": describe_condition(card),
-                "result": raw,
-                "for_s": card.for_s,
-            }
-        )
-        if raw is False:
-            matched = False
-        elif raw is None and matched is not False:
-            matched = None
-    trigger: dict[str, Any] | None = None
-    if task.triggers:
-        card = task.triggers[0]
-        signal = trigger_signal(card, ctx)
-        trigger = {
-            "card_id": card.id,
-            "type": card.type,
-            "label": _trigger_text(card),
-            "signal": signal if isinstance(signal, (bool, int, float, str)) else str(signal),
-        }
+    """Leg uit welke route een taak nu zou lopen, zonder iets toe te passen."""
+    nodes: list[dict[str, Any]] = []
+    actions: list[str] = []
+    trigger_info: dict[str, Any] | None = None
+
+    def walk(start: TaskNode) -> None:
+        nonlocal trigger_info
+        node: TaskNode | None = start
+        visited: set[str] = set()
+        while node is not None and node.id not in visited:
+            visited.add(node.id)
+            spec = get_card(node.type)
+            role = spec.kind.value if spec is not None else "unknown"
+            label = spec.label if spec is not None else node.type
+            if role == "trigger":
+                signal = trigger_signal(node, ctx)
+                trigger_info = {
+                    "card_id": node.id,
+                    "type": node.type,
+                    "label": _trigger_text(node),
+                    "signal": signal if isinstance(signal, (bool, int, float, str)) else str(signal),
+                }
+                nodes.append(
+                    {"node_id": node.id, "type": node.type, "label": label, "role": "trigger"}
+                )
+                node = task.outgoing(node.id, Port.NEXT)
+                continue
+            if role == "condition":
+                raw = evaluate_condition(node, ctx)
+                if node.negate and raw is not None:
+                    raw = not raw
+                port = Port.TRUE if raw is True else Port.FALSE if raw is False else Port.ERROR
+                nodes.append(
+                    {
+                        "node_id": node.id,
+                        "type": node.type,
+                        "label": describe_condition(node),
+                        "role": "condition",
+                        "result": raw,
+                        "port": port.value,
+                        "for_s": node.for_s,
+                    }
+                )
+                node = task.outgoing(node.id, port)
+                continue
+            if role == "action":
+                actions.append(describe_action(node))
+                nodes.append(
+                    {"node_id": node.id, "type": node.type, "label": label, "role": "action"}
+                )
+                node = task.outgoing(node.id, Port.NEXT)
+                continue
+            nodes.append(
+                {"node_id": node.id, "type": node.type, "label": label, "role": "unknown"}
+            )
+            node = None
+
+    if task.kind is TaskKind.EVENT:
+        trigger = task.trigger_node()
+        if trigger is not None:
+            walk(trigger)
+    else:
+        for root in task.roots:
+            walk(root)
+    if actions:
+        matched: bool | None = True
+    elif any(item.get("role") == "condition" and item.get("result") is None for item in nodes):
+        matched = None
+    else:
+        matched = False
     return {
         "task_id": task.id,
         "name": task.name,
         "kind": task.kind.value,
         "matched": matched,
-        "conditions": conditions,
-        "trigger": trigger,
-        "actions": [describe_action(card) for card in task.actions],
+        "nodes": nodes,
+        "conditions": [
+            item for item in nodes if item.get("role") == "condition"
+        ],
+        "trigger": trigger_info,
+        "actions": actions,
         "at": ctx.now.isoformat(),
     }
 
@@ -635,6 +720,7 @@ def task_capabilities(
 
 __all__ = [
     "PlannerIntents",
+    "Port",
     "TaskEvent",
     "TaskLimits",
     "TaskOverrides",

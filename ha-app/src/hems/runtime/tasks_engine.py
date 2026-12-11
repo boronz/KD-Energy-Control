@@ -48,6 +48,15 @@ class TasksTick:
     was_disabled: bool = False
 
 
+def _semantic_task(task: Task) -> dict[str, Any]:
+    """Taakinhoud zonder canvasposities; slepen mag de dwell-state niet resetten."""
+    data = task.model_dump(mode="json")
+    for node in data.get("nodes", []):
+        node.pop("x", None)
+        node.pop("y", None)
+    return data
+
+
 class TasksEngine:
     """Beheert de gebruikersTaken van één runtime."""
 
@@ -84,7 +93,7 @@ class TasksEngine:
         self.errors = []
         self.warnings = []
         fingerprint = hashlib.sha256(
-            json.dumps([task.model_dump(mode="json") for task in items], sort_keys=True).encode()
+            json.dumps([_semantic_task(task) for task in items], sort_keys=True).encode()
         ).hexdigest()
         if fingerprint != self._fingerprint:
             self.state.reset()
@@ -104,7 +113,7 @@ class TasksEngine:
         for task in items:
             problems = validate_task(task, config.assets)
             unavailable = []
-            for card in [*task.triggers, *task.conditions, *task.actions]:
+            for card in task.nodes:
                 spec = get_card(card.type)
                 if spec is None:
                     continue

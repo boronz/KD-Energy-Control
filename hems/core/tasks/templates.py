@@ -32,7 +32,7 @@ def _template(task: Task) -> TaskTemplate:
 
 TEMPLATES: list[TaskTemplate] = [
     _template(
-        Task(
+        Task.from_columns(
             id="template_geen_accu_voor_ev",
             name="Geen accu naar de auto bij dure stroom",
             description=(
@@ -55,7 +55,7 @@ TEMPLATES: list[TaskTemplate] = [
         )
     ),
     _template(
-        Task(
+        Task.from_columns(
             id="template_pauze_bij_piekprijs",
             name="Auto pauzeren boven 30 ct",
             description="Pauzeer een lopende laadsessie zolang de stroom boven 30 ct/kWh blijft.",
@@ -74,7 +74,7 @@ TEMPLATES: list[TaskTemplate] = [
         )
     ),
     _template(
-        Task(
+        Task.from_columns(
             id="template_nachtladen_accu",
             name="Accu laden in goedkope nacht",
             description=(
@@ -103,7 +103,7 @@ TEMPLATES: list[TaskTemplate] = [
         )
     ),
     _template(
-        Task(
+        Task.from_columns(
             id="template_avondreserve",
             name="Avondreserve voor de accu",
             description=(
@@ -130,7 +130,7 @@ TEMPLATES: list[TaskTemplate] = [
         )
     ),
     _template(
-        Task(
+        Task.from_columns(
             id="template_vertrek_melding",
             name="Melding als de auto niet op tijd vol is",
             description=(

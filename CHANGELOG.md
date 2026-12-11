@@ -3,6 +3,34 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.3] — 2026-12-11
+
+### Toegevoegd
+
+- **Taken-canvas**: de editor is nu een graaf-canvas zoals Homey Advanced
+  Flow. Kaarten zijn sleepbare knopen met een inspector; pannen, zoomen en
+  "Passend" horen erbij.
+- **Ja/Nee/Onbekend-vertakkingen** op voorwaarden. Onbekende data volgt de
+  Onbekend-poort; een lege poort stopt de route. Acties kunnen aan elkaar
+  gekoppeld worden via de `next`-uitgang.
+- **Graafmodel**: taken bestaan uit `nodes` met posities en `edges` met een
+  poort (`next`, `true`, `false`, `error`). Bestaande kolommen-taken worden
+  bij het laden automatisch naar een lineaire graaf gemigreerd.
+- Uitleg en trace tonen de gevolgde route per knoop en de gekozen poort.
+- Sjablonen worden als graaf geopend en zijn direct op het canvas aan te
+  passen.
+
+### Gewijzigd
+
+- Het API-formaat van een taak is nu `nodes`/`edges`; oude
+  `triggers`/`conditions`/`actions` worden nog steeds geaccepteerd en
+  omgezet.
+- Het verplaatsen van een kaart reset de dwell- en triggerstatus niet meer;
+  alleen inhoudelijke wijzigingen doen dat.
+- Validatie weigert cycli, dubbele inkomende verbindingen, meerdere
+  verbindingen per poort, onbereikbare kaarten en een tweede startpunt bij
+  een gebeurtenis.
+
 ## [1.146.0-beta.2] — 2026-12-11
 
 ### Opgelost

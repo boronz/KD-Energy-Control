@@ -283,19 +283,21 @@ Voorbeeld van een validatie- of testverzoek:
     "kind": "policy",
     "enabled": true,
     "priority": 60,
-    "conditions": [
-      {"id": "c1", "type": "price_is_above", "args": {"ct": 22}}
+    "nodes": [
+      {"id": "c1", "type": "price_is_above", "args": {"ct": 22}, "x": 40, "y": 120},
+      {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}, "x": 320, "y": 120}
     ],
-    "actions": [
-      {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}}
+    "edges": [
+      {"source": "c1", "port": "true", "target": "a1"}
     ]
   }
 }
 ```
 
 `POST /api/tasks/test` retourneert `valid`, `errors` en een `explanation` met
-per voorwaarde `true`, `false` of `null` (onbekend), plus de acties die nu
-zouden gelden. Er wordt niets toegepast.
+de gevolgde route: per knoop de rol, het resultaat (`true`, `false` of `null`)
+en de gekozen poort, plus de acties die nu zouden gelden. Er wordt niets
+toegepast.
 
 ## Systeem en operations
 

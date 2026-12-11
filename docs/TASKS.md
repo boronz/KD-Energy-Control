@@ -4,35 +4,69 @@
 > De functie is standaard uit. Zet haar aan via **Taken → Taken aanzetten**
 > of met `POST /api/tasks/enabled`.
 
-Met **Taken** stel je zelf regels samen zonder code. Een taak bestaat uit
-kaarten in drie kolommen:
+Met **Taken** stel je zelf regels samen zonder code, op een canvas zoals
+Homey Advanced Flow. Kaarten zijn knopen; je sleept ze, verbindt ze en kiest
+per voorwaarde een uitgang.
 
 ```text
-Als   →  En   →  Dan
+Start → Auto is aangesloten ─Ja→ Laadmodus is Snel ─Ja→ Prijs > 22 ct ─Ja→ Accu mag auto niet ondersteunen
+                                                                    └Nee→ (leeg: niets doen)
 ```
 
 Er zijn twee soorten taken:
 
 | Soort | Wat het doet | Voorbeeld |
 |---|---|---|
-| **Beleid** | Geldt zolang alle `En`-voorwaarden kloppen. Vervalt een voorwaarde, dan vervalt de actie automatisch. | "Zolang de auto snel laadt en de stroom duur is, mag de accu de auto niet ondersteunen." |
-| **Gebeurtenis** | Heeft precies één `Als`-kaart. De acties vuren één keer, daarna wacht de taak op de volgende gebeurtenis. | "Stuur elke ochtend om 06:30 een melding als de auto nog niet vol is." |
+| **Beleid** | Wordt elke ronde opnieuw gevolgd. Bereikte acties gelden zolang de route klopt; vervalt de route, dan vervalt de actie automatisch. | "Zolang de auto snel laadt en de stroom duur is, mag de accu de auto niet ondersteunen." |
+| **Gebeurtenis** | Start bij precies één `Als`-kaart. Daarna loopt de graaf één keer; bereikte acties vuren. | "Stuur elke ochtend om 06:30 een melding als de auto nog niet vol is." |
 
 Een beleid heeft geen `Als`-kaart nodig: de engine evalueert het elke ronde
-(standaard elke 5 seconden). Daardoor is er geen omgekeerde regel nodig om
-iets weer uit te zetten, en na een herstart blijft er geen oude toestand
-hangen.
+(standaard elke 5 seconden) vanaf de **Start**-kaart. Daardoor is er geen
+omgekeerde regel nodig om iets weer uit te zetten, en na een herstart blijft er
+geen oude toestand hangen.
 
 ## Een taak maken
 
 1. Open de tab **Taken**.
 2. Kies **Nieuwe taak** of een sjabloon.
 3. Geef de taak een naam en kies **Beleid** of **Gebeurtenis**.
-4. Voeg kaarten toe met **+ kaart toevoegen**.
-5. Gebruik **Test nu** om te zien wat de taak op dit moment zou doen.
-6. Kies **Opslaan**.
+4. Voeg de eerste kaart toe met **+ kaart toevoegen** (of de **+** op de
+   Start-kaart).
+5. Klik op een gekleurde poort van een kaart om een vertakking te maken.
+6. Klik op een kaart om de instellingen in de inspector te wijzigen.
+7. Gebruik **Test nu** om de route en het resultaat te zien.
+8. Kies **Opslaan**.
 
 Alleen beheerders kunnen taken wijzigen. Lezen mag iedereen.
+
+## Het canvas
+
+- **Sleep** een kaart om hem te verplaatsen. De positie wordt opgeslagen.
+- **Sleep de achtergrond** om te pannen; gebruik het wiel of de zoomknoppen om
+  te zoomen. **Passend** zet alles in beeld.
+- **Klik op een poort** om een nieuwe kaart aan die uitgang te hangen.
+- **Klik op een kaart** om de inspector te openen; daar stel je de velden in en
+  verwijder je de kaart.
+- **Actieketens**: een `Dan`-kaart heeft één uitgang (`next`); daar hang je de
+  volgende actie aan.
+
+### Poorten: Ja, Nee, Onbekend
+
+Een voorwaarde heeft drie uitgangen:
+
+| Poort | Betekenis |
+|---|---|
+| **Ja** (groen) | De voorwaarde is waar. |
+| **Nee** (oranje) | De voorwaarde is onwaar. |
+| **Onbekend** (rood) | De prijs, SoC of meting ontbreekt. Er wordt niets aangenomen. |
+
+Dit is de drie-waarden-logica uit de engine. Een lege poort betekent: stop
+hier, doe niets. Zo kun je een `Nee`-tak bijvoorbeeld de accu juist wél laten
+ondersteunen, terwijl de `Ja`-tak hem blokkeert.
+
+De `Als`-kaart van een gebeurtenis heeft één uitgang (`next`). Een beleid start
+bij de virtuele **Start**-kaart; die heeft geen instellingen en kan niet
+verdwijnen.
 
 ## Voorbeeld 1 — geen accu naar de auto bij dure stroom
 
@@ -41,10 +75,8 @@ Dit is de oorspronkelijke wens uit de praktijk.
 **Beleid: "Geen accu naar de auto bij dure stroom"**
 
 ```text
-En   Auto is aangesloten
-En   Laadmodus is "Snel"
-En   Prijs is hoger dan 22 ct/kWh   (minstens 5 minuten)
-Dan  Accu mag de auto niet ondersteunen
+Start → Auto is aangesloten ─Ja→ Laadmodus is "Snel" ─Ja→ Prijs > 22 ct (5 min) ─Ja→ Accu mag auto niet ondersteunen
+                                                                              └Nee→ (leeg)
 ```
 
 De actie is een **planner-randvoorwaarde**. De MILP krijgt één extra
@@ -62,11 +94,7 @@ gewone actie.
 **Beleid: "Accu laden in goedkope nacht"**
 
 ```text
-En   Tijdvenster 23:00–06:00
-En   Prijs is lager dan 15 ct/kWh
-En   Accu-SoC is lager dan 90%
-Dan  Accu van het net laden: ja
-Dan  Maximale laadprijs voor de accu: 15 ct/kWh
+Start → Tijdvenster 23:00–06:00 ─Ja→ Prijs < 15 ct ─Ja→ Accu-SoC < 90% ─Ja→ Netladen ja → Max. laadprijs 15 ct
 ```
 
 Netladen moet in de installatie zijn aangezet én fiscaal bevestigd. Een taak
@@ -78,11 +106,7 @@ de veilige configuratie leidend.
 **Gebeurtenis: "Melding als de auto niet op tijd vol is"**
 
 ```text
-Als  Elke dag om 06:30
-En   Auto is aangesloten
-En   Auto-SoC is lager dan 80%
-En   Planning zegt "auto niet laden"
-Dan  Stuur melding "De auto is nog niet op 80% en de planning laadt nu niet."
+Als: Elke dag 06:30 → Auto is aangesloten ─Ja→ Auto-SoC < 80% ─Ja→ Planning zegt "niet laden" ─Ja→ Stuur melding
 ```
 
 Meldingen verschijnen in het paneel **Meldingen** op de Taken-pagina en in het
@@ -93,7 +117,7 @@ auditlog. Er wordt (nog) geen pushbericht verstuurd.
 De catalogus is bewust klein en gesloten. Een kaart verschijnt alleen als de
 installatie het bijbehorende onderdeel heeft.
 
-### Als (gebeurtenissen)
+### Als-kaarten (gebeurtenissen)
 
 | Kaart | Extra |
 |---|---|
@@ -112,7 +136,7 @@ installatie het bijbehorende onderdeel heeft.
 | Elke dag om | lokale tijd |
 | Elke N minuten | 1–1440 |
 
-### En (voorwaarden)
+### Voorwaarden
 
 | Kaart | Extra |
 |---|---|
@@ -135,7 +159,7 @@ Elke voorwaarde kan met **niet** worden omgekeerd. **Minstens X minuten**
 betekent dat de voorwaarde aaneengesloten waar moet zijn; valt zij terug, dan
 begint de teller opnieuw.
 
-### Dan (acties)
+### Acties
 
 | Kaart | Effect | Extra |
 |---|---|---|
@@ -217,13 +241,14 @@ content, geen aparte code.
         "kind": "policy",
         "enabled": true,
         "priority": 60,
-        "triggers": [],
-        "conditions": [
-          { "id": "c1", "type": "ev_connected", "args": {} },
-          { "id": "c2", "type": "price_is_above", "args": { "ct": 22, "price_kind": "import" }, "for_s": 300 }
+        "nodes": [
+          { "id": "c1", "type": "ev_connected", "args": {}, "x": 40, "y": 120 },
+          { "id": "c2", "type": "price_is_above", "args": { "ct": 22 }, "for_s": 300, "x": 320, "y": 120 },
+          { "id": "a1", "type": "ev_battery_support", "args": { "allowed": "no" }, "x": 600, "y": 120 }
         ],
-        "actions": [
-          { "id": "a1", "type": "ev_battery_support", "args": { "allowed": "no" } }
+        "edges": [
+          { "source": "c1", "port": "true", "target": "c2" },
+          { "source": "c2", "port": "true", "target": "a1" }
         ]
       }
     ]
@@ -235,6 +260,10 @@ content, geen aparte code.
 - `max_tasks`: maximaal aantal taken (1–200, standaard 25).
 - `items`: de taken. Een ongeldige taak blokkeert de runtime niet; hij wordt
   overgeslagen en in de UI gemeld.
+- Een taak is een graaf: `nodes` met `x`/`y` en `edges` met een `port`
+  (`next`, `true`, `false` of `error`). Oude configuraties met `triggers`,
+  `conditions` en `actions` worden bij het laden automatisch omgezet naar een
+  lineaire graaf.
 
 ## API
 
@@ -259,8 +288,14 @@ configuratie-API.
 
 - Geen loops, variabelen, delays of scripts. Een taak is een declaratieve
   regel, geen programma.
-- Voorwaarden zijn EN-combinaties. OF kan met meerdere taken (elke tak een
-  eigen taak) of met `niet`.
+- Eén inkomende verbinding per kaart en één uitgaande verbinding per poort.
+  Er zijn nog geen samenvoeg- of `ANY`/`ALL`-blokken; OF kan met de Ja/Nee-
+  vertakkingen of met meerdere taken.
+- Je maakt een verbinding door op een poort te klikken en een nieuwe kaart te
+  kiezen. Bestaande kaarten aan elkaar koppelen (slepen van poort naar poort)
+  komt later.
+- Een lege poort betekent: stop hier. Een `Nee`- of `Onbekend`-tak zonder
+  kaart doet dus niets.
 - Stekkers ondersteunen alleen eenmalige acties. Een blijvende stekkerstand
   zou een eigenaar en een terugkeerwaarde nodig hebben; dat is nog niet
   gebouwd.

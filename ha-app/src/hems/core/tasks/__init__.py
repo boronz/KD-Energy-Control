@@ -24,7 +24,7 @@ from .evaluator import (
     explain_task,
     task_capabilities,
 )
-from .models import CardEffect, CardKind, Task, TaskCard, TaskKind
+from .models import CardEffect, CardKind, Port, Task, TaskCard, TaskEdge, TaskKind, TaskNode
 from .templates import TEMPLATE_BY_ID, TEMPLATES, TaskTemplate, template_payload
 
 __all__ = [
@@ -37,13 +37,16 @@ __all__ = [
     "CardOption",
     "CardSpec",
     "PlannerIntents",
+    "Port",
     "Task",
     "TaskCapabilities",
     "TaskCard",
     "TaskContext",
+    "TaskEdge",
     "TaskEvent",
     "TaskKind",
     "TaskLimits",
+    "TaskNode",
     "TaskOverrides",
     "TaskStateStore",
     "TaskStep",

@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (beta/tasks)
 - **Datum:** 2026-12-11
-- **Fase:** MVP-1 (beleid + planner-randvoorwaarden)
+- **Fase:** MVP-2 (graaf-canvas, Yep/Nope/Error)
+- **Versie:** 1.146.0-beta.3
 - **Branch:** `beta/tasks`
 - **Feature flag:** `features.tasks` (standaard `false`)
 
@@ -51,11 +52,42 @@ kaartcatalogus. De kaarten zijn code; de taken zijn data.
 | **Beleid** (`policy`) | Zolang alle voorwaarden kloppen, geldt de actie. Vervalt de voorwaarde, dan vervalt de actie automatisch. | Blijvende grenzen: "accu niet onder 30% tot 21:00", "EV niet uit accu bij dure stroom". |
 | **Gebeurtenis** (`event`) | Precies één `Als`-kaart; voorwaarden worden op dat moment gecontroleerd; acties vuuren één keer. | Meldingen en eenmalige schakelingen. |
 
-Beide gebruiken dezelfde catalogus en dezelfde editor. Het onderscheid is
+Beide gebruiken dezelfde catalogus en dezelfde graaf-editor. Het onderscheid is
 expliciet in de UI, omdat uit onderzoek blijkt dat gebruikers state- en
 event-triggers anders interpreteren.
 
-### 2. Drie soorten acties
+### 2. Eén graaf met Ja/Nee/Onbekend
+
+Een taak is een gerichte graaf van kaarten. Elke kaart heeft één invoer en
+één of meer uitgangen:
+
+| Kaart | Uitgangen |
+|---|---|
+| `Als` | `next` |
+| voorwaarde | `true` (Ja), `false` (Nee), `error` (Onbekend) |
+| actie | `next` |
+
+- Een **beleid** start bij alle knopen zonder inkomende verbinding (in de
+  praktijk één voorwaarde of actie); de virtuele **Start**-kaart is alleen
+  visueel.
+- Een **gebeurtenis** start bij precies één `Als`-kaart; andere startknopen
+  zijn niet toegestaan.
+- Een `Nee`- of `Onbekend`-tak kan een eigen actie krijgen. Zo vervangt de
+  graaf de vroegere "alle voorwaarden moeten waar zijn"-beperking door
+  expliciete vertakkingen.
+- Onbekende data gaat naar `Onbekend`. Is die poort leeg, dan stopt de route
+  en gebeurt er niets. Dat is dezelfde veilige drie-waarden-semantiek als
+  voorheen, maar nu zichtbaar.
+- Per kaart is er maximaal één inkomende verbinding en per poort maximaal één
+  uitgaande verbinding. Samenvoegen en `ANY`/`ALL`-blokken komen later.
+- Posities (`x`, `y`) worden opgeslagen. Ze veranderen de semantiek niet en
+  resetten de dwell-state niet bij het opslaan.
+
+Bestaande taken uit de kolommenversie (`triggers`, `conditions`, `actions`)
+worden bij het laden automatisch omgezet naar een lineaire graaf:
+`Als → voorwaarde ─Ja→ voorwaarde ─Ja→ actie → actie`.
+
+### 3. Drie soorten acties
 
 | Effect | Uitvoering | Voorbeeld |
 |---|---|---|
@@ -69,7 +101,7 @@ EV-controller niet meer bijregelen. Daarom zijn het invoerwaarden voor de
 bestaande lussen; alleen `event`-acties gaan rechtstreeks door de
 control-plane.
 
-### 3. Conflictresolutie
+### 4. Conflictresolutie
 
 - **Grenzen stapelen:** meerdere taken die de EV-stroom, de maximale
   laadprijs of een verbod zetten, worden gecombineerd. De strengste waarde
@@ -82,7 +114,7 @@ control-plane.
 - **Beleid wordt elke ronde opnieuw geëvalueerd.** Er is geen opgeslagen
   "loopt nog"-toestand en dus geen verloren delay na een herstart.
 
-### 4. Veiligheid
+### 5. Veiligheid
 
 - Kaarten zijn **capability-gated**: een EV-kaart verschijnt alleen als er een
   EV-laadpunt is; een actie alleen als het apparaat de capability heeft.
@@ -95,7 +127,7 @@ control-plane.
 - De planner-randvoorwaarden zijn **beperkingen**. Een taak mag netladen of
   batterij-export niet verruimen als de configuratie dat niet toestaat.
 
-### 5. Geen programmeertaal
+### 6. Geen programmeertaal
 
 Er komen **geen** loops, variabelen, delays, scripts, Jinja-templates of vrije
 expressies. De taal bestaat uit:
@@ -110,19 +142,20 @@ Dat is bewust minder dan Homey of HA. De complexiteit die daarmee verdwijnt
 die zij toevoegt. Nieuwe behoeften worden opgelost met een nieuwe **kaart**,
 niet met een nieuwe taalconstructie.
 
-### 6. Opslag, API en UI
+### 7. Opslag, API en UI
 
 - Opslag in `config.json` onder `tasks.items`, met `interval_s` en
   `max_tasks`. Zo blijven back-up, restore en de HA-add-onopties kloppen.
 - REST: `GET/POST/PUT/DELETE /api/tasks`, `/api/tasks/catalog`,
   `/api/tasks/templates`, `/api/tasks/validate`, `/api/tasks/test`,
   `/api/tasks/{id}/trace`, `/api/tasks/enabled`, `/api/tasks/notifications`.
-- UI: een nieuwe tab **Taken** met een kolommen-editor (Als/En/Dan),
-  kaartkiezer, testknop, uitleg per voorwaarde en een trace per taak.
+- UI: een nieuwe tab **Taken** met een canvas-editor zoals Homey Advanced
+  Flow: sleepbare kaarten, Ja/Nee/Onbekend-poorten, actieketens, pan/zoom,
+  een inspector per kaart, testknop, uitleg per knoop en een trace per taak.
 - Sjablonen zijn content: vijf voorbeelden die de gebruiker kan toevoegen en
   aanpassen.
 
-### 7. Plannerkoppeling
+### 8. Plannerkoppeling
 
 De eerste planner-randvoorwaarde is "accu mag de auto niet ondersteunen". In
 de MILP wordt dat één lineaire ongelijkheid per slot:
@@ -150,7 +183,7 @@ nooit infeasible maakt.
 |---|---|
 | Home Assistant-automatiseringen via MQTT | Vereist HA, kan geen planner-randvoorwaarden zetten, en de planner overschrijft setpoints binnen een kwartier. Twee breinen. |
 | Vrije YAML/Jinja (HA-model) | Geen types, debugginglast, YAML-valkuilen (booleans, indentatie) en geen veilige koppeling met de planner. |
-| Homey-canvas (Advanced Flow) | Te duur in vanilla JS en op mobiel; kolommen dekken vrijwel alle energiesituaties. Het datamodel is wel voorbereid op een graaf. |
+| Homey-canvas (Advanced Flow) | In eerste instantie te duur geacht in vanilla JS en op mobiel. Na de eerste versie toch gebouwd, omdat de Ja/Nee/Onbekend-vertakkingen precies passen op de drie-waarden-logica en de gebruikerservaring sterk verbeteren. Geen `ANY`/`ALL`-blokken in deze fase. |
 | Python-scripts in de app | Sandbox-escape-risico, geen voorspelbare latentie, geen capability-gating. |
 | Alleen vaste beleidsprofielen | Dekt de eenvoudige gevallen, maar niet de combinaties die de gebruiker zelf wil maken. |
 
@@ -179,16 +212,19 @@ nooit infeasible maakt.
 
 Geïmplementeerd op `beta/tasks`:
 
-1. `hems/core/tasks/` — modellen, catalogus, context, evaluator, templates.
+1. `hems/core/tasks/` — graafmodel, catalogus, context, evaluator, templates.
 2. `hems/runtime/tasks_engine.py` — context, status, circuit breaker.
 3. `ControlSource.TASK` + autoriteit 60.
 4. MILP- en heuristiekrandvoorwaarden voor EV-accusteun en SOC-vloer.
-5. API en UI.
-6. Tests voor catalogus, driedubbele logica, dwell, randen, conflicten,
-   planner, API en configuratie.
+5. API en canvas-UI.
+6. Tests voor catalogus, driedubbele logica, dwell, randen, vertakkingen,
+   graafvalidatie, migratie, conflicten, planner, API en configuratie.
 
 Acceptatie:
 
+- [x] Een taak is een graaf met Ja/Nee/Onbekend-vertakkingen en actieketens.
+- [x] Een bestaande kolommen-taak wordt zonder verlies naar een graaf gemigreerd.
+- [x] Onbekende data volgt de Onbekend-poort; zonder die tak stopt de route.
 - [x] Een nieuwe taak aanmaken vereist geen Python en geen herstart.
 - [x] Een beleid vervalt automatisch als de voorwaarde vervalt.
 - [x] Onbekende data leidt nooit tot een actie.
@@ -201,7 +237,8 @@ Acceptatie:
 
 ## Open punten
 
-- YAML-import/export bovenop het JSON-model (niet in MVP-1).
+- YAML-import/export bovenop het JSON-model.
+- Samenvoegen, `ANY`/`ALL`-blokken en slepen van poort naar poort.
 - Extra kaarten voor warmtepomp, stekkers en notificaties buiten de app.
 - Een visuele graaf-editor (Advanced Flow) op het bestaande graafmodel.
 - Geleerde of voorgestelde taken op basis van historie.
