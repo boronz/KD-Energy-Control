@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.6] — 2026-12-11
+
+### Opgelost
+
+- In `fast` blijft de maximale laadstroom ook beschikbaar wanneer de laadpaal
+  nog op autorisatie wacht. Autorisatie en start blijven bij de auto/Tibber;
+  HEMS start geen sessie.
+
 ## [1.145.5] — 2026-12-11
 
 ### Herschreven

@@ -360,8 +360,9 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `smart` | HEMS start en stopt op de laadblokken van de planner. |
 
 De EV-state machine kent de toestanden `disconnected`, `auth_required`,
-`ready`, `charging`, `paused` en `fault`. Bij `auth_required` schrijft HEMS geen
-laadstroom en wacht op autorisatie bij de laadpaal.
+`ready`, `charging`, `paused` en `fault`. In `auth_required` schrijft HEMS geen
+laadstroom, behalve in `fast`: daar blijft de maximale stroom beschikbaar zodat
+de auto na autorisatie direct kan laden.
 
 ### Batterij tijdens EV-laden
 

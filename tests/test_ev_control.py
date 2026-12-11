@@ -118,7 +118,8 @@ def test_auth_required_never_writes_a_current() -> None:
         safety=SafetyStatus(),
     )
     assert decision.state is EvChargeState.AUTH_REQUIRED
-    assert decision.current_a is None
+    assert decision.current_a == 16.0
+    assert "maximaal" in decision.reason
 
 
 def test_dlb_safety_owns_the_current() -> None:

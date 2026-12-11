@@ -90,9 +90,6 @@ class EvChargeController:
         if not config.ev.enabled or ev is None or not ev.connected:
             self._running = False
             return EvDecision(state, None, "niet aangesloten")
-        if state is EvChargeState.AUTH_REQUIRED:
-            self._running = False
-            return EvDecision(state, None, "laadpaal wacht op autorisatie")
         if state is EvChargeState.FAULT:
             self._running = False
             return EvDecision(state, None, "laadpaal niet beschikbaar")
@@ -106,6 +103,13 @@ class EvChargeController:
 
         min_current = max(0.0, float(config.ev.min_current_a))
         max_current = max(min_current, float(config.ev.max_current_a))
+        if state is EvChargeState.AUTH_REQUIRED:
+            # In fast is de stroomlimiet altijd beschikbaar. De auto/laadpaal
+            # bepaalt of en wanneer de sessie na autorisatie start.
+            if mode == "fast":
+                return EvDecision(state, max_current, "snel laden: maximaal beschikbaar; wacht op auto")
+            self._running = False
+            return EvDecision(state, None, "laadpaal wacht op autorisatie")
         target_soc = float(ev.target_soc_pct or config.ev.target_soc_pct)
         at_target = ev.soc_pct is not None and float(ev.soc_pct) >= target_soc - 0.5
 

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.145.5**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.145.6**.
 
 ### Afgerond
 
@@ -265,6 +265,8 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.5**.
 - in `pv`-modus gaat PV-overschot eerst naar de EV;
 - na de sessie direct terug naar CT-loop/plan;
 - accu-ondersteuningsknop alleen in `fast`;
+- `fast` houdt de maximale laadstroom ook beschikbaar zolang de laadpaal op
+  autorisatie wacht; auto/Tibber blijven eigenaar van start/stop;
 - EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
   eerste CT-meting lokt geen valse DLB-ingreep uit.
 
