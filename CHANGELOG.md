@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.4] — 2026-12-11
+
+### Verbeterd
+
+- Canvas: poortlabels staan nu binnen de kaart met een legenda in de
+  werkbalk, zodat ze niet meer door de volgende kaart worden afgedekt.
+  De startkaart is klikbaar en heeft geen losse plusknop meer.
+- De taaktitel staat in de modalkop; de canvasmodus is compacter.
+- Screenshot van de canvas-editor toegevoegd aan `docs/TASKS.md`.
+
 ## [1.146.0-beta.3] — 2026-12-11
 
 ### Toegevoegd

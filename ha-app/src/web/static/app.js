@@ -5944,6 +5944,7 @@ function taskDraft() { return state.tasks.draft; }
 
 function taskNodeIcon(node) {
   const type = String(node.type || "");
+  if (type === "ev_battery_support") return TASK_NODE_ICONS.battery;
   if (type.startsWith("price")) return TASK_NODE_ICONS.price;
   if (type.startsWith("ev_")) return TASK_NODE_ICONS.ev;
   if (type.startsWith("battery")) return TASK_NODE_ICONS.battery;
@@ -6048,6 +6049,8 @@ function renderTaskEditor() {
   const host = $("#taskEditor");
   if (!draft || !host) return;
   const isEvent = draft.kind === "event";
+  const title = $("#taskModalTitle");
+  if (title) title.textContent = draft.name || (state.tasks.editorNew ? "Nieuwe taak" : "Taak");
   host.innerHTML = `
     <div class="task-editor">
       <div class="task-form-grid">
@@ -6086,6 +6089,7 @@ function renderTaskEditor() {
       <div class="task-canvas-toolbar">
         <button class="secondary-btn compact" type="button" data-canvas-add="root">+ kaart toevoegen</button>
         <span class="task-canvas-hint">Sleep kaarten · klik op een poort om te verbinden · klik op een kaart om in te stellen</span>
+        <span class="task-canvas-legend"><span><i class="true"></i>Ja</span><span><i class="false"></i>Nee</span><span><i class="error"></i>Onbekend</span></span>
         <div class="task-canvas-zoom">
           <button class="secondary-btn compact" type="button" data-canvas-zoom="out" title="Uitzoomen">−</button>
           <span id="taskZoomLabel">100%</span>
@@ -6139,12 +6143,12 @@ function renderTaskCanvas() {
 
 function renderStartNode(position, empty, label = "Start") {
   return `
-    <div class="task-node task-node-start" style="left:${position.x}px;top:${position.y}px">
+    <div class="task-node task-node-start" data-canvas-add="root" title="Kaart toevoegen"
+      style="left:${position.x}px;top:${position.y}px">
       <div class="task-node-head">
         <span class="task-node-icon start">▶</span>
         <div class="task-node-text"><strong>${esc(label)}</strong><small>${empty ? "Voeg je eerste kaart toe" : "Begin van het beleid"}</small></div>
       </div>
-      <button class="task-add-port" type="button" data-canvas-add="root" title="Kaart toevoegen">+</button>
       <span class="task-port out next" style="top:50px"></span>
     </div>`;
 }
@@ -6157,7 +6161,9 @@ function renderTaskNode(node) {
     ? ["true", "false", "error"].map((port) => renderTaskPort(node, port)).join("")
     : renderTaskPort(node, "next");
   return `
-    <div class="task-node role-${role} ${selected}" data-node-id="${esc(node.id)}" style="left:${node.x}px;top:${node.y}px">
+    <div class="task-node role-${role} ${selected}" data-node-id="${esc(node.id)}"
+      title="${esc(`${spec?.label || node.type}: ${taskNodeSummary(node)}`)}"
+      style="left:${node.x}px;top:${node.y}px">
       <div class="task-node-head">
         <span class="task-node-icon role-${role}">${esc(taskNodeIcon(node))}</span>
         <div class="task-node-text"><strong>${esc(spec?.label || node.type)}</strong><small>${esc(taskNodeSummary(node))}</small></div>

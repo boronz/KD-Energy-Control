@@ -41,6 +41,8 @@ Alleen beheerders kunnen taken wijzigen. Lezen mag iedereen.
 
 ## Het canvas
 
+![Taken-canvas: kaarten met Ja/Nee/Onbekend-vertakkingen](images/tasks-canvas.png)
+
 - **Sleep** een kaart om hem te verplaatsen. De positie wordt opgeslagen.
 - **Sleep de achtergrond** om te pannen; gebruik het wiel of de zoomknoppen om
   te zoomen. **Passend** zet alles in beeld.
