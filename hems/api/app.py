@@ -1028,6 +1028,11 @@ def create_app(
 
     @app.put("/api/ev/assist")
     async def set_ev_assist(body: EvAssistRequest) -> dict[str, Any]:
+        if body.enabled and runtime.config.ev.mode != "fast":
+            raise HTTPException(
+                status_code=400,
+                detail="Accu-ondersteuning is alleen beschikbaar in de modus Snel",
+            )
         runtime._ev_assist_active = bool(body.enabled)
         store.audit("ui", "ev_assist_changed", {"enabled": runtime._ev_assist_active})
         return {"ok": True, "enabled": runtime._ev_assist_active}

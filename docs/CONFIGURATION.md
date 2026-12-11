@@ -292,9 +292,6 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 `fuse_a − grid.safety_margin_a` per fase. Zet de optie alleen aan als je bewust
 elke fase apart op nul wilt regelen.
 
-`auto_phases` schakelt in `pv`, `min_pv` en `fast` automatisch tussen 1 en 3
-fase.
-
 `local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren
 waarin de planner **expliciet self-consumption** kiest, of bij de
 `max_self_consumption`-strategie in een rustig kwartier. De Deye-adapter laat
@@ -322,18 +319,14 @@ in plaats van achteraf gemist.
 
 ## EV en auto's
 
-> **Migratie:** `mode: external` is vervallen. Bestaande configuraties worden
-> bij het laden automatisch naar `mode: fast` omgezet. Tibber start en stopt de
-> sessie; HEMS begrenst alleen de laadstroom en de zekering.
-
 Auto-specifieke instellingen staan in `ev.vehicles` (beheer via **Instellingen → Auto's**),
-met `ev.active_vehicle` als actieve profiel. Elk profiel heeft:
+met `ev.active_vehicle` als actief profiel. Elk profiel heeft:
 
 | Veld | Betekenis |
 |---|---|
 | `id`, `name` | Unieke id en weergavenaam. |
 | `capacity_kwh`, `target_soc_pct` | Accucapaciteit en gewenste SoC. |
-| `minimum_soc_pct` | Noodlading: als de auto bij aansluiten hieronder zit, plant de planner direct laden tot deze grens, ongeacht de prijs. Dit volgt het gedrag van Tibber/externe slimladers. |
+| `minimum_soc_pct` | Noodlading: als de auto bij aansluiten hieronder zit, plant de planner direct laden tot deze grens, ongeacht de prijs. |
 | `soc_entity`, `range_entity`, `target_soc_entity` | HA-entiteiten voor SoC, range en target-SoC. |
 | `plug_entity` | Optionele HA-stekker/charging-entiteit voor automatische activering. |
 | `schedule` | Per dag (`mon`…`sun`) een `HH:MM`-vertrektijd; leeg = geen deadline. |
@@ -341,61 +334,64 @@ met `ev.active_vehicle` als actieve profiel. Elk profiel heeft:
 
 De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 `deadline_hard`, `vehicle` en `soc_*` zijn **legacy**: bij een configuratie zonder
-`vehicles` wordt daaruit automatisch één profiel gemaakt. Daarna zijn de profielen leidend.
+`vehicles` wordt daaruit automatisch één profiel gemaakt.
 
 | Veld | Betekenis |
 |---|---|
 | `min_current_a` / `max_current_a` | Fysieke laadgrenzen; minimum is doorgaans 6 A. |
-| `external_hold_enabled` | **Deprecated**: alleen bewaard voor compatibiliteit met bestaande configuraties; niet meer gebruikt. |
-| `external_hold_min_markup_pct` | **Deprecated**: alleen bewaard voor compatibiliteit; niet meer gebruikt. |
-| `external_release_enabled` | **Deprecated**: alleen bewaard voor compatibiliteit; de externe EV-reservering is verwijderd. |
-| `external_release_after_s` | **Deprecated**: alleen bewaard voor compatibiliteit. |
-| `price_hold_enabled` | Eenvoudige prijs-/EV-Hold-policy: batterij Hold bij EV-laden buiten de goedkope zone. |
-| `flat_price_span_eur_kwh` | Onder deze dagrange (EUR/kWh) geldt de dag als vlak en wordt niets als duur geclassificeerd. |
-| `hold_release_s` | Hysterese na EV-stop voordat de Hold wordt opgeheven. |
-| `ev_power_stop_w` | EV-vermogen waaronder de EV als gestopt wordt beschouwd. |
 | `phases` | 1 of 3 (handmatige/fallback-fase). |
-| `phase` | Aansluitfase bij een 1-fase lader: 0 (onbekend), 1, 2 of 3. Nodig voor per-fase zekeringbewaking. RAEDIAN vult dit tijdens laden automatisch; een handmatige waarde heeft voorrang. |
-| `auto_phases` | Automatisch 1/3-fase wisselen in PV, PV+min en Snel. |
+| `phase` | Aansluitfase bij een 1-fase lader: 0 (onbekend), 1, 2 of 3. |
 | `charge_efficiency` | Laadverlies. |
 | `mode` | `off`, `pv`, `min_pv`, `fast` of `smart` (standaard `smart`). |
-| `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot, netladen en zekeringbewaking. |
-| `external_allow_ev_limit` | **Deprecated**: alleen bewaard voor bestaande configuraties; Extern slim is vervallen. |
-| `session_merge_gap_s` | Korte laadpauzes binnen deze tijd worden aan dezelfde EV-sessie gekoppeld in plaats van als nieuwe sessie opgeslagen. |
-| `control_interval_s` | Regellus voor PV/min+PV/snel, 2–60 s (standaard 5). |
+| `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot en zekeringbewaking. |
+| `session_merge_gap_s` | Korte laadpauzes binnen deze tijd worden aan dezelfde EV-sessie gekoppeld. |
+| `control_interval_s` | Regellus voor de EV-state machine (2–60 s, standaard 5). |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
 | `soc_max_age_s` | Maximale leeftijd voordat de SoC als verouderd geldt (standaard 1800 s). |
-| `default_mode` | Legacyveld; gebruik `mode`. |
 
-De optimizer kan niet onder 6 A laden: bij 3 fase is dat ongeveer 4,14 kW, bij 1 fase
-1,38 kW. Daarom is de laadvariabele binair boven die drempel.
+### Modi
 
-De vier modi:
+| Modus | Gedrag |
+|---|---|
+| `off` | HEMS stopt de laadsessie. |
+| `pv` | HEMS start/stopt op PV-overschot en volgt het overschot met hysterese. |
+| `min_pv` | HEMS start/stopt op minimumstroom plus PV-overschot. |
+| `fast` | HEMS maakt altijd de maximale laadstroom beschikbaar. Tibber/de auto bepalen start en stop; HEMS start of stopt de sessie niet. |
+| `smart` | HEMS start en stopt op de laadblokken van de planner. |
 
-- `smart` — de MILP plant de goedkoopste kwartieren tot doel-SoC vóór vertrek en de HEMS stuurt de laadstroom;
-- De eenvoudige prijs-/EV-Hold-policy classificeert de actuele prijs op basis van de dagrange: 0–20% very cheap, 20–40% cheap, 40–60% normal, 60–80% expensive en 80–100% very expensive. Bij een vlakke dag (span kleiner dan `flat_price_span_eur_kwh`) geldt alles als normaal;
-- Laadt de EV buiten de goedkope zone, dan is dat een **heuristiek voor Grid Rewards**: de batterij gaat op 0 W Hold. Bij een handmatige EV-boost (Snel/Direct laden) geldt standaard ook Hold. Met de knop **Accu gebruiken voor deze sessie** mag de accu de EV tijdelijk ondersteunen;
-- Bij Tibber/extern beheer kies je `fast`: Tibber start en stopt de sessie, HEMS begrenst alleen de laadstroom en de zekering. HEMS start of stopt de EV nooit zelf;
-- De Hold wordt pas opgeheven nadat de EV `ev_power_stop_w` langer dan `hold_release_s` onder de stopdrempel blijft. Ontbreekt prijsdata, dan blijft de batterij op Hold zolang de EV laadt;
-- De veiligheidslus en DLB mogen de Hold altijd overrulen;
-- `pv` — alleen PV-overschot, met start/stop-hysterese;
-- `min_pv` — minimumlaadstroom uit het net plus al het PV-overschot;
-- `fast` — maximale laadstroom tot doel-SoC; HEMS start zelf geen nieuwe
-  sessie. Tibber of de gebruiker start/stopt; HEMS begrenst alleen;
-- `off` — laadstroom 0.
+De EV-state machine kent de toestanden `disconnected`, `auth_required`,
+`ready`, `charging`, `paused` en `fault`. Bij `auth_required` schrijft HEMS geen
+laadstroom en wacht op autorisatie bij de laadpaal.
+
+### Batterij tijdens EV-laden
+
+Zolang de EV daadwerkelijk laadt, wordt de Deye tijdelijk uit de local
+CT-self-consumption-loop gehaald. De batterij volgt dan exact het
+batterijtarget uit het plan voor dat kwartier:
+
+```text
+plan = hold      -> 0 W hold
+plan = ontladen  -> ontladen zoals gepland
+plan = laden     -> laden zoals gepland
+```
+
+De EV wordt nooit bij dat target opgeteld. Ook niet bij normale, dure of zeer
+dure prijzen. De accu ondersteunt de EV dus niet automatisch.
+
+In `pv`-modus gaat PV-overschot eerst naar de EV; de accu laadt dan niet van
+dat PV-overschot zolang de EV het kan gebruiken.
+
+Na de EV-sessie schakelt HEMS direct terug naar de local CT-loop/het plan.
+
+De knop **Accu gebruiken voor deze sessie** is alleen beschikbaar in `fast`.
+Hij laat de accu de actieve EV-sessie tijdelijk ondersteunen, binnen de
+batterij- en zekeringgrenzen.
+
+### Herstart
 
 Bij een nette herstart of update wordt een lopende `fast`-sessie op de
-minimumstroom gehouden in plaats van met 0 A gestopt. HEMS start na de herstart
-zelf geen nieuwe sessie; Tibber of de gebruiker doet dat. Een verouderde eerste
+minimumstroom gehouden in plaats van met 0 A gestopt. Een verouderde eerste
 CT-meting na de start wordt genegeerd tot er een verse meting is.
-
-`pv`, `min_pv` en `fast` worden door de realtime loadpointcontroller aangestuurd;
-`smart` door de planner. De controller begrenst altijd op de hoofdzekering en
-respecteert de DLB. `pv_priority` bepaalt de energieprioriteit: bij `ev_first`
-houdt de EV voorrang en gebruikt de accu de resterende ruimte; bij
-`battery_first` krijgt de accu voorrang en wordt de EV binnen de zekering
-teruggeschroefd. EV-minimum-SoC, een dreigende EV-deadline en
-Grid Rewards/Hold gaan altijd vóór de gekozen prioriteit.
 
 ## Warmtepomp
 
@@ -587,10 +583,9 @@ tariefwijziging of strategiewissel werkt zonder herstart.
 De Deye-CT en de EV-adapter leveren niet elke seconde nieuwe waarden. Na een
 EV-ingreep wacht de veiligheidslus daarom `safety.ev_feedback_settle_s`
 (standaard 5 seconden) voordat opnieuw een target wordt berekend. In
-`fast`- en PV-modi is het plan-EV-vermogen niet leidend: alleen de door de
-gebruiker gekozen laadmodus, DLB en de harde zekeringgrens bepalen de
-laadstroom. HEMS start of stopt de EV niet zelf; dat doet Tibber of de
-gebruiker.
+`fast` is het plan-EV-vermogen niet leidend: alleen de gekozen laadmodus, DLB en
+de harde zekeringgrens bepalen de laadstroom. HEMS start of stopt de EV in
+`fast` niet zelf; dat doen Tibber en de auto.
 
 ### Eén EV-laadpunt en één auto
 

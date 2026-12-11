@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.145.4">
-  <script src="static/api-client.js?v=1.145.4" defer></script>
-  <script src="static/app.js?v=1.145.4" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.145.5">
+  <script src="static/api-client.js?v=1.145.5" defer></script>
+  <script src="static/app.js?v=1.145.5" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -542,17 +542,6 @@
           <button class="secondary-btn" type="button" id="evAssistBtn">Accu gebruiken voor deze sessie</button>
         </div>
       </article>
-      <article class="panel" id="evPricePanel">
-        <div class="panel-head"><div><h2>Prijsmodus en batterij-Hold</h2><p>Welk prijsniveau HEMS nu ziet en of de batterij op Hold staat.</p></div><span class="status-pill" id="evPriceLevelPill">—</span></div>
-        <div class="metric-row">
-          <div class="metric"><span>Actuele prijs</span><strong id="evPriceNow">—</strong></div>
-          <div class="metric"><span>Dagrange</span><strong id="evPriceRange">—</strong></div>
-          <div class="metric"><span>EV-vermogen</span><strong id="evHoldPower">—</strong></div>
-          <div class="metric"><span>Batterij</span><strong id="evHoldBattery">—</strong></div>
-        </div>
-        <p class="form-note" id="evPriceReason">—</p>
-        <p class="form-note" id="evPriceHint">Vermoedelijke Grid Rewards: EV laadt buiten de goedkope zone. De batterij blijft dan op 0 W.</p>
-      </article>
       <article class="panel" id="evSessionSummaryPanel">
         <div class="panel-head"><div><h2>Huidige en laatste sessie</h2><p>Samenvatting van de actieve of meest recente laadsessie.</p></div><span class="status-pill" id="evSessionLabel">—</span></div>
         <div class="metric-row five">
@@ -899,14 +888,8 @@
                 <label><span>Max. laadstroom (A)</span><input type="number" step="1" data-config="ev.max_current_a"></label>
                 <label><span>Fasen (handmatig)</span><select data-config="ev.phases"><option value="1">1-fase</option><option value="3">3-fase</option></select></label>
                 <label><span>Aansluitfase (bij 1-fase)</span><select data-config="ev.phase"><option value="0">Onbekend / symmetrisch</option><option value="1">L1</option><option value="2">L2</option><option value="3">L3</option></select></label>
-                <label class="check-line"><input type="checkbox" data-config="ev.auto_phases"><span>Automatisch 1/3-fase (PV, PV+min, Snel)</span></label>
-                <label><span>Batterij-ontlaadvloer voor EV (%)</span><input type="number" step="1" min="0" max="100" data-config="ev.battery_discharge_floor_pct"></label>
                 <label><span>Laadrendement</span><input type="number" step="0.01" data-config="ev.charge_efficiency"></label>
                 <label><span>Sessies samenvoegen binnen (s)</span><input type="number" step="30" min="0" max="21600" data-config="ev.session_merge_gap_s"></label>
-                <label class="check-line"><input type="checkbox" data-config="ev.price_hold_enabled"><span>Eenvoudige prijs-/EV-Hold-policy</span></label>
-                <label><span>Vlakke-dagdrempel (€/kWh)</span><input type="number" step="0.005" min="0" max="1" data-config="ev.flat_price_span_eur_kwh"></label>
-                <label><span>Hold-hysterese na EV-stop (s)</span><input type="number" step="5" min="5" max="600" data-config="ev.hold_release_s"></label>
-                <label><span>EV-stopdrempel (W)</span><input type="number" step="100" min="0" max="5000" data-config="ev.ev_power_stop_w"></label>
               </div>
               <p class="form-note">Onder 6 A kan de auto niet laden. Bij 3 fase is dat ongeveer 4,1 kW, bij 1 fase 1,4 kW. De prijs-/EV-Hold-policy classificeert de actuele prijs op de dagrange: 20/40/60/80-percentielen. Laadt de EV buiten de goedkope zone, dan gaat de batterij op Hold; dit is een vermoeden van Grid Rewards. Bij een handmatige boost geldt standaard ook Hold, tenzij je de accu via de knop tijdelijk laat ondersteunen. De veiligheidslus en DLB mogen dit altijd overrulen.</p>
             </div>

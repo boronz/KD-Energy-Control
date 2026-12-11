@@ -282,6 +282,13 @@ WS   /ws/status
 
 ## EV, laadvergoeding en ERE
 
+De EV-laag gebruikt één state machine. `fast` maakt altijd de maximale
+laadstroom beschikbaar; Tibber en de auto bepalen start en stop. `pv` en
+`min_pv` starten zelf op PV-overschot en `smart` volgt de laadblokken van de
+planner. Tijdens een EV-sessie volgt de thuisaccu het planner-target buiten de
+local CT-loop, zodat de accu niet automatisch voor de EV ontlaadt. Na de sessie
+keert HEMS direct terug naar CT/plan.
+
 Het grootboek koppelt een sessie aan tag/voertuig, bewaart MID-meterstanden en
 MeterValues en berekent de integrale kostprijs: variabele stroomkosten naar herkomst
 (net/zon/batterij), energiebelasting en btw, plus een naar rato aandeel vaste kosten.

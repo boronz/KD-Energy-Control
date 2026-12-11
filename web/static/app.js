@@ -531,7 +531,7 @@ function renderPlanDay() {
 
   const current = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime());
   const next = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() > now);
-  const level = state.status?.ev_hold?.level;
+  const level = null;
   const levelPill = $("#planNowLevel");
   if (levelPill) {
     levelPill.textContent = level ? (PRICE_LEVEL_LABELS[level] || level) : "Prijs onbekend";
@@ -553,7 +553,7 @@ function renderPlanDay() {
     : "Er is nog geen plan voor dit kwartier.";
   $("#planWhyTime").textContent = current ? `${timeLabel(current.start)}–${timeLabel(current.end)}` : "—";
   $("#planWhyText").textContent = current
-    ? `${reasonLabel(current.reason)} · batterij ${num(battery, 0)} W · net ${num(net, 0)} W · prijs ${num(Number(current.price_import_eur_kwh || 0) * 100, 1)} ct/kWh${state.status?.ev_hold?.active ? " · EV-Hold actief" : ""}.`
+    ? `${reasonLabel(current.reason)} · batterij ${num(battery, 0)} W · net ${num(net, 0)} W · prijs ${num(Number(current.price_import_eur_kwh || 0) * 100, 1)} ct/kWh.`
     : "Nog geen plan.";
   $("#planSlotCount").textContent = `${state.dayTimeline.length} kwartieren · ${summary.coverage < 0.98 ? "deels plan" : "plan + werkelijk"}`;
 }
@@ -898,54 +898,6 @@ const PRICE_LEVEL_LABELS = {
   very_expensive: "Zeer duur",
 };
 
-function renderEvPricePolicy() {
-  const hold = state.status?.ev_hold;
-  const ev = state.status?.house?.ev;
-  const levelPill = $("#evPriceLevelPill");
-  if (!levelPill) return;
-  const level = hold?.level;
-  levelPill.textContent = level ? `Prijsniveau: ${PRICE_LEVEL_LABELS[level] || level}` : "Prijsniveau: onbekend";
-  levelPill.className = `status-pill ${
-    level === "cheap" || level === "very_cheap"
-      ? "ok"
-      : level === "very_expensive"
-        ? "warn"
-        : level === "expensive"
-          ? "work"
-          : ""
-  }`;
-
-  const now = hold?.price_eur_kwh;
-  $("#evPriceNow").textContent = now !== null && now !== undefined ? `${num(now * 100, 1)} ct/kWh` : "—";
-  const dayMin = hold?.day_min_eur_kwh;
-  const dayMax = hold?.day_max_eur_kwh;
-  $("#evPriceRange").textContent = dayMin !== null && dayMin !== undefined && dayMax !== null && dayMax !== undefined
-    ? `${num(dayMin * 100, 1)}–${num(dayMax * 100, 1)} ct`
-    : "—";
-  const power = hold?.ev_power_w ?? ev?.power_w;
-  $("#evHoldPower").textContent = power !== null && power !== undefined ? `${num(power, 0)} W` : "—";
-  const battery = state.status?.house?.battery;
-  const assist = Boolean(state.status?.ev_assist);
-  const evPower = Number(power || 0);
-  let batteryText = "Volgt planner";
-  if (assist) batteryText = "Accu ondersteunt EV";
-  else if (hold?.active) batteryText = "Hold 0 W";
-  else if (ev && evPower < 1000) batteryText = "Geen actieve EV-lading";
-  $("#evHoldBattery").textContent = battery ? batteryText : "—";
-  $("#evPriceReason").textContent = !hold?.active && ev && evPower < 1000
-    ? `EV laadt niet (${num(evPower, 0)} W); geen batterij-Hold nodig.`
-    : (hold?.reason || "Nog geen Hold-detectie beschikbaar.");
-  const hint = $("#evPriceHint");
-  if (hint) {
-    if (assist) hint.textContent = "Accu-ondersteuning staat aan voor deze handmatige EV-sessie.";
-    else if (hold?.manual_boost && hold?.active) hint.textContent = "Handmatige EV-boost: batterij Hold. Gebruik de knop om de accu tijdelijk te laten ondersteunen.";
-    else if (hold?.grid_rewards_probable && hold?.active) hint.textContent = "HEMS ziet dit als vermoedelijke Grid Rewards: de EV laadt buiten de goedkope zone en de batterij blijft op 0 W.";
-    else if (level === "cheap" || level === "very_cheap") hint.textContent = "Goedkope zone: geen gedwongen batterij-Hold; de planner mag de resterende ruimte gebruiken.";
-    else if (!level) hint.textContent = "Prijsdata ontbreekt: bij EV-laden valt HEMS veilig terug op Hold.";
-    else hint.textContent = "Geen actieve EV-Hold op dit moment.";
-  }
-}
-
 function renderEvControl() {
   const assistBtn = $("#evAssistBtn");
   if (assistBtn) {
@@ -958,6 +910,7 @@ function renderEvControl() {
   if (!buttons.length) return;
   const ev = state.status?.house?.ev;
   const mode = state.config?.ev?.mode || ev?.mode || "smart";
+  assistBtn?.classList.toggle("hidden", mode !== "fast");
   buttons.forEach((button) => button.classList.toggle("active", button.dataset.evMode === mode));
   const status = $("#evControlStatus");
   if (status) {
@@ -1000,7 +953,6 @@ function renderEvControl() {
     direct.textContent = isDirect ? "Stop direct laden" : "Direct laden";
     direct.className = isDirect ? "danger-btn" : "primary-btn";
   }
-  renderEvPricePolicy();
 }
 
 function renderEvVehicleSelect() {
@@ -1319,7 +1271,7 @@ function priceChartLevel(value, thresholds) {
   if (!Number.isFinite(value)) return "normal";
   if (value < 0) return "negative";
   const { min, max, span } = thresholds;
-  const flatSpanCt = Math.max(0, Number(state.config?.ev?.flat_price_span_eur_kwh ?? 0.03) * 100);
+  const flatSpanCt = 3.0;
   if (span <= 0 || span < flatSpanCt) return "normal";
   const position = (value - min) / (max - min);
   if (position <= 0.20) return "very_cheap";

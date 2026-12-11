@@ -270,6 +270,7 @@ def test_multiple_enabled_ev_assets_are_rejected_for_now() -> None:
 def test_deprecated_external_mode_migrates_to_fast() -> None:
     data = DEFAULT_CONFIG.model_dump(mode="json")
     data["ev"]["mode"] = "external"
+    data["ev"]["price_hold_enabled"] = True
+    data["ev"]["auto_phases"] = True
     config = HemsConfig.model_validate(data)
     assert config.ev.mode == "fast"
-    assert config.ev.external_allow_ev_limit is False

@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.145.4"
+VERSION = "1.145.5"
 
 
 # ---------------------------------------------------------------------------
@@ -514,7 +514,6 @@ class EvConfig(BaseModel):
     phases: int = 3
     #: Aansluitfase bij een enkelfase-laadpunt; 0 = onbekend/symmetrisch.
     phase: int = 0
-    auto_phases: bool = False
     voltage_v: float = 230.0
     battery_capacity_kwh: float = 60.0
     target_soc_pct: float = 80.0
@@ -527,9 +526,6 @@ class EvConfig(BaseModel):
     #: Energieprioriteit voor PV, netladen en zekeringbewaking. De naam
     #: ``pv_priority`` blijft behouden voor configuratiecompatibiliteit.
     pv_priority: Literal["ev_first", "battery_first"] = "ev_first"
-    #: Deprecated: Extern slim is vervallen. Alleen bewaard voor bestaande
-    #: configuraties; ``external`` wordt bij laden naar ``fast`` gemigreerd.
-    external_allow_ev_limit: bool = False
     #: Korte laadpauzes binnen deze tijd worden aan dezelfde sessie gekoppeld.
     session_merge_gap_s: int = 600
     control_interval_s: float = 5.0
@@ -541,22 +537,6 @@ class EvConfig(BaseModel):
     soc_max_age_s: float = 1800.0
     vehicles: list[VehicleProfile] = Field(default_factory=list)
     active_vehicle: str = ""
-    default_mode: Literal["price", "solar", "off"] = "price"
-    battery_discharge_floor_pct: float = 70.0
-    #: Deprecated: alleen bewaard voor compatibiliteit met bestaande
-    #: config.json-bestanden. De actieve Hold-policy gebruikt
-    #: ``price_hold_enabled`` en de percentielclassificatie.
-    external_hold_enabled: bool = True
-    external_hold_min_markup_pct: float = 20.0
-    #: Deprecated: alleen bewaard voor compatibiliteit met bestaande
-    #: config.json-bestanden. De EV-reservering in de MPC is verwijderd.
-    external_release_enabled: bool = True
-    external_release_after_s: int = 120
-    #: Eenvoudige prijs-/EV-Hold-policy (20/40/60/80-percentielen).
-    price_hold_enabled: bool = True
-    flat_price_span_eur_kwh: float = 0.03
-    hold_release_s: float = 45.0
-    ev_power_stop_w: float = 500.0
 
     @field_validator("phase")
     @classmethod
@@ -567,11 +547,28 @@ class EvConfig(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _migrate_external_mode(cls, data: Any) -> Any:
-        """Extern slim is vervallen; Tibber start/stopt de sessie zelf."""
-        if isinstance(data, dict) and data.get("mode") == "external":
-            data = dict(data)
+    def _migrate_legacy(cls, data: Any) -> Any:
+        """Migreer oude EV-configuratie zonder de hele config te breken."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        if data.get("mode") == "external":
             data["mode"] = "fast"
+        for key in (
+            "auto_phases",
+            "external_allow_ev_limit",
+            "external_hold_enabled",
+            "external_hold_min_markup_pct",
+            "external_release_enabled",
+            "external_release_after_s",
+            "default_mode",
+            "battery_discharge_floor_pct",
+            "price_hold_enabled",
+            "flat_price_span_eur_kwh",
+            "hold_release_s",
+            "ev_power_stop_w",
+        ):
+            data.pop(key, None)
         return data
 
     @model_validator(mode="after")
@@ -631,53 +628,11 @@ class EvConfig(BaseModel):
             raise ValueError("Maximale SoC-leeftijd moet tussen 60 en 86400 seconden liggen")
         return value
 
-    @field_validator("battery_discharge_floor_pct")
-    @classmethod
-    def _battery_floor(cls, value: float) -> float:
-        if not 0.0 <= value <= 100.0:
-            raise ValueError("EV-ontlaadvloer moet tussen 0 en 100% liggen")
-        return value
-
-    @field_validator("external_hold_min_markup_pct")
-    @classmethod
-    def _external_hold_markup(cls, value: float) -> float:
-        if not 0.0 <= value <= 500.0:
-            raise ValueError("Hold-drempel moet tussen 0 en 500 procent liggen")
-        return value
-
-    @field_validator("external_release_after_s")
-    @classmethod
-    def _external_release_after(cls, value: int) -> int:
-        if not 10 <= value <= 3600:
-            raise ValueError("EV-vrijgavetijd moet tussen 10 en 3600 seconden liggen")
-        return value
-
-    @field_validator("flat_price_span_eur_kwh")
-    @classmethod
-    def _flat_span(cls, value: float) -> float:
-        if not 0.0 <= value <= 1.0:
-            raise ValueError("vlakke-dagdrempel moet tussen 0 en 1 EUR/kWh liggen")
-        return value
-
     @field_validator("session_merge_gap_s")
     @classmethod
     def _session_merge_gap(cls, value: int) -> int:
         if not 0 <= value <= 21600:
             raise ValueError("Sessie-samenvoegtijd moet tussen 0 en 21600 seconden liggen")
-        return value
-
-    @field_validator("hold_release_s")
-    @classmethod
-    def _hold_release(cls, value: float) -> float:
-        if not 5.0 <= value <= 600.0:
-            raise ValueError("Hold-hysterese moet tussen 5 en 600 seconden liggen")
-        return value
-
-    @field_validator("ev_power_stop_w")
-    @classmethod
-    def _ev_stop(cls, value: float) -> float:
-        if not 0.0 <= value <= 5000.0:
-            raise ValueError("EV-stopdrempel moet tussen 0 en 5000 W liggen")
         return value
 
     @field_validator("departure_time")

@@ -3,6 +3,32 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.5] — 2026-12-11
+
+### Herschreven
+
+- De EV-laag is herschreven naar één expliciete state machine met de
+  toestanden `disconnected`, `auth_required`, `ready`, `charging`, `paused`
+  en `fault`.
+- `pv` en `min_pv` starten en stoppen zelf op PV-overschot; `smart` start en
+  stopt op planner-laadblokken; `fast` maakt altijd maximaal vermogen
+  beschikbaar en laat start/stop aan Tibber en de auto.
+- Tijdens een EV-sessie schakelt de batterij naar Remote Mode en volgt exact
+  het planner-target. De local CT-loop wordt tijdelijk uitgeschakeld, zodat de
+  accu niet automatisch voor de EV ontlaadt. Een plan-Hold blijft Hold.
+- In `pv`-modus gaat PV-overschot eerst naar de EV in plaats van de accu.
+- Na de EV-sessie schakelt HEMS direct terug naar CT-loop/plan.
+- De accu-ondersteuningsknop is alleen nog in `fast` beschikbaar.
+- Automatische fasewissel tijdens laden is verwijderd.
+
+### Verwijderd
+
+- De oude prijs-/EV-Hold-policy, `auto_phases`, `flat_price_span_eur_kwh`,
+  `hold_release_s`, `ev_power_stop_w` en `battery_discharge_floor_pct` zijn
+  verwijderd. Oude configuraties worden bij het laden opgeschoond.
+- De losse `EvLoadpointPolicy` is vervangen door `EvChargeController`; de
+  prijs-Hold-module is verwijderd.
+
 ## [1.145.4] — 2026-12-11
 
 ### Opgelost

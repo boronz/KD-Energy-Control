@@ -63,10 +63,9 @@ from ..plugins.ha_bridge.discovery import fetch_config
 from .battery_group import BatteryGroupController, aggregate_battery_state, split_power
 from .battery_zero_export import BatteryZeroExportPolicy
 from .deadman import DeadmanSwitch
-from .ev_control import EvLoadpointPolicy, desired_phases
+from .ev_control import EvChargeController
 from .manager import AdapterManager, AggregatedSnapshot, grid_state, meter_from_grid_state
 from .mqtt import MqttExporter
-from .price_hold import PriceHoldPolicy
 from .safety import CommandGate, SafetyController
 from .vehicle_soc import VehicleSocService, _ha_credentials
 
@@ -129,15 +128,12 @@ class HemsRuntime:
         self._next_mpc_at: datetime | None = None
         self._last_dispatch_quarter: datetime | None = None
         self._battery_target_info: dict[str, Any] | None = None
-        self._ev_policy = EvLoadpointPolicy()
+        self._ev_controller = EvChargeController()
         self._ev_last_current = 0.0
         self._ev_status_reason = ""
         self._ev_startup_pending: float | None = None
-        self._ev_hold_active = False
-        self._ev_hold_info: dict[str, Any] | None = None
-        self.price_hold = PriceHoldPolicy(release_after_s=config.ev.hold_release_s)
         self._ev_assist_active = False
-        self._ev_phase_switch_at = 0.0
+        self._ev_battery_guard_active = False
         self.battery_zero_export = BatteryZeroExportPolicy()
         self._zero_export_last = 0.0
         self._zero_export_phase_last: dict[int, float] = {}
@@ -416,6 +412,7 @@ class HemsRuntime:
             soc_updated_at=soc_updated_at,
             soc_stale=soc_stale,
             range_km=range_km,
+            extra=dict(extra),
         )
         return ev
 
@@ -1163,8 +1160,6 @@ class HemsRuntime:
         override = self._ev_priority_override(now, ev)
         if override is not None:
             return "ev_first", override
-        if self._ev_hold_active:
-            return "ev_first", "Grid Rewards/prijs-Hold"
         return self.config.ev.pv_priority, "Gekozen energieprioriteit"
 
     def _fuse_guard_values(self, slot: PlanSlot) -> tuple[float, float]:
@@ -1297,8 +1292,10 @@ class HemsRuntime:
                     and slot.reason == "idle"
                 )
             )
+            ev_active = self._ev_session_active()
             local_self_consumption = bool(
-                self.config.battery.local_self_consumption
+                not ev_active
+                and self.config.battery.local_self_consumption
                 and explicit_self_consumption
                 and slot.grid_export_w <= 1.0
                 and slot.curtail_w <= 1.0
@@ -1306,21 +1303,38 @@ class HemsRuntime:
                 and slot.battery_discharge_w <= 1.0
                 and slot.ev_power_w <= 1.0
             )
-            if self._ev_assist_active and self.house.ev is not None and float(self.house.ev.power_w) > 100.0:
-                assist = min(
-                    float(self.house.ev.power_w),
-                    max(0.0, float(self.config.battery.max_discharge_w)),
+            if ev_active:
+                # Tijdens een EV-sessie is de lokale CT-loop niet toegestaan:
+                # die zou de EV als huisverbruik zien en de accu voor de EV
+                # laten ontladen. We volgen daarom exact het plan.
+                battery_value = round(
+                    float(slot.battery_charge_w) - float(slot.battery_discharge_w), 1
                 )
-                assist = min(assist, max(0.0, float(self.house.battery.max_discharge_w)))
-                battery_value = -round(assist, 1) if assist >= 100.0 else 0.0
-                battery_mode: Literal["setpoint", "self_consumption", "hold"] = "setpoint"
-                battery_reason = "EV handmatige boost: accu ondersteunt"
-                battery_payload = {"allow_grid_charge": False}
-            elif self._ev_hold_active:
-                battery_value = 0.0
-                battery_mode = "hold"
-                battery_reason = "EV extern Hold: niet-goedkoop kwartier"
-                battery_payload = {"allow_grid_charge": False}
+                if self.config.ev.mode == "pv" and battery_value > 0.0:
+                    # PV-overschot is voor de EV, niet voor de accu.
+                    battery_value = 0.0
+                    battery_reason = "EV PV: PV-overschot naar auto"
+                else:
+                    battery_reason = "EV actief: batterij volgt plan"
+                if (
+                    self._ev_assist_active
+                    and self.config.ev.mode == "fast"
+                    and self.house.ev is not None
+                    and float(self.house.ev.power_w) > 100.0
+                ):
+                    assist = min(
+                        float(self.house.ev.power_w),
+                        max(0.0, float(self.config.battery.max_discharge_w)),
+                    )
+                    assist = min(assist, max(0.0, float(self.house.battery.max_discharge_w)))
+                    battery_value = -round(assist, 1) if assist >= 100.0 else 0.0
+                    battery_reason = "EV handmatige boost: accu ondersteunt"
+                battery_mode: Literal["setpoint", "self_consumption", "hold"] = (
+                    "hold" if abs(battery_value) < 1.0 else "setpoint"
+                )
+                battery_payload = {
+                    "allow_grid_charge": bool(self.config.battery.allow_grid_charge)
+                }
             else:
                 battery_value = round(
                     self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1
@@ -1883,185 +1897,48 @@ class HemsRuntime:
         if not result.ok:
             self.warnings.append(f"Batterij-Hold mislukt: {result.message}")
 
-    def _price_hold_inputs(self, now: datetime) -> tuple[float | None, float | None, float | None, bool]:
-        """Actuele en dagelijkse all-in prijzen uit de prijsserie."""
-        local_day = now.astimezone(self.tz).date()
-        day_start, day_end = local_day_bounds(local_day, self.tz)
-        slots = self.prices.between(day_start, day_end)
-        prices = [
-            float(slot.import_eur_kwh)
-            for slot in slots
-            if math.isfinite(float(slot.import_eur_kwh))
-        ]
-        current = self.prices.at(now)
-        if current is None or not prices:
-            return (float(current.import_eur_kwh) if current is not None else None, None, None, False)
-        return float(current.import_eur_kwh), min(prices), max(prices), True
-
-    async def _sync_ev_hold(self, now: datetime) -> None:
-        if not self.config.ev.price_hold_enabled:
-            self._ev_hold_active = False
-            self._ev_hold_info = None
-            return
+    def _ev_session_active(self) -> bool:
         ev = self.house.ev
-        power = max(0.0, float(ev.power_w)) if ev is not None else 0.0
-        phases = max(1, int(ev.phases or self.config.ev.phases)) if ev is not None else 1
-        min_power = max(0.0, float(self.config.ev.min_current_a) * float(self.config.ev.voltage_v) * phases)
-        detect = max(1000.0, min_power * 0.8)
-        current, day_min, day_max, available = self._price_hold_inputs(now)
-        manual_boost = self.config.ev.mode == "fast"
-        decision = self.price_hold.update(
-            now,
-            ev_power_w=power,
-            detect_power_w=detect,
-            stop_power_w=float(self.config.ev.ev_power_stop_w),
-            current_price=current,
-            day_min=day_min,
-            day_max=day_max,
-            price_available=available,
-            manual_boost=manual_boost,
-            assist_active=self._ev_assist_active,
-            flat_span_eur_kwh=float(self.config.ev.flat_price_span_eur_kwh),
+        return bool(
+            ev is not None
+            and ev.connected
+            and (ev.charging or abs(float(ev.power_w)) > 100.0)
         )
-        was_active = self._ev_hold_active
-        self._ev_hold_active = decision.active
-        self._ev_hold_info = {
-            "active": decision.active,
-            "reason": decision.reason,
-            "level": decision.level.value if decision.level is not None else None,
-            "manual_boost": decision.manual_boost,
-            "grid_rewards_probable": decision.grid_rewards_probable,
-            "ev_power_w": round(decision.ev_power_w, 1),
-            "price_eur_kwh": round(decision.current_price_eur_kwh, 6)
-            if decision.current_price_eur_kwh is not None else None,
-            "day_min_eur_kwh": round(decision.day_min_eur_kwh, 6)
-            if decision.day_min_eur_kwh is not None else None,
-            "day_max_eur_kwh": round(decision.day_max_eur_kwh, 6)
-            if decision.day_max_eur_kwh is not None else None,
-            "assist_active": self._ev_assist_active,
-        }
-        if decision.active:
-            if not was_active or (
-                self.house.battery is not None and abs(self.house.battery.power_w) > 100.0
-            ):
-                await self._apply_battery_hold(now)
-        elif was_active:
-            # Niet wachten op de volgende kwartiergrens of MPC-run: de
-            # batterij moet direct terug naar het plan zodra de EV-Hold wegvalt.
-            self._last_dispatch_quarter = None
-            if self.plan is not None:
-                slot = self._slot_at(self.plan, now)
-                if slot is not None:
-                    await self._apply_slot(self.plan, slot, force=True)
 
     async def _ev_control_step(self) -> None:
-        if not self.config.ev.enabled:
-            await self._sync_ev_hold(datetime.now(UTC))
-            return
-        if self.config.optimizer.dry_run:
-            self._ev_hold_active = False
-            self._ev_hold_info = None
-            self._ev_status_reason = "dry-run"
+        if not self.config.ev.enabled or self.config.optimizer.dry_run:
+            self._ev_status_reason = "dry-run" if self.config.optimizer.dry_run else ""
             return
         mode = self.config.ev.mode
-        if self.house.ev is None or not self.house.ev.connected:
+        if mode != "fast":
             self._ev_assist_active = False
-        await self._sync_ev_hold(datetime.now(UTC))
-        if self._ev_assist_active:
-            if mode == "fast" and self.house.ev is not None and float(self.house.ev.power_w) > 100.0:
-                await self._apply_battery_assist(datetime.now(UTC))
-            elif mode != "fast":
-                self._ev_assist_active = False
-        ev_state = self.house.ev
-        if mode == "fast" and (
-            ev_state is None
-            or not ev_state.charging
-            or float(ev_state.current_a or 0.0) <= 0.1
-        ):
-            # Snel is de modus voor extern beheer (Tibber): HEMS start geen
-            # sessie en probeert een gestopte auto niet opnieuw te starten.
-            self._ev_last_current = 0.0
-            self._ev_status_reason = "snel laden: wacht op externe start"
-            return
-        if (
-            self._ev_startup_pending is not None
-            and self.house.ev is not None
-            and self.house.ev.connected
-            and float(self.house.ev.current_a or 0.0) >= self.config.ev.min_current_a - 0.2
-        ):
-            pending = self._ev_startup_pending
-            self._ev_startup_pending = None
-            await self._apply_ev_current(pending, "opstarten naar maximaal", mode)
-        if mode == "smart":
-            self._ev_policy.reset()
-            self._ev_status_reason = "planning"
-            if self._ev_last_current > 0.0:
-                await self._apply_ev_current(0.0, "overdracht aan planner", mode)
-            return
-        if Capability.SET_CURRENT not in self._asset_capabilities(self.config.ev.asset_id):
-            self._ev_status_reason = "laadpaal ondersteunt geen stroomsturing"
-            return
-        if (
-            self.config.ev.auto_phases
-            and mode in ("pv", "min_pv", "fast")
-            and ev_state is not None
-            and ev_state.connected
-            and not self.safety_status.dlb_active
-            and Capability.SET_PHASE_MODE in self._asset_capabilities(self.config.ev.asset_id)
-        ):
-            surplus = self._ev_policy.surplus_w(self.config, self.house)
-            wanted = desired_phases(
-                mode,
-                surplus,
-                self.config.ev.min_current_a,
-                self.config.ev.voltage_v,
-                ev_state.phases or self.config.ev.phases,
-            )
-            if wanted != ev_state.phases and time.monotonic() - self._ev_phase_switch_at > 12.0:
-                await self._switch_ev_phases(wanted, mode)
-                return
-        if self.safety_status.dlb_active:
-            # De veiligheidslus regelt de EV tijdens DLB. Stuur hier geen
-            # extra 0 A-opdracht; dat kan een net gestarte sessie afbreken.
-            self._ev_status_reason = "DLB actief"
-            return
-        decision = self._ev_policy.decide(
-            config=self.config, house=self.house, ev=self.house.ev
+        active = self._ev_session_active()
+        if active != self._ev_battery_guard_active:
+            self._ev_battery_guard_active = active
+            # Bij start van een sessie de batterij direct op het plan zetten
+            # (en bij stop direct terug naar plan/CT-loop).
+            if self.plan is not None:
+                slot = self._slot_at(self.plan, datetime.now(UTC))
+                if slot is not None:
+                    await self._apply_slot(self.plan, slot, force=True)
+        decision = self._ev_controller.decide(
+            config=self.config,
+            house=self.house,
+            plan=self.plan,
+            safety=self.safety_status,
         )
         self._ev_status_reason = decision.reason
-        actual_current = float(self.house.ev.current_a or 0.0) if self.house.ev else 0.0
-        if decision.current_a <= 0.0 and actual_current <= 0.1:
-            # De auto trekt al geen stroom; stuur geen onnodige 0 A-opdracht
-            # die een net beginnende laadsessie kan afbreken.
+        if decision.current_a is None:
+            return
+        target = self._normalize_ev_current(decision.current_a)
+        actual = float(self.house.ev.current_a or 0.0) if self.house.ev else 0.0
+        if target <= 0.0 and actual <= 0.1:
             self._ev_last_current = 0.0
             return
-        changed = abs(decision.current_a - self._ev_last_current) >= 0.4
-        if not changed and not (decision.current_a <= 0.0 < self._ev_last_current):
+        changed = abs(target - self._ev_last_current) >= 0.4
+        if not changed and not (target <= 0.0 < self._ev_last_current):
             return
-        await self._apply_ev_current(decision.current_a, decision.reason, mode)
-
-    async def _switch_ev_phases(self, phases: int, mode: str) -> None:
-        phases = 3 if phases >= 3 else 1
-        await self._apply_ev_current(0.0, f"fasewissel naar {phases}-fase", mode)
-        self._ev_last_current = 0.0
-        await asyncio.sleep(2.0)
-        command = ControlCommand(
-            asset_id=self.config.ev.asset_id,
-            action=CommandAction.SET_PHASE_MODE,
-            value=float(phases),
-            source=ControlSource.OPTIMIZER,
-            reason=f"EV fasewissel naar {phases}-fase",
-            created_at=datetime.now(UTC),
-        )
-        result = await self.adapters.apply(command)
-        with contextlib.suppress(Exception):
-            self.store.log_command(command, result)
-        await asyncio.sleep(2.0)
-        self._ev_phase_switch_at = time.monotonic()
-        if result.ok:
-            self._ev_status_reason = f"Fasewissel naar {phases}-fase"
-        else:
-            self._ev_status_reason = f"Fasewissel mislukt: {result.message}"
+        await self._apply_ev_current(target, decision.reason, mode)
 
     async def _apply_battery_assist(self, now: datetime) -> None:
         if self.config.optimizer.dry_run or self.settings.safe_mode:
@@ -2446,7 +2323,6 @@ class HemsRuntime:
             battery_target=target_info,
             vehicle_soc=self.vehicle_soc.state.as_dict(),
             battery_control=self._battery_control_status(),
-            ev_hold=self._ev_hold_info,
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
             data_health={"meter": meter_health(self.house.meter, now)},
@@ -2479,9 +2355,6 @@ class HemsRuntime:
         self.price_service = PriceService(config, self.tz)
         self.forecast = self._build_forecast()
         self._forecast_series = None
-        self._ev_hold_active = False
-        self._ev_hold_info = None
-        self.price_hold = PriceHoldPolicy(release_after_s=config.ev.hold_release_s)
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
         self.safety = SafetyController(config)

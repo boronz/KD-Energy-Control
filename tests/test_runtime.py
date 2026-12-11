@@ -662,7 +662,6 @@ def test_energy_priority_ev_minimum_overrides_battery_first(tmp_path) -> None:
     config.ev.enabled = True
     config.ev.mode = "fast"
     config.ev.pv_priority = "battery_first"
-    config.ev.external_allow_ev_limit = True
     runtime = HemsRuntime(settings, config, store)
     now = datetime.now(UTC)
     ev = EvState(
@@ -1176,13 +1175,12 @@ def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fast_mode_never_starts_a_stopped_ev(tmp_path, monkeypatch) -> None:
+async def test_fast_mode_always_offers_max_current(tmp_path, monkeypatch) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'fast-start.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.ev.enabled = True
     config.ev.mode = "fast"
-    config.ev.price_hold_enabled = False
     config.assets = [
         AssetConfig(
             id="ev_charger",
@@ -1203,8 +1201,8 @@ async def test_fast_mode_never_starts_a_stopped_ev(tmp_path, monkeypatch) -> Non
 
     monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply)
     await runtime._ev_control_step()
-    assert calls == []
-    assert "externe start" in runtime._ev_status_reason
+    assert calls == [16.0]
+    assert "maximaal" in runtime._ev_status_reason
 
 
 def test_safety_ignores_stale_first_meter_after_restart() -> None:
@@ -1276,3 +1274,164 @@ async def test_graceful_fast_restart_keeps_ev_on_minimum(tmp_path, monkeypatch) 
     monkeypatch.setattr(runtime.adapters, "safe_defaults", fake_safe_defaults)
     await runtime._safe_defaults_for_restart()
     assert calls == [{"ev_current": 6.0}]
+
+
+@pytest.mark.asyncio
+async def test_ev_charging_forces_battery_to_plan_target(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev-battery.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    config.battery.enabled = True
+    config.battery.local_self_consumption = True
+    config.assets = [
+        AssetConfig(
+            id="ev_charger",
+            name="Laadpaal",
+            kind=AssetKind.EV_CHARGER,
+            adapter="raedian",
+            capabilities=[Capability.SET_CURRENT],
+        ),
+        AssetConfig(
+            id=config.battery.asset_id,
+            name="Batterij",
+            kind=AssetKind.BATTERY,
+            adapter="deye",
+            capabilities=[Capability.SET_POWER],
+        ),
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={
+            "ev": EvState(asset_id="ev_charger", connected=True, charging=True, current_a=10.0, phases=3),
+            "battery": BatteryState(soc_pct=50.0, power_w=0.0, online=True),
+        }
+    )
+    now = datetime.now(UTC)
+    plan = Plan(
+        plan_id="ev-battery",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                battery_charge_w=3000.0,
+                ev_power_w=0.0,
+                reason="idle",
+            )
+        ],
+    )
+    captured: list[ControlCommand] = []
+
+    async def fake_apply(command: ControlCommand) -> CommandResult:
+        captured.append(command)
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id,
+            ok=True,
+            applied=True,
+        )
+
+    monkeypatch.setattr(runtime, "_command_supported", lambda command: True)
+    monkeypatch.setattr(runtime.gate, "allow", lambda *args, **kwargs: True)
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    await runtime._apply_slot(plan, plan.slots[0], force=True)
+    battery_commands = [command for command in captured if command.asset_id == config.battery.asset_id]
+    assert battery_commands
+    assert battery_commands[0].value == 3000.0
+    assert battery_commands[0].mode == "setpoint"
+    assert "EV actief" in battery_commands[0].reason
+
+
+@pytest.mark.asyncio
+async def test_pv_mode_sends_pv_surplus_to_ev_instead_of_battery(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev-pv-battery.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "pv"
+    config.battery.enabled = True
+    config.assets = [
+        AssetConfig(id="ev_charger", name="Laadpaal", kind=AssetKind.EV_CHARGER, adapter="raedian", capabilities=[Capability.SET_CURRENT]),
+        AssetConfig(id=config.battery.asset_id, name="Batterij", kind=AssetKind.BATTERY, adapter="deye", capabilities=[Capability.SET_POWER]),
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={
+            "ev": EvState(asset_id="ev_charger", connected=True, charging=True, current_a=6.0, phases=3),
+            "battery": BatteryState(soc_pct=50.0, power_w=0.0, online=True),
+        }
+    )
+    now = datetime.now(UTC)
+    plan = Plan(
+        plan_id="ev-pv-battery",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                battery_charge_w=3000.0,
+                ev_power_w=0.0,
+                reason="idle",
+            )
+        ],
+    )
+    captured: list[ControlCommand] = []
+
+    async def fake_apply(command: ControlCommand) -> CommandResult:
+        captured.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id=command.command_id, ok=True, applied=True)
+
+    monkeypatch.setattr(runtime, "_command_supported", lambda command: True)
+    monkeypatch.setattr(runtime.gate, "allow", lambda *args, **kwargs: True)
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    await runtime._apply_slot(plan, plan.slots[0], force=True)
+    battery_commands = [command for command in captured if command.asset_id == config.battery.asset_id]
+    assert battery_commands
+    assert battery_commands[0].value == 0.0
+    assert battery_commands[0].mode == "hold"
+    assert "PV" in battery_commands[0].reason
+
+
+@pytest.mark.asyncio
+async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev-transition.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    runtime = HemsRuntime(settings, config, store)
+    now = datetime.now(UTC)
+    plan = Plan(
+        plan_id="transition",
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[PlanSlot(start=now, end=now + timedelta(minutes=15), battery_charge_w=0.0)],
+    )
+    runtime.plan = plan
+    calls: list[bool] = []
+
+    async def fake_apply_slot(plan_value: Plan, slot: PlanSlot, *, force: bool = False) -> None:
+        calls.append(force)
+
+    async def fake_apply_current(current_a: float, reason: str, mode: str) -> None:
+        return None
+
+    monkeypatch.setattr(runtime, "_apply_slot", fake_apply_slot)
+    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply_current)
+    runtime.house = runtime.house.model_copy(
+        update={"ev": EvState(asset_id="ev_charger", connected=True, charging=True, current_a=10.0)}
+    )
+    await runtime._ev_control_step()
+    assert calls == [True]
+    assert runtime._ev_battery_guard_active is True
+
+    runtime.house = runtime.house.model_copy(
+        update={"ev": EvState(asset_id="ev_charger", connected=True, charging=False, current_a=0.0)}
+    )
+    await runtime._ev_control_step()
+    assert calls == [True, True]
+    assert runtime._ev_battery_guard_active is False

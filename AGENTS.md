@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.145.4**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.145.5**.
 
 ### Afgerond
 
@@ -175,8 +175,6 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.4**.
   waarschuwing, in plaats van de hele MILP infeasible te maken;
 - minimale EV-SoC per auto: bij aansluiten onder de grens plant de planner
   direct vol vermogen tot die grens, zoals Tibber/externe slimladers doen;
-- batterij-Hold bij EV-laden buiten goedkope kwartieren, met een expliciete
-  Hold-opdracht (geen release/standby) en veiligheidslus als override;
 - HA-add-on publiceert hostpoort 8098 naar de interne webpoort met optionele `direct_api`; standaard
   geblokkeerd behalve HA-ingress/localhost/Supervisor;
 - directe-API-guard blokkeert alleen de directe poort, niet de HA-ingress;
@@ -186,8 +184,7 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.4**.
   minimum, daarna pas opschalen;
 - fasebewuste batterij-hoofdruimteregeling: huidige kwartier gebruikt echte
   fasecurrenten en EV-stroom; batterij wijkt eerst terug voor EV;
-- eenvoudige prijs-/EV-Hold-policy met 20/40/60/80-percentielen,
-  Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop;
+- handmatige accu-ondersteuningsknop voor EV-sessies, alleen in `fast`;
 - toekomstige EV-schatting en EV-reservering uit het laadplan en de MPC
   verwijderd;
 - energieprioriteit uitgebreid naar netladen, met optionele EV-begrenzing voor
@@ -200,8 +197,6 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.4**.
   en expliciete waarschuwing bij mislukken;
 - lokale CT-modus wordt niet meer gekozen wanneer de planner een batterij-
   ontlading plant;
-- EV-Hold release past het batterijplan direct opnieuw toe; prijsclassificatie
-  beveiligd tegen een dagrange van nul;
 - dagplannings-UI met “Nu”-kaart, 00:00–24:00-tijdlijn, dag-KPI’s,
   waarom-uitleg, compacte strategiekeuze en ingeklapte analysedelen;
 - kwartiertabel highlight het huidige kwartier en centreert dit bij openen;
@@ -260,15 +255,18 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.4**.
 - voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
 - shadow mode voor de control-plane met vergelijking van gewenste en echte
   commandoresultaten, live gevalideerd op de Deye zonder productie-impact;
-- Extern slim (`external`) verwijderd; Tibber start/stopt de EV, HEMS begrenst
-  alleen. Oude configuraties migreren automatisch naar `fast`;
-- veiligheidslaag stopt een EV in `fast`/PV-modi niet meer op basis van een leeg
-  plannerplan en herstart een gestopte EV niet automatisch;
-- EV-stroomwijzigingen wachten altijd op meetfeedback, ook bij een verouderde
-  CT-meting;
-- een nette herstart/update houdt een lopende `fast`-sessie op minimumstroom in
-  plaats van haar te stoppen; een verouderde eerste CT-meting lokt geen valse
-  DLB-ingreep meer uit.
+- EV-laag herschreven naar één state machine:
+  - `off` stopt, `pv`/`min_pv` starten op PV of minimum+PV;
+  - `smart` start op planner-laadblokken;
+  - `fast` maakt altijd maximaal vermogen beschikbaar; Tibber/auto bepalen
+    start/stop en HEMS start daar geen sessie;
+- tijdens EV-laden volgt de batterij het planner-target buiten de local
+  CT-loop; geen automatische batterij-ondersteuning voor de EV;
+- in `pv`-modus gaat PV-overschot eerst naar de EV;
+- na de sessie direct terug naar CT-loop/plan;
+- accu-ondersteuningsknop alleen in `fast`;
+- EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
+  eerste CT-meting lokt geen valse DLB-ingreep uit.
 
 ### Volgende stappen
 

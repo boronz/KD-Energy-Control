@@ -510,6 +510,8 @@ class EvState(DomainModel):
     soc_updated_at: datetime | None = None
     soc_stale: bool = False
     range_km: float | None = None
+    #: Ruwe adapterstatus (bijvoorbeeld laadpaalstatus en auth-vlag).
+    extra: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("departure")
     @classmethod
@@ -900,7 +902,6 @@ class RuntimeStatus(DomainModel):
     battery_target: dict[str, Any] | None = None
     vehicle_soc: dict[str, Any] | None = None
     battery_control: dict[str, Any] | None = None
-    ev_hold: dict[str, Any] | None = None
     active_vehicle: str = ""
     ev_assist: bool = False
     data_health: dict[str, Any] = Field(default_factory=dict)

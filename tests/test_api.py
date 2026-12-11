@@ -100,10 +100,13 @@ def test_ev_assist_can_be_toggled_by_admin(tmp_path) -> None:
     with client:
         assert client.put("/api/ev/assist", json={"enabled": True}).status_code == 403
         assert client.post("/api/auth/login", json={"token": "geheim"}).status_code == 200
+        assert client.put("/api/ev/mode", json={"mode": "fast"}).status_code == 200
         response = client.put("/api/ev/assist", json={"enabled": True})
         assert response.status_code == 200
         assert response.json()["enabled"] is True
         assert client.get("/api/status").json()["ev_assist"] is True
+        assert client.put("/api/ev/mode", json={"mode": "smart"}).status_code == 200
+        assert client.put("/api/ev/assist", json={"enabled": True}).status_code == 400
 
 
 def test_direct_api_is_blocked_by_default_in_addon(tmp_path) -> None:
