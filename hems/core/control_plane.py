@@ -424,7 +424,7 @@ class ControlPlane:
         now = datetime.now(UTC)
         self._prune_expired(now)
         return {
-            "feature_enabled": bool(self.config.features.control_plane),
+            "feature_enabled": True,  # altijd aan sinds het verwijderen van de flag
             "shadow": self.shadow,
             "authorities": {
                 asset_id: {

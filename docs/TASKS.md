@@ -46,10 +46,17 @@ Alleen beheerders kunnen taken wijzigen. Lezen mag iedereen.
 De editor is een eigen implementatie; er is geen code, grafisch materiaal of
 merk van derden overgenomen.
 
+Op mobiel staat het canvas bovenaan en scrollen de taakgegevens eronder.
+
+![Taken-canvas op mobiel](images/tasks-canvas-mobile.png)
+
 - **Sleep** een kaart om hem te verplaatsen. De positie wordt opgeslagen.
 - **Sleep de achtergrond** om te pannen; gebruik het wiel of de zoomknoppen om
   te zoomen. **Passend** zet alles in beeld.
+- **Sleep van een poort naar een bestaande kaart** om ze te verbinden; de
+  kleur van de lijn volgt de poort.
 - **Klik op een poort** om een nieuwe kaart aan die uitgang te hangen.
+- **Klik op een verbinding** om hem te selecteren en te verwijderen.
 - **Klik op een kaart** om de inspector te openen; daar stel je de velden in en
   verwijder je de kaart.
 - **Actieketens**: een `Dan`-kaart heeft één uitgang (`next`); daar hang je de
@@ -231,6 +238,40 @@ Er zijn vijf sjablonen:
 Een sjabloon is een gewone taak: toevoegen, aanpassen, opslaan. Het is
 content, geen aparte code.
 
+## YAML importeren en exporteren
+
+Op de Taken-pagina staan **Importeren** en **Exporteren**. Exporteren downloadt
+alle taken als YAML; importeren kan uit een bestand of uit een geplakt
+tekstblok. Met **Controleren** valideer je eerst zonder op te slaan; daarna
+kies je **Toevoegen** of **Alles vervangen**.
+
+```yaml
+version: 1
+tasks:
+  - id: geen_accu_voor_ev
+    name: Geen accu naar de auto bij dure stroom
+    kind: policy
+    enabled: true
+    priority: 60
+    nodes:
+      - {id: c1, type: ev_connected, x: 340, y: 120}
+      - {id: c2, type: price_is_above, args: {ct: 22}, for_s: 300, x: 640, y: 120}
+      - {id: a1, type: ev_battery_support, args: {allowed: 'no'}, x: 940, y: 120}
+    edges:
+      - {source: c1, port: 'true', target: c2}
+      - {source: c2, port: 'true', target: a1}
+```
+
+- Poorten zijn `'true'`, `'false'` of `'error'`. YAML leest een onbewaakte
+  `true` als boolean; de import accepteert dat en zet het om naar de juiste
+  poort. Quoten is duidelijker.
+- `x` en `y` zijn optioneel. Ontbreken ze, dan krijgt de taak automatisch een
+  eenvoudige layout.
+- Onbekende velden, dubbele taak-id's en ongeldige kaartargumenten worden
+  geweigerd; je krijgt de foutmelding vóór er iets wordt opgeslagen.
+- Importeren kan ook als de functie nog uit staat; de taken staan dan klaar
+  zodra je Taken aanzet.
+
 ## Configuratie
 
 ```json
@@ -296,9 +337,6 @@ configuratie-API.
 - Eén inkomende verbinding per kaart en één uitgaande verbinding per poort.
   Er zijn nog geen samenvoeg- of `ANY`/`ALL`-blokken; OF kan met de Ja/Nee-
   vertakkingen of met meerdere taken.
-- Je maakt een verbinding door op een poort te klikken en een nieuwe kaart te
-  kiezen. Bestaande kaarten aan elkaar koppelen (slepen van poort naar poort)
-  komt later.
 - Een lege poort betekent: stop hier. Een `Nee`- of `Onbekend`-tak zonder
   kaart doet dus niets.
 - Stekkers ondersteunen alleen eenmalige acties. Een blijvende stekkerstand

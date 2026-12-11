@@ -539,10 +539,6 @@ def create_app(
     # ------------------------------------------------------------------
     # Authenticatie en gezondheid
     # ------------------------------------------------------------------
-    def _require_v1() -> None:
-        if not runtime.config.features.api_v1:
-            raise HTTPException(status_code=404, detail="API v1 staat uit")
-
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
         database_ok = True
@@ -613,19 +609,16 @@ def create_app(
 
     @app.get("/api/v1/status", response_model=V1StatusResponse)
     async def v1_status() -> dict[str, Any]:
-        _require_v1()
         return _model(runtime.status())
 
     @app.get("/api/v1/control-plane", response_model=V1ControlPlaneResponse)
     async def v1_control_plane() -> dict[str, Any]:
-        _require_v1()
         return runtime.control_plane.status()
 
     @app.get("/api/v1/control-plane/audit", response_model=V1AuditResponse)
     async def v1_control_plane_audit(
         limit: int = Query(default=50, ge=1, le=500)
     ) -> dict[str, Any]:
-        _require_v1()
         return {"events": store.recent_audit("control_plane", limit=limit)}
 
     def _diagnostics_payload() -> dict[str, Any]:
@@ -650,7 +643,6 @@ def create_app(
 
     @app.get("/api/v1/system/diagnostics", response_model=V1DiagnosticsResponse)
     async def v1_system_diagnostics() -> dict[str, Any]:
-        _require_v1()
         return _diagnostics_payload()
 
     @app.get("/api/system/backup", response_model=V1BackupResponse)
@@ -1191,7 +1183,6 @@ def create_app(
 
     @app.get("/api/v1/devices", response_model=V1DevicesResponse)
     async def v1_devices() -> dict[str, Any]:
-        _require_v1()
         return await devices()
 
     @app.get("/api/heatpump")

@@ -112,20 +112,13 @@ class SafetyController:
         return effective_grid_limit_a(self.config)
 
     def _meter_stale(self, meter: MeterReading, now: datetime) -> bool:
-        if self.config.features.data_health:
-            received_ts = meter.received_ts or meter.ts
-            return is_stale(
-                received_ts,
-                meter.quality,
-                now=now,
-                max_age_s=max(4.0, 3.0 * float(self.config.safety.interval_s)),
-            )
-        meter_age_s = (
-            (now - ensure_utc(meter.ts)).total_seconds()
-            if meter.ts is not None
-            else 0.0
+        received_ts = meter.received_ts or meter.ts
+        return is_stale(
+            received_ts,
+            meter.quality,
+            now=now,
+            max_age_s=max(4.0, 3.0 * float(self.config.safety.interval_s)),
         )
-        return meter_age_s > max(4.0, 3.0 * float(self.config.safety.interval_s))
 
     def evaluate(
         self,

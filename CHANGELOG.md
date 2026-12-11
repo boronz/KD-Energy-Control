@@ -3,6 +3,38 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.6] — 2026-12-11
+
+### Toegevoegd
+
+- **Taken-canvas**: verbindingen maken door van een poort naar een bestaande
+  kaart te slepen; verbindingen aanklikken en verwijderen; mobiele
+  canvas-first indeling met een pan-hint.
+- **YAML import/export** voor taken: alle taken downloaden, importeren uit een
+  bestand of geplakt tekstblok, eerst controleren (dry-run), toevoegen of alles
+  vervangen, automatische layout als posities ontbreken en duidelijke
+  validatiefouten.
+- Tests voor YAML-roundtrip, booleaanse poorten, automatische layout,
+  dubbele id's en de import-API.
+
+### Opgeruimd
+
+- Dode engine-methodes `_apply_battery_hold`, `_apply_battery_assist` en
+  `_fuse_limited_*` verwijderd.
+- Genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en
+  `max_ev_pause_s` verwijderd; oude configuraties worden bij het laden
+  gemigreerd.
+- Vijf verouderde feature flags verwijderd (`control_plane`,
+  `shadow_control_plane`, `data_health`, `multi_asset`, `api_v1`). De
+  control-plane, data-health-gate en API v1 staan altijd aan; oude sleutels
+  worden genegeerd. Shadow mode is uit de runtime verwijderd.
+- Oude kolommen-editor-CSS opgeruimd.
+
+### Documentatie
+
+- README, TASKS, API en de control-plane-documentatie bijgewerkt voor YAML, de
+  altijd actieve lagen en de verwijderde flags.
+
 ## [1.146.0-beta.5] — 2026-12-11
 
 ### Gewijzigd

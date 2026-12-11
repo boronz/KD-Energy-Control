@@ -147,3 +147,100 @@ def test_tasks_api_disabled_by_default_and_toggle_off(tmp_path) -> None:
         assert runtime.config.features.tasks is True
         assert client.post("/api/tasks/enabled", json={"enabled": False}).status_code == 200
         assert runtime.config.features.tasks is False
+
+
+def test_yaml_export_and_import_lifecycle(tmp_path) -> None:
+    from hems.core.tasks import Task
+    from hems.core.tasks.yaml_io import tasks_to_yaml
+
+    client, _runtime = make_client(tmp_path)
+    with client:
+        task = template_task(client)
+        assert client.post("/api/tasks", json=task).status_code == 201
+
+        export = client.get("/api/tasks/export.yaml")
+        assert export.status_code == 200
+        assert "yaml" in export.headers["content-type"]
+        assert "attachment" in export.headers["content-disposition"]
+        assert "tasks:" in export.text
+        assert "port: 'true'" in export.text
+
+        imported = Task.model_validate({**task, "id": "geimporteerd", "name": "Geïmporteerd"})
+        yaml_text = tasks_to_yaml([imported])
+
+        dry = client.post(
+            "/api/tasks/import",
+            json={"yaml": yaml_text, "mode": "add", "dry_run": True},
+        )
+        assert dry.status_code == 200
+        assert dry.json()["dry_run"] is True
+        assert dry.json()["count"] == 1
+        assert len(client.get("/api/tasks").json()["tasks"]) == 1
+
+        added = client.post("/api/tasks/import", json={"yaml": yaml_text, "mode": "add"})
+        assert added.status_code == 200
+        assert len(client.get("/api/tasks").json()["tasks"]) == 2
+
+        duplicate = client.post("/api/tasks/import", json={"yaml": yaml_text, "mode": "add"})
+        assert duplicate.status_code == 409
+
+        replaced = client.post("/api/tasks/import", json={"yaml": yaml_text, "mode": "replace"})
+        assert replaced.status_code == 200
+        listing = client.get("/api/tasks").json()["tasks"]
+        assert [item["id"] for item in listing] == ["geimporteerd"]
+
+
+def test_yaml_import_without_positions_gets_layout(tmp_path) -> None:
+    client, _runtime = make_client(tmp_path)
+    text = """
+version: 1
+tasks:
+  - id: zonder_positie
+    name: Zonder positie
+    kind: policy
+    nodes:
+      - {id: c1, type: ev_connected}
+      - {id: a1, type: ev_pause}
+    edges:
+      - {source: c1, port: true, target: a1}
+"""
+    with client:
+        response = client.post(
+            "/api/tasks/import",
+            json={"yaml": text, "mode": "add", "dry_run": True},
+        )
+        assert response.status_code == 200, response.json()
+        nodes = response.json()["tasks"][0]["nodes"]
+        assert all(node["x"] > 0 for node in nodes)
+        assert nodes[0]["x"] != nodes[1]["x"]
+
+
+def test_yaml_import_rejects_invalid_content(tmp_path) -> None:
+    client, _runtime = make_client(tmp_path)
+    with client:
+        broken = client.post(
+            "/api/tasks/import",
+            json={"yaml": "tasks: [", "mode": "add", "dry_run": True},
+        )
+        assert broken.status_code == 400
+        invalid_card = client.post(
+            "/api/tasks/import",
+            json={
+                "yaml": """
+version: 1
+tasks:
+  - id: fout
+    name: Fout
+    kind: policy
+    nodes:
+      - {id: c1, type: price_is_above, args: {ct: duur}}
+      - {id: a1, type: ev_pause}
+    edges:
+      - {source: c1, port: 'true', target: a1}
+""",
+                "mode": "add",
+                "dry_run": True,
+            },
+        )
+        assert invalid_card.status_code == 400
+        assert "getal" in invalid_card.json()["detail"]

@@ -49,7 +49,7 @@ const state = {
     loaded: false, loadedAt: 0, enabled: false, items: [], catalog: [], templates: [],
     assets: [], capabilities: {}, status: null, max: 25,
     draft: null, editorNew: false,
-    view: { scale: 0.9, x: 30, y: 20, selected: null, fitted: false },
+    view: { scale: 0.9, x: 30, y: 20, selected: null, selectedEdge: null, fitted: false },
     picker: { mode: "root", source: "", port: "", search: "" },
   },
   ereStep: "connect",
@@ -162,7 +162,7 @@ function applyRole() {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
   }
-  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn", "#taskNewBtn"];
+  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn", "#taskNewBtn", "#taskImportBtn"];
   controls.forEach((selector) => {
     const button = $(selector);
     if (button) { button.disabled = !admin; button.title = admin ? "" : "Alleen beheerders kunnen dit uitvoeren"; }
@@ -5906,7 +5906,7 @@ async function onTemplateClick(event) {
   draft.id = uniqueTaskId(draft.id.replace(/^template_/, ""));
   state.tasks.editorNew = true;
   state.tasks.draft = taskPayload(draft);
-  state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, fitted: false };
+  state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, selectedEdge: null, fitted: false };
   renderTaskEditor();
   $("#taskModal").classList.remove("hidden");
 }
@@ -6020,7 +6020,7 @@ function nextCardId() {
 
 function openTaskEditor(taskId, isNew) {
   if (state.role !== "admin") return;
-  state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, fitted: false };
+  state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, selectedEdge: null, fitted: false };
   if (!isNew) {
     const task = (state.tasks.items || []).find((item) => item.id === taskId);
     if (!task) return;
@@ -6035,12 +6035,19 @@ function openTaskEditor(taskId, isNew) {
   }
   renderTaskEditor();
   $("#taskModal").classList.remove("hidden");
-  setTimeout(() => $("#taskEditorName")?.focus(), 60);
+  const modalBody = $("#taskModal .modal");
+  if (modalBody) modalBody.scrollTop = 0;
+  setTimeout(() => {
+    if (window.innerWidth >= 700) $("#taskEditorName")?.focus();
+    else if (modalBody) modalBody.scrollTop = 0;
+  }, 60);
 }
 
 function closeTaskEditor() {
   state.tasks.draft = null;
   state.tasks.view.selected = null;
+  state.tasks.view.selectedEdge = null;
+  state.tasks.connection = null;
   $("#taskModal").classList.add("hidden");
 }
 
@@ -6089,6 +6096,7 @@ function renderTaskEditor() {
       <div class="task-canvas-toolbar">
         <button class="secondary-btn compact" type="button" data-canvas-add="root">+ kaart toevoegen</button>
         <span class="task-canvas-hint">Sleep kaarten · klik op een poort om te verbinden · klik op een kaart om in te stellen</span>
+        <span class="task-canvas-hint-mobile">Sleep de achtergrond om te pannen · tik op een poort om te vertakken</span>
         <span class="task-canvas-legend"><span><i class="true"></i>Ja</span><span><i class="false"></i>Nee</span><span><i class="error"></i>Onbekend</span></span>
         <div class="task-canvas-zoom">
           <button class="secondary-btn compact" type="button" data-canvas-zoom="out" title="Uitzoomen">−</button>
@@ -6184,15 +6192,20 @@ function renderTaskPort(node, port) {
       title="${connected ? "Deze uitgang is al verbonden" : "Kaart toevoegen aan deze uitgang"}"></button>`;
 }
 
-function taskEdgePath(source, port, target, virtual = false) {
+function taskEdgeCurve(source, port, target) {
   const sx = Number(source.x) + TASK_NODE_WIDTH;
   const sy = Number(source.y) + (TASK_PORT_Y[port] ?? 56);
   const tx = Number(target.x);
   const ty = Number(target.y) + 56;
   const dx = Math.max(50, Math.abs(tx - sx) * 0.45);
-  const path = `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
+  const d = `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
+  return { d, sx, sy };
+}
+
+function taskEdgePath(source, port, target, virtual = false) {
+  const { d } = taskEdgeCurve(source, port, target);
   const cls = virtual ? "task-edge virtual" : `task-edge port-${port}`;
-  return `<path class="${cls}" d="${path}" />`;
+  return `<path class="${cls}" d="${d}" />`;
 }
 
 function drawTaskEdges() {
@@ -6200,11 +6213,24 @@ function drawTaskEdges() {
   const draft = taskDraft();
   if (!svg || !draft) return;
   const paths = [];
-  for (const edge of draft.edges || []) {
+  (draft.edges || []).forEach((edge, index) => {
     const source = taskNodeAt(draft, edge.source);
     const target = taskNodeAt(draft, edge.target);
-    if (!source || !target) continue;
-    paths.push(taskEdgePath(source, edge.port, target));
+    if (!source || !target) return;
+    const { d } = taskEdgeCurve(source, edge.port, target);
+    const selected = state.tasks.view.selectedEdge === index ? "selected" : "";
+    paths.push(`<path class="task-edge-hit" data-edge-index="${index}" d="${d}" />`);
+    paths.push(`<path class="task-edge port-${edge.port} ${selected}" d="${d}" />`);
+  });
+  if (state.tasks.connection) {
+    const { source, port, x, y } = state.tasks.connection;
+    const node = taskNodeAt(draft, source);
+    if (node) {
+      const sx = Number(node.x) + TASK_NODE_WIDTH;
+      const sy = Number(node.y) + (TASK_PORT_Y[port] ?? 56);
+      const dx = Math.max(40, Math.abs(x - sx) * 0.45);
+      paths.push(`<path class="task-edge temp port-${port}" d="M ${sx} ${sy} C ${sx + dx} ${sy}, ${x - dx} ${y}, ${x} ${y}" />`);
+    }
   }
   if (draft.kind === "policy") {
     const start = taskStartPosition(draft);
@@ -6215,13 +6241,47 @@ function drawTaskEdges() {
   svg.innerHTML = paths.join("");
 }
 
+function canvasWorldPoint(clientX, clientY) {
+  const canvas = $("#taskCanvas");
+  if (!canvas) return { x: 0, y: 0 };
+  const rect = canvas.getBoundingClientRect();
+  const view = state.tasks.view;
+  return {
+    x: (clientX - rect.left - view.x) / view.scale,
+    y: (clientY - rect.top - view.y) / view.scale,
+  };
+}
+
 function renderTaskInspector() {
   const host = $("#taskInspector");
   const draft = taskDraft();
   if (!host || !draft) return;
+  if (state.tasks.view.selectedEdge !== null && state.tasks.view.selectedEdge !== undefined) {
+    const edge = (draft.edges || [])[state.tasks.view.selectedEdge];
+    if (!edge) {
+      state.tasks.view.selectedEdge = null;
+    } else {
+      const source = taskNodeAt(draft, edge.source);
+      const target = taskNodeAt(draft, edge.target);
+      const sourceSpec = source ? taskSpec(source.type) : null;
+      const targetSpec = target ? taskSpec(target.type) : null;
+      host.innerHTML = `
+        <div class="task-inspector">
+          <div class="task-inspector-head">
+            <div><strong>Verbinding</strong><small>${esc(sourceSpec?.label || edge.source)} · ${esc(taskPortLabel(edge.port))} → ${esc(targetSpec?.label || edge.target)}</small></div>
+            <div class="task-card-actions">
+              <button class="secondary-btn compact" type="button" data-edge-remove="1">Verwijderen</button>
+              <button class="secondary-btn compact" type="button" data-inspector-close>Sluiten</button>
+            </div>
+          </div>
+          <p class="task-inspector-hint">Klik op een andere verbinding om die te selecteren.</p>
+        </div>`;
+      return;
+    }
+  }
   const node = draft.nodes.find((item) => item.id === state.tasks.view.selected);
   if (!node) {
-    host.innerHTML = `<p class="task-inspector-hint">Klik op een kaart om de instellingen te wijzigen. Klik op een gekleurde poort om een vertakking te maken.</p>`;
+    host.innerHTML = `<p class="task-inspector-hint">Klik op een kaart om de instellingen te wijzigen. Klik op een gekleurde poort om te vertakken of sleep van een poort naar een andere kaart.</p>`;
     return;
   }
   const spec = taskSpec(node.type);
@@ -6319,9 +6379,13 @@ function fitTaskCanvas() {
   const maxY = Math.max(...positions.map((item) => item.y)) + TASK_NODE_HEIGHT;
   const width = Math.max(240, maxX - minX);
   const height = Math.max(180, maxY - minY);
-  const scale = clamp(Math.min((canvas.clientWidth - 80) / width, (canvas.clientHeight - 80) / height), 0.45, 1.05);
+  const minScale = window.innerWidth < 700 ? 0.6 : 0.45;
+  const scale = clamp(Math.min((canvas.clientWidth - 40) / width, (canvas.clientHeight - 60) / height), minScale, 1.05);
+  const scaledWidth = width * scale;
   state.tasks.view.scale = scale;
-  state.tasks.view.x = (canvas.clientWidth - width * scale) / 2 - minX * scale;
+  state.tasks.view.x = scaledWidth > canvas.clientWidth - 40
+    ? 20 - minX * scale
+    : (canvas.clientWidth - scaledWidth) / 2 - minX * scale;
   state.tasks.view.y = (canvas.clientHeight - height * scale) / 2 - minY * scale;
   applyCanvasTransform();
   const label = $("#taskZoomLabel");
@@ -6342,6 +6406,7 @@ function zoomTaskCanvas(factor, originX, originY) {
 
 function selectTaskNode(nodeId) {
   state.tasks.view.selected = nodeId;
+  state.tasks.view.selectedEdge = null;
   $$(".task-node[data-node-id]").forEach((element) => {
     element.classList.toggle("selected", element.dataset.nodeId === nodeId);
   });
@@ -6450,6 +6515,7 @@ function addTaskCard(type) {
     draft.edges.push({ source: picker.source, port: picker.port, target: node.id });
   }
   state.tasks.view.selected = node.id;
+  state.tasks.view.selectedEdge = null;
   $("#taskPickerModal").classList.add("hidden");
   renderTaskCanvas();
   setTimeout(() => $("#taskInspector input, #taskInspector select")?.focus(), 60);
@@ -6461,6 +6527,7 @@ function removeTaskNode(nodeId) {
   draft.nodes = draft.nodes.filter((node) => node.id !== nodeId);
   draft.edges = draft.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId);
   if (state.tasks.view.selected === nodeId) state.tasks.view.selected = null;
+  state.tasks.view.selectedEdge = null;
   renderTaskCanvas();
 }
 
@@ -6496,9 +6563,26 @@ function pruneTaskNodes() {
 }
 
 function onEditorClick(event) {
+  if (state.tasks.suppressClick) {
+    state.tasks.suppressClick = false;
+    return;
+  }
+  const edgeHit = event.target.closest("[data-edge-index]");
+  if (edgeHit) {
+    event.preventDefault();
+    state.tasks.view.selectedEdge = Number(edgeHit.dataset.edgeIndex);
+    state.tasks.view.selected = null;
+    renderTaskCanvas();
+    return;
+  }
   const port = event.target.closest("[data-port]");
   if (port) {
     event.preventDefault();
+    const draft = taskDraft();
+    if (draft && taskPortHasEdge(draft, port.dataset.portSource, port.dataset.port)) {
+      toast("Deze uitgang is al verbonden.", "err", 3000);
+      return;
+    }
     openTaskPicker("port", port.dataset.portSource, port.dataset.port);
     return;
   }
@@ -6525,8 +6609,10 @@ function onEditorClick(event) {
   const removeEdge = event.target.closest("[data-edge-remove]");
   if (removeEdge) {
     const draft = taskDraft();
-    if (draft) {
-      draft.edges = draft.edges.filter((edge, index) => String(index) !== removeEdge.dataset.edgeRemove);
+    const index = state.tasks.view.selectedEdge;
+    if (draft && index !== null && index !== undefined && draft.edges[index]) {
+      draft.edges.splice(index, 1);
+      state.tasks.view.selectedEdge = null;
       renderTaskCanvas();
     }
     return;
@@ -6547,14 +6633,20 @@ function onEditorClick(event) {
     return;
   }
   if (event.target.closest("#taskCanvas") && !event.target.closest(".task-node")) {
-    selectTaskNode(null);
-    renderTaskInspector();
+    state.tasks.view.selected = null;
+    state.tasks.view.selectedEdge = null;
+    renderTaskCanvas();
   }
 }
 
 function onEditorPointerDown(event) {
   if (event.button !== 0) return;
-  if (event.target.closest("[data-port]") || event.target.closest("button")) return;
+  const portElement = event.target.closest("[data-port]");
+  if (portElement) {
+    startPortConnection(event, portElement);
+    return;
+  }
+  if (event.target.closest("button")) return;
   const nodeElement = event.target.closest(".task-node[data-node-id]");
   const canvas = $("#taskCanvas");
   if (!nodeElement || !canvas) {
@@ -6587,6 +6679,108 @@ function onEditorPointerDown(event) {
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
+}
+
+function taskConnectionError(sourceId, port, targetId) {
+  const draft = taskDraft();
+  if (!draft) return "Geen taak.";
+  const source = taskNodeAt(draft, sourceId);
+  const target = taskNodeAt(draft, targetId);
+  if (!source || !target) return "Onbekende kaart.";
+  if (source.id === target.id) return "Een kaart kan niet naar zichzelf verwijzen.";
+  const sourceSpec = taskSpec(source.type);
+  const targetSpec = taskSpec(target.type);
+  if (!sourceSpec || !targetSpec) return "Onbekende kaart.";
+  if (sourceSpec.kind === "trigger" && port !== "next") return "De Als-kaart heeft alleen een volgende-uitgang.";
+  if (sourceSpec.kind === "action" && port !== "next") return "Een actie heeft alleen een volgende-uitgang.";
+  if (sourceSpec.kind === "condition" && !["true", "false", "error"].includes(port)) return "Ongeldige uitgang.";
+  if (targetSpec.kind === "trigger") return "De Als-kaart kan geen inkomende verbinding hebben.";
+  if (taskPortHasEdge(draft, sourceId, port)) return "Deze uitgang is al verbonden.";
+  if ((draft.edges || []).some((edge) => edge.target === targetId)) return "Deze kaart heeft al een inkomende verbinding.";
+  const visited = new Set();
+  const stack = [targetId];
+  while (stack.length) {
+    const id = stack.pop();
+    if (id === sourceId) return "Deze verbinding zou een lus maken.";
+    if (visited.has(id)) continue;
+    visited.add(id);
+    for (const edge of draft.edges || []) if (edge.source === id) stack.push(edge.target);
+  }
+  return "";
+}
+
+function connectTaskNodes(sourceId, port, targetId) {
+  const draft = taskDraft();
+  if (!draft) return;
+  const error = taskConnectionError(sourceId, port, targetId);
+  if (error) { toast(error, "err", 3500); return; }
+  draft.edges.push({ source: sourceId, port, target: targetId });
+  state.tasks.view.selected = targetId;
+  state.tasks.view.selectedEdge = null;
+  renderTaskCanvas();
+  toast("Verbinding gemaakt.");
+}
+
+function startPortConnection(event, portElement) {
+  const draft = taskDraft();
+  if (!draft) return;
+  const source = portElement.dataset.portSource;
+  const port = portElement.dataset.port;
+  if (!source || !port) return;
+  if (taskPortHasEdge(draft, source, port)) {
+    state.tasks.suppressClick = true;
+    setTimeout(() => { state.tasks.suppressClick = false; }, 250);
+    toast("Deze uitgang is al verbonden.", "err", 3000);
+    return;
+  }
+  event.preventDefault();
+  const startPoint = canvasWorldPoint(event.clientX, event.clientY);
+  state.tasks.connection = { source, port, x: startPoint.x, y: startPoint.y, moved: false };
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const onMove = (moveEvent) => {
+    const dx = moveEvent.clientX - startX;
+    const dy = moveEvent.clientY - startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      state.tasks.connection.moved = true;
+      $("#taskCanvas")?.classList.add("connecting");
+    }
+    const world = canvasWorldPoint(moveEvent.clientX, moveEvent.clientY);
+    state.tasks.connection.x = world.x;
+    state.tasks.connection.y = world.y;
+    drawTaskEdges();
+  };
+  const onUp = (upEvent) => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    $("#taskCanvas")?.classList.remove("connecting");
+    const moved = Boolean(state.tasks.connection?.moved);
+    const targetElement = moved
+      ? document.elementFromPoint(upEvent.clientX, upEvent.clientY)?.closest(".task-node[data-node-id]")
+      : null;
+    state.tasks.connection = null;
+    state.tasks.suppressClick = true;
+    setTimeout(() => { state.tasks.suppressClick = false; }, 250);
+    if (!moved) {
+      openTaskPicker("port", source, port);
+      return;
+    }
+    if (!targetElement) {
+      drawTaskEdges();
+      toast("Sleep naar een kaart om te verbinden.", "err", 3000);
+      return;
+    }
+    const error = taskConnectionError(source, port, targetElement.dataset.nodeId);
+    if (error) {
+      drawTaskEdges();
+      toast(error, "err", 3500);
+      return;
+    }
+    connectTaskNodes(source, port, targetElement.dataset.nodeId);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  drawTaskEdges();
 }
 
 function startCanvasPan(event) {
@@ -6814,6 +7008,87 @@ function showTaskResult(data, title, trace) {
   $("#taskResultModal").classList.remove("hidden");
 }
 
+function openTaskImport() {
+  if (state.role !== "admin") return;
+  const text = $("#taskImportText");
+  if (text) text.value = "";
+  const mode = $("#taskImportMode");
+  if (mode) mode.value = "add";
+  const result = $("#taskImportResult");
+  if (result) result.innerHTML = "";
+  const file = $("#taskImportFile");
+  if (file) file.value = "";
+  $("#taskImportModal").classList.remove("hidden");
+  setTimeout(() => text?.focus(), 60);
+}
+
+function closeTaskImport() {
+  $("#taskImportModal").classList.add("hidden");
+}
+
+async function loadTaskImportFile(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const field = $("#taskImportText");
+    if (field) field.value = text;
+    renderTaskImportResult({ info: `${file.name} geladen (${text.length} tekens).` }, true);
+  } catch (error) {
+    renderTaskImportResult({ errors: [`Bestand lezen mislukt: ${error.message}`] }, true);
+  }
+}
+
+function renderTaskImportResult(data, dryRun) {
+  const host = $("#taskImportResult");
+  if (!host) return;
+  const errors = data.errors || [];
+  if (errors.length) {
+    host.innerHTML = `<div class="banner" style="margin-top:0"><div><strong>Niet geïmporteerd:</strong><ul class="task-errors">${errors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div></div>`;
+    return;
+  }
+  if (data.info) {
+    host.innerHTML = `<p class="task-inspector-hint">${esc(data.info)}</p>`;
+    return;
+  }
+  const tasks = data.tasks || [];
+  const names = tasks.map((task) => `<li><strong>${esc(task.name)}</strong> <span class="muted">(${esc(task.id)})</span></li>`).join("");
+  host.innerHTML = `<div class="task-import-ok">
+    <strong>${dryRun ? "Controle gelukt" : "Geïmporteerd"}: ${data.count || tasks.length} taak/taken.</strong>
+    ${data.mode === "replace" && dryRun ? '<p class="form-note">Bij importeren worden alle bestaande taken vervangen.</p>' : ""}
+    <ul>${names}</ul>
+  </div>`;
+}
+
+async function runTaskImport(dryRun) {
+  const text = $("#taskImportText")?.value || "";
+  if (!text.trim()) {
+    renderTaskImportResult({ errors: ["Plak eerst YAML of kies een bestand."] }, true);
+    return;
+  }
+  const mode = $("#taskImportMode")?.value || "add";
+  if (!dryRun && mode === "replace" && !window.confirm("Alle bestaande taken worden vervangen. Doorgaan?")) return;
+  try {
+    const data = await api("tasks/import", {
+      method: "POST",
+      body: { yaml: text, mode, dry_run: dryRun },
+    });
+    renderTaskImportResult(data, dryRun);
+    if (!dryRun) {
+      toast(`${data.count} taak/taken geïmporteerd.`);
+      closeTaskImport();
+      await loadTasks(true);
+    }
+  } catch (error) {
+    renderTaskImportResult({ errors: String(error.message || error).split("; ") }, true);
+  }
+}
+
+function exportTasksYaml() {
+  downloadServerFile("tasks/export.yaml", "kd-energy-taken.yaml").catch((error) => toast(error.message, "err", 5000));
+}
+
 async function setTasksEnabled(enabled) {
   try {
     await api("tasks/enabled", { method: "POST", body: { enabled } });
@@ -6833,6 +7108,13 @@ async function clearTaskNotifications() {
 function initTasks() {
   $("#taskNewBtn")?.addEventListener("click", () => openTaskEditor(null, true));
   $("#taskRefreshBtn")?.addEventListener("click", () => loadTasks(true));
+  $("#taskImportBtn")?.addEventListener("click", openTaskImport);
+  $("#taskExportBtn")?.addEventListener("click", exportTasksYaml);
+  $("#taskImportClose")?.addEventListener("click", closeTaskImport);
+  $("#taskImportCancel")?.addEventListener("click", closeTaskImport);
+  $("#taskImportCheck")?.addEventListener("click", () => runTaskImport(true));
+  $("#taskImportSave")?.addEventListener("click", () => runTaskImport(false));
+  $("#taskImportFile")?.addEventListener("change", loadTaskImportFile);
   $("#tasksEnableBtn")?.addEventListener("click", () => setTasksEnabled(true));
   $("#taskClearNotifications")?.addEventListener("click", clearTaskNotifications);
   $("#taskModalClose")?.addEventListener("click", closeTaskEditor);

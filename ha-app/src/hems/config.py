@@ -31,7 +31,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.146.0-beta.5"
+VERSION = "1.146.0-beta.6"
 
 
 # ---------------------------------------------------------------------------
@@ -721,8 +721,6 @@ class OptimizerConfig(BaseModel):
 class SafetyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     interval_s: float = 1.0
-    dlb_enabled: bool = True
-    emergency_margin_a: float = 0.0
     deadman_timeout_s: int = 300
     write_throttle_s: float = 30.0
     ev_reduction_step_a: float = 1.0
@@ -732,15 +730,26 @@ class SafetyConfig(BaseModel):
     dlb_emergency_extra_a: float = 5.0
     dlb_overload_max_s: float = 30.0
     dlb_recovery_s: float = 30.0
-    max_ev_pause_s: int = 900
     watchdog_enabled: bool = True
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_legacy_margin(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "fuse_margin_a" in data:
-            data = dict(data)
-            data.pop("fuse_margin_a", None)
+    def _drop_legacy(cls, data: Any) -> Any:
+        """Verwijder veiligheidsvelden die nooit zijn aangesloten.
+
+        Ze stonden wel in oude configuraties en wekten de indruk dat DLB of de
+        EV-pauze instelbaar was. Ze worden bij het laden genegeerd.
+        """
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for key in (
+            "fuse_margin_a",
+            "dlb_enabled",
+            "emergency_margin_a",
+            "max_ev_pause_s",
+        ):
+            data.pop(key, None)
         return data
 
     @field_validator("dlb_recovery_s")
@@ -945,15 +954,27 @@ def _legacy_ha_entities(kind: AssetKind, entities: dict[str, Any]) -> dict[str, 
     return source
 
 class FeatureFlags(BaseModel):
-    """Nieuwe architectuurfasen zijn standaard uit."""
+    """Nieuwe features die nog niet algemeen beschikbaar zijn."""
 
     model_config = ConfigDict(extra="forbid")
-    control_plane: bool = False
-    shadow_control_plane: bool = False
-    data_health: bool = False
-    multi_asset: bool = False
-    api_v1: bool = False
     tasks: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired(cls, data: Any) -> Any:
+        """Verwijder flags van features die inmiddels altijd aan staan."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for key in (
+            "control_plane",
+            "shadow_control_plane",
+            "data_health",
+            "multi_asset",
+            "api_v1",
+        ):
+            data.pop(key, None)
+        return data
 
 
 class TasksConfig(BaseModel):

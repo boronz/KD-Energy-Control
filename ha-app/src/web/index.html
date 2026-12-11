@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.5">
-  <script src="static/api-client.js?v=1.146.0-beta.5" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.5" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.6">
+  <script src="static/api-client.js?v=1.146.0-beta.6" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.6" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -586,6 +586,8 @@
         </div>
         <div class="head-actions">
           <button class="primary-btn" id="taskNewBtn" type="button">Nieuwe taak</button>
+          <button class="secondary-btn" id="taskImportBtn" type="button">Importeren</button>
+          <button class="secondary-btn" id="taskExportBtn" type="button">Exporteren</button>
           <button class="secondary-btn" id="taskRefreshBtn" type="button">Verversen</button>
         </div>
       </div>
@@ -1401,6 +1403,41 @@
       <button class="icon-btn" id="taskModalClose" type="button" aria-label="Sluiten">×</button>
     </div>
     <div id="taskEditor"></div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop hidden" id="taskImportModal" role="dialog" aria-modal="true" aria-labelledby="taskImportTitle">
+  <div class="modal task-modal">
+    <div class="modal-head">
+      <div><h2 id="taskImportTitle">Taken importeren</h2><p>Plak YAML of kies een bestand. Je kunt eerst controleren zonder op te slaan.</p></div>
+      <button class="icon-btn" id="taskImportClose" type="button" aria-label="Sluiten">×</button>
+    </div>
+    <div class="task-editor">
+      <div class="task-field">
+        <label for="taskImportFile">Bestand</label>
+        <input type="file" id="taskImportFile" accept=".yaml,.yml,text/yaml">
+      </div>
+      <div class="task-field">
+        <label for="taskImportText">YAML</label>
+        <textarea id="taskImportText" class="task-import-text" spellcheck="false" placeholder="version: 1&#10;tasks: ..."></textarea>
+      </div>
+      <div class="task-form-grid">
+        <div class="task-field">
+          <label for="taskImportMode">Modus</label>
+          <select id="taskImportMode">
+            <option value="add">Toevoegen aan bestaande taken</option>
+            <option value="replace">Alle bestaande taken vervangen</option>
+          </select>
+        </div>
+      </div>
+      <div id="taskImportResult" class="task-import-result"></div>
+      <div class="task-editor-actions">
+        <button class="secondary-btn" id="taskImportCancel" type="button">Annuleren</button>
+        <button class="secondary-btn" id="taskImportCheck" type="button">Controleren</button>
+        <button class="primary-btn" id="taskImportSave" type="button">Importeren</button>
+      </div>
+    </div>
   </div>
 </div>
 

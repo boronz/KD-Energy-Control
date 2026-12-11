@@ -70,7 +70,7 @@ De status bevat:
 - observe-feedback per commando;
 - dead-man via dezelfde ingang;
 - incidenten in de UI;
-- feature flag in de beta testen;
+- de feature flag is na de beta verwijderd; de laag staat altijd aan;
 - daarna de bestaande plannerroutes volledig als intents modelleren.
 
 ## Beta-validatie (2026-12-10)
@@ -78,11 +78,12 @@ De status bevat:
 De beta-container is opnieuw gebouwd en gestart met:
 
 ```text
-features.control_plane = true
 safe_mode = true
 optimizer.dry_run = true
 Deye control_enabled = false
 ```
+
+De control-plane staat altijd aan; de oude flag bestaat niet meer.
 
 Gecontroleerd:
 
@@ -97,8 +98,8 @@ warnings              → geen
 commands              → 0
 ```
 
-Er zijn dus nog geen echte intentcommando's uitgevoerd. De feature flag,
-API-route en statusintegratie zijn wel actief en gevalideerd.
+Er zijn dus nog geen echte intentcommando's uitgevoerd. De API-route en
+statusintegratie zijn wel actief en gevalideerd.
 
 ## Eerste echte write-test (2026-12-10)
 
@@ -247,57 +248,9 @@ gestopt en de productie herstart.
 De DLB-test met een echte EV is hiermee niet nodig gebleken voor de
 batterijtak; de EV-tak is eerder al via de authoritytest gevalideerd.
 
-## Shadow mode
+## Shadow mode (vervallen)
 
-Met `features.shadow_control_plane=true` draait de control-plane naast de
-bestaande regeling:
-
-- de control-plane bepaalt wat hij zou doen;
-- er wordt **geen hardwareactie** uitgevoerd vanuit de shadow-plane;
-- de bestaande legacy-route voert het echte commando uit;
-- het echte resultaat wordt aan de shadow-beslissing gekoppeld.
-
-In `/api/control-plane` zijn zichtbaar:
-
-```text
-shadow: true
-shadow:        per record
-actual_ok / actual_applied / actual_message
-```
-
-Zo kan een uitrol periode langzaam worden vergeleken zonder het bestaande
-gedrag te veranderen.
-
-## Live shadow-test (2026-12-10)
-
-Tijdens een testvenster is de productie-add-on gestopt en heeft de beta met
-shadow mode gedraaid:
-
-```text
-features.control_plane        = false
-features.shadow_control_plane = true
-battery.enabled               = true
-optimizer.dry_run              = true
-Deye control_enabled          = true
-```
-
-Uitgevoerde commando's:
-
-```text
-SET_POWER    0 W    → shadow acknowledged; echt toegepast
-SET_POWER -100 W    → shadow acknowledged; echt toegepast
-SET_CURRENT  6 A    → shadow blocked door devicecontract;
-                       echte legacy-route faalde met dezelfde conclusie
-```
-
-De historie toonde per record:
-
-```text
-shadow:          true
-actual_ok:       true / false
-actual_applied:  true / false
-actual_message:  echt adapterresultaat
-```
-
-Daarna is de beta gestopt, is de configuratie weer veilig gezet en is de
-productie-add-on herstart. Productie is healthy.
+Shadow mode was een tijdelijke beta-validatie waarbij de control-plane naast
+de bestaande route meekeek zonder te acteren. Sinds de control-plane de enige
+route is, is shadow mode uit de runtime verwijderd. Het veld `shadow` in
+auditrecords blijft voor compatibiliteit bestaan en is altijd `false`.

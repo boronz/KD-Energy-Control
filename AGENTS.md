@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.6**.
 
 ### Afgerond
 
@@ -226,11 +226,11 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
 - control-plane-roadmap en fase 0-voorbereiding op `beta/control-plane`
   (feature flags, ADR's, pluginmatrix, beta-testomgeving);
 - fase 1 (deel 1): meetcontract met bron-/ontvangsttijd, kwaliteit en sequence;
-  Deye-CT-brontijd, stale-helper en data-health-gate achter de feature flag;
+  Deye-CT-brontijd, stale-helper en data-health-gate (flag later verwijderd);
 - fase 1 (deel 1) live read-only gevalideerd op de Deye/Waveshare;
 - device registry met rollen en expliciete plugin-action-contracten;
 - control-plane-fundering met prioriteiten, per-asset lock,
-  commandolevenscyclus en `/api/control-plane`, achter de feature flag;
+  commandolevenscyclus en `/api/control-plane` (flag later verwijderd);
 - beta draait als lokale Home Assistant-app `KD Energy Control Beta`
   (eigen slug, Ingress en Deye-configuratie);
 - eerste live Deye SET_POWER-test uitgevoerd en productie veilig hersteld;
@@ -243,7 +243,7 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
 - fase 2 afgerond: expliciete intentlaag, contractvalidatie en live
   autoriteits-/DLB-tests;
 - fase 3: plugincontracten, conformanceharness en pluginbouwdocumentatie;
-- API v1 achter feature flag met status, devices, control-plane en audit;
+- API v1 met status, devices, control-plane en audit (flag later verwijderd);
 - planvalidatie tegen devicecontracten en een complexe-woningtest;
 - persistent control-plane-audit zichtbaar in het dashboard;
 - OCPP is voorlopig uit de codebase verwijderd; RAEDIAN/Alfen blijven de
@@ -254,7 +254,8 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
   audit, diagnostics, volledige SQLite-back-up en gestagede restore;
 - voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
 - shadow mode voor de control-plane met vergelijking van gewenste en echte
-  commandoresultaten, live gevalideerd op de Deye zonder productie-impact;
+  commandoresultaten, live gevalideerd op de Deye zonder productie-impact
+  (later uit de runtime verwijderd);
 - EV-laag herschreven naar één state machine:
   - `off` stopt, `pv`/`min_pv` starten op PV of minimum+PV;
   - `smart` start op planner-laadblokken;
@@ -282,8 +283,9 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
   - `ControlSource.TASK` met autoriteit 60 voor eenmalige acties; aangehouden
     acties gaan als override door de bestaande EV-, accu- en warmtepompregelaars;
   - REST-API, Taken-tab met **canvas-editor** (sleepbare kaarten,
-    Ja/Nee/Onbekend-poorten, actieketens, pan/zoom, inspector), sjablonen,
-    uitleg- en testknop, trace en meldingen;
+    Ja/Nee/Onbekend-poorten, actieketens, slepen van poort naar kaart,
+    verbindingen verwijderen, pan/zoom, inspector), sjablonen, uitleg- en
+    testknop, trace en meldingen;
   - taken zijn een graaf (`nodes`/`edges`); het oude kolommenmodel wordt bij
     het laden automatisch als lineaire graaf gemigreerd;
   - drie-waarden-logica (onbekend blokkeert), stapelende grenzen,
@@ -296,7 +298,16 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
     `optimizer.full_power_penalty_eur_kwh` blokkeren de start niet meer;
   - graafvalidatie weigert cycli, dubbele inkomende verbindingen, meerdere
     verbindingen per poort, onbereikbare kaarten en een tweede startpunt bij
-    een gebeurtenis.
+    een gebeurtenis;
+  - YAML import/export met validatie, dry-run, toevoegen/vervangen en
+    automatische layout als posities ontbreken;
+  - mobiele canvas-first indeling; het canvas staat bovenaan en de
+    taakgegevens scrollen eronder.
+- **Opgeruimd** in 1.146.0-beta.6: dode engine-methodes
+  (`_apply_battery_hold`, `_apply_battery_assist`, `_fuse_limited_*`), de
+  genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en
+  `max_ev_pause_s`, en de vijf verouderde feature flags. Oude configuraties
+  worden bij het laden gemigreerd.
 
 ### Volgende stappen
 
@@ -308,9 +319,8 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.5**.
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
 - OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase;
 - taken op echte hardware en met echte gebruikers valideren;
-- kaartcatalogus uitbreiden (stekkers, notificaties, warmtepomp) en
-  YAML-import/export toevoegen;
-- samenvoegen, ANY/ALL-blokken en slepen van poort naar poort toevoegen.
+- kaartcatalogus uitbreiden (stekkers, notificaties, warmtepomp);
+- samenvoegen/ANY/ALL, meerdere triggers en pushmeldingen toevoegen.
 
 ## 4. Repositorykaart
 

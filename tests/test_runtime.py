@@ -543,7 +543,7 @@ def test_planned_battery_charge_pre_throttles_ev(tmp_path) -> None:
         battery_charge_w=11000,
         baseload_w=1000,
     )
-    limited = runtime._fuse_limited_ev_current(slot)
+    limited = runtime._fuse_guard_values(slot)[0]
     assert 0 < limited < 16
 
     config.ev.pv_priority = "ev_first"
@@ -993,7 +993,6 @@ def test_data_health_stale_meter_skips_dlb_wait_when_enabled() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 0.0
     config.safety.dlb_overload_delay_s = 30.0
-    config.features.data_health = True
     controller = SafetyController(config)
     now = datetime.now(UTC)
     # Eerst een verse meting, zodat de startup-guard niet meer actief is.
@@ -1032,7 +1031,6 @@ def test_data_health_fresh_reading_still_uses_confirmation_delay() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 0.0
     config.safety.dlb_overload_delay_s = 30.0
-    config.features.data_health = True
     controller = SafetyController(config)
     now = datetime.now(UTC)
     meter = MeterReading(
@@ -1144,7 +1142,6 @@ def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
     config.ev.enabled = True
     config.ev.mode = "fast"
     config.ev.asset_id = "ev_charger"
-    config.features.data_health = True
     config.grid.fuse_a = 18.0
     config.safety.ev_feedback_settle_s = 5.0
     controller = SafetyController(config)
@@ -1209,7 +1206,6 @@ def test_safety_ignores_stale_first_meter_after_restart() -> None:
     from hems.runtime.safety import SafetyController
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.data_health = True
     config.ev.enabled = True
     config.ev.mode = "fast"
     config.ev.asset_id = "ev_charger"

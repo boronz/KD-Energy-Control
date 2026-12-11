@@ -26,7 +26,7 @@ docker compose -f docker-compose.beta.yml up -d --build
 - Kopieer nooit automatisch de productie-database naar beta.
 - Gebruik aparte testapparaten of een simulator.
 - Laat de beta niet schrijven naar dezelfde Deye/laadpaal als productie.
-- Zet feature flags in beta expliciet aan per fase.
+- Feature flags zijn vervallen; control-plane en data-health staan altijd aan.
 - Verwijder de beta-container met:
 
 ```bash

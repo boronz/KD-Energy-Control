@@ -401,11 +401,9 @@ def test_ledger_energy_endpoint_returns_bucketed_series(tmp_path) -> None:
     assert payload["devices"] == []
 
 
-def test_versioned_api_is_off_by_default(tmp_path) -> None:
-    client, runtime, _ = make_client(tmp_path)
+def test_versioned_api_is_always_available(tmp_path) -> None:
+    client, _runtime, _ = make_client(tmp_path)
     with client:
-        assert client.get("/api/v1/status").status_code == 404
-        runtime.config.features.api_v1 = True
         assert client.get("/api/v1/status").status_code == 200
         assert client.get("/api/v1/control-plane").status_code == 200
         assert client.get("/api/v1/devices").status_code == 200
@@ -433,7 +431,6 @@ def test_v1_status_accepts_live_meter_computed_fields(tmp_path) -> None:
     from hems.core.domain import HouseState, MeterReading
 
     client, runtime, _ = make_client(tmp_path)
-    runtime.config.features.api_v1 = True
     runtime.house = HouseState(
         meter=MeterReading(
             power_import_w=1200.0,

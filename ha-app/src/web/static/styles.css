@@ -1060,21 +1060,6 @@ canvas { width: 100%; display: block; }
   border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
 }
 .task-field textarea { min-height: 62px; resize: vertical; }
-.task-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.task-columns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.task-column {
-  border: 1px solid var(--line); border-radius: 14px; padding: 12px;
-  background: color-mix(in srgb, var(--panel-2) 55%, transparent);
-  min-height: 120px;
-}
-.task-column-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.task-column-head h4 { margin: 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); }
-.task-column-head small { color: var(--muted-2); font-size: 10px; }
-.task-card-edit { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--panel); margin-bottom: 8px; }
-.task-card-edit-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
-.task-card-edit-head strong { font-size: 12.5px; line-height: 1.35; }
-.task-card-edit-head button { border: 0; background: transparent; color: var(--muted); font-size: 17px; line-height: 1; padding: 0 2px; }
-.task-card-edit-head button:hover { color: var(--danger); }
 .task-args { display: grid; gap: 8px; margin-top: 9px; }
 .task-arg { display: grid; gap: 4px; }
 .task-arg > span { font-size: 10.5px; color: var(--muted); }
@@ -1088,11 +1073,6 @@ canvas { width: 100%; display: block; }
 .task-dwell { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .task-dwell input { width: 72px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
 .task-dwell span { font-size: 11px; color: var(--muted); }
-.task-add {
-  width: 100%; border: 1px dashed var(--line-strong); background: transparent;
-  color: var(--muted); border-radius: 10px; padding: 8px; font-size: 12px;
-}
-.task-add:hover { color: var(--text); border-color: var(--accent); }
 .task-editor-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .task-modal { width: min(97vw, 1280px) !important; max-height: 92vh; overflow: auto; }
 .task-picker { width: min(94vw, 640px) !important; max-height: 86vh; overflow: auto; }
@@ -1118,7 +1098,6 @@ canvas { width: 100%; display: block; }
 .task-errors { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
 .task-errors li { color: var(--danger); }
 @media (max-width: 900px) {
-  .task-columns, .task-columns.two { grid-template-columns: 1fr; }
   .task-form-grid { grid-template-columns: 1fr; }
   .task-card-top { flex-direction: column; }
 }
@@ -1126,6 +1105,7 @@ canvas { width: 100%; display: block; }
 /* ---------- taken: canvas ---------- */
 .task-canvas-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .task-canvas-hint { color: var(--muted-2); font-size: 11px; flex: 1 1 240px; line-height: 1.5; }
+.task-canvas-hint-mobile { display: none; }
 .task-canvas-legend { display: flex; gap: 10px; align-items: center; font-size: 10px; color: var(--muted); }
 .task-canvas-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .task-canvas-legend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
@@ -1210,12 +1190,6 @@ canvas { width: 100%; display: block; }
 .task-port-label.false { color: var(--amber); }
 .task-port-label.error { color: var(--danger); }
 .task-port-label.next { display: none; }
-.task-add-port {
-  position: absolute; right: -13px; top: 43px; width: 26px; height: 26px;
-  border-radius: 50%; border: 1px dashed var(--line-strong);
-  background: var(--panel-2); color: var(--muted); font-size: 15px; line-height: 1;
-}
-.task-add-port:hover { color: var(--accent); border-color: var(--accent); }
 .task-inspector {
   border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
   background: var(--panel-2); display: grid; gap: 10px;
@@ -1229,5 +1203,67 @@ canvas { width: 100%; display: block; }
 @media (max-width: 900px) {
   .task-canvas { height: 440px; }
   .task-canvas-hint { display: none; }
+  .task-canvas-hint-mobile { display: inline; flex: 1 1 100%; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
   .task-canvas-zoom { margin-left: 0; }
+}
+
+/* ---------- taken: verbindingen en mobiel ---------- */
+.task-canvas.connecting { cursor: crosshair; }
+.task-edge { pointer-events: none; }
+.task-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.task-edge-hit:hover + .task-edge { stroke-width: 4; }
+.task-edge.selected { stroke-width: 4; stroke-dasharray: 6 4; }
+.task-edge.temp { stroke-dasharray: 6 5; opacity: .9; }
+.task-port::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+@media (pointer: coarse) {
+  .task-edge-hit { stroke-width: 28; }
+  .task-port::before { inset: -12px; }
+}
+@media (max-width: 700px) {
+  .task-modal {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+  .task-editor { display: flex; flex-direction: column; }
+  .task-canvas-toolbar { order: 1; gap: 6px; }
+  .task-canvas { order: 2; height: 48vh; min-height: 300px; }
+  #taskInspector { order: 3; }
+  #taskEditorErrors { order: 4; }
+  .task-editor > .form-note { order: 5; }
+  .task-editor > .task-form-grid:nth-of-type(1) { order: 6; }
+  .task-editor > .task-form-grid:nth-of-type(2) { order: 7; }
+  .task-editor-actions { order: 8; }
+  #taskImportModal .task-form-grid,
+  #taskImportModal .task-editor-actions { order: 0; }
+  .task-canvas-legend { order: 3; }
+  .task-canvas-zoom { margin-left: auto; }
+  .task-inspector-head { flex-direction: column; }
+}
+
+.task-import-text {
+  min-height: 220px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre;
+}
+.task-import-result:empty { display: none; }
+.task-import-ok {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.task-import-ok ul { margin: 8px 0 0; padding-left: 18px; }
+@media (max-width: 700px) {
+  .task-import-text { min-height: 160px; }
 }

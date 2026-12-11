@@ -220,15 +220,7 @@ curl -s "http://localhost:8099/api/ev/declaration?period=2026-11" | jq '.integra
 
 ## API v1
 
-De versioned API is standaard uit en wordt per configuratie aangezet:
-
-```json
-{
-  "features": {
-    "api_v1": true
-  }
-}
-```
+De versioned API is altijd beschikbaar. De oude feature flag is vervallen.
 
 Beschikbare endpoints:
 
@@ -238,8 +230,6 @@ Beschikbare endpoints:
 | GET | `/api/v1/devices` | Apparaten, registry en contracten. |
 | GET | `/api/v1/control-plane` | Autoriteit, commando-historie en incidenten. |
 | GET | `/api/v1/control-plane/audit` | Persistent control-plane-auditlog. |
-
-Zonder de feature flag geven deze endpoints `404`.
 
 De v1-endpoints gebruiken expliciete response-modellen:
 
@@ -267,6 +257,8 @@ beheerdersrechten; lezen mag iedereen.
 | DELETE | `/api/tasks/{id}` | Taak verwijderen. |
 | POST | `/api/tasks/validate` | Voorstel valideren zonder op te slaan. |
 | POST | `/api/tasks/test` | Voorstel nu uitleggen tegen de actuele context. |
+| GET | `/api/tasks/export.yaml` | Alle taken als YAML-download. |
+| POST | `/api/tasks/import` | YAML importeren; body `{yaml, mode: "add"|"replace", dry_run}`. |
 | GET | `/api/tasks/{id}` | Taak met laatste trace. |
 | GET | `/api/tasks/{id}/trace` | Laatste evaluatie van één taak. |
 | POST | `/api/tasks/enabled` | `{"enabled": true}` zet de functie aan of uit. |

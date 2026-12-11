@@ -271,7 +271,8 @@ canvas met kaarten en vertakkingen. Je sleept kaarten, verbindt ze en kiest per
 voorwaarde **Ja**, **Nee** of **Onbekend**. Een **beleid** geldt zolang de route klopt; een
 **gebeurtenis** start bij één `Als`-kaart en vuurt één keer. De kaartcatalogus
 komt uit de capabilities van de plugins, dus een nieuwe plugin krijgt
-automatisch de bijbehorende kaarten.
+automatisch de bijbehorende kaarten. Taken zijn als YAML te importeren en te
+exporteren, zodat je ze kunt delen of versiebeheren.
 
 Voorbeeld: *zolang de auto op snel laden staat en de stroom duur is, mag de
 accu de auto niet ondersteunen*. Dat is een planner-randvoorwaarde, geen

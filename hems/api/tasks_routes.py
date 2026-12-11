@@ -7,14 +7,15 @@ beveiligingsmiddleware al tot beheerders beperkt.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 from ..config import Settings, save_config
 from ..core.tasks import Task, explain_task, validate_task
 from ..core.tasks.cards import get_card, is_available
+from ..core.tasks.yaml_io import TaskYamlError, export_filename, tasks_from_yaml, tasks_to_yaml
 
 if TYPE_CHECKING:  # pragma: no cover - alleen voor typecontrole
     from ..core.ledger import LedgerStore
@@ -27,6 +28,12 @@ class TaskEnabledRequest(BaseModel):
 
 class TaskTestRequest(BaseModel):
     task: Task
+
+
+class TaskImportRequest(BaseModel):
+    yaml: str
+    mode: Literal["add", "replace"] = "add"
+    dry_run: bool = False
 
 
 def _task_errors(runtime: HemsRuntime, task: Task) -> list[str]:
@@ -44,6 +51,21 @@ def _task_errors(runtime: HemsRuntime, task: Task) -> list[str]:
             + ", ".join(sorted(set(missing)))
         )
     return errors
+
+
+def _parse_import(runtime: HemsRuntime, text: str) -> list[Task]:
+    try:
+        tasks = tasks_from_yaml(text)
+    except TaskYamlError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    errors: list[str] = []
+    for task in tasks:
+        problems = _task_errors(runtime, task)
+        if problems:
+            errors.append(f"{task.name}: " + "; ".join(problems))
+    if errors:
+        raise HTTPException(status_code=400, detail="; ".join(errors))
+    return tasks
 
 
 def _public_task(runtime: HemsRuntime, task: Task) -> dict[str, Any]:
@@ -131,6 +153,71 @@ def register_task_routes(
             "errors": errors,
             "explanation": explanation,
             "at": context.now.isoformat(),
+        }
+
+    @app.get("/api/tasks/export.yaml")
+    async def export_tasks_yaml() -> Response:
+        return Response(
+            content=tasks_to_yaml(runtime.config.tasks.items),
+            media_type="application/yaml",
+            headers={
+                "Content-Disposition": f'attachment; filename="{export_filename()}"',
+            },
+        )
+
+    @app.post("/api/tasks/import")
+    async def import_tasks_yaml(body: TaskImportRequest) -> dict[str, Any]:
+        tasks = _parse_import(runtime, body.yaml)
+        config = runtime.config
+        existing = list(config.tasks.items)
+        if body.mode == "replace":
+            new_items = list(tasks)
+        else:
+            duplicates = [
+                task.id
+                for task in tasks
+                if any(item.id == task.id for item in existing)
+            ]
+            if duplicates:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Taak-id bestaat al: {', '.join(duplicates)}",
+                )
+            new_items = [*existing, *tasks]
+        maximum = int(config.tasks.max_tasks)
+        if len(new_items) > maximum:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Maximaal {maximum} taken toegestaan",
+            )
+        public = [_public_task(runtime, task) for task in tasks]
+        if body.dry_run:
+            return {
+                "ok": True,
+                "dry_run": True,
+                "mode": body.mode,
+                "count": len(tasks),
+                "tasks": public,
+            }
+        updated = config.model_copy(deep=True)
+        updated.tasks.items = new_items
+        try:
+            save_config(updated, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(
+                status_code=500, detail=f"Taken importeren mislukt: {exc}"
+            ) from exc
+        await runtime.apply_config(updated)
+        store.audit(
+            "tasks",
+            "imported",
+            {"mode": body.mode, "count": len(tasks), "ids": [task.id for task in tasks]},
+        )
+        return {
+            "ok": True,
+            "mode": body.mode,
+            "count": len(tasks),
+            "tasks": public,
         }
 
     @app.get("/api/tasks/{task_id}")

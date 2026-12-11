@@ -33,15 +33,15 @@ De productie-add-on blijft op `main` en wordt niet door de beta aangepast.
 De beta gebruikt een eigen datamap. Een productie-back-up mag alleen als
 testkopie worden gebruikt, nooit als gedeelde database.
 
-### Feature flags
+### Terugrollen
 
-Bij problemen eerst de nieuwe flag uitzetten:
+De control-plane heeft geen feature flag meer. Bij problemen:
 
-```text
-features.control_plane = false
-```
+1. zet `safe_mode` of `optimizer.dry_run` aan;
+2. rol de vorige container/add-onversie terug;
+3. herstel zo nodig de configuratie uit een back-up.
 
-Daarna de beta-container herstarten. Zo blijft de bestaande route actief.
+De oude sleutel `features.control_plane` wordt bij het laden genegeerd.
 
 ### Git
 

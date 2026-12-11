@@ -19,7 +19,6 @@ import math
 import time
 from datetime import datetime, timedelta
 from typing import Any, Literal
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from ..adapters.base import AdapterEvent
@@ -92,9 +91,6 @@ class HemsRuntime:
         self._forecast_series: ForecastSeries | None = None
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
-        self.shadow_control_plane = ControlPlane(
-            config, event_sink=self._control_plane_event, shadow=True
-        )
         self.gate = CommandGate(
             min_interval_s=config.safety.write_throttle_s,
             hysteresis=0.1,
@@ -304,8 +300,7 @@ class HemsRuntime:
         async with self._read_lock:
             self._snapshot = await self.adapters.read_all()
             self.house = self._build_house(self._snapshot)
-            if self.config.features.control_plane:
-                self.control_plane.observe_house(self.house)
+            self.control_plane.observe_house(self.house)
             self._last_house_read = time.monotonic()
             # Adapterwaarschuwingen zijn vluchtig: ze gelden alleen voor de
             # laatst gelezen snapshot. Een oude "nog geen meting" mag dus niet
@@ -1264,12 +1259,6 @@ class HemsRuntime:
         target = min(headroom, max(0.0, battery_value + unused_ev))
         return round(target, 1)
 
-    def _fuse_limited_ev_current(self, slot: PlanSlot) -> float:
-        return self._fuse_guard_values(slot)[0]
-
-    def _fuse_limited_battery_charge(self, slot: PlanSlot) -> float:
-        return self._fuse_guard_values(slot)[1]
-
     async def _apply_slot(self, plan: Plan, slot: PlanSlot, *, force: bool = False) -> None:
         now = datetime.now(UTC)
         commands: list[ControlCommand] = []
@@ -1458,36 +1447,13 @@ class HemsRuntime:
         with contextlib.suppress(Exception):
             self.store.audit("control_plane", event, payload)
 
-    async def _shadow_apply(self, command: ControlCommand) -> CommandResult:
-        """Shadow-callback: registreer een beslissing zonder hardwareactie."""
-        return CommandResult(
-            asset_id=command.asset_id,
-            command_id=command.command_id,
-            ok=True,
-            applied=False,
-            message="shadow: geen actuatie",
+    async def _apply_control(self, command: ControlCommand) -> CommandResult:
+        """Pas een commando toe via de control-plane."""
+        return await self.control_plane.submit_intent(
+            Intent.from_command(command), self._apply_control_direct
         )
 
-    async def _apply_control(self, command: ControlCommand) -> CommandResult:
-        """Pas een commando toe via de control-plane of de legacy-route."""
-        if self.config.features.control_plane:
-            return await self.control_plane.submit_intent(
-                Intent.from_command(command), self._apply_control_direct
-            )
-        if self.config.features.shadow_control_plane:
-            if not command.command_id:
-                command.command_id = f"shadow-{uuid4().hex[:12]}"
-            await self.shadow_control_plane.submit_intent(
-                Intent.from_command(command), self._shadow_apply
-            )
-            result = await self._apply_control_direct(command)
-            self.shadow_control_plane.record_actual(command.command_id, result)
-            return result
-        return await self._apply_control_direct(command)
-
     def control_plane_status(self) -> dict[str, Any]:
-        if self.config.features.shadow_control_plane and not self.config.features.control_plane:
-            return self.shadow_control_plane.status()
         return self.control_plane.status()
 
     async def _apply_control_direct(self, command: ControlCommand) -> CommandResult:
@@ -1900,33 +1866,6 @@ class HemsRuntime:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stop.wait(), timeout=30.0)
 
-    async def _apply_battery_hold(self, now: datetime) -> None:
-        if self.config.optimizer.dry_run or self.settings.safe_mode:
-            return
-        if self.manual_battery_mode != "auto":
-            return
-        if not self.config.battery.enabled:
-            return
-        if self.house.battery is None or not self.house.battery.online:
-            return
-        if Capability.SET_POWER not in self._asset_capabilities(self.config.battery.asset_id):
-            return
-        command = ControlCommand(
-            asset_id=self.config.battery.asset_id,
-            action=CommandAction.SET_POWER,
-            value=0.0,
-            mode="hold",
-            source=ControlSource.OPTIMIZER,
-            reason="EV extern Hold: niet-goedkoop kwartier",
-            created_at=now,
-            valid_until=now + timedelta(minutes=15),
-        )
-        result = await self._apply_control(command)
-        with contextlib.suppress(Exception):
-            self.store.log_command(command, result)
-        if not result.ok:
-            self.warnings.append(f"Batterij-Hold mislukt: {result.message}")
-
     def _ev_session_active(self) -> bool:
         ev = self.house.ev
         return bool(
@@ -1979,38 +1918,6 @@ class HemsRuntime:
         if not changed and not (target <= 0.0 < self._ev_last_current):
             return
         await self._apply_ev_current(target, decision.reason, mode)
-
-    async def _apply_battery_assist(self, now: datetime) -> None:
-        if self.config.optimizer.dry_run or self.settings.safe_mode:
-            return
-        ev = self.house.ev
-        battery = self.house.battery
-        if ev is None or battery is None or not battery.online or not ev.connected:
-            return
-        if float(battery.soc_pct) <= float(battery.reserve_soc_pct) + 1.0:
-            return
-        target = -min(
-            max(0.0, float(ev.power_w)),
-            max(0.0, float(battery.max_discharge_w)),
-            max(0.0, float(self.config.battery.max_discharge_w)),
-        )
-        if target >= -100.0:
-            return
-        command = ControlCommand(
-            asset_id=self.config.battery.asset_id,
-            action=CommandAction.SET_POWER,
-            value=round(target, 1),
-            mode="setpoint",
-            source=ControlSource.OPTIMIZER,
-            reason="EV handmatige boost: accu ondersteunt",
-            created_at=now,
-            valid_until=now + timedelta(seconds=30),
-        )
-        result = await self._apply_control(command)
-        with contextlib.suppress(Exception):
-            self.store.log_command(command, result)
-        if not result.ok:
-            self.warnings.append(f"EV-accuondersteuning mislukt: {result.message}")
 
     def _normalize_ev_current(self, current_a: float) -> float:
         """Sta alleen 0 of een waarde tussen minimum en maximum toe."""
@@ -2565,9 +2472,6 @@ class HemsRuntime:
         self.tasks.reload()
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
-        self.shadow_control_plane = ControlPlane(
-            config, event_sink=self._control_plane_event, shadow=True
-        )
         self.gate = CommandGate(config.safety.write_throttle_s)
         self.ledger.config = config
         self.ledger.ev_costs.config = config

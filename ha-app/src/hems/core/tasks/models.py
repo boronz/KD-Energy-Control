@@ -121,6 +121,17 @@ class TaskEdge(DomainModel):
     port: Port
     target: str
 
+    @field_validator("port", mode="before")
+    @classmethod
+    def _port_from_yaml(cls, value: Any) -> Any:
+        # YAML leest een onbewaakte `true`/`false` als boolean. We accepteren
+        # dat, zodat een handgeschreven YAML-bestand niet stilletjes stukgaat.
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
 
 def _card_dict(card: Any) -> dict[str, Any]:
     if isinstance(card, dict):

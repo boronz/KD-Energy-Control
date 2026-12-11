@@ -20,12 +20,9 @@ from hems.config import (
 from hems.core.domain import AssetConfig, AssetKind, AssetLimits
 
 
-def test_beta_feature_flags_default_off() -> None:
-    assert DEFAULT_CONFIG.features.control_plane is False
-    assert DEFAULT_CONFIG.features.shadow_control_plane is False
-    assert DEFAULT_CONFIG.features.data_health is False
-    assert DEFAULT_CONFIG.features.multi_asset is False
-    assert DEFAULT_CONFIG.features.api_v1 is False
+def test_only_tasks_is_still_a_feature_flag() -> None:
+    assert DEFAULT_CONFIG.features.tasks is False
+    assert set(DEFAULT_CONFIG.features.model_dump()) == {"tasks"}
 
 
 def test_tax_tables_and_capacity_tariffs() -> None:
@@ -329,3 +326,29 @@ def test_config_from_other_branch_is_migrated(tmp_path: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
     loaded = load_config(path)
     assert loaded.optimizer.interval_s == DEFAULT_CONFIG.optimizer.interval_s
+
+
+def test_retired_flags_and_safety_fields_are_migrated() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["features"].update(
+        {
+            "control_plane": True,
+            "shadow_control_plane": True,
+            "data_health": True,
+            "multi_asset": True,
+            "api_v1": True,
+        }
+    )
+    data["safety"].update(
+        {
+            "dlb_enabled": False,
+            "emergency_margin_a": 2.0,
+            "max_ev_pause_s": 60,
+            "fuse_margin_a": 1.0,
+        }
+    )
+    config = HemsConfig.model_validate(data)
+    assert config.features.model_dump() == {"tasks": False}
+    assert not hasattr(config.safety, "dlb_enabled")
+    assert not hasattr(config.safety, "emergency_margin_a")
+    assert not hasattr(config.safety, "max_ev_pause_s")
