@@ -364,6 +364,11 @@ De EV-state machine kent de toestanden `disconnected`, `auth_required`,
 laadstroom, behalve in `fast`: daar blijft de maximale stroom beschikbaar zodat
 de auto na autorisatie direct kan laden.
 
+De controller kiest ook de fase: `fast` en `smart` gebruiken de geconfigureerde
+1/3 fase, `pv`/`min_pv` kiezen op basis van het PV-overschot. Bij een fasewissel
+wordt de stroom kort naar 0 gezet, de laadpaal omgeschakeld en de sessie daarna
+automatisch hervat.
+
 ### Batterij tijdens EV-laden
 
 Zolang de EV daadwerkelijk laadt, wordt de Deye tijdelijk uit de local

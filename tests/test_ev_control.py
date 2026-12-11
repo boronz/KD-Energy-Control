@@ -133,3 +133,35 @@ def test_dlb_safety_owns_the_current() -> None:
     )
     assert decision.current_a is None
     assert "DLB" in decision.reason
+
+
+def test_fast_requests_three_phase_when_charger_is_one_phase() -> None:
+    controller = EvChargeController()
+    ev = EvState(
+        asset_id="ev_charger",
+        connected=True,
+        charging=True,
+        current_a=15.6,
+        power_w=3500.0,
+        phases=1,
+    )
+    decision = controller.decide(
+        config=_config("fast"),
+        house=_house(pv=0.0, baseload=1000.0, ev=ev),
+        plan=None,
+        safety=SafetyStatus(),
+    )
+    assert decision.current_a == 16.0
+    assert decision.phase_mode == 3
+
+
+def test_pv_requests_three_phase_when_surplus_allows_it() -> None:
+    controller = EvChargeController()
+    ev = EvState(asset_id="ev_charger", connected=True, charging=True, current_a=6.0, phases=1)
+    decision = controller.decide(
+        config=_config("pv"),
+        house=_house(pv=7000.0, baseload=500.0, ev=ev),
+        plan=None,
+        safety=SafetyStatus(),
+    )
+    assert decision.phase_mode == 3

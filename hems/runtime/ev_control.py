@@ -47,6 +47,8 @@ class EvDecision:
     #: None betekent: geen stroomcommando. 0.0 betekent: expliciet stoppen.
     current_a: float | None
     reason: str
+    #: Gewenste 1/3-fase-modus; None = huidige fase laten staan.
+    phase_mode: int | None = None
 
 
 class EvChargeController:
@@ -65,6 +67,12 @@ class EvChargeController:
         self._start_streak = 0
         self._stop_streak = 0
         self._last_current = 0.0
+
+    @staticmethod
+    def _fast_phases(config: HemsConfig, ev: EvState) -> int | None:
+        desired = 3 if int(config.ev.phases) >= 3 else 1
+        current = int(ev.phases) if ev.phases in (1, 3) else None
+        return desired if current != desired else None
 
     def decide(
         self,
@@ -107,7 +115,12 @@ class EvChargeController:
             # In fast is de stroomlimiet altijd beschikbaar. De auto/laadpaal
             # bepaalt of en wanneer de sessie na autorisatie start.
             if mode == "fast":
-                return EvDecision(state, max_current, "snel laden: maximaal beschikbaar; wacht op auto")
+                return EvDecision(
+                    state,
+                    max_current,
+                    "snel laden: maximaal beschikbaar; wacht op auto",
+                    phase_mode=self._fast_phases(config, ev),
+                )
             self._running = False
             return EvDecision(state, None, "laadpaal wacht op autorisatie")
         target_soc = float(ev.target_soc_pct or config.ev.target_soc_pct)
@@ -117,7 +130,12 @@ class EvChargeController:
             # Fast is een limiet, geen sessiemanager: altijd maximaal
             # beschikbaar maken. Tibber/auto bepalen start en stop.
             self._running = state is EvChargeState.CHARGING
-            return EvDecision(state, max_current, "snel laden: maximaal beschikbaar")
+            return EvDecision(
+                state,
+                max_current,
+                "snel laden: maximaal beschikbaar",
+                phase_mode=self._fast_phases(config, ev),
+            )
 
         if mode == "smart":
             slot = plan.first_slot if plan is not None else None
@@ -133,7 +151,12 @@ class EvChargeController:
             if not ev.charging or float(ev.current_a or 0.0) <= 0.1:
                 desired = min_current
             self._running = True
-            return EvDecision(state, min(max_current, max(min_current, desired)), "planner: laadblok")
+            return EvDecision(
+                state,
+                min(max_current, max(min_current, desired)),
+                "planner: laadblok",
+                phase_mode=self._fast_phases(config, ev),
+            )
 
         if at_target:
             self._running = False
@@ -156,11 +179,22 @@ class EvChargeController:
             return EvDecision(state, 0.0, "geen ruimte onder de hoofdzekering")
 
         surplus_a = max(0.0, surplus_w / (voltage * phases))
+        desired_phases = 3 if int(config.ev.phases) >= 3 else 1
+        if desired_phases == 3:
+            threshold = min_current * voltage * 3.0
+            current_phases = int(ev.phases) if ev.phases in (1, 3) else None
+            if current_phases == 1 and surplus_w < threshold * 0.7:
+                desired_phases = 1
+            elif current_phases == 3 and surplus_w >= threshold * 0.7:
+                desired_phases = 3
+            elif current_phases is None and surplus_w < threshold:
+                desired_phases = 1
+        phase_mode = desired_phases if int(ev.phases or 0) != desired_phases else None
         if mode == "min_pv":
             target = min(max_current, min_current + surplus_a)
-            return EvDecision(state, self._ramp(max(min_current, target)), "minimum + PV-overschot")
+            return EvDecision(state, self._ramp(max(min_current, target)), "minimum + PV-overschot", phase_mode)
         if mode == "pv":
-            return EvDecision(state, self._pv_decision(min_current, max_current, surplus_a), "PV-overschot")
+            return EvDecision(state, self._pv_decision(min_current, max_current, surplus_a), "PV-overschot", phase_mode)
         return EvDecision(state, 0.0, "onbekende modus")
 
     @staticmethod

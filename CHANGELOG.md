@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.7] — 2026-12-11
+
+### Toegevoegd
+
+- De EV-controller vraagt nu actief de gewenste 1/3-fase-modus aan:
+  `fast` en `smart` op de geconfigureerde fasen, `pv`/`min_pv` op basis van
+  beschikbaar PV-overschot. Een fasewissel zet de stroom kort naar 0, schakelt
+  de laadpaal en hervat daarna de sessie volgens de actieve modus.
+
 ## [1.145.6] — 2026-12-11
 
 ### Opgelost

@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.145.6**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.145.7**.
 
 ### Afgerond
 
@@ -267,6 +267,9 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.6**.
 - accu-ondersteuningsknop alleen in `fast`;
 - `fast` houdt de maximale laadstroom ook beschikbaar zolang de laadpaal op
   autorisatie wacht; auto/Tibber blijven eigenaar van start/stop;
+- de EV-controller kiest actief 1 of 3 fase: fast/smart volgens configuratie,
+  pv/min_pv op basis van PV-overschot; een fasewissel onderbreekt de sessie
+  kort en hervat daarna automatisch;
 - EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
   eerste CT-meting lokt geen valse DLB-ingreep uit.
 

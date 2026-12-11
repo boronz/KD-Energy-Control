@@ -134,6 +134,7 @@ class HemsRuntime:
         self._ev_startup_pending: float | None = None
         self._ev_assist_active = False
         self._ev_battery_guard_active = False
+        self._ev_phase_switch_at = 0.0
         self.battery_zero_export = BatteryZeroExportPolicy()
         self._zero_export_last = 0.0
         self._zero_export_phase_last: dict[int, float] = {}
@@ -1927,6 +1928,16 @@ class HemsRuntime:
             plan=self.plan,
             safety=self.safety_status,
         )
+        self._ev_phase_switch_at = getattr(self, "_ev_phase_switch_at", 0.0)
+        if decision.phase_mode is not None and not self.safety_status.dlb_active:
+            ev_now = self.house.ev
+            if ev_now is not None and ev_now.connected and (
+                time.monotonic() - self._ev_phase_switch_at > 15.0
+            ):
+                await self._switch_ev_phases(int(decision.phase_mode))
+                self._ev_phase_switch_at = time.monotonic()
+                self._ev_last_current = 0.0
+                return
         self._ev_status_reason = decision.reason
         if decision.current_a is None:
             return
@@ -1980,6 +1991,34 @@ class HemsRuntime:
         if 0.0 < value < minimum:
             return minimum
         return value
+
+    async def _switch_ev_phases(self, phases: int) -> None:
+        """Wissel 1/3-fase; de sessie mag daarvoor kort stoppen."""
+        phases = 3 if int(phases) >= 3 else 1
+        if Capability.SET_PHASE_MODE not in self._asset_capabilities(self.config.ev.asset_id):
+            return
+        ev = self.house.ev
+        if ev is None or not ev.connected:
+            return
+        if ev.charging or abs(float(ev.power_w)) > 100.0:
+            # Eerst stroom naar 0, daarna de fasewissel. De volgende EV-stap
+            # zet de stroom volgens de actieve modus weer aan.
+            await self._apply_ev_current(0.0, f"fasewissel naar {phases}-fase", self.config.ev.mode)
+        command = ControlCommand(
+            asset_id=self.config.ev.asset_id,
+            action=CommandAction.SET_PHASE_MODE,
+            value=float(phases),
+            source=ControlSource.OPTIMIZER,
+            reason=f"EV fasewissel naar {phases}-fase",
+            created_at=datetime.now(UTC),
+        )
+        result = await self._apply_control(command)
+        with contextlib.suppress(Exception):
+            self.store.log_command(command, result)
+        if result.ok:
+            self._ev_status_reason = f"Fasewissel naar {phases}-fase"
+        else:
+            self.warnings.append(f"Fasewissel EV mislukt: {result.message}")
 
     async def _apply_ev_current(self, current_a: float, reason: str, mode: str) -> None:
         now = datetime.now(UTC)
