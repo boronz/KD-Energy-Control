@@ -129,6 +129,7 @@ class MeasurementQuality(StrEnum):
 
 class ControlSource(StrEnum):
     OPTIMIZER = "optimizer"
+    TASK = "task"
     SAFETY = "safety"
     USER = "user"
     DEADMAN = "deadman"
@@ -585,6 +586,9 @@ class OptimizationParams(DomainModel):
     battery_target_max_price_eur_kwh: float = 0.0
     battery_target_penalty_eur_kwh: float = 0.10
     battery_target_hard: bool = False
+    #: Harde SOC-vloer tot een tijdstip (taak: "houd accu boven X% tot Y").
+    battery_reserve_until_pct: float = 0.0
+    battery_reserve_until: datetime | None = None
     ev_enabled: bool = True
     ev_min_current_a: float = 6.0
     ev_max_current_a: float = 16.0
@@ -594,6 +598,8 @@ class OptimizationParams(DomainModel):
     ev_minimum_soc_pct: float = 0.0
     ev_departure: datetime | None = None
     ev_deadline_hard: bool = True
+    #: Mag de accu ontladen om de auto te laden? Uit = nooit accu naar de auto.
+    ev_allow_battery_support: bool = True
     ev_battery_capacity_kwh: float = 60.0
     ev_charge_efficiency: float = 0.92
     heat_pump_enabled: bool = False
@@ -904,6 +910,7 @@ class RuntimeStatus(DomainModel):
     battery_control: dict[str, Any] | None = None
     active_vehicle: str = ""
     ev_assist: bool = False
+    tasks: dict[str, Any] = Field(default_factory=dict)
     data_health: dict[str, Any] = Field(default_factory=dict)
     control_plane: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)

@@ -257,11 +257,28 @@ respectievelijk 100 kwartieren opleveren.
 | Planning | Strategie, horizon, solverstatistieken en kwartiertabel. |
 | Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
 | Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
+| Taken | Zelf regels maken met kaarten (Als/En/Dan), sjablonen, uitleg en testknop. |
 | Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
 | Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
 
 De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
 externe CDN's of buildstappen nodig.
+
+## Taken (beta)
+
+Op de tab **Taken** stel je zelf regels samen zonder code. Een **beleid** geldt
+zolang de voorwaarden kloppen; een **gebeurtenis** vuurt één keer. De
+kaartcatalogus komt uit de capabilities van de plugins, dus een nieuwe plugin
+krijgt automatisch de bijbehorende kaarten.
+
+Voorbeeld: *zolang de auto op snel laden staat en de stroom duur is, mag de
+accu de auto niet ondersteunen*. Dat is een planner-randvoorwaarde, geen
+setpoint: de MILP houdt er bij de volgende solve rekening mee.
+
+De functie staat achter `features.tasks` en is standaard uit. Zie
+[`docs/TASKS.md`](docs/TASKS.md) voor de kaarten, voorbeelden, veiligheid en
+het toevoegen van een nieuwe kaart. Het ontwerp staat in
+[`docs/adr/ADR-004-tasks.md`](docs/adr/ADR-004-tasks.md).
 
 ## API
 
@@ -277,6 +294,8 @@ GET  /api/ev/sessions             GET  /api/ev/declaration
 GET  /api/ev/declaration.csv      GET  /api/ev/declaration.pdf
 POST /api/devices/{id}/command
 POST /api/mqtt/test               GET  /api/mqtt/status
+GET  /api/tasks                   POST /api/tasks
+GET  /api/tasks/catalog           POST /api/tasks/test
 WS   /ws/status
 ```
 

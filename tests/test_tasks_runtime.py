@@ -1,0 +1,243 @@
+"""Runtime-integratie van taken: context, overrides en plannerintenties."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from hems.config import DEFAULT_CONFIG, Settings
+from hems.core.domain import (
+    BatteryState,
+    ControlSource,
+    EvState,
+    HouseState,
+    PriceSeries,
+    PriceSlot,
+)
+from hems.core.ledger import LedgerStore
+from hems.core.tasks import PlannerIntents, Task, TaskCard, TaskEvent, TaskKind, TaskOverrides
+from hems.core.timeutil import UTC
+from hems.runtime.engine import HemsRuntime
+from hems.storage.database import Database
+
+NOW = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
+
+
+def make_runtime(tmp_path, *, enabled: bool = True, items: list[Task] | None = None) -> HemsRuntime:
+    settings = Settings(
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'tasks-runtime.db'}",
+    )
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.tasks = enabled
+    config.ev.mode = "fast"
+    config.battery.allow_grid_charge = True
+    config.battery.grid_charge_tax_ack = True
+    config.tasks.items = items or []
+    return HemsRuntime(settings, config, store)
+
+
+def task_geen_accu() -> Task:
+    return Task(
+        id="geen_accu",
+        name="Geen accu naar de auto",
+        kind=TaskKind.POLICY,
+        priority=60,
+        conditions=[
+            TaskCard(id="c1", type="ev_connected"),
+            TaskCard(id="c2", type="price_is_above", args={"ct": 22}),
+        ],
+        actions=[TaskCard(id="a1", type="ev_battery_support", args={"allowed": "no"})],
+    )
+
+
+def set_expensive_prices(runtime: HemsRuntime, now: datetime = NOW) -> None:
+    runtime.prices = PriceSeries(
+        slots=[
+            PriceSlot(
+                start=now + index * timedelta(minutes=15),
+                end=now + (index + 1) * timedelta(minutes=15),
+                import_eur_kwh=0.30,
+                export_eur_kwh=0.05,
+            )
+            for index in range(8)
+        ]
+    )
+
+
+def test_tasks_disabled_by_default(tmp_path) -> None:
+    runtime = make_runtime(tmp_path, enabled=False, items=[task_geen_accu()])
+    tick = runtime.tasks.tick(NOW)
+    assert tick.was_disabled is True
+    assert runtime.tasks.status()["enabled"] is False
+    assert runtime.tasks.status()["count"] == 1
+    assert runtime.tasks.status()["valid_count"] == 1
+
+
+def test_tick_builds_policy_and_planner_intents(tmp_path) -> None:
+    runtime = make_runtime(tmp_path, items=[task_geen_accu()])
+    runtime.house = HouseState(
+        now=NOW,
+        ev=EvState(connected=True, charging=True, soc_pct=40.0),
+        battery=BatteryState(soc_pct=60.0),
+    )
+    set_expensive_prices(runtime)
+    tick = runtime.tasks.tick(NOW)
+    assert tick.step.planner.ev_battery_support is False
+    assert tick.planner_changed is True
+    assert tick.step.trace("geen_accu").matched is True
+    status = runtime.tasks.status()
+    assert status["planner"]["ev_battery_support"] is False
+    assert status["active"][0]["task_id"] == "geen_accu"
+
+
+def test_disabling_feature_releases_overrides(tmp_path) -> None:
+    runtime = make_runtime(tmp_path, items=[task_geen_accu()])
+    runtime.house = HouseState(now=NOW, ev=EvState(connected=True), battery=BatteryState(soc_pct=60.0))
+    set_expensive_prices(runtime)
+    runtime.tasks.tick(NOW)
+    assert runtime.tasks.planner.ev_battery_support is False
+    runtime.config.features.tasks = False
+    tick = runtime.tasks.tick(NOW)
+    assert tick.was_disabled is True
+    assert tick.overrides_changed is True
+    assert runtime.tasks.planner.ev_battery_support is None
+
+
+def test_optimizer_params_apply_planner_limits(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    runtime.config.battery.max_charge_price_eur_kwh = 0.25
+    runtime.tasks.step.planner = PlannerIntents(
+        ev_battery_support=False,
+        battery_grid_charge=False,
+        battery_max_charge_price_eur_kwh=0.12,
+        battery_reserve_pct=40.0,
+        battery_reserve_until=NOW + timedelta(hours=8),
+    )
+    params = runtime._optimizer_params(None)
+    assert params.ev_allow_battery_support is False
+    assert params.battery_allow_grid_charge is False
+    assert params.battery_max_charge_price_eur_kwh == pytest.approx(0.12)
+    assert params.battery_reserve_until_pct == pytest.approx(40.0)
+    assert params.battery_reserve_until == NOW + timedelta(hours=8)
+
+
+def test_optimizer_params_do_not_widen_grid_charge(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    runtime.config.battery.allow_grid_charge = False
+    runtime.tasks.step.planner = PlannerIntents(battery_grid_charge=True)
+    params = runtime._optimizer_params(None)
+    assert params.battery_allow_grid_charge is False
+
+
+def test_task_ev_current_helper(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    assert runtime._task_ev_current(16.0) == pytest.approx(16.0)
+    runtime.tasks.step.overrides = TaskOverrides(ev_max_current_a=10.0)
+    assert runtime._task_ev_current(16.0) == pytest.approx(10.0)
+    runtime.tasks.step.overrides = TaskOverrides(ev_pause=True, ev_max_current_a=10.0)
+    assert runtime._task_ev_current(16.0) == 0.0
+
+
+def test_task_battery_helper(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    value, mode, _ = runtime._task_battery(-2000.0, "setpoint", "test")
+    assert (value, mode) == (-2000.0, "setpoint")
+    runtime.tasks.step.overrides = TaskOverrides(battery_block_discharge=True)
+    value, mode, _ = runtime._task_battery(-2000.0, "setpoint", "test")
+    assert (value, mode) == (0.0, "hold")
+    runtime.tasks.step.overrides = TaskOverrides(battery_mode="hold", battery_power_w=0.0)
+    value, mode, _ = runtime._task_battery(1500.0, "setpoint", "test")
+    assert (value, mode) == (0.0, "hold")
+    runtime.tasks.step.overrides = TaskOverrides(battery_mode="setpoint", battery_power_w=1200.0)
+    value, mode, _ = runtime._task_battery(0.0, "hold", "test")
+    assert (value, mode) == (1200.0, "setpoint")
+
+
+@pytest.mark.asyncio
+async def test_notify_event_is_recorded(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    event = TaskEvent(
+        task_id="melding",
+        task_name="Melding",
+        card=TaskCard(id="a1", type="notify", args={"message": "Hallo", "level": "warning"}),
+    )
+    await runtime._apply_task_event(event)
+    assert runtime.tasks.notifications[0]["message"] == "Hallo"
+    assert runtime.tasks.notifications[0]["level"] == "warning"
+
+
+@pytest.mark.asyncio
+async def test_unknown_asset_event_raises(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    event = TaskEvent(
+        task_id="plug",
+        task_name="Plug",
+        card=TaskCard(id="a1", type="plug_set_on", args={"asset": "bestaat_niet", "on": "on"}),
+    )
+    with pytest.raises(ValueError, match="onbekend apparaat"):
+        await runtime._apply_task_event(event)
+
+
+def test_control_source_task_authority() -> None:
+    from hems.core.control_plane import SOURCE_AUTHORITY, AuthorityLevel
+
+    assert SOURCE_AUTHORITY[ControlSource.TASK] is AuthorityLevel.TASK
+    assert AuthorityLevel.OPTIMIZER < AuthorityLevel.TASK < AuthorityLevel.USER < AuthorityLevel.SAFETY
+
+
+def test_update_config_reloads_tasks(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    assert runtime.tasks.task("nieuw") is None
+    config = runtime.config.model_copy(deep=True)
+    config.tasks.items = [task_geen_accu().model_copy(update={"id": "nieuw"})]
+    runtime.update_config(config)
+    assert runtime.tasks.task("nieuw") is not None
+
+
+def test_status_exposes_tasks(tmp_path) -> None:
+    runtime = make_runtime(tmp_path, items=[task_geen_accu()])
+    status = runtime.status()
+    assert status.tasks["enabled"] is True
+    assert status.tasks["count"] == 1
+
+
+def test_invalid_task_is_reported_not_fatal(tmp_path) -> None:
+    broken = Task(
+        id="broken",
+        name="Kapot",
+        kind=TaskKind.POLICY,
+        conditions=[TaskCard(id="c1", type="price_is_above", args={"ct": "geen getal"})],
+        actions=[TaskCard(id="a1", type="ev_pause")],
+    )
+    runtime = make_runtime(tmp_path, items=[broken])
+    assert runtime.tasks.status()["valid_count"] == 0
+    assert runtime.tasks.status()["errors"]
+    tick = runtime.tasks.tick(NOW)
+    assert tick.step.overrides.ev_pause is False
+
+
+def test_circuit_breaker_blocks_failing_task(tmp_path) -> None:
+    runtime = make_runtime(tmp_path, items=[task_geen_accu()])
+    for _ in range(5):
+        runtime.tasks.record_failure("geen_accu", "adapterfout")
+    assert "geen_accu" in runtime.tasks.blocked
+    runtime.house = HouseState(now=NOW, ev=EvState(connected=True), battery=BatteryState(soc_pct=60.0))
+    set_expensive_prices(runtime)
+    tick = runtime.tasks.tick(NOW)
+    assert tick.step.trace("geen_accu") is None
+    status = runtime.tasks.status()
+    assert status["blocked"] == ["geen_accu"]
+    assert any("vijf" in warning for warning in status["warnings"])
+
+
+def test_success_resets_failure_counter(tmp_path) -> None:
+    runtime = make_runtime(tmp_path)
+    for _ in range(4):
+        runtime.tasks.record_failure("taak", "fout")
+    runtime.tasks.record_success("taak")
+    for _ in range(4):
+        runtime.tasks.record_failure("taak", "fout")
+    assert "taak" not in runtime.tasks.blocked

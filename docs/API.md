@@ -252,6 +252,51 @@ RuntimeStatus
 
 Daarmee blijven veldnamen en types stabiel voor externe integraties.
 
+## Taken
+
+De takenfunctie staat achter `features.tasks`. Schrijfacties vereisen
+beheerdersrechten; lezen mag iedereen.
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/tasks` | Lijst met taken, status, trace en sjablonen. |
+| GET | `/api/tasks/catalog` | Kaartcatalogus, beschikbare apparaten en capabilities. |
+| GET | `/api/tasks/templates` | Ingebouwde sjablonen. |
+| POST | `/api/tasks` | Taak aanmaken; `400` bij validatiefouten, `409` bij een dubbele id. |
+| PUT | `/api/tasks/{id}` | Taak volledig vervangen; id in pad en body moeten gelijk zijn. |
+| DELETE | `/api/tasks/{id}` | Taak verwijderen. |
+| POST | `/api/tasks/validate` | Voorstel valideren zonder op te slaan. |
+| POST | `/api/tasks/test` | Voorstel nu uitleggen tegen de actuele context. |
+| GET | `/api/tasks/{id}` | Taak met laatste trace. |
+| GET | `/api/tasks/{id}/trace` | Laatste evaluatie van één taak. |
+| POST | `/api/tasks/enabled` | `{"enabled": true}` zet de functie aan of uit. |
+| GET | `/api/tasks/notifications` | Meldingen van gebeurtenistaken. |
+| DELETE | `/api/tasks/notifications` | Meldingslijst wissen. |
+
+Voorbeeld van een validatie- of testverzoek:
+
+```json
+{
+  "task": {
+    "id": "geen_accu_voor_ev",
+    "name": "Geen accu naar de auto",
+    "kind": "policy",
+    "enabled": true,
+    "priority": 60,
+    "conditions": [
+      {"id": "c1", "type": "price_is_above", "args": {"ct": 22}}
+    ],
+    "actions": [
+      {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}}
+    ]
+  }
+}
+```
+
+`POST /api/tasks/test` retourneert `valid`, `errors` en een `explanation` met
+per voorwaarde `true`, `false` of `null` (onbekend), plus de acties die nu
+zouden gelden. Er wordt niets toegepast.
+
 ## Systeem en operations
 
 | Methode | Pad | Omschrijving |

@@ -28,9 +28,10 @@ from .core.domain import (
     StrategyName,
     TaxTable,
 )
+from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.145.7"
+VERSION = "1.146.0-beta.1"
 
 
 # ---------------------------------------------------------------------------
@@ -940,6 +941,30 @@ class FeatureFlags(BaseModel):
     data_health: bool = False
     multi_asset: bool = False
     api_v1: bool = False
+    tasks: bool = False
+
+
+class TasksConfig(BaseModel):
+    """Door de gebruiker programmeerbare taken."""
+
+    model_config = ConfigDict(extra="forbid")
+    interval_s: float = 5.0
+    max_tasks: int = 25
+    items: list[Task] = Field(default_factory=list)
+
+    @field_validator("interval_s")
+    @classmethod
+    def _interval(cls, value: float) -> float:
+        if not 1.0 <= float(value) <= 300.0:
+            raise ValueError("taken-interval moet tussen 1 en 300 seconden liggen")
+        return float(value)
+
+    @field_validator("max_tasks")
+    @classmethod
+    def _max_tasks(cls, value: int) -> int:
+        if not 1 <= int(value) <= 200:
+            raise ValueError("max_tasks moet tussen 1 en 200 liggen")
+        return int(value)
 
 
 class HemsConfig(BaseModel):
@@ -957,6 +982,7 @@ class HemsConfig(BaseModel):
     optimizer: OptimizerConfig = Field(default_factory=OptimizerConfig)
     forecast: ForecastConfig = Field(default_factory=ForecastConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
+    tasks: TasksConfig = Field(default_factory=TasksConfig)
     ledger: LedgerConfig = Field(default_factory=LedgerConfig)
     ere: EreConfig = Field(default_factory=EreConfig)
     compensation: CompensationConfig = Field(default_factory=CompensationConfig)

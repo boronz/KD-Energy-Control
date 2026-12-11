@@ -274,3 +274,44 @@ def test_deprecated_external_mode_migrates_to_fast() -> None:
     data["ev"]["auto_phases"] = True
     config = HemsConfig.model_validate(data)
     assert config.ev.mode == "fast"
+
+
+def test_tasks_feature_flag_default_off() -> None:
+    assert DEFAULT_CONFIG.features.tasks is False
+    assert DEFAULT_CONFIG.tasks.items == []
+
+
+def test_tasks_config_roundtrip(tmp_path: Path) -> None:
+    from hems.config import save_config
+    from hems.core.tasks import Task, TaskCard, TaskKind
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.tasks = True
+    config.tasks.interval_s = 10.0
+    config.tasks.items = [
+        Task(
+            id="test_taak",
+            name="Testtaak",
+            kind=TaskKind.POLICY,
+            conditions=[TaskCard(id="c1", type="price_is_above", args={"ct": 22})],
+            actions=[TaskCard(id="a1", type="ev_pause")],
+        )
+    ]
+    path = tmp_path / "config.json"
+    save_config(config, path)
+    loaded = load_config(path)
+    assert loaded.features.tasks is True
+    assert loaded.tasks.interval_s == 10.0
+    assert len(loaded.tasks.items) == 1
+    assert loaded.tasks.items[0].id == "test_taak"
+
+
+def test_tasks_config_rejects_invalid_values() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["tasks"]["interval_s"] = 0.0
+    with pytest.raises(ValueError, match="taken-interval"):
+        HemsConfig.model_validate(data)
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["tasks"]["max_tasks"] = 0
+    with pytest.raises(ValueError, match="max_tasks"):
+        HemsConfig.model_validate(data)

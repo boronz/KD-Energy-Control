@@ -422,6 +422,53 @@ blijft ongewijzigd. Het HA-token
 staat in `config.json` (zoals bij de bestaande HA-bridge) en wordt in
 diagnostiek geredigeerd.
 
+## Taken
+
+De takenfunctie staat achter `features.tasks` en is standaard uit. Zie
+[`TASKS.md`](TASKS.md) voor de gebruikerskant en
+[`adr/ADR-004-tasks.md`](adr/ADR-004-tasks.md) voor het ontwerp.
+
+| Veld | Betekenis |
+|---|---|
+| `features.tasks` | Zet de takenfunctie aan. |
+| `tasks.interval_s` | Evaluatieronde in seconden, 1–300; standaard 5. |
+| `tasks.max_tasks` | Maximaal aantal taken, 1–200; standaard 25. |
+| `tasks.items` | Lijst met taken; zie het voorbeeld hieronder. |
+
+Een taak heeft `id`, `name`, `kind` (`policy` of `event`), `enabled`,
+`priority` (0–100), `triggers`, `conditions`, `actions` en optioneel
+`cooldown_s`. Kaarten hebben een `id`, `type` en `args`; voorwaarden kunnen
+`for_s` en `negate` hebben.
+
+```json
+{
+  "tasks": {
+    "interval_s": 5.0,
+    "max_tasks": 25,
+    "items": [
+      {
+        "id": "geen_accu_voor_ev",
+        "name": "Geen accu naar de auto bij dure stroom",
+        "kind": "policy",
+        "enabled": true,
+        "priority": 60,
+        "conditions": [
+          {"id": "c1", "type": "ev_connected", "args": {}},
+          {"id": "c2", "type": "ev_mode_is", "args": {"mode": "fast"}},
+          {"id": "c3", "type": "price_is_above", "args": {"ct": 22}, "for_s": 300}
+        ],
+        "actions": [
+          {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Een ongeldige taak blokkeert de runtime niet: hij wordt overgeslagen en in de
+Taken-pagina gemeld. De veiligheidslaag en DLB gaan altijd vóór de taken.
+
 ## Optimizer
 
 | Veld | Betekenis |

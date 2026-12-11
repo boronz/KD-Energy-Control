@@ -57,6 +57,7 @@ from ..core.measurements import meter_health
 from ..core.plan_validation import validate_plan
 from ..core.pricing.engine import PriceService, TariffEngine
 from ..core.pricing.providers import MarketPrice
+from ..core.tasks import TaskEvent
 from ..core.timeutil import DEFAULT_TZ, UTC, ensure_utc, floor_to, local_day_bounds, slot_grid
 from ..plugins.discovery import DiscoveryManager
 from ..plugins.ha_bridge.discovery import fetch_config
@@ -67,6 +68,7 @@ from .ev_control import EvChargeController
 from .manager import AdapterManager, AggregatedSnapshot, grid_state, meter_from_grid_state
 from .mqtt import MqttExporter
 from .safety import CommandGate, SafetyController
+from .tasks_engine import TasksEngine, TasksTick
 from .vehicle_soc import VehicleSocService, _ha_credentials
 
 logger = logging.getLogger(__name__)
@@ -119,6 +121,7 @@ class HemsRuntime:
         self.optimizer_status = OptimizerStatus(strategy=config.optimizer.strategy)
         self.safety_status = self.safety.evaluate(None, None, None)[0]
         self.watchdog_status = self.deadman.check()[1]
+        self.tasks = TasksEngine(self)
         self.warnings: list[str] = []
         self._adapter_warnings: list[str] = []
         self.restart_required = False
@@ -188,6 +191,7 @@ class HemsRuntime:
             asyncio.create_task(self._discovery_loop(), name="hems-discovery"),
             asyncio.create_task(self._ev_control_loop(), name="hems-ev"),
             asyncio.create_task(self._soc_loop(), name="hems-soc"),
+            asyncio.create_task(self._tasks_loop(), name="hems-tasks"),
         ]
         for task in self._tasks:
             task.add_done_callback(self._task_done)
@@ -1034,6 +1038,12 @@ class HemsRuntime:
             # Zonder aantoonbare belastingcorrectie mag netstroom die in de
             # batterij zit niet als batterij-export naar het net terug.
             battery_allow_export = False
+        planner = self.tasks.planner
+        grid_charge = self._grid_charge_allowed()
+        max_charge_price = float(cfg.battery.max_charge_price_eur_kwh)
+        if planner.battery_max_charge_price_eur_kwh is not None:
+            task_price = float(planner.battery_max_charge_price_eur_kwh)
+            max_charge_price = min(max_charge_price, task_price) if max_charge_price > 0 else task_price
         return OptimizationParams(
             strategy=cfg.optimizer.strategy,
             battery_enabled=(
@@ -1047,9 +1057,15 @@ class HemsRuntime:
             battery_degradation_eur_kwh=cfg.battery.degradation_cost_eur_kwh,
             battery_terminal_value_eur_kwh=cfg.battery.terminal_value_eur_kwh,
             battery_allow_export=battery_allow_export,
-            battery_allow_grid_charge=cfg.battery.allow_grid_charge,
+            battery_allow_grid_charge=grid_charge,
             battery_grid_charge_tax_ack=cfg.battery.grid_charge_tax_ack,
-            battery_max_charge_price_eur_kwh=cfg.battery.max_charge_price_eur_kwh,
+            battery_max_charge_price_eur_kwh=max_charge_price,
+            battery_reserve_until_pct=(
+                float(planner.battery_reserve_pct)
+                if planner.battery_reserve_pct is not None
+                else 0.0
+            ),
+            battery_reserve_until=planner.battery_reserve_until,
             ev_enabled=(
                 cfg.ev.enabled
                 and cfg.ev.mode == "smart"
@@ -1065,6 +1081,7 @@ class HemsRuntime:
             ev_minimum_soc_pct=ev.minimum_soc_pct if ev else self._ev_profile().minimum_soc_pct,
             ev_departure=ev.departure if ev else None,
             ev_deadline_hard=self._ev_profile().deadline_hard,
+            ev_allow_battery_support=planner.ev_battery_support is not False,
             ev_battery_capacity_kwh=self._ev_profile().capacity_kwh,
             ev_charge_efficiency=cfg.ev.charge_efficiency,
             heat_pump_enabled=(
@@ -1266,9 +1283,18 @@ class HemsRuntime:
                 ControlCommand(
                     asset_id=self.config.ev.asset_id,
                     action=CommandAction.SET_CURRENT,
-                    value=round(self._normalize_ev_current(self._fuse_guard_values(slot)[0]), 1),
+                    value=round(
+                        self._normalize_ev_current(
+                            self._task_ev_current(self._fuse_guard_values(slot)[0])
+                        ),
+                        1,
+                    ),
                     source=ControlSource.OPTIMIZER,
-                    reason=f"MPC {plan.strategy.value} · zekeringbewaking",
+                    reason=self._task_reason(
+                        f"MPC {plan.strategy.value} · zekeringbewaking",
+                        "ev_max_current_a",
+                        "ev_pause",
+                    ),
                     created_at=now,
                     valid_until=slot.end,
                 )
@@ -1278,10 +1304,7 @@ class HemsRuntime:
             and self.house.battery
             and self.house.battery.online
         ):
-            grid_charge_allowed = bool(
-                self.config.battery.allow_grid_charge
-                and self.config.battery.grid_charge_tax_ack
-            )
+            grid_charge_allowed = self._grid_charge_allowed()
             # Lokale CT-regeling alleen wanneer de planner expliciet
             # self-consumption kiest, of bij de self-consumption-strategie in
             # een rustig kwartier. Een normale Hold (reason=idle) blijft Hold;
@@ -1349,6 +1372,9 @@ class HemsRuntime:
                     else f"MPC {plan.strategy.value}"
                 )
                 battery_payload = {"allow_grid_charge": grid_charge_allowed}
+            battery_value, battery_mode, battery_reason = self._task_battery(
+                battery_value, battery_mode, battery_reason
+            )
             commands.append(
                 ControlCommand(
                     asset_id=self.config.battery.asset_id,
@@ -1368,13 +1394,16 @@ class HemsRuntime:
             and self.house.thermal
             and Capability.SET_ON_OFF in hp_caps
         ):
+            hp_on = slot.hp_on if self.tasks.overrides.hp_on is None else self.tasks.overrides.hp_on
             commands.append(
                 ControlCommand(
                     asset_id=self.config.heat_pump.asset_id,
                     action=CommandAction.SET_ON_OFF,
-                    value=1.0 if slot.hp_on else 0.0,
+                    value=1.0 if hp_on else 0.0,
                     source=ControlSource.OPTIMIZER,
-                    reason=f"MPC {plan.strategy.value}",
+                    reason=self._task_reason(
+                        f"MPC {plan.strategy.value}", "hp_on"
+                    ),
                     created_at=now,
                     valid_until=slot.end,
                 )
@@ -1941,7 +1970,7 @@ class HemsRuntime:
         self._ev_status_reason = decision.reason
         if decision.current_a is None:
             return
-        target = self._normalize_ev_current(decision.current_a)
+        target = self._normalize_ev_current(self._task_ev_current(decision.current_a))
         actual = float(self.house.ev.current_a or 0.0) if self.house.ev else 0.0
         if target <= 0.0 and actual <= 0.1:
             self._ev_last_current = 0.0
@@ -2093,6 +2122,142 @@ class HemsRuntime:
         if not result.ok:
             self.warnings.append(f"Batterij-hoofdruimteregeling mislukt: {result.message}")
         return True
+
+    # -- taken ---------------------------------------------------------------
+
+    def _grid_charge_allowed(self) -> bool:
+        allowed = bool(
+            self.config.battery.allow_grid_charge
+            and self.config.battery.grid_charge_tax_ack
+        )
+        if self.tasks.planner.battery_grid_charge is False:
+            return False
+        return allowed
+
+    def _task_reason(self, reason: str, *keys: str) -> str:
+        names: list[str] = []
+        for key in keys:
+            for name in self.tasks.overrides.sources.get(key, []):
+                if name not in names:
+                    names.append(name)
+        return f"{reason} · taak: {', '.join(names)}" if names else reason
+
+    def _task_ev_current(self, current: float) -> float:
+        overrides = self.tasks.overrides
+        if overrides.ev_pause:
+            return 0.0
+        if overrides.ev_max_current_a is not None:
+            return min(float(current), float(overrides.ev_max_current_a))
+        return float(current)
+
+    def _task_battery(
+        self,
+        value: float,
+        mode: Literal["setpoint", "self_consumption", "hold"],
+        reason: str,
+    ) -> tuple[float, Literal["setpoint", "self_consumption", "hold"], str]:
+        overrides = self.tasks.overrides
+        if not overrides.active:
+            return value, mode, reason
+        if overrides.battery_block_discharge and value < 0.0:
+            value = 0.0
+            mode = "hold"
+        if overrides.battery_mode == "hold":
+            value = 0.0
+            mode = "hold"
+        elif overrides.battery_mode == "setpoint":
+            value = float(overrides.battery_power_w or 0.0)
+            mode = "hold" if abs(value) < 1.0 else "setpoint"
+        return value, mode, self._task_reason(reason, "battery_mode", "battery_block_discharge")
+
+    async def _tasks_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                tick = self.tasks.tick()
+                await self._apply_tasks_tick(tick)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Takenlus mislukt")
+                self.warnings.append("Takenlus mislukt; zie log")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._stop.wait(), timeout=self.tasks.interval_s)
+
+    async def _apply_tasks_tick(self, tick: TasksTick) -> None:
+        if self.config.optimizer.dry_run:
+            return
+        for event in tick.step.events:
+            try:
+                await self._apply_task_event(event)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.exception("Taakactie mislukt")
+                self.warnings.append(f"Taak {event.task_name!r}: {exc}")
+                self.tasks.record_failure(event.task_id, str(exc))
+        if tick.overrides_changed:
+            with contextlib.suppress(Exception):
+                self.store.audit("tasks", "overrides", self.tasks.status()["overrides"])
+            if self.plan is not None:
+                now = datetime.now(UTC)
+                slot = self._slot_at(self.plan, now)
+                if slot is not None and slot.end - now > timedelta(seconds=2):
+                    await self._apply_slot(self.plan, slot, force=True)
+        if tick.planner_changed:
+            with contextlib.suppress(Exception):
+                self.store.audit("tasks", "planner", self.tasks.status()["planner"])
+
+    async def _apply_task_event(self, event: TaskEvent) -> None:
+        card = event.card
+        if card.type == "notify":
+            payload = self.tasks.notify(
+                event.task_id,
+                event.task_name,
+                str(card.args.get("message") or ""),
+                str(card.args.get("level") or "info"),
+            )
+            self.store.audit("tasks", "notification", payload)
+            return
+        asset_id = str(card.args.get("asset") or "")
+        asset = self.config.asset(asset_id)
+        if asset is None:
+            raise ValueError(f"onbekend apparaat {asset_id!r}")
+        now = datetime.now(UTC)
+        if card.type == "plug_set_on":
+            command = ControlCommand(
+                asset_id=asset_id,
+                action=CommandAction.SET_ON_OFF,
+                value=1.0 if card.args.get("on") == "on" else 0.0,
+                source=ControlSource.TASK,
+                reason=f"Taak: {event.task_name}",
+                created_at=now,
+                valid_until=now + timedelta(seconds=30),
+            )
+        elif card.type == "asset_set_power":
+            value = max(0.0, float(card.args.get("w") or 0.0))
+            if asset.limits.max_power_w is not None:
+                value = min(value, max(0.0, float(asset.limits.max_power_w)))
+            command = ControlCommand(
+                asset_id=asset_id,
+                action=CommandAction.SET_POWER,
+                value=round(value, 1),
+                source=ControlSource.TASK,
+                reason=f"Taak: {event.task_name}",
+                created_at=now,
+                valid_until=now + timedelta(seconds=30),
+            )
+        else:
+            return
+        if not self._command_supported(command):
+            raise ValueError(f"{asset_id} ondersteunt {command.action.value} niet")
+        result = await self._apply_control(command)
+        with contextlib.suppress(Exception):
+            self.store.log_command(command, result)
+        if result.ok:
+            self.tasks.record_success(event.task_id)
+        else:
+            self.tasks.record_failure(event.task_id, result.message)
+            self.warnings.append(f"Taak {event.task_name!r}: {result.message}")
 
     async def _safety_loop(self) -> None:
         interval = max(0.5, self.config.safety.interval_s)
@@ -2364,6 +2529,7 @@ class HemsRuntime:
             battery_control=self._battery_control_status(),
             active_vehicle=self._ev_profile().id,
             ev_assist=self._ev_assist_active,
+            tasks=self.tasks.status(),
             data_health={"meter": meter_health(self.house.meter, now)},
             control_plane=self.control_plane_status(),
             warnings=warnings,
@@ -2396,6 +2562,7 @@ class HemsRuntime:
         self._forecast_series = None
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
+        self.tasks.reload()
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)
         self.shadow_control_plane = ControlPlane(

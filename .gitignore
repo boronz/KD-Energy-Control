@@ -50,6 +50,7 @@ screenshots/
 *.tar.gz
 *.zip
 .dsh/
+.worktrees/
 .agent/
 .cache/
 .session/
@@ -61,3 +62,4 @@ screenshots/
 
 # Beta-testomgeving
 .hems-beta/
+.hems-tasks-beta/

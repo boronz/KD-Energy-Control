@@ -71,6 +71,7 @@ from ..runtime.vehicle_soc import _ha_credentials
 from ..storage.backup import create_full_backup, stage_restore
 from ..storage.database import DatabaseError
 from .dev import build_dev_router
+from .tasks_routes import register_task_routes
 from .v1_models import (
     V1AuditResponse,
     V1BackupResponse,
@@ -2284,6 +2285,11 @@ def create_app(
         results = await runtime.adapters.safe_defaults()
         store.audit("ui", "safe_defaults", {})
         return {"results": [_model(result) for result in results]}
+
+    # ------------------------------------------------------------------
+    # Taken: door de gebruiker programmeerbare regels
+    # ------------------------------------------------------------------
+    register_task_routes(app, runtime, settings, store)
 
     # ------------------------------------------------------------------
     # WebSocket voor live status

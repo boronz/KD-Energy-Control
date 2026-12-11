@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.145.7">
-  <script src="static/api-client.js?v=1.145.7" defer></script>
-  <script src="static/app.js?v=1.145.7" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.1">
+  <script src="static/api-client.js?v=1.146.0-beta.1" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.1" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -27,6 +27,7 @@
       <button class="nav-btn" data-tab="kosten">Kosten</button>
       <button class="nav-btn hidden" data-tab="warmtepomp" id="navWarmtepomp">Warmtepomp</button>
       <button class="nav-btn" data-tab="laden">Laden &amp; declaratie</button>
+      <button class="nav-btn" data-tab="taken">Taken</button>
       <button class="nav-btn" data-tab="systeem">Systeem</button>
       <button class="nav-btn" data-tab="instellingen">Instellingen</button>
     </nav>
@@ -572,6 +573,46 @@
         <div class="panel-head"><div><h2>ERE-certificaten</h2><p>Jaaroverzicht via Joulo; ERE wordt niet per afzonderlijke laadsessie toegewezen.</p></div><button class="secondary-btn" id="ereSummaryRefresh">Verversen</button></div>
         <div id="ereSummary" class="muted">—</div>
       </article>
+    </section>
+
+
+    <!-- ================= TAKEN ================= -->
+    <section class="tab-page" id="tab-taken">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Taken</p>
+          <h1>Zelf je energie regelen</h1>
+          <p class="lede">Stel eigen regels samen zonder code. Een beleid geldt zolang de voorwaarden kloppen; een gebeurtenis vuurt één keer.</p>
+        </div>
+        <div class="head-actions">
+          <button class="primary-btn" id="taskNewBtn" type="button">Nieuwe taak</button>
+          <button class="secondary-btn" id="taskRefreshBtn" type="button">Verversen</button>
+        </div>
+      </div>
+      <article class="panel hidden" id="tasksOffNotice">
+        <div class="panel-head"><div><h2>Taken staan uit</h2><p>Zet de functie aan om zelf regels te maken. De planner en veiligheidslaag blijven altijd leidend.</p></div></div>
+        <div class="form-actions"><button class="primary-btn" id="tasksEnableBtn" type="button">Taken aanzetten</button></div>
+      </article>
+      <div class="banner hidden" id="tasksErrors"></div>
+      <div class="split-grid wide-left">
+        <div>
+          <div id="taskList" class="task-list"></div>
+          <article class="panel" id="taskTemplatesPanel">
+            <div class="panel-head"><div><h2>Sjablonen</h2><p>Begin met een voorbeeld en pas het daarna aan.</p></div></div>
+            <div id="taskTemplates" class="task-templates"></div>
+          </article>
+        </div>
+        <aside>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Nu actief</h2><p>Welke taken grijpen op dit moment in?</p></div></div>
+            <div id="taskStatus" class="muted">Nog niet geladen.</div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Meldingen</h2><p>Van gebeurtenistaken.</p></div><button class="secondary-btn compact" id="taskClearNotifications" type="button">Wissen</button></div>
+            <div id="taskNotifications" class="muted">Nog geen meldingen.</div>
+          </article>
+        </aside>
+      </div>
     </section>
 
     <!-- ================= SYSTEEM ================= -->
@@ -1349,6 +1390,38 @@
       <button class="secondary-btn" type="button" id="loginCancel">Annuleren</button>
     </form>
     <p class="login-error hidden" id="loginError">Onjuiste beheerderscode.</p>
+  </div>
+</div>
+
+
+<div class="modal-backdrop hidden" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+  <div class="modal task-modal">
+    <div class="modal-head">
+      <div><h2 id="taskModalTitle">Taak</h2><p id="taskModalSub">Stel de kaarten samen.</p></div>
+      <button class="icon-btn" id="taskModalClose" type="button" aria-label="Sluiten">×</button>
+    </div>
+    <div id="taskEditor"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="taskPickerModal" role="dialog" aria-modal="true" aria-labelledby="taskPickerTitle">
+  <div class="modal task-picker">
+    <div class="modal-head">
+      <div><h2 id="taskPickerTitle">Kaart toevoegen</h2><p id="taskPickerSub">Kies wat je wilt toevoegen.</p></div>
+      <button class="icon-btn" id="taskPickerClose" type="button" aria-label="Sluiten">×</button>
+    </div>
+    <input type="search" id="taskPickerSearch" placeholder="Zoek een kaart…" autocomplete="off">
+    <div id="taskPickerBody"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="taskResultModal" role="dialog" aria-modal="true" aria-labelledby="taskResultTitle">
+  <div class="modal task-modal">
+    <div class="modal-head">
+      <div><h2 id="taskResultTitle">Uitleg</h2><p id="taskResultSub">Wat zou deze taak nu doen?</p></div>
+      <button class="icon-btn" id="taskResultClose" type="button" aria-label="Sluiten">×</button>
+    </div>
+    <div id="taskResultBody"></div>
   </div>
 </div>
 

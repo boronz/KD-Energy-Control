@@ -45,6 +45,11 @@ const state = {
   vehicleEditingId: "",
   vehicleEntities: [],
   evDirectReturnMode: "smart",
+  tasks: {
+    loaded: false, loadedAt: 0, enabled: false, items: [], catalog: [], templates: [],
+    assets: [], capabilities: {}, status: null, max: 25,
+    draft: null, editorNew: false, picker: { column: null, search: "" },
+  },
   ereStep: "connect",
   ereEditing: false,
   compensationStep: "model",
@@ -155,7 +160,7 @@ function applyRole() {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
   }
-  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn"];
+  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn", "#taskNewBtn"];
   controls.forEach((selector) => {
     const button = $(selector);
     if (button) { button.disabled = !admin; button.title = admin ? "" : "Alleen beheerders kunnen dit uitvoeren"; }
@@ -170,7 +175,7 @@ function applyRole() {
 
 function route() {
   const hash = (location.hash || "#overzicht").replace("#", "");
-  const allowed = ["overzicht", "planning", "kosten", "laden", "warmtepomp", "systeem", "instellingen"];
+  const allowed = ["overzicht", "planning", "kosten", "laden", "taken", "warmtepomp", "systeem", "instellingen"];
   state.tab = allowed.includes(hash) ? hash : "overzicht";
   if (state.tab === "instellingen" && state.role !== "admin") state.tab = "overzicht";
   if (state.tab === "warmtepomp" && !hasHeatPump()) state.tab = "overzicht";
@@ -178,6 +183,7 @@ function route() {
   $$(".tab-page").forEach((page) => page.classList.toggle("active", page.id === `tab-${state.tab}`));
   if (state.tab === "kosten") loadCosts();
   if (state.tab === "laden") { loadSessions(); renderEvControl(); }
+  if (state.tab === "taken") loadTasks(true);
   if (state.tab === "instellingen") renderSettings();
   if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); drawFullPlan(); }
   if (state.tab === "warmtepomp") loadHeatPump();
@@ -5656,8 +5662,750 @@ async function boot() {
       if (age > 60_000) { await loadPrices(); await loadForecast(); await loadPlan(); state.lastRefresh = Date.now(); }
       if (state.tab === "kosten" && age > 55_000) await loadCosts();
       if (state.tab === "warmtepomp") await loadHeatPump();
+      if (state.tab === "taken" && !state.tasks.draft) await loadTasks();
     } catch (error) { console.warn(error); }
   }, 5_000);
+}
+
+/* ------------------------------------------------------------------ */
+/* Taken: zelf regels samenstellen                                    */
+/* ------------------------------------------------------------------ */
+const TASK_DAY_LABELS = { mon: "ma", tue: "di", wed: "wo", thu: "do", fri: "vr", sat: "za", sun: "zo" };
+const TASK_DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const TASK_COLUMN_LABELS = { triggers: "Als", conditions: "En", actions: "Dan" };
+const TASK_KIND_LABELS = { policy: "Beleid", event: "Gebeurtenis" };
+
+function taskSpec(type) {
+  return (state.tasks.catalog || []).find((card) => card.type === type) || null;
+}
+function taskAssetOptions(arg) {
+  const kinds = arg.asset_kinds || [];
+  const capability = arg.capability || "";
+  return (state.tasks.assets || []).filter((asset) => {
+    if (kinds.length && !kinds.includes(asset.kind)) return false;
+    if (capability && Array.isArray(asset.capabilities) && !asset.capabilities.includes(capability)) return false;
+    return true;
+  });
+}
+function taskNumber(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+function taskSlug(value) {
+  const slug = String(value || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+  return slug || "taak";
+}
+function uniqueTaskId(base) {
+  const used = new Set((state.tasks.items || []).map((item) => item.id));
+  let candidate = taskSlug(base);
+  if (!used.has(candidate)) return candidate;
+  let index = 2;
+  while (used.has(`${candidate}_${index}`)) index += 1;
+  return `${candidate}_${index}`;
+}
+function taskPayload(task) {
+  return {
+    id: task.id,
+    name: task.name,
+    description: task.description || "",
+    kind: task.kind,
+    enabled: Boolean(task.enabled),
+    priority: taskNumber(task.priority, 50),
+    triggers: (task.triggers || []).map((card) => ({ id: card.id, type: card.type, args: card.args || {} })),
+    conditions: (task.conditions || []).map((card) => ({
+      id: card.id, type: card.type, args: card.args || {},
+      for_s: card.for_s === null || card.for_s === undefined ? null : taskNumber(card.for_s, 0),
+      negate: Boolean(card.negate),
+    })),
+    actions: (task.actions || []).map((card) => ({ id: card.id, type: card.type, args: card.args || {} })),
+    cooldown_s: taskNumber(task.cooldown_s, 0),
+  };
+}
+function cloneTask(task) {
+  return JSON.parse(JSON.stringify(task));
+}
+
+async function loadTasks(force = false) {
+  if (!state.tasks.draft && !force && state.tasks.loadedAt && Date.now() - state.tasks.loadedAt < 7000) return;
+  const box = $("#taskList");
+  if (!box) return;
+  try {
+    if (!state.tasks.catalog.length) await loadTaskCatalog();
+    const data = await api("tasks");
+    state.tasks.enabled = Boolean(data.enabled);
+    state.tasks.items = data.tasks || [];
+    state.tasks.templates = data.templates || [];
+    state.tasks.status = data.status || null;
+    state.tasks.max = data.max_tasks || 25;
+    state.tasks.loaded = true;
+    state.tasks.loadedAt = Date.now();
+    renderTasks();
+  } catch (error) {
+    box.innerHTML = `<div class="task-empty">${esc(error.message)}</div>`;
+  }
+}
+
+async function loadTaskCatalog() {
+  const data = await api("tasks/catalog");
+  state.tasks.catalog = data.cards || [];
+  state.tasks.assets = data.assets || [];
+  state.tasks.capabilities = data.capabilities || {};
+}
+
+function renderTasks() {
+  const off = $("#tasksOffNotice");
+  const list = $("#taskList");
+  const templates = $("#taskTemplatesPanel");
+  if (!list) return;
+  const enabled = state.tasks.enabled;
+  const admin = state.role === "admin";
+  if (off) off.classList.toggle("hidden", enabled);
+  if (templates) templates.classList.toggle("hidden", !enabled);
+  const newBtn = $("#taskNewBtn");
+  if (newBtn) newBtn.disabled = !enabled || !admin;
+  const errors = state.tasks.status?.errors || [];
+  const banner = $("#tasksErrors");
+  if (banner) {
+    if (errors.length) {
+      banner.classList.remove("hidden");
+      banner.innerHTML = `<div><strong>Let op:</strong><ul class="task-errors">${errors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div>`;
+    } else {
+      banner.classList.add("hidden");
+    }
+  }
+  if (!enabled) {
+    list.innerHTML = `<div class="task-empty">Taken staan uit. Zet de functie aan om regels te maken.</div>`;
+    renderTaskStatus();
+    renderTaskNotifications();
+    return;
+  }
+  const items = state.tasks.items || [];
+  if (!items.length) {
+    list.innerHTML = `<div class="task-empty">Nog geen taken. Maak je eerste taak of kies een sjabloon hieronder.</div>`;
+  } else {
+    list.innerHTML = items.map((task) => renderTaskCard(task, admin)).join("");
+  }
+  renderTaskTemplates(admin);
+  renderTaskStatus();
+  renderTaskNotifications();
+}
+
+function renderTaskCard(task, admin) {
+  const trace = (state.tasks.status?.traces || []).find((item) => item.task_id === task.id) || null;
+  const active = trace && trace.matched === true && task.kind === "policy";
+  const badges = [
+    `<span class="task-badge ${task.kind === "event" ? "event" : "policy"}">${TASK_KIND_LABELS[task.kind] || task.kind}</span>`,
+    active ? '<span class="task-badge active">nu actief</span>' : "",
+    !task.enabled ? '<span class="task-badge">uit</span>' : "",
+    task.valid === false ? '<span class="task-badge invalid">ongeldig</span>' : "",
+    `<span class="task-badge">prioriteit ${num(task.priority, 0)}</span>`,
+  ].filter(Boolean).join("");
+  const actions = admin ? `
+    <div class="task-card-actions">
+      <button class="secondary-btn compact" type="button" data-task-edit="${esc(task.id)}">Bewerken</button>
+      <button class="secondary-btn compact" type="button" data-task-explain="${esc(task.id)}">Uitleg</button>
+      <button class="secondary-btn compact" type="button" data-task-delete="${esc(task.id)}">Verwijderen</button>
+    </div>` : "";
+  const toggle = admin ? `<label class="task-check"><input type="checkbox" data-task-toggle="${esc(task.id)}" ${task.enabled ? "checked" : ""}> aan</label>` : "";
+  const invalid = task.valid === false && task.errors?.length
+    ? `<p class="task-trace-line"><strong>Probleem:</strong> ${esc(task.errors[0])}</p>` : "";
+  return `
+    <article class="task-card ${task.enabled ? "" : "off"}">
+      <div class="task-card-top">
+        <div>
+          <h3>${esc(task.name)}</h3>
+          ${task.description ? `<p class="task-card-sub">${esc(task.description)}</p>` : ""}
+          <div class="task-badges">${badges}</div>
+          ${invalid}
+          <p class="task-trace-line"><strong>Laatste ronde:</strong> ${esc(taskTraceText(trace))}</p>
+        </div>
+        <div>${toggle}${actions}</div>
+      </div>
+    </article>`;
+}
+
+function taskTraceText(trace) {
+  if (!trace) return "nog niet geëvalueerd";
+  if (trace.error) return `fout: ${trace.error}`;
+  if (trace.kind === "event") {
+    if (trace.fired) return `uitgevoerd${trace.applied.length ? ": " + trace.applied.join(", ") : ""}`;
+    return trace.trigger ? `wacht op ${trace.trigger}` : "wacht op gebeurtenis";
+  }
+  if (trace.matched === true) return `actief${trace.applied.length ? ": " + trace.applied.join(", ") : ""}`;
+  if (trace.matched === false) return `niet actief${trace.failed.length ? " · " + trace.failed[0] : ""}`;
+  return `onbekend${trace.failed.length ? " · " + trace.failed[0] : ""}`;
+}
+
+function renderTaskTemplates(admin) {
+  const box = $("#taskTemplates");
+  if (!box) return;
+  const templates = state.tasks.templates || [];
+  if (!templates.length) { box.innerHTML = '<span class="muted">Geen sjablonen.</span>'; return; }
+  box.innerHTML = templates.map((template) => `
+    <button class="task-template" type="button" data-template="${esc(template.id)}" ${admin ? "" : "disabled"}>
+      <strong>${esc(template.name)}</strong>
+      <span>${esc(template.description)}</span>
+    </button>`).join("");
+}
+
+function renderTaskStatus() {
+  const box = $("#taskStatus");
+  if (!box) return;
+  const status = state.tasks.status;
+  if (!status) { box.textContent = "Nog niet geladen."; return; }
+  const rows = [];
+  const o = status.overrides || {};
+  if (o.ev_pause) rows.push(["Auto", "gepauzeerd"]);
+  if (o.ev_max_current_a !== null && o.ev_max_current_a !== undefined) rows.push(["EV-stroom", `max. ${num(o.ev_max_current_a, 1)} A`]);
+  if (o.battery_mode === "hold") rows.push(["Accu", "0 W (hold)"]);
+  if (o.battery_mode === "setpoint") rows.push(["Accu", `${num(o.battery_power_w)} W`]);
+  if (o.battery_block_discharge) rows.push(["Accu", "mag niet ontladen"]);
+  if (o.hp_on !== null && o.hp_on !== undefined) rows.push(["Warmtepomp", o.hp_on ? "aan" : "uit"]);
+  const p = status.planner || {};
+  if (p.ev_battery_support === false) rows.push(["Planner", "accu mag auto niet ondersteunen"]);
+  if (p.battery_grid_charge === false) rows.push(["Planner", "netladen uit"]);
+  if (p.battery_max_charge_price_eur_kwh !== null && p.battery_max_charge_price_eur_kwh !== undefined) {
+    rows.push(["Planner", `max. laadprijs ${num(Number(p.battery_max_charge_price_eur_kwh) * 100, 1)} ct/kWh`]);
+  }
+  if (p.battery_reserve_pct !== null && p.battery_reserve_pct !== undefined) {
+    rows.push(["Planner", `accu ≥ ${num(p.battery_reserve_pct, 0)}%${p.battery_reserve_until ? " tot " + timeLabel(p.battery_reserve_until) : ""}`]);
+  }
+  const active = status.active || [];
+  rows.push(["Taken", `${status.valid_count || 0} geldig van ${status.count || 0}`]);
+  if (active.length) rows.push(["Actief", active.map((item) => item.name).join(", ")]);
+  box.innerHTML = `<div class="task-status-list">${rows.map(([label, value]) => `
+    <div class="task-status-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("")}</div>`;
+}
+
+function renderTaskNotifications() {
+  const box = $("#taskNotifications");
+  if (!box) return;
+  const items = state.tasks.status?.notifications || [];
+  if (!items.length) { box.innerHTML = '<span class="muted">Nog geen meldingen.</span>'; return; }
+  box.innerHTML = items.map((item) => `
+    <div class="task-notification ${item.level === "warning" ? "warning" : ""}">
+      <strong>${esc(item.message || "")}</strong>
+      <small>${esc(item.task || "")} · ${dateTimeLabel(item.at)}</small>
+    </div>`).join("");
+}
+
+async function onTaskListClick(event) {
+  const edit = event.target.closest("[data-task-edit]");
+  if (edit) { openTaskEditor(edit.dataset.taskEdit, false); return; }
+  const explain = event.target.closest("[data-task-explain]");
+  if (explain) { await explainTaskById(explain.dataset.taskExplain); return; }
+  const remove = event.target.closest("[data-task-delete]");
+  if (remove) { await deleteTaskById(remove.dataset.taskDelete); }
+}
+
+async function onTaskListChange(event) {
+  const toggle = event.target.closest("[data-task-toggle]");
+  if (!toggle) return;
+  const task = (state.tasks.items || []).find((item) => item.id === toggle.dataset.taskToggle);
+  if (!task) return;
+  try {
+    await api(`tasks/${task.id}`, { method: "PUT", body: { ...taskPayload(task), enabled: toggle.checked } });
+    await loadTasks(true);
+    toast(toggle.checked ? "Taak aangezet." : "Taak uitgezet.");
+  } catch (error) {
+    toggle.checked = !toggle.checked;
+    toast(error.message, "err", 5000);
+  }
+}
+
+async function onTemplateClick(event) {
+  const button = event.target.closest("[data-template]");
+  if (!button) return;
+  const template = (state.tasks.templates || []).find((item) => item.id === button.dataset.template);
+  if (!template) return;
+  const draft = cloneTask(template.task);
+  draft.id = uniqueTaskId(draft.id.replace(/^template_/, ""));
+  state.tasks.editorNew = true;
+  state.tasks.draft = draft;
+  renderTaskEditor();
+  $("#taskModal").classList.remove("hidden");
+}
+
+async function deleteTaskById(taskId) {
+  const task = (state.tasks.items || []).find((item) => item.id === taskId);
+  const label = task ? task.name : taskId;
+  if (!window.confirm(`Taak "${label}" verwijderen?`)) return;
+  try {
+    await api(`tasks/${taskId}`, { method: "DELETE" });
+    await loadTasks(true);
+    toast("Taak verwijderd.");
+  } catch (error) { toast(error.message, "err", 5000); }
+}
+
+async function explainTaskById(taskId) {
+  try {
+    const detail = await api(`tasks/${taskId}`);
+    const test = await api("tasks/test", { method: "POST", body: { task: taskPayload(detail.task) } });
+    showTaskResult(test, detail.task.name, detail.trace);
+  } catch (error) { toast(error.message, "err", 5000); }
+}
+
+/* --------------------------- editor ------------------------------- */
+function taskDraft() { return state.tasks.draft; }
+
+function openTaskEditor(taskId, isNew) {
+  if (state.role !== "admin") return;
+  if (!isNew) {
+    const task = (state.tasks.items || []).find((item) => item.id === taskId);
+    if (!task) return;
+    state.tasks.draft = taskPayload(task);
+    state.tasks.editorNew = false;
+  } else {
+    state.tasks.draft = {
+      id: "", name: "", description: "", kind: "policy", enabled: true, priority: 50,
+      triggers: [], conditions: [], actions: [], cooldown_s: 0,
+    };
+    state.tasks.editorNew = true;
+  }
+  renderTaskEditor();
+  $("#taskModal").classList.remove("hidden");
+  setTimeout(() => $("#taskEditorName")?.focus(), 60);
+}
+
+function closeTaskEditor() {
+  state.tasks.draft = null;
+  $("#taskModal").classList.add("hidden");
+}
+
+function renderTaskEditor() {
+  const draft = taskDraft();
+  const host = $("#taskEditor");
+  if (!draft || !host) return;
+  const isEvent = draft.kind === "event";
+  const columns = isEvent ? ["triggers", "conditions", "actions"] : ["conditions", "actions"];
+  host.innerHTML = `
+    <div class="task-editor">
+      <div class="task-form-grid">
+        <div class="task-field">
+          <label for="taskEditorName">Naam</label>
+          <input id="taskEditorName" data-task-field="name" value="${esc(draft.name || "")}" maxlength="80" placeholder="Bijvoorbeeld: geen accu naar de auto bij dure stroom">
+        </div>
+        <div class="task-field">
+          <label for="taskEditorKind">Soort</label>
+          <select id="taskEditorKind" data-task-field="kind">
+            <option value="policy" ${draft.kind === "policy" ? "selected" : ""}>Beleid (geldt zolang)</option>
+            <option value="event" ${draft.kind === "event" ? "selected" : ""}>Gebeurtenis (eenmalig)</option>
+          </select>
+        </div>
+        <div class="task-field">
+          <label for="taskEditorPriority">Prioriteit</label>
+          <input id="taskEditorPriority" type="number" min="0" max="100" step="1" data-task-field="priority" value="${num(draft.priority, 0)}">
+        </div>
+      </div>
+      <div class="task-form-grid">
+        <div class="task-field">
+          <label for="taskEditorDescription">Omschrijving</label>
+          <input id="taskEditorDescription" data-task-field="description" value="${esc(draft.description || "")}" maxlength="300" placeholder="Optioneel">
+        </div>
+        <div class="task-field">
+          <label class="task-check"><input type="checkbox" data-task-field="enabled" ${draft.enabled ? "checked" : ""}> taak is actief</label>
+        </div>
+        ${isEvent ? `<div class="task-field">
+          <label for="taskEditorCooldown">Minimale tijd tussen gebeurtenissen</label>
+          <input id="taskEditorCooldown" type="number" min="0" max="3600" step="5" data-task-field="cooldown" value="${num(draft.cooldown_s, 0)}">
+        </div>` : ""}
+      </div>
+      <p class="form-note">${isEvent
+        ? "Een gebeurtenis vuurt één keer wanneer de Als-kaart waar wordt en alle En-voorwaarden kloppen. Gebruik dit voor meldingen en eenmalige schakelingen."
+        : "Een beleid geldt zolang alle En-voorwaarden kloppen. Zodra een voorwaarde vervalt, vervalt de actie automatisch. Gebruik dit voor blijvende grenzen."}</p>
+      <div class="task-columns ${isEvent ? "" : "two"}">
+        ${columns.map((column) => renderTaskColumn(draft, column)).join("")}
+      </div>
+      <div id="taskEditorErrors"></div>
+      <div class="task-editor-actions">
+        ${state.tasks.editorNew ? "" : `<button class="secondary-btn" type="button" data-task-action="delete">Verwijderen</button>`}
+        <button class="secondary-btn" type="button" data-task-action="cancel">Annuleren</button>
+        <button class="secondary-btn" type="button" data-task-action="test">Test nu</button>
+        <button class="primary-btn" type="button" data-task-action="save">Opslaan</button>
+      </div>
+    </div>`;
+}
+
+function renderTaskColumn(draft, column) {
+  const cards = draft[column] || [];
+  const specKind = column === "triggers" ? "trigger" : column === "conditions" ? "condition" : "action";
+  const canAdd = column !== "triggers" || cards.length === 0;
+  const cardsHtml = cards.length
+    ? cards.map((card) => renderTaskCardEditor(draft, card, column)).join("")
+    : `<p class="muted" style="font-size:11.5px;margin:0 0 8px">Nog geen kaarten.</p>`;
+  return `
+    <div class="task-column">
+      <div class="task-column-head">
+        <h4>${TASK_COLUMN_LABELS[column]}</h4>
+        <small>${specKind === "trigger" ? "gebeurtenis" : specKind === "condition" ? "voorwaarde" : "actie"}</small>
+      </div>
+      ${cardsHtml}
+      ${canAdd ? `<button class="task-add" type="button" data-task-add="${column}">+ kaart toevoegen</button>` : ""}
+    </div>`;
+}
+
+function renderTaskCardEditor(draft, card, column) {
+  const spec = taskSpec(card.type);
+  if (!spec) {
+    return `<div class="task-card-edit"><div class="task-card-edit-head"><strong>Onbekende kaart: ${esc(card.type)}</strong><button type="button" data-task-remove="${esc(card.id)}" title="Verwijderen">×</button></div></div>`;
+  }
+  const args = (spec.args || []).map((arg) => renderTaskArg(card, arg)).join("");
+  const isCondition = spec.kind === "condition";
+  const negate = isCondition ? `<label class="task-check"><input type="checkbox" data-card-negate="${esc(card.id)}" ${card.negate ? "checked" : ""}> niet</label>` : "";
+  const dwell = isCondition && spec.supports_for
+    ? `<div class="task-dwell"><input type="number" min="0" max="1440" step="1" data-card-for="${esc(card.id)}" value="${card.for_s ? num(Number(card.for_s) / 60, 0) : ""}" placeholder="0"><span>minuten achtereen</span></div>`
+    : "";
+  return `
+    <div class="task-card-edit">
+      <div class="task-card-edit-head">
+        <strong>${esc(spec.label)}</strong>
+        <button type="button" data-task-remove="${esc(card.id)}" title="Kaart verwijderen">×</button>
+      </div>
+      <div class="task-args">${args}</div>
+      ${negate}${dwell}
+    </div>`;
+}
+
+function renderTaskArg(card, arg) {
+  const value = card.args && Object.prototype.hasOwnProperty.call(card.args, arg.name) ? card.args[arg.name] : arg.default;
+  const label = `<span>${esc(arg.label)}${arg.unit ? ` (${esc(arg.unit)})` : ""}</span>`;
+  const attrs = `data-card-id="${esc(card.id)}" data-card-arg="${esc(arg.name)}"`;
+  if (arg.type === "enum") {
+    const options = (arg.options || []).map((option) => `<option value="${esc(option.value)}" ${String(value) === String(option.value) ? "selected" : ""}>${esc(option.label)}</option>`).join("");
+    return `<label class="task-arg">${label}<select ${attrs}>${options}</select></label>`;
+  }
+  if (arg.type === "asset") {
+    const options = taskAssetOptions(arg).map((asset) => `<option value="${esc(asset.id)}" ${String(value) === String(asset.id) ? "selected" : ""}>${esc(asset.name)}</option>`).join("");
+    return `<label class="task-arg">${label}<select ${attrs}>${options || '<option value="">Geen geschikt apparaat</option>'}</select></label>`;
+  }
+  if (arg.type === "time") {
+    return `<label class="task-arg">${label}<input type="time" ${attrs} value="${esc(value || "00:00")}"></label>`;
+  }
+  if (arg.type === "weekdays") {
+    const days = Array.isArray(value) ? value : TASK_DAY_ORDER;
+    return `<div class="task-arg">${label}<div class="task-weekdays">${TASK_DAY_ORDER.map((day) => `
+      <label><input type="checkbox" data-card-id="${esc(card.id)}" data-card-day="${day}" ${days.includes(day) ? "checked" : ""}> ${TASK_DAY_LABELS[day]}</label>`).join("")}</div></div>`;
+  }
+  if (arg.type === "boolean") {
+    return `<label class="task-arg">${label}<input type="checkbox" ${attrs} ${value ? "checked" : ""}></label>`;
+  }
+  if (arg.type === "number" || arg.type === "integer") {
+    const step = arg.type === "integer" ? "1" : "any";
+    return `<label class="task-arg">${label}<input type="number" step="${step}" ${arg.min !== null && arg.min !== undefined ? `min="${arg.min}"` : ""} ${arg.max !== null && arg.max !== undefined ? `max="${arg.max}"` : ""} ${attrs} value="${value ?? ""}"></label>`;
+  }
+  const inputType = arg.type === "text" ? "text" : "text";
+  return `<label class="task-arg">${label}<input type="${inputType}" ${attrs} value="${esc(value ?? "")}" ${arg.type === "text" ? 'maxlength="200"' : ""}></label>`;
+}
+
+function nextCardId() {
+  const draft = taskDraft();
+  const used = new Set([...(draft.triggers || []), ...(draft.conditions || []), ...(draft.actions || [])].map((card) => card.id));
+  let index = 1;
+  while (used.has(`c${index}`)) index += 1;
+  return `c${index}`;
+}
+
+function defaultCardArgs(spec) {
+  const args = {};
+  for (const arg of spec.args || []) {
+    if (arg.default !== undefined && arg.default !== null) args[arg.name] = arg.default;
+    else if (arg.type === "number" || arg.type === "integer") args[arg.name] = arg.min ?? 0;
+    else if (arg.type === "boolean") args[arg.name] = false;
+    else if (arg.type === "enum") args[arg.name] = arg.options?.[0]?.value ?? "";
+    else if (arg.type === "asset") args[arg.name] = taskAssetOptions(arg)[0]?.id ?? "";
+    else if (arg.type === "time") args[arg.name] = "00:00";
+    else if (arg.type === "weekdays") args[arg.name] = [...TASK_DAY_ORDER];
+    else args[arg.name] = "";
+  }
+  return args;
+}
+
+function openTaskPicker(column) {
+  const draft = taskDraft();
+  if (!draft) return;
+  state.tasks.picker = { column, search: "" };
+  $("#taskPickerSearch").value = "";
+  $("#taskPickerTitle").textContent = `Kaart toevoegen aan ${TASK_COLUMN_LABELS[column]}`;
+  renderTaskPicker();
+  $("#taskPickerModal").classList.remove("hidden");
+}
+
+function taskCardGroup(spec) {
+  const type = spec.type;
+  if (type.startsWith("price")) return "Prijs";
+  if (type.startsWith("ev_")) return "Auto";
+  if (type.startsWith("battery")) return "Accu";
+  if (type.startsWith("grid") || type === "pv_above") return "Net en zon";
+  if (type.startsWith("schedule") || type === "time_window") return "Tijd";
+  if (type.startsWith("plan") || type === "dlb_active") return "Planning";
+  if (type === "notify") return "Meldingen";
+  if (type.startsWith("hp_") || type.startsWith("asset_")) return "Apparaten";
+  return "Overig";
+}
+
+function renderTaskPicker() {
+  const draft = taskDraft();
+  const body = $("#taskPickerBody");
+  if (!draft || !body) return;
+  const column = state.tasks.picker.column;
+  const kind = column === "triggers" ? "trigger" : column === "conditions" ? "condition" : "action";
+  const search = (state.tasks.picker.search || "").toLowerCase();
+  const cards = (state.tasks.catalog || []).filter((card) => card.kind === kind)
+    .filter((card) => (card.task_kinds || []).includes(draft.kind))
+    .filter((card) => card.available !== false)
+    .filter((card) => !search || `${card.label} ${card.description}`.toLowerCase().includes(search));
+  if (!cards.length) {
+    body.innerHTML = '<div class="task-empty">Geen kaarten gevonden. Controleer of de benodigde apparaten zijn geconfigureerd.</div>';
+    return;
+  }
+  const order = ["Prijs", "Auto", "Accu", "Net en zon", "Planning", "Tijd", "Apparaten", "Meldingen", "Overig"];
+  const groups = {};
+  for (const card of cards) {
+    const group = taskCardGroup(card);
+    (groups[group] = groups[group] || []).push(card);
+  }
+  body.innerHTML = order.filter((group) => groups[group]).map((group) => `
+    <div class="task-picker-group">${group}</div>
+    <div class="task-picker-list">
+      ${groups[group].map((card) => `<button class="task-picker-item" type="button" data-pick="${esc(card.type)}">
+        <strong>${esc(card.label)}</strong>
+        <small>${esc(card.description || "")}</small>
+      </button>`).join("")}
+    </div>`).join("");
+}
+
+function addTaskCard(type) {
+  const draft = taskDraft();
+  const spec = taskSpec(type);
+  if (!draft || !spec) return;
+  const column = state.tasks.picker.column;
+  const card = { id: nextCardId(), type: spec.type, args: defaultCardArgs(spec) };
+  if (column === "triggers") draft.triggers = [card];
+  else if (column === "conditions") draft.conditions = [...(draft.conditions || []), card];
+  else draft.actions = [...(draft.actions || []), card];
+  $("#taskPickerModal").classList.add("hidden");
+  renderTaskEditor();
+}
+
+function findDraftCard(cardId) {
+  const draft = taskDraft();
+  if (!draft) return null;
+  return [...(draft.triggers || []), ...(draft.conditions || []), ...(draft.actions || [])].find((card) => card.id === cardId) || null;
+}
+
+function removeDraftCard(cardId) {
+  const draft = taskDraft();
+  if (!draft) return;
+  for (const column of ["triggers", "conditions", "actions"]) {
+    draft[column] = (draft[column] || []).filter((card) => card.id !== cardId);
+  }
+  renderTaskEditor();
+}
+
+function pruneTaskCards() {
+  const draft = taskDraft();
+  if (!draft) return;
+  const allowed = (card) => {
+    const spec = taskSpec(card.type);
+    if (!spec || !(spec.task_kinds || []).includes(draft.kind)) return false;
+    if (spec.kind === "action") {
+      return draft.kind === "policy" ? spec.effect !== "event" : spec.effect === "event";
+    }
+    return true;
+  };
+  draft.triggers = (draft.triggers || []).filter(allowed);
+  draft.conditions = (draft.conditions || []).filter(allowed);
+  draft.actions = (draft.actions || []).filter(allowed);
+  if (draft.kind === "policy") draft.triggers = [];
+}
+
+async function onEditorClick(event) {
+  const add = event.target.closest("[data-task-add]");
+  if (add) { openTaskPicker(add.dataset.taskAdd); return; }
+  const remove = event.target.closest("[data-task-remove]");
+  if (remove) { removeDraftCard(remove.dataset.taskRemove); return; }
+  const action = event.target.closest("[data-task-action]")?.dataset.taskAction;
+  if (!action) return;
+  if (action === "cancel") { closeTaskEditor(); return; }
+  if (action === "delete") {
+    const draft = taskDraft();
+    if (draft && !state.tasks.editorNew) {
+      closeTaskEditor();
+      await deleteTaskById(draft.id);
+    }
+    return;
+  }
+  if (action === "save") { await saveTaskDraft(); return; }
+  if (action === "test") { await testTaskDraft(); }
+}
+
+function onEditorInput(event) {
+  const draft = taskDraft();
+  if (!draft) return;
+  const field = event.target.closest("[data-task-field]")?.dataset.taskField;
+  if (field && (field === "name" || field === "description")) {
+    draft[field] = event.target.value;
+  }
+}
+
+function onEditorChange(event) {
+  const draft = taskDraft();
+  if (!draft) return;
+  const target = event.target;
+  const field = target.closest("[data-task-field]")?.dataset.taskField;
+  if (field) {
+    if (field === "kind") {
+      draft.kind = target.value;
+      pruneTaskCards();
+      renderTaskEditor();
+      return;
+    }
+    if (field === "priority") draft.priority = clamp(taskNumber(target.value, 50), 0, 100);
+    else if (field === "cooldown") draft.cooldown_s = clamp(taskNumber(target.value, 0), 0, 3600);
+    else if (field === "enabled") draft.enabled = target.checked;
+    return;
+  }
+  const cardId = target.dataset.cardId;
+  if (cardId) {
+    const card = findDraftCard(cardId);
+    if (!card) return;
+    if (target.dataset.cardDay) {
+      const day = target.dataset.cardDay;
+      const days = Array.isArray(card.args.days) ? [...card.args.days] : [];
+      card.args.days = target.checked ? [...new Set([...days, day])] : days.filter((item) => item !== day);
+      return;
+    }
+    if (target.dataset.cardNegate !== undefined && target.dataset.cardNegate !== "") {
+      card.negate = target.checked;
+      return;
+    }
+    if (target.dataset.cardFor !== undefined && target.dataset.cardFor !== "") {
+      const minutes = taskNumber(target.value, 0);
+      card.for_s = minutes > 0 ? Math.round(minutes * 60) : null;
+      return;
+    }
+    const arg = target.dataset.cardArg;
+    if (!arg) return;
+    const spec = taskSpec(card.type);
+    const argSpec = (spec?.args || []).find((item) => item.name === arg);
+    if (!argSpec) return;
+    if (argSpec.type === "number" || argSpec.type === "integer") card.args[arg] = taskNumber(target.value, 0);
+    else if (argSpec.type === "boolean") card.args[arg] = target.checked;
+    else card.args[arg] = target.value;
+  }
+}
+
+async function saveTaskDraft() {
+  const draft = taskDraft();
+  if (!draft) return;
+  draft.name = String(draft.name || "").trim();
+  if (!draft.name) { showTaskEditorErrors(["Geef de taak een naam."]); return; }
+  if (!draft.id) draft.id = uniqueTaskId(taskSlug(draft.name));
+  const payload = taskPayload(draft);
+  try {
+    if (state.tasks.editorNew) await api("tasks", { method: "POST", body: payload });
+    else await api(`tasks/${payload.id}`, { method: "PUT", body: payload });
+    closeTaskEditor();
+    await loadTasks(true);
+    toast("Taak opgeslagen.");
+  } catch (error) {
+    showTaskEditorErrors(String(error.message || error).split("; "));
+  }
+}
+
+function showTaskEditorErrors(errors) {
+  const host = $("#taskEditorErrors");
+  if (!host) return;
+  host.innerHTML = errors.length
+    ? `<div class="banner" style="margin-top:0"><div><strong>Niet opgeslagen:</strong><ul class="task-errors">${errors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div></div>`
+    : "";
+}
+
+async function testTaskDraft() {
+  const draft = taskDraft();
+  if (!draft) return;
+  const payload = taskPayload(draft);
+  if (!payload.id) payload.id = "concept";
+  if (!payload.name) payload.name = "Concept";
+  try {
+    const data = await api("tasks/test", { method: "POST", body: { task: payload } });
+    showTaskResult(data, draft.name || "Concept", null);
+  } catch (error) {
+    showTaskEditorErrors(String(error.message || error).split("; "));
+  }
+}
+
+function showTaskResult(data, title, trace) {
+  const body = $("#taskResultBody");
+  if (!body) return;
+  $("#taskResultTitle").textContent = title || "Uitleg";
+  $("#taskResultSub").textContent = "Wat zou deze taak nu doen?";
+  if (!data.valid) {
+    body.innerHTML = `<div class="banner" style="margin-top:0"><div><strong>De taak is nog niet geldig:</strong><ul class="task-errors">${(data.errors || []).map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div></div>`;
+    $("#taskResultModal").classList.remove("hidden");
+    return;
+  }
+  const explanation = data.explanation || {};
+  const rows = (explanation.conditions || []).map((condition) => {
+    const result = condition.result;
+    const cls = result === true ? "ok" : result === false ? "bad" : "unknown";
+    const label = result === true ? "waar" : result === false ? "onwaar" : "onbekend";
+    const dwell = condition.for_s ? ` · minstens ${Math.round(Number(condition.for_s) / 60)} min` : "";
+    return `<div class="task-result-row"><span class="${cls}">${label}</span><div>${esc(condition.label)}${esc(dwell)}</div></div>`;
+  }).join("");
+  const trigger = explanation.trigger
+    ? `<div class="task-result-row"><span class="ok">als</span><div>${esc(explanation.trigger.label)}</div></div>`
+    : "";
+  const actions = (explanation.actions || []).map((action) => `<div class="task-result-row"><span class="${explanation.matched === true ? "ok" : "unknown"}">dan</span><div>${esc(action)}</div></div>`).join("");
+  body.innerHTML = `
+    <p class="form-note" style="margin-top:0">${explanation.matched === true
+      ? "De taak is nu actief."
+      : explanation.matched === false
+        ? "De taak is nu niet actief."
+        : "De taak kan nu niet worden beoordeeld; er ontbreken gegevens."}</p>
+    <div class="task-result-list">${trigger}${rows}${actions}</div>
+    ${trace ? `<p class="form-note">Laatste ronde: ${esc(taskTraceText(trace))}</p>` : ""}`;
+  $("#taskResultModal").classList.remove("hidden");
+}
+
+async function setTasksEnabled(enabled) {
+  try {
+    await api("tasks/enabled", { method: "POST", body: { enabled } });
+    await loadTasks(true);
+    toast(enabled ? "Taken aangezet." : "Taken uitgezet.");
+  } catch (error) { toast(error.message, "err", 5000); }
+}
+
+async function clearTaskNotifications() {
+  try {
+    await api("tasks/notifications", { method: "DELETE" });
+    state.tasks.status = { ...(state.tasks.status || {}), notifications: [] };
+    renderTaskNotifications();
+  } catch (error) { toast(error.message, "err", 5000); }
+}
+
+function initTasks() {
+  $("#taskNewBtn")?.addEventListener("click", () => openTaskEditor(null, true));
+  $("#taskRefreshBtn")?.addEventListener("click", () => loadTasks(true));
+  $("#tasksEnableBtn")?.addEventListener("click", () => setTasksEnabled(true));
+  $("#taskClearNotifications")?.addEventListener("click", clearTaskNotifications);
+  $("#taskModalClose")?.addEventListener("click", closeTaskEditor);
+  $("#taskPickerClose")?.addEventListener("click", () => $("#taskPickerModal").classList.add("hidden"));
+  $("#taskResultClose")?.addEventListener("click", () => $("#taskResultModal").classList.add("hidden"));
+  $("#taskPickerSearch")?.addEventListener("input", (event) => {
+    state.tasks.picker.search = event.target.value;
+    renderTaskPicker();
+  });
+  $("#taskPickerBody")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-pick]");
+    if (button) addTaskCard(button.dataset.pick);
+  });
+  $("#taskList")?.addEventListener("click", onTaskListClick);
+  $("#taskList")?.addEventListener("change", onTaskListChange);
+  $("#taskTemplates")?.addEventListener("click", onTemplateClick);
+  $("#taskEditor")?.addEventListener("click", onEditorClick);
+  $("#taskEditor")?.addEventListener("change", onEditorChange);
+  $("#taskEditor")?.addEventListener("input", onEditorInput);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -5667,6 +6415,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initPlanning();
   initCosts();
   initEv();
+  initTasks();
   initSettings();
   boot();
   window.addEventListener("resize", () => { clearTimeout(window.__resizeTimer); window.__resizeTimer = setTimeout(redrawCharts, 180); });

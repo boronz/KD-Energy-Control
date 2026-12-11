@@ -3,6 +3,46 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.1] — 2026-12-11
+
+### Toegevoegd
+
+- **Taken**: door de gebruiker programmeerbare regels op een aparte
+  `beta/tasks`-branch, achter `features.tasks`. Twee soorten: een **beleid**
+  dat geldt zolang de voorwaarden kloppen en een **gebeurtenis** die één keer
+  vuurt. Kaarten in de kolommen Als/En/Dan, een kaartcatalogus uit de
+  plugin-capabilities, sjablonen, een testknop en uitleg per voorwaarde.
+- Planner-randvoorwaarden uit taken: `ev_battery_support` (geen accu naar de
+  auto), `battery_grid_charge` (alleen beperken), `battery_max_charge_price`
+  en `battery_reserve_until` (SOC-vloer tot een tijdstip). De MILP en de
+  heuristische fallback respecteren ze allebei.
+- `ControlSource.TASK` met autoriteit 60 voor eenmalige taakacties.
+- REST-API voor taken: lijst, catalogus, sjablonen, aanmaken, wijzigen,
+  verwijderen, valideren, testen, trace, feature aan/uit en meldingen.
+- Nieuwe tab **Taken** met kolommen-editor, kaartkiezer, statuspaneel,
+  meldingen en sjablonen.
+- Aparte beta-add-on **KD Energy Control Tasks (Beta)** met slug
+  `kd_energy_control_tasks_beta`, eigen staging-script en
+  `docker-compose.tasks-beta.yml`. Draait naast productie met eigen data.
+- Documentatie: `docs/TASKS.md`, `docs/adr/ADR-004-tasks.md`, README,
+  configuratie- en API-documentatie.
+
+### Gewijzigd
+
+- `OptimizationParams` heeft nieuwe velden voor de EV-accusteun en de
+  SOC-vloer met behoud van bestaande standaardwaarden.
+- De takenlaag staat standaard uit; zonder `features.tasks` verandert het
+  bestaande gedrag niet.
+
+### Veiligheid
+
+- Taken kunnen de veiligheidslaag, DLB, zekering-, SOC-grenzen en `safe_mode`
+  niet uitschakelen; waarden worden geklemd en kaarten zijn capability-gated.
+- Onbekende data blokkeert een actie. Een taak die vijf keer faalt, wordt
+  tijdens de looptijd gestopt met een waarschuwing.
+- Een beleid vervalt automatisch; er blijft geen taaktoestand achter na een
+  herstart.
+
 ## [1.145.7] — 2026-12-11
 
 ### Toegevoegd
