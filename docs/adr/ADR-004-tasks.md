@@ -21,14 +21,14 @@ een UI-paneel en tests. Voorbeelden die al in de code staan:
 
 Dat levert veel code op voor één situatie, en iedere nieuwe situatie raakt
 dezelfde vijf lagen. De gebruiker vroeg daarom om een algemene manier waarop
-hij of zij zelf randgevallen kan instellen, zoals Homey-flows, zonder dat wij
+hij of zij zelf randgevallen kan instellen, zoals bij node-gebaseerde flow-editors, zonder dat wij
 per randgeval code schrijven.
 
-Onderzoek naar Home Assistant, Homey, openHAB, evcc, EMHASS en openEMS laat
+Onderzoek naar Home Assistant, openHAB, evcc, EMHASS en openEMS laat
 zien:
 
 1. een **eindige kaartcatalogus** met **onbeperkte gebruikersregels** is het
-   model dat schaalt (Homey, openHAB);
+   model dat schaalt (dit model);
 2. **gebeurtenissen** (edge) en **toestanden** (level) moeten verschillend
    worden behandeld; gebruikers halen ze anders door elkaar (Huang & Cakmak,
    2015);
@@ -39,6 +39,14 @@ zien:
    Python-gebaseerde regelengines);
 5. energie vraagt om **randvoorwaarden in de planner**, niet alleen om
    setpoints; een setpoint wordt bij de volgende solve overschreven.
+
+### Prior art en rechten
+
+Node-gebaseerde editors bestaan al langer, onder andere Node-RED, openHAB en
+Homey Advanced Flow. Taken is een eigen implementatie; er is geen code,
+grafisch materiaal of merk van derden overgenomen. Genoemde producten zijn
+eigendom van hun respectievelijke eigenaren en worden alleen ter vergelijking
+genoemd.
 
 ## Beslissing
 
@@ -137,7 +145,7 @@ expressies. De taal bestaat uit:
 - `minstens X minuten` op voorwaarden;
 - `niet` op voorwaarden.
 
-Dat is bewust minder dan Homey of HA. De complexiteit die daarmee verdwijnt
+Dat is bewust minder dan bij bestaande flow-editors. De complexiteit die daarmee verdwijnt
 (delay-state, variabelen, regelinterferentie) weegt zwaarder dan de vrijheid
 die zij toevoegt. Nieuwe behoeften worden opgelost met een nieuwe **kaart**,
 niet met een nieuwe taalconstructie.
@@ -149,9 +157,9 @@ niet met een nieuwe taalconstructie.
 - REST: `GET/POST/PUT/DELETE /api/tasks`, `/api/tasks/catalog`,
   `/api/tasks/templates`, `/api/tasks/validate`, `/api/tasks/test`,
   `/api/tasks/{id}/trace`, `/api/tasks/enabled`, `/api/tasks/notifications`.
-- UI: een nieuwe tab **Taken** met een canvas-editor zoals Homey Advanced
-  Flow: sleepbare kaarten, Ja/Nee/Onbekend-poorten, actieketens, pan/zoom,
-  een inspector per kaart, testknop, uitleg per knoop en een trace per taak.
+- UI: een nieuwe tab **Taken** met een canvas-editor met sleepbare kaarten,
+  Ja/Nee/Onbekend-poorten, actieketens, pan/zoom, een inspector per kaart,
+  testknop, uitleg per knoop en een trace per taak.
 - Sjablonen zijn content: vijf voorbeelden die de gebruiker kan toevoegen en
   aanpassen.
 
@@ -183,7 +191,7 @@ nooit infeasible maakt.
 |---|---|
 | Home Assistant-automatiseringen via MQTT | Vereist HA, kan geen planner-randvoorwaarden zetten, en de planner overschrijft setpoints binnen een kwartier. Twee breinen. |
 | Vrije YAML/Jinja (HA-model) | Geen types, debugginglast, YAML-valkuilen (booleans, indentatie) en geen veilige koppeling met de planner. |
-| Homey-canvas (Advanced Flow) | In eerste instantie te duur geacht in vanilla JS en op mobiel. Na de eerste versie toch gebouwd, omdat de Ja/Nee/Onbekend-vertakkingen precies passen op de drie-waarden-logica en de gebruikerservaring sterk verbeteren. Geen `ANY`/`ALL`-blokken in deze fase. |
+| Node-gebaseerd canvas | In eerste instantie te duur geacht in vanilla JS en op mobiel. Na de eerste versie toch gebouwd, omdat de Ja/Nee/Onbekend-vertakkingen precies passen op de drie-waarden-logica en de gebruikerservaring sterk verbeteren. Geen `ANY`/`ALL`-blokken in deze fase. |
 | Python-scripts in de app | Sandbox-escape-risico, geen voorspelbare latentie, geen capability-gating. |
 | Alleen vaste beleidsprofielen | Dekt de eenvoudige gevallen, maar niet de combinaties die de gebruiker zelf wil maken. |
 
@@ -240,5 +248,4 @@ Acceptatie:
 - YAML-import/export bovenop het JSON-model.
 - Samenvoegen, `ANY`/`ALL`-blokken en slepen van poort naar poort.
 - Extra kaarten voor warmtepomp, stekkers en notificaties buiten de app.
-- Een visuele graaf-editor (Advanced Flow) op het bestaande graafmodel.
 - Geleerde of voorgestelde taken op basis van historie.

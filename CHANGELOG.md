@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.5] — 2026-12-11
+
+### Gewijzigd
+
+- Documentatie: merkverwijzingen naar Homey zijn uit README, `docs/TASKS.md`
+  en de changelog gehaald en vervangen door neutrale beschrijvingen
+  ("visueel canvas", "node-gebaseerde regeleditor").
+- ADR-004 bevat nu één feitelijke prior-art-vermelding met een expliciete
+  verklaring dat Taken een eigen implementatie is en dat er geen code,
+  grafisch materiaal of merk van derden is overgenomen.
+- Het verouderde open punt "visuele graaf-editor" is uit ADR-004 verwijderd;
+  die editor is in beta.3 gebouwd.
+
 ## [1.146.0-beta.4] — 2026-12-11
 
 ### Verbeterd
@@ -17,9 +30,8 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 
 ### Toegevoegd
 
-- **Taken-canvas**: de editor is nu een graaf-canvas zoals Homey Advanced
-  Flow. Kaarten zijn sleepbare knopen met een inspector; pannen, zoomen en
-  "Passend" horen erbij.
+- **Taken-canvas**: de editor is nu een visueel graaf-canvas. Kaarten zijn
+  sleepbare knopen met een inspector; pannen, zoomen en "Passend" horen erbij.
 - **Ja/Nee/Onbekend-vertakkingen** op voorwaarden. Onbekende data volgt de
   Onbekend-poort; een lege poort stopt de route. Acties kunnen aan elkaar
   gekoppeld worden via de `next`-uitgang.

@@ -4,9 +4,9 @@
 > De functie is standaard uit. Zet haar aan via **Taken → Taken aanzetten**
 > of met `POST /api/tasks/enabled`.
 
-Met **Taken** stel je zelf regels samen zonder code, op een canvas zoals
-Homey Advanced Flow. Kaarten zijn knopen; je sleept ze, verbindt ze en kiest
-per voorwaarde een uitgang.
+Met **Taken** stel je zelf regels samen zonder code, op een visueel canvas
+met kaarten en vertakkingen. Kaarten zijn knopen; je sleept ze, verbindt ze en
+kiest per voorwaarde een uitgang.
 
 ```text
 Start → Auto is aangesloten ─Ja→ Laadmodus is Snel ─Ja→ Prijs > 22 ct ─Ja→ Accu mag auto niet ondersteunen
@@ -42,6 +42,9 @@ Alleen beheerders kunnen taken wijzigen. Lezen mag iedereen.
 ## Het canvas
 
 ![Taken-canvas: kaarten met Ja/Nee/Onbekend-vertakkingen](images/tasks-canvas.png)
+
+De editor is een eigen implementatie; er is geen code, grafisch materiaal of
+merk van derden overgenomen.
 
 - **Sleep** een kaart om hem te verplaatsen. De positie wordt opgeslagen.
 - **Sleep de achtergrond** om te pannen; gebruik het wiel of de zoomknoppen om

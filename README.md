@@ -266,9 +266,9 @@ externe CDN's of buildstappen nodig.
 
 ## Taken (beta)
 
-Op de tab **Taken** stel je zelf regels samen zonder code, op een canvas zoals
-Homey Advanced Flow. Je sleept kaarten, verbindt ze en kiest per voorwaarde
-**Ja**, **Nee** of **Onbekend**. Een **beleid** geldt zolang de route klopt; een
+Op de tab **Taken** stel je zelf regels samen zonder code, op een visueel
+canvas met kaarten en vertakkingen. Je sleept kaarten, verbindt ze en kiest per
+voorwaarde **Ja**, **Nee** of **Onbekend**. Een **beleid** geldt zolang de route klopt; een
 **gebeurtenis** start bij één `Als`-kaart en vuurt één keer. De kaartcatalogus
 komt uit de capabilities van de plugins, dus een nieuwe plugin krijgt
 automatisch de bijbehorende kaarten.
