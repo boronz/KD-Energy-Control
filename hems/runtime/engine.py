@@ -1085,6 +1085,8 @@ class HemsRuntime:
             allow_export=True,
             allow_curtailment=cfg.optimizer.allow_curtailment and pv_curtail,
             self_consumption_weight_eur_kwh=cfg.optimizer.self_consumption_weight_eur_kwh,
+            prefer_full_power=cfg.optimizer.prefer_full_power,
+            full_power_penalty_eur_kwh=cfg.optimizer.full_power_penalty_eur_kwh,
             peak_penalty_eur_kw=cfg.optimizer.peak_penalty_eur_kw,
             comfort_band_c=cfg.heat_pump.comfort_band_c,
             soft_constraint_penalty_eur_kwh=cfg.optimizer.soft_constraint_penalty_eur_kwh,

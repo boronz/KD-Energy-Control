@@ -320,6 +320,8 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     battery_charging_mode = cp.Variable(count, boolean=True)
     ev_on = cp.Variable(count, boolean=True)
     hp_on = cp.Variable(count, boolean=True)
+    battery_full_on: cp.Variable | None = None
+    ev_full_power_w = 0.0
 
     constraints: list[cp.Constraint] = []
 
@@ -380,6 +382,14 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         )
         max_charge = max(0.0, float(battery.max_charge_w))
         max_discharge = max(0.0, float(battery.max_discharge_w))
+        if params.prefer_full_power and max_charge > 0.0:
+            battery_full_on = cp.Variable(count, boolean=True)
+            constraints.extend(
+                [
+                    battery_charge <= max_charge * battery_full_on,
+                    battery_full_on <= battery_charging_mode,
+                ]
+            )
         min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
         max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
         soc_start_pct = _clamp(float(battery.soc_pct), min_pct, max_pct)
@@ -497,6 +507,7 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
             use_ev = False
         else:
             min_power = min(min_power, max_power)
+            ev_full_power_w = max_power
             eligible, deadline, fraction = _eligible_ev_slots(data.slots, ev.departure)
             ev_connected_values = eligible & use_ev
             for slot in range(count):
@@ -744,6 +755,20 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     if target_slack is not None:
         objective += float(params.battery_target_penalty_eur_kwh) * target_slack
     objective += profile.peak_penalty_eur_kw * peak / 1000.0
+    full_power_penalty = (
+        max(0.0, float(params.full_power_penalty_eur_kwh))
+        if params.prefer_full_power
+        else 0.0
+    )
+    if full_power_penalty > 0.0:
+        if use_ev and ev_full_power_w > 0.0:
+            ev_partial_w = ev_full_power_w * ev_on - ev_power
+            objective += full_power_penalty * cp.sum(cp.multiply(kwh_factor, ev_partial_w))
+        if battery_full_on is not None:
+            battery_partial_w = max_charge * battery_full_on - battery_charge
+            objective += full_power_penalty * cp.sum(
+                cp.multiply(kwh_factor, battery_partial_w)
+            )
     if ev_deficit is not None:
         objective += ev_soft_penalty * ev_deficit
     if thermal_slacks:

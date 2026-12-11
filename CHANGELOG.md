@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.8] — 2026-12-11
+
+### Toegevoegd
+
+- Nieuwe optimizeroptie `prefer_full_power`: EV en netgeladen batterij worden
+  bij voorkeur in volledige vermogensblokken in de goedkoopste kwartieren
+  geladen. Deelbelasting wordt met `full_power_penalty_eur_kwh` ontmoedigd;
+  harde zekering-, SOC- en minimumstroomgrenzen blijven leidend.
+- Instelbaar in de UI onder Planning.
+
 ## [1.145.7] — 2026-12-11
 
 ### Toegevoegd

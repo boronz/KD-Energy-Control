@@ -30,7 +30,7 @@ from .core.domain import (
 )
 from .core.timeutil import UTC
 
-VERSION = "1.145.7"
+VERSION = "1.145.8"
 
 
 # ---------------------------------------------------------------------------
@@ -682,6 +682,10 @@ class OptimizerConfig(BaseModel):
     #: Standaard uit; dit is een climatologie, geen weersvoorspelling.
     use_learned_pv_profile: bool = False
     self_consumption_weight_eur_kwh: float = 0.0
+    #: Laad EV en batterij bij voorkeur in volledige vermogensblokken in de
+    #: goedkoopste kwartieren, in plaats van gedeeltelijk over meer kwartieren.
+    prefer_full_power: bool = True
+    full_power_penalty_eur_kwh: float = 1.0
     peak_penalty_eur_kw: float = 0.0
     soft_constraint_penalty_eur_kwh: float = 50.0
     allow_curtailment: bool = True
@@ -696,6 +700,13 @@ class OptimizerConfig(BaseModel):
             data = dict(data)
             data.pop("horizon_h", None)
         return data
+
+    @field_validator("full_power_penalty_eur_kwh")
+    @classmethod
+    def _full_power_penalty(cls, value: float) -> float:
+        if not 0.0 <= value <= 100.0:
+            raise ValueError("volledige-blokboete moet tussen 0 en 100 EUR/kWh liggen")
+        return value
 
     @field_validator("interval_s")
     @classmethod
