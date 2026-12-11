@@ -141,7 +141,7 @@ heuristiek. Die levert altijd een veilig plan en markeert
 |---|---|
 | `cost_minimization` | Ongewijzigde netto kosten. |
 | `max_self_consumption` | Export wordt extra ontmoedigd; eigen verbruik krijgt een voorkeurswaarde. |
-| `self_sufficiency` | Import krijgt een zware boete; netimport minimaliseren gaat vóór prijs. |
+| `self_sufficiency` | Import krijgt een zware boete; daarnaast is de lokale CT-loop de standaard, behalve bij een laadplan of een te kleine prijsmarge. |
 | `peak_guard` | Piekvariabele met harde zekeringgrens en zware boete. |
 | `comfort` | EV-doel en temperatuurband worden hard; economie is ondergeschikt. |
 | `backup` | Houdt een reserve van 50% (of de bestaande SoC) en exporteert niet uit de accu. |
@@ -150,6 +150,13 @@ heuristiek. Die levert altijd een veilig plan en markeert
 
 De strategie verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is één
 MILP-kern.
+
+In `self_sufficiency` bepaalt niet alleen het plan maar ook de actuele
+importprijs of de accu lokaal mag ontladen. De grens is de goedkoopste
+laadprijs in het plan (anders `max_charge_price_eur_kwh`) gedeeld door het
+round-triprendement, plus degradatie. Ligt de importprijs daaronder, dan houdt
+de accu 0 W vast en levert het net. Een laadplan of een taakdie ontladen
+blokkeert, gaat vóór de CT-loop.
 
 ## Veiligheid en besturing
 

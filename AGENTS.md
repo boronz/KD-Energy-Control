@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.6**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.7**.
 
 ### Afgerond
 
@@ -207,8 +207,9 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.6**.
 - herstelde sectiesluiting voor Kosten, Laden, Warmtepomp en Instellingen;
 - KPI-strip op de laadpagina en live-statusstrook op de warmtepomp-pagina;
 - geforceerde planhertoepassing na DLB voorkomt een blijvend safety-setpoint;
-- lokale self-consumption alleen bij expliciete plannerkeuze of
-  `max_self_consumption`; een Hold blijft Hold;
+- lokale self-consumption bij expliciete plannerkeuze of
+  `max_self_consumption`; in zelfvoorzienend is het de standaard; een Hold
+  blijft Hold;
 - warmtepomp-nullwaarden crashen de veiligheids- en grootboeklus niet meer;
   dead-man wordt niet meer onbedoeld geactiveerd door een ontbrekende meting;
 - DLB wacht na een EV-commando op meetfeedback en voorkomt stapelen op oude
@@ -261,8 +262,9 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.6**.
   - `smart` start op planner-laadblokken;
   - `fast` maakt altijd maximaal vermogen beschikbaar; Tibber/auto bepalen
     start/stop en HEMS start daar geen sessie;
-- tijdens EV-laden volgt de batterij het planner-target buiten de local
-  CT-loop; geen automatische batterij-ondersteuning voor de EV;
+- buiten zelfvoorzienend volgt de batterij tijdens EV-laden het
+  planner-target buiten de local CT-loop; in zelfvoorzienend geldt de
+  local-CT-regel, tenzij een taak accu-steun blokkeert;
 - in `pv`-modus gaat PV-overschot eerst naar de EV;
 - na de sessie direct terug naar CT-loop/plan;
 - accu-ondersteuningsknop alleen in `fast`;
@@ -303,6 +305,12 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.6**.
     automatische layout als posities ontbreken;
   - mobiele canvas-first indeling; het canvas staat bovenaan en de
     taakgegevens scrollen eronder.
+  - **Zelfvoorzienend**: de lokale CT-loop is de standaard voor de accu
+    (als `local_self_consumption` aan staat), behalve bij een laadplan of een
+    importprijs onder de laadprijsdrempel (round-trip + degradatie); in die
+    gevallen houdt de accu 0 W vast. Een taak die ontladen of accu-steun voor
+    de auto blokkeert, blijft leidend; bij het bereiken van de accu-reserve
+    gaat de accu ook naar 0 W.
 - **Opgeruimd** in 1.146.0-beta.6: dode engine-methodes
   (`_apply_battery_hold`, `_apply_battery_assist`, `_fuse_limited_*`), de
   genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en

@@ -23,6 +23,7 @@ from hems.core.domain import (
     Plan,
     PlanSlot,
     PriceSlot,
+    StrategyName,
     TimeSlot,
 )
 from hems.core.ledger import LedgerStore
@@ -1431,3 +1432,167 @@ async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> 
     await runtime._ev_control_step()
     assert calls == [True, True]
     assert runtime._ev_battery_guard_active is False
+
+
+def _self_sufficiency_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
+    settings = Settings(
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'self-sufficiency.db'}",
+    )
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.optimizer.strategy = StrategyName.SELF_SUFFICIENCY
+    config.battery.enabled = True
+    config.battery.local_self_consumption = True
+    config.battery.max_charge_price_eur_kwh = max_charge_price
+    config.assets = [
+        AssetConfig(
+            id=config.battery.asset_id,
+            name="Accu",
+            kind=AssetKind.BATTERY,
+            adapter="test",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=60.0, power_w=0.0)}
+    )
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    return runtime, commands, config
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_uses_local_ct_by_default(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.30,
+        reason="idle",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-ct",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "self_consumption"
+    assert battery.value == pytest.approx(0.0)
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_honours_a_charge_plan(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_charge_w=2000.0,
+        price_import_eur_kwh=0.05,
+        reason="grid_charge",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-charge",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "setpoint"
+    assert battery.value == pytest.approx(2000.0)
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_holds_when_price_is_near_charge_price(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch, max_charge_price=0.20)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.10,
+        reason="idle",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-hold",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "hold"
+    assert battery.value == pytest.approx(0.0)
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_uses_the_planned_charge_price(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch, max_charge_price=0.30)
+    now = datetime.now(UTC)
+    current = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.25,
+        reason="idle",
+    )
+    later = PlanSlot(
+        start=now + timedelta(minutes=15),
+        end=now + timedelta(minutes=30),
+        battery_charge_w=2000.0,
+        price_import_eur_kwh=0.15,
+        reason="grid_charge",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-planned-charge",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=later.end,
+        slots=[current, later],
+    )
+    await runtime._apply_slot(plan, current, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "self_consumption"
+    assert battery.value == pytest.approx(0.0)
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=9.0, power_w=0.0)}
+    )
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.30,
+        reason="idle",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-reserve",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "hold"
+    assert battery.value == pytest.approx(0.0)

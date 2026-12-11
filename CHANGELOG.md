@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.7] — 2026-12-11
+
+### Gewijzigd
+
+- **Zelfvoorzienend**: de lokale CT-loop van de omvormer is nu de standaard
+  voor de accu (wanneer `local_self_consumption` aan staat). De accu gaat niet
+  meer alleen in expliciete self-consumption-kwartieren naar de CT-loop.
+- Uitzonderingen: een laadplan van de planner, een importprijs die te dicht
+  bij de laadprijs ligt (inclusief round-tripverlies en degradatie), en een
+  taak die ontladen of accu-ondersteuning voor de auto blokkeert. In de
+  prijs- en taakgevallen houdt de accu 0 W vast en levert het net.
+- De laadprijsreferentie is de goedkoopste laadprijs in het plan; zonder
+  laadplan wordt `max_charge_price_eur_kwh` gebruikt.
+- Tijdens een EV-sessie geldt in deze strategie dezelfde local-CT-regel, tenzij
+  een taak accu-ondersteuning voor de auto blokkeert.
+- Bij het bereiken van de accu-reserve gaat de accu naar 0 W in plaats van
+  lokaal verder te ontladen.
+
+### Tests
+
+- Vijf runtime-tests voor local CT, laadplan, prijsdrempel, de geplande
+  laadprijs en de accu-reserve.
+
 ## [1.146.0-beta.6] — 2026-12-11
 
 ### Toegevoegd

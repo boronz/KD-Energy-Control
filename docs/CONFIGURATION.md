@@ -300,15 +300,41 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 `fuse_a − grid.safety_margin_a` per fase. Zet de optie alleen aan als je bewust
 elke fase apart op nul wilt regelen.
 
-`local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren
-waarin de planner **expliciet self-consumption** kiest, of bij de
-`max_self_consumption`-strategie in een rustig kwartier. De Deye-adapter laat
-dan Remote Mode los, zodat de lokale zero-export/self-consumptionregeling het
-werkelijke huisverbruik volgt in plaats van een voorspeld wattage. Voorwaarde
-is dat de omvormer lokaal op zero export/self-consumption staat. Een gewone
-planner-Hold (`reason=idle`) blijft een expliciete 0 W-Hold; de batterij gaat
-dan niet naar de lokale CT-loop. De planner blijft de laad- en exportvensters
-bepalen.
+`local_self_consumption` laat de omvormer het restvermogen regelen. In de
+strategie `self_sufficiency` is de lokale CT-loop de **standaard** voor ieder
+kwartier. De Deye/Solis-adapter laat dan Remote Mode los, zodat de lokale
+zero-export/self-consumptionregeling het werkelijke huisverbruik volgt in
+plaats van een voorspeld wattage. Voorwaarde is dat de omvormer lokaal op zero
+export/self-consumption staat en dat `local_self_consumption` aan staat.
+
+In `self_sufficiency` zijn er drie uitzonderingen:
+
+1. **Laadplan.** Plant de planner een acculaadvermogen van meer dan 1 W (of
+   `reason=grid_charge`), dan stuurt de HEMS een expliciet laadsetpoint in
+   plaats van de CT-loop.
+2. **Prijs te dicht bij de laadprijs.** De referentie is de goedkoopste
+   laadprijs in het plan; is er geen laadplan, dan
+   `max_charge_price_eur_kwh`. De drempel is die prijs gedeeld door het
+   round-triprendement, plus `degradation_cost_eur_kwh`. Ligt de actuele
+   importprijs op of onder die drempel, dan houdt de accu 0 W vast en levert
+   het net. Zo wordt ontladen niet onrendabel ten opzichte van later laden.
+   Staat `max_charge_price_eur_kwh` op 0 en is er geen laadplan, dan is er geen
+   expliciete laadprijs en telt alleen de degradatie als drempel.
+3. **Taak of reserve blokkeert ontladen.** Een taak met
+   `battery_block_discharge` of `ev_battery_support=no` (tijdens een
+   EV-sessie) houdt de accu op 0 W. Ook wanneer de SoC de ingestelde
+   `reserve_soc_pct` (of de reserve van de omvormer) bereikt, gaat de accu naar
+   0 W in plaats van lokaal verder te ontladen.
+
+Tijdens een EV-sessie geldt dezelfde local-CT-regel: de accu volgt het
+huisverbruik, tenzij de planner een laadplan heeft, de prijsdrempel niet
+gehaald wordt of een taak accu-ondersteuning voor de auto blokkeert.
+
+Voor de overige strategieën blijft het oude gedrag gelden: de CT-loop alleen in
+kwartieren waarin de planner expliciet self-consumption kiest, of bij
+`max_self_consumption` in een rustig kwartier. Een gewone planner-Hold
+(`reason=idle`) blijft een expliciete 0 W-Hold. De planner blijft de laad- en
+exportvensters bepalen.
 
 `dynamic_target` kiest elke MPC-run een toekomstig venster van
 `target_window_h` uur (standaard 4) op basis van **vermeden kosten**:
