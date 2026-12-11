@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.8**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.9**.
 
 ### Afgerond
 
@@ -314,6 +314,14 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.8**.
     bij `self_consumption` alleen de release, daarna geen hold/setpoint meer.
     Een taak die ontladen of accu-steun voor de auto blokkeert, blijft leidend;
     bij het bereiken van de accu-reserve gaat de accu ook naar 0 W.
+- **UI-rework** in 1.146.0-beta.9: één licht designsysteem (warm neutraal,
+  groen accent, 4px-raster, radii 4/8/12) met vaste topbar en acht tabs
+  (Overzicht, Plan, Grootboek, Uitleg, Taken, Apparaten, Systeem, Instellingen);
+  per scherm een hoofdkolom met een rail van 360px; nieuwe Uitleg-pagina;
+  Apparaten als hub met sub-tabs Laadpalen en Warmtepomp (deep links `#laden`
+  en `#warmtepomp` blijven werken); Systeem blijft een eigen tab. Het donkere
+  thema en de themaknop zijn vervallen. Alle bestaande DOM-id's, routes en
+  API-koppelingen zijn behouden.
 - **Opgeruimd** in 1.146.0-beta.6: dode engine-methodes
   (`_apply_battery_hold`, `_apply_battery_assist`, `_fuse_limited_*`), de
   genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en

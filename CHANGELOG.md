@@ -3,6 +3,37 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.9] — 2026-12-11
+
+### Gewijzigd
+
+- **Volledige UI-rework** volgens het aangeleverde FigCraft-ontwerp: één licht
+  designsysteem met warme neutralen, groen accent, 4px-raster en radii 4/8/12.
+  Het donkere thema en de themaknop zijn vervallen.
+- Vaste topbar met merk, locatie, acht tabs, statuschips en de actie
+  **Plan opnieuw**.
+- Per scherm een hoofdkolom met een rail van 360px: veiligheidsstatus en
+  waarschuwingen op Overzicht, plannergezondheid en presets op Plan,
+  tariefopbouw en inzichten op Grootboek.
+- Nieuwe tab **Uitleg** met een uitleg van de kwartierplanning, de
+  veiligheidslus, de prioriteiten, het grootboek en de laadmodi.
+- **Apparaten** is één tab geworden met de sub-tabs Laadpalen en Warmtepomp;
+  `#laden` en `#warmtepomp` blijven als deep link werken.
+- **Systeem** blijft een eigen tab (adaptergezondheid, meetkwaliteit,
+  control-plane, audit, diagnostiek en back-up/restore).
+- **Grootboek** en **Plan** zijn de nieuwe namen van de kosten- en
+  planningspagina; de pagina's zelf houden hun bestaande id's en logica.
+- Knoppen, invoervelden, tabellen, chips, wizards, modals en het taken-canvas
+  zijn herstijld; de grafieken blijven eigen canvas-code en lezen dezelfde
+  CSS-variabelen.
+- De begroeting is grammaticaal hersteld ("Goedenavond" in plaats van
+  "Goed avond").
+
+### Opgelost
+
+- De grafiek-canvassen hebben nu een vaste hoogte in de HTML, zodat een
+  mislukte tekening de layout niet meer oprekt.
+
 ## [1.146.0-beta.8] — 2026-12-11
 
 ### Gewijzigd

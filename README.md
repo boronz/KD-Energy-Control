@@ -253,13 +253,18 @@ respectievelijk 100 kwartieren opleveren.
 
 | Tab | Inhoud |
 |---|---|
-| Overzicht | Live kaarten, prijzen, vermogensplan en slimme stekkers/schakelaars. |
-| Planning | Strategie, horizon, solverstatistieken en kwartiertabel. |
-| Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
-| Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
+| Overzicht | "Nu"-kaart met live waarden en zekering, energiekarten, kwartierprijzen, vermogensplan, komende kwartieren en een rail met systeemstatus en waarschuwingen. |
+| Plan | "Nu"-kaart, dag-KPI's, waarom-uitleg, daggrafiek, kwartiertabel, handmatige accu-override en control-plane. De rail toont plannergezondheid en presets. |
+| Grootboek | Netto kosten, import/export, eigen zon, per-apparaatallocatie, energieverloop, benchmark en tariefopbouw. |
+| Uitleg | Hoe de kwartierplanning, de veiligheidslus, de prioriteiten, het grootboek en de laadmodi werken. |
 | Taken | Zelf regels maken op een canvas met Ja/Nee/Onbekend-vertakkingen, sjablonen, uitleg en testknop. |
-| Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
+| Apparaten | Laadpalen (laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE) en Warmtepomp (vermogen, COP, temperaturen) als sub-tabs. |
+| Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
 | Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
+
+De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
+met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is
+geen themakeuze meer: de donkere variant is vervallen.
 
 De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
 externe CDN's of buildstappen nodig.

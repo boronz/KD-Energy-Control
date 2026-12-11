@@ -26,6 +26,7 @@ const state = {
   planTableCentered: false,
   sessions: [],
   tab: "overzicht",
+  deviceView: "laden",
   settingsSection: "algemeen",
   alertDismissed: false,
   pollTimer: null,
@@ -130,16 +131,6 @@ async function api(path, options = {}) {
 /* ------------------------------------------------------------------ */
 /* Thema, navigatie en login                                          */
 /* ------------------------------------------------------------------ */
-function initTheme() {
-  const saved = localStorage.getItem("hems-theme") || "dark";
-  document.documentElement.dataset.theme = saved;
-}
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem("hems-theme", next);
-  redrawCharts();
-}
 function showLogin() {
   $("#loginModal").classList.remove("hidden");
   $("#loginError")?.classList.add("hidden");
@@ -177,26 +168,41 @@ function applyRole() {
 
 function route() {
   const hash = (location.hash || "#overzicht").replace("#", "");
-  const allowed = ["overzicht", "planning", "kosten", "laden", "taken", "warmtepomp", "systeem", "instellingen"];
-  state.tab = allowed.includes(hash) ? hash : "overzicht";
-  if (state.tab === "instellingen" && state.role !== "admin") state.tab = "overzicht";
-  if (state.tab === "warmtepomp" && !hasHeatPump()) state.tab = "overzicht";
+  const allowed = ["overzicht", "uitleg", "planning", "kosten", "apparaten", "laden", "warmtepomp", "taken", "systeem", "instellingen"];
+  const requested = allowed.includes(hash) ? hash : "overzicht";
+  if (requested === "laden" || requested === "warmtepomp") state.deviceView = requested;
+  let tab = requested === "laden" || requested === "warmtepomp" ? "apparaten" : requested;
+  if (tab === "apparaten" && state.deviceView === "warmtepomp" && !hasHeatPump()) {
+    state.deviceView = "laden";
+    if (location.hash === "#warmtepomp") location.hash = "apparaten";
+  }
+  if (tab === "instellingen" && state.role !== "admin") tab = "overzicht";
+  state.tab = tab;
   $$(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === state.tab));
   $$(".tab-page").forEach((page) => page.classList.toggle("active", page.id === `tab-${state.tab}`));
+  renderDeviceView();
   if (state.tab === "kosten") loadCosts();
-  if (state.tab === "laden") { loadSessions(); renderEvControl(); }
+  if (state.tab === "apparaten") {
+    if (state.deviceView === "warmtepomp") loadHeatPump();
+    else { loadSessions(); renderEvControl(); }
+  }
   if (state.tab === "taken") loadTasks(true);
   if (state.tab === "instellingen") renderSettings();
   if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); drawFullPlan(); }
-  if (state.tab === "warmtepomp") loadHeatPump();
   if (state.tab === "systeem") loadSystem();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function renderDeviceView() {
+  const view = state.deviceView === "warmtepomp" && hasHeatPump() ? "warmtepomp" : "laden";
+  $$("#tab-apparaten .device-view").forEach((panel) => panel.classList.toggle("active", panel.dataset.deviceView === view));
+  $$("#tab-apparaten .subnav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.deviceView === view));
+}
+
 function initNav() {
   $$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.tab; }));
+  $$(".subnav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.deviceView; }));
   window.addEventListener("hashchange", route);
-  $("#themeToggle").addEventListener("click", toggleTheme);
   $("#refreshBtn").addEventListener("click", () => refreshAll(true));
   $("#systemRefreshBtn")?.addEventListener("click", loadSystem);
   $("#systemDiagBtn")?.addEventListener("click", () => downloadServerFile("system/diagnostics", "kd-energy-control-diagnostics.json").catch((error) => toast(error.message, "err")));
@@ -733,7 +739,10 @@ function renderStatus(status) {
   $("#todayLabel").textContent = dayFmt.format(now);
   if (state.config?.site?.name) {
     $("#siteSubtitle").textContent = `${state.config.site.name} · live inzicht en slimme sturing.`;
-    $("#greeting").textContent = `Goed ${now.getHours() < 12 ? "ochtend" : now.getHours() < 18 ? "middag" : "avond"}, ${state.config.site.name}.`;
+    const siteName = $("#siteName");
+    if (siteName) siteName.textContent = state.config.site.name;
+    const partOfDay = now.getHours() < 12 ? "Goedemorgen" : now.getHours() < 18 ? "Goedemiddag" : "Goedenavond";
+    $("#greeting").textContent = `${partOfDay}, ${state.config.site.name}.`;
   }
   const mode = status.mode || "simulation";
   const chip = $("#modeChip");
@@ -1030,7 +1039,10 @@ function updateHeatPumpNav() {
   const button = $("#navWarmtepomp");
   const present = hasHeatPump();
   if (button) button.classList.toggle("hidden", !present);
-  if (!present && state.tab === "warmtepomp") location.hash = "overzicht";
+  if (!present && state.deviceView === "warmtepomp") {
+    state.deviceView = "laden";
+    if (state.tab === "apparaten") renderDeviceView();
+  }
 }
 
 async function loadHeatPump() {
@@ -7159,7 +7171,6 @@ function initTasks() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTheme();
   initNav();
   initChartLegends();
   initPlanning();

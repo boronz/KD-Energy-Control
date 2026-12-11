@@ -57,7 +57,7 @@ def _mode_for_slot(
     reserve: float,
     break_even: float,
 ) -> tuple[BatteryMode, str]:
-    if float(slot.battery_charge_w) > 1.0 or slot.reason is PlanReason.GRID_CHARGE:
+    if float(slot.battery_charge_w) > 1.0 or slot.reason == PlanReason.GRID_CHARGE:
         return "setpoint", "laadplan"
     end_soc = slot.soc_pct if slot.soc_pct is not None else start_soc
     soc_low = min(
