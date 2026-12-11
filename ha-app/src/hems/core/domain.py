@@ -581,6 +581,8 @@ class OptimizationParams(DomainModel):
     battery_allow_grid_charge: bool = False
     battery_grid_charge_tax_ack: bool = False
     battery_max_charge_price_eur_kwh: float = 0.0
+    #: Laat de planner per kwartier local-CT/hold modi aanwijzen.
+    battery_local_ct: bool = False
     battery_target_kwh: float = 0.0
     battery_target_index: int | None = None
     battery_target_max_price_eur_kwh: float = 0.0
@@ -677,6 +679,12 @@ class PlanSlot(TimeSlot):
     grid_export_w: float = 0.0
     battery_charge_w: float = 0.0
     battery_discharge_w: float = 0.0
+    #: Uitvoermodus die de planner voor dit kwartier kiest.
+    #: ``self_consumption`` = lokale CT-loop, ``hold`` = 0 W, ``setpoint`` =
+    #: het geplande laad-/ontlaadvermogen.
+    battery_mode: Literal["setpoint", "self_consumption", "hold"] = "setpoint"
+    #: Korte uitleg waarom de planner deze modus koos (voor de UI/trace).
+    battery_reason: str = ""
     ev_power_w: float = 0.0
     ev_current_a: float = 0.0
     ev_connected: bool = False

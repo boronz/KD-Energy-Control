@@ -302,7 +302,10 @@ elke fase apart op nul wilt regelen.
 
 `local_self_consumption` laat de omvormer het restvermogen regelen. In de
 strategie `self_sufficiency` is de lokale CT-loop de **standaard** voor ieder
-kwartier. De Deye/Solis-adapter laat dan Remote Mode los, zodat de lokale
+kwartier. De planner schrijft de gekozen uitvoermodus per kwartier in
+`battery_mode` (`self_consumption`, `hold` of `setpoint`); de runtime voert
+die mode uit en verzint hem niet meer zelf. In het plan zie je daardoor
+"Lokaal CT" of "Hold" in plaats van een setpoint dat toch niet wordt gestuurd. De Deye/Solis-adapter laat dan Remote Mode los, zodat de lokale
 zero-export/self-consumptionregeling het werkelijke huisverbruik volgt in
 plaats van een voorspeld wattage. Voorwaarde is dat de omvormer lokaal op zero
 export/self-consumption staat en dat `local_self_consumption` aan staat.

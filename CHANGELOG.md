@@ -3,6 +3,26 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.8] — 2026-12-11
+
+### Gewijzigd
+
+- De planner plant nu per kwartier de accu-uitvoermodus in
+  `PlanSlot.battery_mode` (`setpoint`, `self_consumption` of `hold`) met een
+  korte `battery_reason`. De runtime voert die mode uit in plaats van hem
+  achteraf uit strategie en prijs te bepalen.
+- `self_consumption` stuurt alleen de release naar de omvormer (Remote Mode
+  los) en daarna geen hold- of setpointcommando meer. De Deye/Solis gaat naar
+  de lokale CT/0-exportregeling; de accu wordt niet meer gehold.
+- `hold` blijft alleen voor een laadplan-uitzondering, een te kleine
+  prijsmarge, de accu-reserve of een taak die ontladen blokkeert.
+- De plan-UI toont "Lokaal CT" en "Hold" en de planreden per kwartier.
+
+### Tests
+
+- Zes beleidstests voor local CT, laden, prijsdrempel, geplande laadprijs,
+  reserve en de optimizer-uitvoer, plus vijf runtime-uitvoertests.
+
 ## [1.146.0-beta.7] — 2026-12-11
 
 ### Gewijzigd

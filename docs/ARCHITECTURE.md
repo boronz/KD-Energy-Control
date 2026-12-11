@@ -151,6 +151,13 @@ heuristiek. Die levert altijd een veilig plan en markeert
 De strategie verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is één
 MILP-kern.
 
+De planner schrijft de gekozen accu-uitvoermodus per kwartier in
+`PlanSlot.battery_mode` (`setpoint`, `self_consumption` of `hold`), met een
+korte `battery_reason`. De runtime voert die mode uit; bij `self_consumption`
+wordt alleen de Remote Mode losgelaten en daarna geen hold- of setpointcommando
+meer gestuurd. Zo blijft het plan de bron van waarheid en gaat de Deye/Solis
+naar de lokale CT/0-exportregeling.
+
 In `self_sufficiency` bepaalt niet alleen het plan maar ook de actuele
 importprijs of de accu lokaal mag ontladen. De grens is de goedkoopste
 laadprijs in het plan (anders `max_charge_price_eur_kwh`) gedeeld door het

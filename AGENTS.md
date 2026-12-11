@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.7**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.8**.
 
 ### Afgerond
 
@@ -305,12 +305,15 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.7**.
     automatische layout als posities ontbreken;
   - mobiele canvas-first indeling; het canvas staat bovenaan en de
     taakgegevens scrollen eronder.
-  - **Zelfvoorzienend**: de lokale CT-loop is de standaard voor de accu
-    (als `local_self_consumption` aan staat), behalve bij een laadplan of een
+  - **Zelfvoorzienend**: de planner schrijft per kwartier
+    `battery_mode`/`battery_reason` (`self_consumption`, `hold` of
+    `setpoint`). De lokale CT-loop is de standaard (als
+    `local_self_consumption` aan staat), behalve bij een laadplan of een
     importprijs onder de laadprijsdrempel (round-trip + degradatie); in die
-    gevallen houdt de accu 0 W vast. Een taak die ontladen of accu-steun voor
-    de auto blokkeert, blijft leidend; bij het bereiken van de accu-reserve
-    gaat de accu ook naar 0 W.
+    gevallen plant de planner een hold. De runtime voert de mode uit en stuurt
+    bij `self_consumption` alleen de release, daarna geen hold/setpoint meer.
+    Een taak die ontladen of accu-steun voor de auto blokkeert, blijft leidend;
+    bij het bereiken van de accu-reserve gaat de accu ook naar 0 W.
 - **Opgeruimd** in 1.146.0-beta.6: dode engine-methodes
   (`_apply_battery_hold`, `_apply_battery_assist`, `_fuse_limited_*`), de
   genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en

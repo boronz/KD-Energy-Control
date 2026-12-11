@@ -39,12 +39,10 @@ from ..core.domain import (
     OptimizationParams,
     OptimizerStatus,
     Plan,
-    PlanReason,
     PlanSlot,
     PriceSeries,
     PriceSlot,
     RuntimeStatus,
-    StrategyName,
     ThermalState,
     TimeSlot,
 )
@@ -1057,6 +1055,7 @@ class HemsRuntime:
             battery_allow_grid_charge=grid_charge,
             battery_grid_charge_tax_ack=cfg.battery.grid_charge_tax_ack,
             battery_max_charge_price_eur_kwh=max_charge_price,
+            battery_local_ct=bool(cfg.battery.local_self_consumption),
             battery_reserve_until_pct=(
                 float(planner.battery_reserve_pct)
                 if planner.battery_reserve_pct is not None
@@ -1261,100 +1260,6 @@ class HemsRuntime:
         target = min(headroom, max(0.0, battery_value + unused_ev))
         return round(target, 1)
 
-    def _local_ct_break_even(self, plan: Plan, slot: PlanSlot) -> float:
-        """Prijs waarbij ontladen net niet rendabel is.
-
-        De referentie is de prijs waarop de accu later weer wordt geladen:
-        eerst de goedkoopste laadprijs in het plan, anders de ingestelde
-        maximale laadprijs. Daarna komen de round-tripverliezen en de
-        degradatie erbij.
-        """
-        configured = max(0.0, float(self.config.battery.max_charge_price_eur_kwh))
-        planned = [
-            float(item.price_import_eur_kwh)
-            for item in plan.slots
-            if float(item.battery_charge_w) > 1.0
-        ]
-        if planned:
-            charge_price = min(planned)
-            if configured > 0.0:
-                charge_price = min(charge_price, configured)
-        else:
-            charge_price = configured
-        efficiency = max(0.05, min(1.0, float(self.config.battery.efficiency)))
-        charge_eff = float(self.config.battery.charge_efficiency or math.sqrt(efficiency))
-        discharge_eff = float(self.config.battery.discharge_efficiency or math.sqrt(efficiency))
-        roundtrip = max(0.05, min(1.0, charge_eff * discharge_eff))
-        degradation = max(0.0, float(self.config.battery.degradation_cost_eur_kwh))
-        return charge_price / roundtrip + degradation
-
-    def _self_sufficiency_battery(
-        self, plan: Plan, slot: PlanSlot, *, ev_active: bool
-    ) -> tuple[
-        float,
-        Literal["setpoint", "self_consumption", "hold"],
-        str,
-        dict[str, Any],
-    ] | None:
-        """Bepaal het accucommando in de zelfvoorzienend-strategie.
-
-        De lokale CT-loop is de standaard, behalve wanneer de planner een
-        laadplan heeft of wanneer ontladen financieel niet uitkan. Een taak
-        die accu-ondersteuning voor de auto blokkeert, blijft leidend.
-        """
-        if self.config.optimizer.strategy is not StrategyName.SELF_SUFFICIENCY:
-            return None
-        if not self.config.battery.local_self_consumption:
-            return None
-        if ev_active and self._ev_assist_active:
-            # Een handmatige accu-boost is een expliciete gebruikerskeuze.
-            return None
-        planned_charge = (
-            float(slot.battery_charge_w) > 1.0
-            or slot.reason == PlanReason.GRID_CHARGE
-        )
-        if planned_charge:
-            return None
-        payload = {"allow_grid_charge": self._grid_charge_allowed()}
-        battery = self.house.battery
-        if battery is not None and battery.soc_pct is not None:
-            reserve = max(
-                float(self.config.battery.reserve_soc_pct),
-                float(battery.reserve_soc_pct),
-            )
-            if float(battery.soc_pct) <= reserve + 0.5:
-                return (
-                    0.0,
-                    "hold",
-                    "Zelfvoorzienend · accu-reserve bereikt",
-                    payload,
-                )
-        if ev_active and self.tasks.planner.ev_battery_support is False:
-            return (
-                0.0,
-                "hold",
-                "Zelfvoorzienend · taak blokkeert accu naar de auto",
-                payload,
-            )
-        price = float(slot.price_import_eur_kwh)
-        break_even = self._local_ct_break_even(plan, slot)
-        if price <= break_even:
-            return (
-                0.0,
-                "hold",
-                (
-                    "Zelfvoorzienend · ontladen niet rendabel "
-                    f"(import {price * 100:.1f} ct < {break_even * 100:.1f} ct)"
-                ),
-                payload,
-            )
-        return (
-            0.0,
-            "self_consumption",
-            "Zelfvoorzienend · lokaal eigen verbruik",
-            payload,
-        )
-
     async def _apply_slot(self, plan: Plan, slot: PlanSlot, *, force: bool = False) -> None:
         now = datetime.now(UTC)
         commands: list[ControlCommand] = []
@@ -1392,18 +1297,79 @@ class HemsRuntime:
             grid_charge_allowed = self._grid_charge_allowed()
             ev_active = self._ev_session_active()
             battery_mode: Literal["setpoint", "self_consumption", "hold"]
-            self_sufficiency = self._self_sufficiency_battery(
-                plan, slot, ev_active=ev_active
+            battery_payload = {"allow_grid_charge": grid_charge_allowed}
+            plan_mode = slot.battery_mode
+            ev = self.house.ev
+            manual_assist = (
+                ev_active
+                and self._ev_assist_active
+                and self.config.ev.mode == "fast"
+                and ev is not None
+                and float(ev.power_w) > 100.0
             )
-            if self_sufficiency is not None:
-                battery_value, battery_mode, battery_reason, battery_payload = (
-                    self_sufficiency
+            if manual_assist and ev is not None:
+                assist = min(
+                    float(ev.power_w),
+                    max(0.0, float(self.config.battery.max_discharge_w)),
                 )
+                assist = min(assist, max(0.0, float(self.house.battery.max_discharge_w)))
+                battery_value = -round(assist, 1) if assist >= 100.0 else 0.0
+                battery_mode = "setpoint"
+                battery_reason = "EV handmatige boost: accu ondersteunt"
+                battery_payload = {
+                    "allow_grid_charge": bool(self.config.battery.allow_grid_charge)
+                }
+            elif plan_mode == "self_consumption":
+                battery = self.house.battery
+                reserve = max(
+                    float(self.config.battery.reserve_soc_pct),
+                    float(battery.reserve_soc_pct),
+                )
+                if not self.config.battery.local_self_consumption:
+                    battery_value = 0.0
+                    battery_mode = "hold"
+                    battery_reason = "Plan: lokale CT staat uit"
+                elif battery.soc_pct is not None and float(battery.soc_pct) <= reserve + 0.5:
+                    battery_value = 0.0
+                    battery_mode = "hold"
+                    battery_reason = "Plan: accu-reserve bereikt"
+                elif ev_active and self.tasks.planner.ev_battery_support is False:
+                    battery_value = 0.0
+                    battery_mode = "hold"
+                    battery_reason = "Plan: taak blokkeert accu naar de auto"
+                else:
+                    battery_value = 0.0
+                    battery_mode = "self_consumption"
+                    battery_reason = f"Plan: {slot.battery_reason or 'lokaal eigen verbruik'}"
+            elif plan_mode == "hold":
+                battery_value = 0.0
+                battery_mode = "hold"
+                battery_reason = f"Plan: {slot.battery_reason or 'accu Hold'}"
+            elif ev_active:
+                # Tijdens een EV-sessie volgt de accu het plan, tenzij de
+                # zelfvoorzienend-planner hierboven al local CT of hold koos.
+                battery_value = round(
+                    float(slot.battery_charge_w) - float(slot.battery_discharge_w), 1
+                )
+                if self.config.ev.mode == "pv" and battery_value > 0.0:
+                    # PV-overschot is voor de EV, niet voor de accu.
+                    battery_value = 0.0
+                    battery_reason = "EV PV: PV-overschot naar auto"
+                else:
+                    battery_reason = "EV actief: batterij volgt plan"
+                battery_mode = "hold" if abs(battery_value) < 1.0 else "setpoint"
+                battery_payload = {
+                    "allow_grid_charge": bool(self.config.battery.allow_grid_charge)
+                }
             else:
-                # Lokale CT-regeling alleen wanneer de planner expliciet
-                # self-consumption kiest, of bij de self-consumption-strategie
-                # in een rustig kwartier. Een normale Hold (reason=idle) blijft
-                # Hold; anders zou de omvormer alsnog lokaal gaan ontladen.
+                battery_value = round(
+                    self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1
+                )
+                if battery_value > 0.0:
+                    battery_value = self._adjust_battery_for_headroom(slot, battery_value)
+                # Behoud de bestaande expliciete local-CT-regel voor de
+                # overige strategieën. In zelfvoorzienend komt de mode uit het
+                # plan en is deze tak alleen voor een gepland laadsetpoint.
                 explicit_self_consumption = (
                     slot.reason == "self_consumption"
                     or (
@@ -1412,8 +1378,7 @@ class HemsRuntime:
                     )
                 )
                 local_self_consumption = bool(
-                    not ev_active
-                    and self.config.battery.local_self_consumption
+                    self.config.battery.local_self_consumption
                     and explicit_self_consumption
                     and slot.grid_export_w <= 1.0
                     and slot.curtail_w <= 1.0
@@ -1421,50 +1386,17 @@ class HemsRuntime:
                     and slot.battery_discharge_w <= 1.0
                     and slot.ev_power_w <= 1.0
                 )
-                if ev_active:
-                    # Tijdens een EV-sessie is de lokale CT-loop niet
-                    # toegestaan: die zou de EV als huisverbruik zien en de
-                    # accu voor de EV laten ontladen. We volgen daarom exact
-                    # het plan.
-                    battery_value = round(
-                        float(slot.battery_charge_w) - float(slot.battery_discharge_w), 1
-                    )
-                    if self.config.ev.mode == "pv" and battery_value > 0.0:
-                        # PV-overschot is voor de EV, niet voor de accu.
-                        battery_value = 0.0
-                        battery_reason = "EV PV: PV-overschot naar auto"
-                    else:
-                        battery_reason = "EV actief: batterij volgt plan"
-                    if (
-                        self._ev_assist_active
-                        and self.config.ev.mode == "fast"
-                        and self.house.ev is not None
-                        and float(self.house.ev.power_w) > 100.0
-                    ):
-                        assist = min(
-                            float(self.house.ev.power_w),
-                            max(0.0, float(self.config.battery.max_discharge_w)),
-                        )
-                        assist = min(assist, max(0.0, float(self.house.battery.max_discharge_w)))
-                        battery_value = -round(assist, 1) if assist >= 100.0 else 0.0
-                        battery_reason = "EV handmatige boost: accu ondersteunt"
-                    battery_mode = "hold" if abs(battery_value) < 1.0 else "setpoint"
-                    battery_payload = {
-                        "allow_grid_charge": bool(self.config.battery.allow_grid_charge)
-                    }
-                else:
-                    battery_value = round(
-                        self._fuse_guard_values(slot)[1] - slot.battery_discharge_w, 1
-                    )
-                    if battery_value > 0.0:
-                        battery_value = self._adjust_battery_for_headroom(slot, battery_value)
-                    battery_mode = "self_consumption" if local_self_consumption else "setpoint"
-                    battery_reason = (
-                        f"MPC {plan.strategy.value} · lokaal eigen verbruik"
-                        if local_self_consumption
+                battery_mode = "self_consumption" if local_self_consumption else "setpoint"
+                battery_reason = (
+                    f"MPC {plan.strategy.value} · lokaal eigen verbruik"
+                    if local_self_consumption
+                    else (
+                        f"Plan: {slot.battery_reason}"
+                        if slot.battery_reason
                         else f"MPC {plan.strategy.value}"
                     )
-                    battery_payload = {"allow_grid_charge": grid_charge_allowed}
+                )
+                battery_payload = {"allow_grid_charge": grid_charge_allowed}
             battery_value, battery_mode, battery_reason = self._task_battery(
                 battery_value, battery_mode, battery_reason
             )

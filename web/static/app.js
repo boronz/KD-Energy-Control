@@ -491,12 +491,23 @@ function dayCostSummary() {
 
 function slotAction(slot) {
   if (!slot) return "Geen plan";
+  if (slot.battery_mode === "self_consumption") return "Lokaal eigen verbruik (0-export)";
+  if (slot.battery_mode === "hold") return "Accu Hold";
   const battery = Number(slot.battery_charge_w || 0) - Number(slot.battery_discharge_w || 0);
   const ev = Number(slot.ev_power_w || 0);
   if (battery > 100) return `Batterij laden ${num(battery, 0)} W`;
   if (battery < -100) return `Batterij ontladen ${num(-battery, 0)} W`;
   if (ev > 100) return `EV laden ${num(ev, 0)} W`;
   return "Batterij Hold";
+}
+
+function batteryPlanLabel(slot, watts = true) {
+  if (!slot) return "—";
+  if (slot.battery_mode === "self_consumption") return "Lokaal CT";
+  if (slot.battery_mode === "hold") return "Hold";
+  if (!watts) return "Setpoint";
+  const battery = Number(slot.battery_charge_w || 0) - Number(slot.battery_discharge_w || 0);
+  return `${battery >= 0 ? "+" : ""}${num(battery, 0)} W`;
 }
 
 function renderOverviewDay() {
@@ -549,7 +560,7 @@ function renderPlanDay() {
   $("#planNowDetail").textContent = current ? `${timeLabel(current.start)}–${timeLabel(current.end)} · ${reasonLabel(current.reason)}` : "Wacht op een nieuw plan.";
   const battery = Number(current?.battery_charge_w || 0) - Number(current?.battery_discharge_w || 0);
   const net = Number(current?.grid_import_w || 0) - Number(current?.grid_export_w || 0);
-  $("#planNowBattery").textContent = Math.abs(battery) > 50 ? `${battery > 0 ? "+" : ""}${num(battery, 0)} W` : "Hold";
+  $("#planNowBattery").textContent = batteryPlanLabel(current);
   $("#planNowGrid").textContent = net === 0 ? "0 W" : `${net > 0 ? "+" : ""}${num(net, 0)} W`;
   $("#planNowEv").textContent = `${num(current?.ev_power_w || 0, 0)} W`;
   $("#planNowNext").textContent = next ? `${timeLabel(next.start)} · ${slotAction(next)}` : "—";
@@ -1584,7 +1595,11 @@ function bindPlanTooltip(canvas, tooltipId, slotsGetter, pad, plotW) {
     if (!slot) return;
     const net = Number(slot.grid_import_w || 0) - Number(slot.grid_export_w || 0);
     const battery = Number(slot.battery_charge_w || 0) - Number(slot.battery_discharge_w || 0);
-    const batteryLabel = battery > 50 ? `laden ${num(battery)} W` : battery < -50 ? `ontladen ${num(-battery)} W` : "stand-by";
+    const batteryLabel = slot.battery_mode === "self_consumption"
+      ? "lokaal CT (0-export)"
+      : slot.battery_mode === "hold"
+        ? "hold"
+        : battery > 50 ? `laden ${num(battery)} W` : battery < -50 ? `ontladen ${num(-battery)} W` : "stand-by";
     const netLabel = net >= 0 ? `afname ${num(net)} W` : `teruglevering ${num(-net)} W`;
     tooltip.innerHTML = `<strong>${timeLabel(slot.start)}–${timeLabel(slot.end)}</strong><br>` +
       `inkoop ${num(Number(slot.price_import_eur_kwh || 0) * 100, 1)} ct · verkoop ${num(Number(slot.price_export_eur_kwh || 0) * 100, 1)} ct<br>` +
@@ -2181,12 +2196,17 @@ function renderUpcoming() {
   body.innerHTML = slots.map((slot) => {
     const net = Number(slot.grid_import_w) - Number(slot.grid_export_w);
     const battery = Number(slot.battery_charge_w) - Number(slot.battery_discharge_w);
+    const batteryCell = slot.battery_mode === "self_consumption"
+      ? '<span class="badge">lokaal CT</span>'
+      : slot.battery_mode === "hold"
+        ? '<span class="badge">hold</span>'
+        : `<span class="${battery >= 0 ? "pos" : "neg"}">${battery >= 0 ? "+" : ""}${num(battery)} W</span>`;
     return `<tr>
       <td>${timeLabel(slot.start)}</td>
       <td>${num(slot.price_import_eur_kwh * 100, 1)} ct</td>
       <td>${num(slot.pv_w)} W</td>
       <td>${num(slot.ev_power_w)} W</td>
-      <td class="${battery >= 0 ? "pos" : "neg"}">${battery >= 0 ? "+" : ""}${num(battery)} W</td>
+      <td>${batteryCell}</td>
       <td class="${net <= 0 ? "pos" : ""}">${net > 0 ? "+" : ""}${num(net)} W</td>
     </tr>`;
   }).join("");
@@ -2208,10 +2228,10 @@ function renderPlanTable() {
       <td>${num(slot.baseload_w)} W</td>
       <td>${num(slot.ev_power_w)} W</td>
       <td>${num(slot.hp_power_w)} W</td>
-      <td class="${battery >= 0 ? "pos" : "neg"}">${battery >= 0 ? "+" : ""}${num(battery)} W</td>
+      <td class="${battery >= 0 ? "pos" : "neg"}">${batteryPlanLabel(slot)}</td>
       <td class="${net <= 0 ? "pos" : ""}">${net > 0 ? "+" : ""}${num(net)} W</td>
       <td>${slot.soc_pct === null || slot.soc_pct === undefined ? "—" : `${num(slot.soc_pct, 0)}%`}</td>
-      <td><span class="badge">${esc(reasonLabel(slot.reason))}</span></td>
+      <td><span class="badge">${esc(reasonLabel(slot.reason))}</span>${slot.battery_reason ? ` <small class="muted">${esc(slot.battery_reason)}</small>` : ""}</td>
     </tr>`;
   }).join("");
   centerPlanTableOnCurrent();
