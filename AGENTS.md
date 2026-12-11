@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.10**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.11**.
 
 ### Afgerond
 
@@ -314,6 +314,11 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.10**.
     bij `self_consumption` alleen de release, daarna geen hold/setpoint meer.
     Een taak die ontladen of accu-steun voor de auto blokkeert, blijft leidend;
     bij het bereiken van de accu-reserve gaat de accu ook naar 0 W.
+- **Taken** in 1.146.0-beta.11: drieluik met automatiseringen en sjablonen
+  links, canvas met kruimelpad en Simuleren/Activeren in het midden en de
+  inspector rechts; geen editor-modal meer, wel Dupliceren, uitvoerlog per
+  knoop en canvasstatistieken. Meldingen- en Nu-actief-paneel zijn vervangen
+  door een compacte strip.
 - **Overzicht** in 1.146.0-beta.10: NU-kaart met actie, vijf metingen en
   fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast
   elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking,

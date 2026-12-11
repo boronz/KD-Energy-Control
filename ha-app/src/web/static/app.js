@@ -5975,14 +5975,20 @@ async function loadTaskCatalog() {
 }
 
 function renderTasks() {
-  const off = $("#tasksOffNotice");
   const list = $("#taskList");
-  const templates = $("#taskTemplatesPanel");
   if (!list) return;
   const enabled = state.tasks.enabled;
   const admin = state.role === "admin";
+  const off = $("#tasksOffNotice");
   if (off) off.classList.toggle("hidden", enabled);
-  if (templates) templates.classList.toggle("hidden", !enabled);
+  const items = state.tasks.items || [];
+  const count = $("#taskCount");
+  if (count) count.textContent = `${items.length} regel${items.length === 1 ? "" : "s"}`;
+  const badge = $("#tasksEnabledBadge");
+  if (badge) {
+    badge.textContent = enabled ? "AAN" : "UIT";
+    badge.className = `task-badge ${enabled ? "active" : "invalid"}`;
+  }
   const newBtn = $("#taskNewBtn");
   if (newBtn) newBtn.disabled = !enabled || !admin;
   const errors = state.tasks.status?.errors || [];
@@ -5996,53 +6002,49 @@ function renderTasks() {
     }
   }
   if (!enabled) {
-    list.innerHTML = `<div class="task-empty">Taken staan uit. Zet de functie aan om regels te maken.</div>`;
-    renderTaskStatus();
-    renderTaskNotifications();
+    list.innerHTML = `<div class="task-empty">Taken staan uit.</div>`;
+    if (state.tasks.draft) {
+      state.tasks.draft = null;
+      state.tasks.editorNew = false;
+    }
+    renderTaskTemplates(admin);
+    renderTasksActiveStrip();
+    renderTaskEditor();
     return;
   }
-  const items = state.tasks.items || [];
   if (!items.length) {
-    list.innerHTML = `<div class="task-empty">Nog geen taken. Maak je eerste taak of kies een sjabloon hieronder.</div>`;
+    list.innerHTML = `<div class="task-empty">Nog geen regels. Maak je eerste regel of kies een sjabloon.</div>`;
   } else {
     list.innerHTML = items.map((task) => renderTaskCard(task, admin)).join("");
   }
   renderTaskTemplates(admin);
-  renderTaskStatus();
-  renderTaskNotifications();
+  renderTasksActiveStrip();
+  if (!state.tasks.draft && items.length && admin) {
+    openTaskEditor(items[0].id, false);
+    return;
+  }
+  selectTaskCard();
+  renderTaskEditor();
 }
 
 function renderTaskCard(task, admin) {
   const trace = (state.tasks.status?.traces || []).find((item) => item.task_id === task.id) || null;
-  const active = trace && trace.matched === true && task.kind === "policy";
-  const badges = [
-    `<span class="task-badge ${task.kind === "event" ? "event" : "policy"}">${TASK_KIND_LABELS[task.kind] || task.kind}</span>`,
-    active ? '<span class="task-badge active">nu actief</span>' : "",
-    !task.enabled ? '<span class="task-badge">uit</span>' : "",
-    task.valid === false ? '<span class="task-badge invalid">ongeldig</span>' : "",
-    `<span class="task-badge">prioriteit ${num(task.priority, 0)}</span>`,
-  ].filter(Boolean).join("");
-  const actions = admin ? `
-    <div class="task-card-actions">
-      <button class="secondary-btn compact" type="button" data-task-edit="${esc(task.id)}">Bewerken</button>
-      <button class="secondary-btn compact" type="button" data-task-explain="${esc(task.id)}">Uitleg</button>
-      <button class="secondary-btn compact" type="button" data-task-delete="${esc(task.id)}">Verwijderen</button>
-    </div>` : "";
-  const toggle = admin ? `<label class="task-check"><input type="checkbox" data-task-toggle="${esc(task.id)}" ${task.enabled ? "checked" : ""}> aan</label>` : "";
+  const selected = !state.tasks.editorNew && state.tasks.draft?.id === task.id;
+  const paused = !task.enabled;
+  const stateText = paused ? "PAUZE" : "AAN";
+  const last = trace ? `ronde ${timeLabel(state.tasks.status?.at)}` : "nog niet geëvalueerd";
   const invalid = task.valid === false && task.errors?.length
-    ? `<p class="task-trace-line"><strong>Probleem:</strong> ${esc(task.errors[0])}</p>` : "";
+    ? `<p class="task-card-problem">${esc(task.errors[0])}</p>` : "";
   return `
-    <article class="task-card ${task.enabled ? "" : "off"}">
+    <article class="task-card ${paused ? "off" : ""} ${selected ? "selected" : ""}"
+      data-task-edit="${esc(task.id)}" data-task-id="${esc(task.id)}" role="button" tabindex="0"
+      aria-current="${selected ? "true" : "false"}">
       <div class="task-card-top">
-        <div>
-          <h3>${esc(task.name)}</h3>
-          ${task.description ? `<p class="task-card-sub">${esc(task.description)}</p>` : ""}
-          <div class="task-badges">${badges}</div>
-          ${invalid}
-          <p class="task-trace-line"><strong>Laatste ronde:</strong> ${esc(taskTraceText(trace))}</p>
-        </div>
-        <div>${toggle}${actions}</div>
+        <h3>${esc(task.name)}</h3>
+        <span class="task-state ${paused ? "paused" : "on"}">${stateText}</span>
       </div>
+      <p class="task-card-sub">${num((task.nodes || []).length, 0)} knopen · ${esc(last)}</p>
+      ${invalid}
     </article>`;
 }
 
@@ -6062,53 +6064,48 @@ function renderTaskTemplates(admin) {
   const box = $("#taskTemplates");
   if (!box) return;
   const templates = state.tasks.templates || [];
-  if (!templates.length) { box.innerHTML = '<span class="muted">Geen sjablonen.</span>'; return; }
+  if (!templates.length) { box.innerHTML = '<span class="muted small">Geen sjablonen.</span>'; return; }
   box.innerHTML = templates.map((template) => `
-    <button class="task-template" type="button" data-template="${esc(template.id)}" ${admin ? "" : "disabled"}>
-      <strong>${esc(template.name)}</strong>
-      <span>${esc(template.description)}</span>
-    </button>`).join("");
+    <button class="task-template" type="button" data-template="${esc(template.id)}" ${admin ? "" : "disabled"}
+      title="${esc(template.description || "")}">${esc(template.name)}</button>`).join("");
 }
 
-function renderTaskStatus() {
-  const box = $("#taskStatus");
-  if (!box) return;
+function renderTasksActiveStrip() {
+  const strip = $("#tasksActiveStrip");
+  if (!strip) return;
   const status = state.tasks.status;
-  if (!status) { box.textContent = "Nog niet geladen."; return; }
-  const rows = [];
+  if (!status) { strip.classList.add("hidden"); strip.innerHTML = ""; return; }
+  const chips = [];
   const o = status.overrides || {};
-  if (o.ev_pause) rows.push(["Auto", "gepauzeerd"]);
-  if (o.ev_max_current_a !== null && o.ev_max_current_a !== undefined) rows.push(["EV-stroom", `max. ${num(o.ev_max_current_a, 1)} A`]);
-  if (o.battery_mode === "hold") rows.push(["Accu", "0 W (hold)"]);
-  if (o.battery_mode === "setpoint") rows.push(["Accu", `${num(o.battery_power_w)} W`]);
-  if (o.battery_block_discharge) rows.push(["Accu", "mag niet ontladen"]);
-  if (o.hp_on !== null && o.hp_on !== undefined) rows.push(["Warmtepomp", o.hp_on ? "aan" : "uit"]);
+  if (o.ev_pause) chips.push(["Auto", "gepauzeerd"]);
+  if (o.ev_max_current_a !== null && o.ev_max_current_a !== undefined) chips.push(["EV", `max. ${num(o.ev_max_current_a, 1)} A`]);
+  if (o.battery_mode === "hold") chips.push(["Accu", "0 W (hold)"]);
+  if (o.battery_mode === "setpoint") chips.push(["Accu", `${num(o.battery_power_w)} W`]);
+  if (o.battery_block_discharge) chips.push(["Accu", "mag niet ontladen"]);
+  if (o.hp_on !== null && o.hp_on !== undefined) chips.push(["Warmtepomp", o.hp_on ? "aan" : "uit"]);
   const p = status.planner || {};
-  if (p.ev_battery_support === false) rows.push(["Planner", "accu mag auto niet ondersteunen"]);
-  if (p.battery_grid_charge === false) rows.push(["Planner", "netladen uit"]);
+  if (p.ev_battery_support === false) chips.push(["Planner", "accu niet naar EV"]);
+  if (p.battery_grid_charge === false) chips.push(["Planner", "netladen uit"]);
   if (p.battery_max_charge_price_eur_kwh !== null && p.battery_max_charge_price_eur_kwh !== undefined) {
-    rows.push(["Planner", `max. laadprijs ${num(Number(p.battery_max_charge_price_eur_kwh) * 100, 1)} ct/kWh`]);
+    chips.push(["Planner", `max. ${num(Number(p.battery_max_charge_price_eur_kwh) * 100, 1)} ct/kWh`]);
   }
   if (p.battery_reserve_pct !== null && p.battery_reserve_pct !== undefined) {
-    rows.push(["Planner", `accu ≥ ${num(p.battery_reserve_pct, 0)}%${p.battery_reserve_until ? " tot " + timeLabel(p.battery_reserve_until) : ""}`]);
+    chips.push(["Planner", `accu ≥ ${num(p.battery_reserve_pct, 0)}%`]);
   }
   const active = status.active || [];
-  rows.push(["Taken", `${status.valid_count || 0} geldig van ${status.count || 0}`]);
-  if (active.length) rows.push(["Actief", active.map((item) => item.name).join(", ")]);
-  box.innerHTML = `<div class="task-status-list">${rows.map(([label, value]) => `
-    <div class="task-status-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("")}</div>`;
+  if (active.length) chips.push(["Actief", active.map((item) => item.name).join(", ")]);
+  if (!chips.length) { strip.classList.add("hidden"); strip.innerHTML = ""; return; }
+  strip.classList.remove("hidden");
+  strip.innerHTML = `<span class="eyebrow">Nu actief</span>${chips.map(([label, value]) => `<span class="active-chip"><strong>${esc(label)}</strong>${esc(value)}</span>`).join("")}`;
 }
 
-function renderTaskNotifications() {
-  const box = $("#taskNotifications");
-  if (!box) return;
-  const items = state.tasks.status?.notifications || [];
-  if (!items.length) { box.innerHTML = '<span class="muted">Nog geen meldingen.</span>'; return; }
-  box.innerHTML = items.map((item) => `
-    <div class="task-notification ${item.level === "warning" ? "warning" : ""}">
-      <strong>${esc(item.message || "")}</strong>
-      <small>${esc(item.task || "")} · ${dateTimeLabel(item.at)}</small>
-    </div>`).join("");
+function selectTaskCard() {
+  const selectedId = state.tasks.editorNew ? "" : state.tasks.draft?.id;
+  $$(".task-card").forEach((element) => {
+    const isSelected = Boolean(selectedId) && element.dataset.taskId === selectedId;
+    element.classList.toggle("selected", isSelected);
+    element.setAttribute("aria-current", isSelected ? "true" : "false");
+  });
 }
 
 async function onTaskListClick(event) {
@@ -6145,8 +6142,9 @@ async function onTemplateClick(event) {
   state.tasks.editorNew = true;
   state.tasks.draft = taskPayload(draft);
   state.tasks.view = { scale: 0.9, x: 30, y: 20, selected: null, selectedEdge: null, fitted: false };
+  selectTaskCard();
   renderTaskEditor();
-  $("#taskModal").classList.remove("hidden");
+  toast("Sjabloon geladen. Pas de kaarten aan en activeer de regel.");
 }
 
 async function deleteTaskById(taskId) {
@@ -6173,6 +6171,7 @@ const TASK_NODE_WIDTH = 252;
 const TASK_NODE_HEIGHT = 112;
 const TASK_PORT_Y = { true: 30, false: 56, error: 82, next: 56 };
 const TASK_PORT_LABEL = { true: "Ja", false: "Nee", error: "Onbekend", next: "" };
+const TASK_ROLE_LABELS = { trigger: "TRIGGER", condition: "VOORWAARDE", action: "ACTIE", unknown: "KAART" };
 const TASK_NODE_ICONS = {
   price: "€", ev: "EV", battery: "A", schedule: "T", time: "T",
   notify: "!", plan: "P", hp: "WP", grid: "N", pv: "Z", asset: "•",
@@ -6271,71 +6270,64 @@ function openTaskEditor(taskId, isNew) {
     };
     state.tasks.editorNew = true;
   }
+  selectTaskCard();
   renderTaskEditor();
-  $("#taskModal").classList.remove("hidden");
-  const modalBody = $("#taskModal .modal");
-  if (modalBody) modalBody.scrollTop = 0;
-  setTimeout(() => {
-    if (window.innerWidth >= 700) $("#taskEditorName")?.focus();
-    else if (modalBody) modalBody.scrollTop = 0;
-  }, 60);
 }
 
 function closeTaskEditor() {
   state.tasks.draft = null;
+  state.tasks.editorNew = false;
   state.tasks.view.selected = null;
   state.tasks.view.selectedEdge = null;
   state.tasks.connection = null;
-  $("#taskModal").classList.add("hidden");
+  selectTaskCard();
+  renderTaskEditor();
 }
 
 function renderTaskEditor() {
-  const draft = taskDraft();
   const host = $("#taskEditor");
-  if (!draft || !host) return;
-  const isEvent = draft.kind === "event";
-  const title = $("#taskModalTitle");
-  if (title) title.textContent = draft.name || (state.tasks.editorNew ? "Nieuwe taak" : "Taak");
+  if (!host) return;
+  const draft = taskDraft();
+  const saveBtn = $("#taskSaveBtn");
+  const simBtn = $("#taskSimulateBtn");
+  const titleEl = $("#taskTitle");
+  const savedEl = $("#taskSavedAt");
+  const inspector = $("#taskInspector");
+  if (!draft) {
+    host.innerHTML = `<div class="tasks-empty"><p class="muted">Selecteer een regel of maak een nieuwe.</p></div>`;
+    if (titleEl) titleEl.textContent = "—";
+    if (savedEl) savedEl.textContent = "";
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Activeren"; }
+    if (simBtn) simBtn.disabled = true;
+    if (inspector) inspector.innerHTML = "";
+    return;
+  }
+  const activate = state.tasks.editorNew || !draft.enabled;
+  if (saveBtn) {
+    saveBtn.textContent = activate ? "Activeren" : "Opslaan";
+    saveBtn.disabled = state.role !== "admin";
+  }
+  if (simBtn) simBtn.disabled = false;
+  if (titleEl) titleEl.textContent = draft.name || (state.tasks.editorNew ? "Nieuwe regel" : "Naamloze regel");
+  if (savedEl) savedEl.textContent = `${draft.enabled ? "aan" : "gepauzeerd"} · ${draft.nodes.length} knopen`;
   host.innerHTML = `
     <div class="task-editor">
-      <div class="task-form-grid">
-        <div class="task-field">
-          <label for="taskEditorName">Naam</label>
-          <input id="taskEditorName" data-task-field="name" value="${esc(draft.name || "")}" maxlength="80" placeholder="Bijvoorbeeld: geen accu naar de auto bij dure stroom">
-        </div>
-        <div class="task-field">
-          <label for="taskEditorKind">Soort</label>
-          <select id="taskEditorKind" data-task-field="kind">
-            <option value="policy" ${draft.kind === "policy" ? "selected" : ""}>Beleid (geldt zolang)</option>
-            <option value="event" ${draft.kind === "event" ? "selected" : ""}>Gebeurtenis (eenmalig)</option>
-          </select>
-        </div>
-        <div class="task-field">
-          <label for="taskEditorPriority">Prioriteit</label>
-          <input id="taskEditorPriority" type="number" min="0" max="100" step="1" data-task-field="priority" value="${num(draft.priority, 0)}">
-        </div>
-      </div>
-      <div class="task-form-grid">
-        <div class="task-field">
-          <label for="taskEditorDescription">Omschrijving</label>
-          <input id="taskEditorDescription" data-task-field="description" value="${esc(draft.description || "")}" maxlength="300" placeholder="Optioneel">
-        </div>
-        <div class="task-field">
-          <label class="task-check"><input type="checkbox" data-task-field="enabled" ${draft.enabled ? "checked" : ""}> taak is actief</label>
-        </div>
-        ${isEvent ? `<div class="task-field">
-          <label for="taskEditorCooldown">Minimale tijd tussen gebeurtenissen</label>
-          <input id="taskEditorCooldown" type="number" min="0" max="3600" step="5" data-task-field="cooldown" value="${num(draft.cooldown_s, 0)}">
-        </div>` : ""}
-      </div>
-      <p class="form-note">${isEvent
-        ? "Een gebeurtenis start bij de Als-kaart. Daarna kies je per voorwaarde de Ja-, Nee- of Onbekend-uitgang. Gebruik dit voor meldingen en eenmalige schakelingen."
-        : "Een beleid wordt elke ronde opnieuw gevolgd. Sleep kaarten, verbind uitgangen en laat een tak leeg om daar niets te doen. Onbekende data gaat naar de Onbekend-uitgang."}</p>
       <div class="task-canvas-toolbar">
-        <button class="secondary-btn compact" type="button" data-canvas-add="root">+ kaart toevoegen</button>
+        <button class="secondary-btn compact" type="button" data-canvas-add="root">+ Kaart toevoegen</button>
         <span class="task-canvas-hint">Sleep kaarten · klik op een poort om te verbinden · klik op een kaart om in te stellen</span>
-        <span class="task-canvas-hint-mobile">Sleep de achtergrond om te pannen · tik op een poort om te vertakken</span>
-        <span class="task-canvas-legend"><span><i class="true"></i>Ja</span><span><i class="false"></i>Nee</span><span><i class="error"></i>Onbekend</span></span>
+        <span class="task-canvas-hint-mobile">Sleep om te pannen · tik op een poort om te vertakken</span>
+      </div>
+      <div class="task-canvas-shell">
+        <div class="task-canvas" id="taskCanvas">
+          <div class="task-canvas-world" id="taskCanvasWorld">
+            <svg class="task-canvas-edges" id="taskCanvasEdges" viewBox="0 0 14000 4000" preserveAspectRatio="none"></svg>
+            <div id="taskCanvasNodes"></div>
+          </div>
+        </div>
+        <div class="task-canvas-foot">
+          <span id="taskCanvasStats">—</span>
+          <span class="task-canvas-legend"><span><i class="true"></i>Ja</span><span><i class="false"></i>Nee</span><span><i class="error"></i>Onbekend</span></span>
+        </div>
         <div class="task-canvas-zoom">
           <button class="secondary-btn compact" type="button" data-canvas-zoom="out" title="Uitzoomen">−</button>
           <span id="taskZoomLabel">100%</span>
@@ -6343,20 +6335,7 @@ function renderTaskEditor() {
           <button class="secondary-btn compact" type="button" data-canvas-zoom="fit">Passend</button>
         </div>
       </div>
-      <div class="task-canvas" id="taskCanvas">
-        <div class="task-canvas-world" id="taskCanvasWorld">
-          <svg class="task-canvas-edges" id="taskCanvasEdges" viewBox="0 0 14000 4000" preserveAspectRatio="none"></svg>
-          <div id="taskCanvasNodes"></div>
-        </div>
-      </div>
-      <div id="taskInspector"></div>
-      <div id="taskEditorErrors"></div>
-      <div class="task-editor-actions">
-        ${state.tasks.editorNew ? "" : `<button class="secondary-btn" type="button" data-task-action="delete">Verwijderen</button>`}
-        <button class="secondary-btn" type="button" data-task-action="cancel">Annuleren</button>
-        <button class="secondary-btn" type="button" data-task-action="test">Test nu</button>
-        <button class="primary-btn" type="button" data-task-action="save">Opslaan</button>
-      </div>
+      <div id="taskEditorErrors" class="task-editor-errors"></div>
     </div>`;
   renderTaskCanvas();
   if (!state.tasks.view.fitted) {
@@ -6383,6 +6362,8 @@ function renderTaskCanvas() {
   $("#taskCanvasNodes").innerHTML = html.join("");
   drawTaskEdges();
   renderTaskInspector();
+  const stats = $("#taskCanvasStats");
+  if (stats) stats.textContent = `${draft.nodes.length} knopen · ${(draft.edges || []).length} verbindingen`;
   const label = $("#taskZoomLabel");
   if (label) label.textContent = `${Math.round(state.tasks.view.scale * 100)}%`;
 }
@@ -6393,7 +6374,7 @@ function renderStartNode(position, empty, label = "Start") {
       style="left:${position.x}px;top:${position.y}px">
       <div class="task-node-head">
         <span class="task-node-icon start">▶</span>
-        <div class="task-node-text"><strong>${esc(label)}</strong><small>${empty ? "Voeg je eerste kaart toe" : "Begin van het beleid"}</small></div>
+        <div class="task-node-text"><span class="task-node-role">START</span><strong>${esc(label)}</strong><small>${empty ? "Voeg je eerste kaart toe" : "Begin van het beleid"}</small></div>
       </div>
       <span class="task-port out next" style="top:50px"></span>
     </div>`;
@@ -6412,7 +6393,7 @@ function renderTaskNode(node) {
       style="left:${node.x}px;top:${node.y}px">
       <div class="task-node-head">
         <span class="task-node-icon role-${role}">${esc(taskNodeIcon(node))}</span>
-        <div class="task-node-text"><strong>${esc(spec?.label || node.type)}</strong><small>${esc(taskNodeSummary(node))}</small></div>
+        <div class="task-node-text"><span class="task-node-role">${TASK_ROLE_LABELS[role] || "KAART"}</span><strong>${esc(spec?.label || node.type)}</strong><small>${esc(taskNodeSummary(node))}</small></div>
       </div>
       <span class="task-port in"></span>
       ${ports}
@@ -6493,7 +6474,8 @@ function canvasWorldPoint(clientX, clientY) {
 function renderTaskInspector() {
   const host = $("#taskInspector");
   const draft = taskDraft();
-  if (!host || !draft) return;
+  if (!host) return;
+  if (!draft) { host.innerHTML = ""; return; }
   if (state.tasks.view.selectedEdge !== null && state.tasks.view.selectedEdge !== undefined) {
     const edge = (draft.edges || [])[state.tasks.view.selectedEdge];
     if (!edge) {
@@ -6504,26 +6486,22 @@ function renderTaskInspector() {
       const sourceSpec = source ? taskSpec(source.type) : null;
       const targetSpec = target ? taskSpec(target.type) : null;
       host.innerHTML = `
-        <div class="task-inspector">
-          <div class="task-inspector-head">
-            <div><strong>Verbinding</strong><small>${esc(sourceSpec?.label || edge.source)} · ${esc(taskPortLabel(edge.port))} → ${esc(targetSpec?.label || edge.target)}</small></div>
-            <div class="task-card-actions">
-              <button class="secondary-btn compact" type="button" data-edge-remove="1">Verwijderen</button>
-              <button class="secondary-btn compact" type="button" data-inspector-close>Sluiten</button>
-            </div>
+        <div class="inspector">
+          <div class="inspector-head"><div><span class="eyebrow">Verbinding</span><h2>Uitgang</h2></div></div>
+          <p class="inspector-sub">${esc(sourceSpec?.label || edge.source)} · ${esc(taskPortLabel(edge.port))} → ${esc(targetSpec?.label || edge.target)}</p>
+          <div class="inspector-actions">
+            <button class="danger-btn compact" type="button" data-edge-remove="1">Verwijderen</button>
+            <button class="secondary-btn compact" type="button" data-inspector-close>Sluiten</button>
           </div>
-          <p class="task-inspector-hint">Klik op een andere verbinding om die te selecteren.</p>
+          <p class="form-note">Klik op een andere verbinding om die te selecteren.</p>
         </div>`;
       return;
     }
   }
   const node = draft.nodes.find((item) => item.id === state.tasks.view.selected);
-  if (!node) {
-    host.innerHTML = `<p class="task-inspector-hint">Klik op een kaart om de instellingen te wijzigen. Klik op een gekleurde poort om te vertakken of sleep van een poort naar een andere kaart.</p>`;
-    return;
-  }
+  if (!node) { renderTaskSettings(host, draft); return; }
   const spec = taskSpec(node.type);
-  if (!spec) { host.innerHTML = `<p class="task-inspector-hint">Onbekende kaart.</p>`; return; }
+  if (!spec) { host.innerHTML = `<div class="inspector"><p class="muted">Onbekende kaart.</p></div>`; return; }
   const args = (spec.args || []).map((arg) => renderTaskArg(node, arg)).join("");
   const isCondition = spec.kind === "condition";
   const negate = isCondition
@@ -6532,17 +6510,61 @@ function renderTaskInspector() {
   const dwell = isCondition && spec.supports_for
     ? `<div class="task-dwell"><input type="number" min="0" max="1440" step="1" data-card-for="${esc(node.id)}" value="${node.for_s ? Math.round(Number(node.for_s) / 60) : ""}" placeholder="0"><span>minuten achtereen</span></div>`
     : "";
+  const trace = (state.tasks.status?.traces || []).find((item) => item.task_id === draft.id);
+  const entry = (trace?.path || []).find((item) => item.node_id === node.id);
+  let log = `<p class="muted small">Nog geen uitvoer in de laatste ronde.</p>`;
+  if (entry) {
+    const result = entry.result === true ? "waar" : entry.result === false ? "onwaar" : entry.result === null ? "onbekend" : "";
+    log = `<div class="log-row"><span class="log-time">${timeLabel(state.tasks.status?.at)}</span><strong>${esc(entry.label || spec.label)}</strong>${result ? `<em>${result}</em>` : ""}</div>`;
+  }
   host.innerHTML = `
-    <div class="task-inspector">
-      <div class="task-inspector-head">
-        <div><strong>${esc(spec.label)}</strong><small>${esc(spec.description || "")}</small></div>
-        <div class="task-card-actions">
-          <button class="secondary-btn compact" type="button" data-node-remove="${esc(node.id)}">Verwijderen</button>
-          <button class="secondary-btn compact" type="button" data-inspector-close>Sluiten</button>
-        </div>
+    <div class="inspector">
+      <div class="inspector-head">
+        <div><span class="eyebrow">Knooppunt</span><h2>${esc(spec.label)}</h2></div>
+        <span class="inspector-badge ${spec.kind}">${TASK_ROLE_LABELS[spec.kind] || "KAART"}</span>
       </div>
-      <div class="task-args">${args}</div>
-      <div class="task-inspector-flags">${negate}${dwell}</div>
+      <p class="inspector-sub">${esc(spec.description || "")}</p>
+      <div class="inspector-fields">${args}${negate}${dwell}</div>
+      <div class="inspector-log"><p class="eyebrow">Uitvoerlog</p>${log}</div>
+      <div class="inspector-actions">
+        <button class="secondary-btn compact" type="button" data-node-duplicate="${esc(node.id)}">Dupliceren</button>
+        <button class="danger-btn compact" type="button" data-node-remove="${esc(node.id)}">Verwijderen</button>
+      </div>
+    </div>`;
+}
+
+function renderTaskSettings(host, draft) {
+  const isEvent = draft.kind === "event";
+  host.innerHTML = `
+    <div class="inspector">
+      <div class="inspector-head"><div><span class="eyebrow">Taak</span><h2>Instellingen</h2></div></div>
+      <div class="inspector-fields">
+        <label class="inspector-field"><span>Naam</span>
+          <input data-task-field="name" value="${esc(draft.name || "")}" maxlength="80" placeholder="Naam van de regel">
+        </label>
+        <label class="inspector-field"><span>Soort</span>
+          <select data-task-field="kind">
+            <option value="policy" ${draft.kind === "policy" ? "selected" : ""}>Beleid (geldt zolang)</option>
+            <option value="event" ${draft.kind === "event" ? "selected" : ""}>Gebeurtenis (eenmalig)</option>
+          </select>
+        </label>
+        <label class="inspector-field"><span>Prioriteit</span>
+          <input type="number" min="0" max="100" step="1" data-task-field="priority" value="${num(draft.priority, 0)}">
+        </label>
+        <label class="inspector-field"><span>Omschrijving</span>
+          <input data-task-field="description" value="${esc(draft.description || "")}" maxlength="300" placeholder="Optioneel">
+        </label>
+        ${isEvent ? `<label class="inspector-field"><span>Min. tijd tussen gebeurtenissen (s)</span>
+          <input type="number" min="0" max="3600" step="5" data-task-field="cooldown" value="${num(draft.cooldown_s, 0)}">
+        </label>` : ""}
+        <label class="task-check"><input type="checkbox" data-task-field="enabled" ${draft.enabled ? "checked" : ""}> taak is actief</label>
+      </div>
+      <div class="inspector-actions">
+        ${state.tasks.editorNew ? "" : `<button class="danger-btn compact" type="button" data-task-action="delete">Verwijderen</button>`}
+      </div>
+      <p class="form-note">${isEvent
+        ? "Een gebeurtenis start bij de Als-kaart en vuurt één keer."
+        : "Een beleid wordt elke ronde opnieuw gevolgd."}</p>
     </div>`;
 }
 
@@ -6617,7 +6639,7 @@ function fitTaskCanvas() {
   const maxY = Math.max(...positions.map((item) => item.y)) + TASK_NODE_HEIGHT;
   const width = Math.max(240, maxX - minX);
   const height = Math.max(180, maxY - minY);
-  const minScale = window.innerWidth < 700 ? 0.6 : 0.45;
+  const minScale = window.innerWidth < 700 ? 0.32 : 0.45;
   const scale = clamp(Math.min((canvas.clientWidth - 40) / width, (canvas.clientHeight - 60) / height), minScale, 1.05);
   const scaledWidth = width * scale;
   state.tasks.view.scale = scale;
@@ -6759,6 +6781,21 @@ function addTaskCard(type) {
   setTimeout(() => $("#taskInspector input, #taskInspector select")?.focus(), 60);
 }
 
+function duplicateTaskNode(nodeId) {
+  const draft = taskDraft();
+  if (!draft) return;
+  const node = draft.nodes.find((item) => item.id === nodeId);
+  if (!node) return;
+  const copy = JSON.parse(JSON.stringify(node));
+  copy.id = nextCardId();
+  copy.x = clamp(Number(node.x) + 28, 0, 13700);
+  copy.y = clamp(Number(node.y) + 28, 0, 3850);
+  draft.nodes.push(copy);
+  state.tasks.view.selected = copy.id;
+  state.tasks.view.selectedEdge = null;
+  renderTaskCanvas();
+}
+
 function removeTaskNode(nodeId) {
   const draft = taskDraft();
   if (!draft) return;
@@ -6837,6 +6874,8 @@ function onEditorClick(event) {
     }
     return;
   }
+  const duplicate = event.target.closest("[data-node-duplicate]");
+  if (duplicate) { duplicateTaskNode(duplicate.dataset.nodeDuplicate); return; }
   const remove = event.target.closest("[data-node-remove]");
   if (remove) { removeTaskNode(remove.dataset.nodeRemove); return; }
   if (event.target.closest("[data-inspector-close]")) {
@@ -7167,8 +7206,8 @@ async function saveTaskDraft() {
   try {
     if (state.tasks.editorNew) await api("tasks", { method: "POST", body: payload });
     else await api(`tasks/${payload.id}`, { method: "PUT", body: payload });
-    closeTaskEditor();
     await loadTasks(true);
+    if ((state.tasks.items || []).some((item) => item.id === payload.id)) openTaskEditor(payload.id, false);
     toast("Taak opgeslagen.");
   } catch (error) {
     showTaskEditorErrors(String(error.message || error).split("; "));
@@ -7335,17 +7374,14 @@ async function setTasksEnabled(enabled) {
   } catch (error) { toast(error.message, "err", 5000); }
 }
 
-async function clearTaskNotifications() {
-  try {
-    await api("tasks/notifications", { method: "DELETE" });
-    state.tasks.status = { ...(state.tasks.status || {}), notifications: [] };
-    renderTaskNotifications();
-  } catch (error) { toast(error.message, "err", 5000); }
-}
-
 function initTasks() {
   $("#taskNewBtn")?.addEventListener("click", () => openTaskEditor(null, true));
-  $("#taskRefreshBtn")?.addEventListener("click", () => loadTasks(true));
+  $("#taskSaveBtn")?.addEventListener("click", () => {
+    const draft = taskDraft();
+    if (draft && $("#taskSaveBtn")?.textContent === "Activeren") draft.enabled = true;
+    saveTaskDraft();
+  });
+  $("#taskSimulateBtn")?.addEventListener("click", testTaskDraft);
   $("#taskImportBtn")?.addEventListener("click", openTaskImport);
   $("#taskExportBtn")?.addEventListener("click", exportTasksYaml);
   $("#taskImportClose")?.addEventListener("click", closeTaskImport);
@@ -7354,8 +7390,6 @@ function initTasks() {
   $("#taskImportSave")?.addEventListener("click", () => runTaskImport(false));
   $("#taskImportFile")?.addEventListener("change", loadTaskImportFile);
   $("#tasksEnableBtn")?.addEventListener("click", () => setTasksEnabled(true));
-  $("#taskClearNotifications")?.addEventListener("click", clearTaskNotifications);
-  $("#taskModalClose")?.addEventListener("click", closeTaskEditor);
   $("#taskPickerClose")?.addEventListener("click", () => $("#taskPickerModal").classList.add("hidden"));
   $("#taskResultClose")?.addEventListener("click", () => $("#taskResultModal").classList.add("hidden"));
   $("#taskPickerSearch")?.addEventListener("input", (event) => {
@@ -7369,11 +7403,12 @@ function initTasks() {
   $("#taskList")?.addEventListener("click", onTaskListClick);
   $("#taskList")?.addEventListener("change", onTaskListChange);
   $("#taskTemplates")?.addEventListener("click", onTemplateClick);
-  $("#taskEditor")?.addEventListener("click", onEditorClick);
-  $("#taskEditor")?.addEventListener("change", onEditorChange);
-  $("#taskEditor")?.addEventListener("input", onEditorInput);
-  $("#taskEditor")?.addEventListener("pointerdown", onEditorPointerDown);
-  $("#taskEditor")?.addEventListener("wheel", onEditorWheel, { passive: false });
+  const page = $("#tab-taken");
+  page?.addEventListener("click", onEditorClick);
+  page?.addEventListener("change", onEditorChange);
+  page?.addEventListener("input", onEditorInput);
+  page?.addEventListener("pointerdown", onEditorPointerDown);
+  page?.addEventListener("wheel", onEditorWheel, { passive: false });
 }
 
 document.addEventListener("DOMContentLoaded", () => {

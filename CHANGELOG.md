@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.11] — 2026-12-11
+
+### Gewijzigd
+
+- **Taken herbouwd als drieluik**: links de automatiseringen en sjablonen,
+  in het midden het canvas met een kruimelpad en de acties **Simuleren** en
+  **Activeren/Opslaan**, rechts de inspector. De editor opent niet langer in
+  een modal maar direct in de pagina.
+- De inspector toont bij een geselecteerde kaart de velden, de laatste uitvoer
+  van die kaart en de knoppen **Dupliceren** en **Verwijderen**; zonder
+  selectie toont hij de taakinstellingen.
+- Het canvas heeft onderin het aantal knopen en verbindingen, de legenda en de
+  zoomknoppen. De primaire knop heet **Activeren** zolang een regel nieuw of
+  gepauzeerd is en anders **Opslaan**.
+- Op mobiel staat het canvas bovenaan, daaronder de lijst en de inspector.
+- **Vervallen**: de losse **Verversen**-knop (de lijst ververst bij openen en na
+  elke actie), het **Meldingen**-paneel, het vaste **Nu actief**-paneel (nu een
+  compacte strip die alleen verschijnt als er overrides zijn), de
+  **Uitleg**-knop per kaart (Simuleren dekt dit) en **Annuleren** (de editor
+  staat inline).
+- **Behouden**: sjablonen, YAML-import/export, per regel aan/uit, verwijderen
+  en de actieve overrides.
+
 ## [1.146.0-beta.10] — 2026-12-11
 
 ### Gewijzigd

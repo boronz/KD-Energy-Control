@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.10">
-  <script src="static/api-client.js?v=1.146.0-beta.10" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.10" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.11">
+  <script src="static/api-client.js?v=1.146.0-beta.11" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.11" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -656,43 +656,52 @@
 
     <!-- ================= TAKEN ================= -->
     <section class="tab-page" id="tab-taken">
-      <div class="page-head">
-        <div>
-          <p class="eyebrow">Taken</p>
-          <h1>Zelf je energie regelen</h1>
-          <p class="lede">Stel eigen regels samen zonder code. Een beleid geldt zolang de voorwaarden kloppen; een gebeurtenis vuurt één keer.</p>
-        </div>
-        <div class="head-actions">
-          <button class="primary-btn" id="taskNewBtn" type="button">Nieuwe taak</button>
-          <button class="secondary-btn" id="taskImportBtn" type="button">Importeren</button>
-          <button class="secondary-btn" id="taskExportBtn" type="button">Exporteren</button>
-          <button class="secondary-btn" id="taskRefreshBtn" type="button">Verversen</button>
-        </div>
-      </div>
+      <div class="tasks-layout">
+        <aside class="tasks-sidebar">
+          <div class="tasks-side-head">
+            <div><h1>Automatiseringen</h1><p class="muted" id="taskCount">0 regels</p></div>
+            <span class="task-badge" id="tasksEnabledBadge">AAN</span>
+          </div>
 
-      <article class="panel hidden" id="tasksOffNotice">
-        <div class="panel-head"><div><h2>Taken staan uit</h2><p>Zet de functie aan om zelf regels te maken. De planner en veiligheidslaag blijven altijd leidend.</p></div></div>
-        <div class="form-actions"><button class="primary-btn" id="tasksEnableBtn" type="button">Taken aanzetten</button></div>
-      </article>
-      <div class="banner hidden" id="tasksErrors"></div>
+          <div class="tasks-off hidden" id="tasksOffNotice">
+            <p>Taken staan uit. Zet de functie aan om regels te maken; de planner en veiligheidslaag blijven leidend.</p>
+            <button class="primary-btn compact" id="tasksEnableBtn" type="button">Taken aanzetten</button>
+          </div>
+          <div class="banner hidden" id="tasksErrors"></div>
 
-      <div class="page-grid">
-        <div class="page-main">
-          <div id="taskList" class="task-list"></div>
-          <article class="panel" id="taskTemplatesPanel">
-            <div class="panel-head"><div><h2>Sjablonen</h2><p>Begin met een voorbeeld en pas het daarna aan.</p></div></div>
+          <div class="tasks-list" id="taskList"></div>
+          <button class="secondary-btn tasks-new" id="taskNewBtn" type="button">+ Nieuwe regel</button>
+
+          <div class="tasks-templates">
+            <p class="eyebrow">Sjablonen</p>
             <div id="taskTemplates" class="task-templates"></div>
-          </article>
+          </div>
+
+          <div class="tasks-io">
+            <button class="text-link" id="taskImportBtn" type="button">Importeren</button>
+            <button class="text-link" id="taskExportBtn" type="button">Exporteren</button>
+          </div>
+        </aside>
+
+        <div class="tasks-main">
+          <div class="tasks-toolbar">
+            <div class="tasks-crumbs">
+              <span class="tasks-tab">Regels</span>
+              <span class="tasks-sep">/</span>
+              <strong id="taskTitle">—</strong>
+              <span class="muted small" id="taskSavedAt">—</span>
+            </div>
+            <div class="head-actions">
+              <button class="secondary-btn compact" id="taskSimulateBtn" type="button">Simuleren</button>
+              <button class="primary-btn compact" id="taskSaveBtn" type="button">Activeren</button>
+            </div>
+          </div>
+          <div class="tasks-active-strip hidden" id="tasksActiveStrip"></div>
+          <div id="taskEditor" class="task-editor-host"></div>
         </div>
-        <aside class="page-rail">
-          <article class="panel">
-            <div class="panel-head"><div><h2>Nu actief</h2><p>Welke taken grijpen op dit moment in?</p></div></div>
-            <div id="taskStatus" class="muted">Nog niet geladen.</div>
-          </article>
-          <article class="panel">
-            <div class="panel-head"><div><h2>Meldingen</h2><p>Van gebeurtenistaken.</p></div><button class="secondary-btn compact" id="taskClearNotifications" type="button">Wissen</button></div>
-            <div id="taskNotifications" class="muted">Nog geen meldingen.</div>
-          </article>
+
+        <aside class="tasks-inspector">
+          <div id="taskInspector"></div>
         </aside>
       </div>
     </section>
@@ -1498,17 +1507,6 @@
       <button class="secondary-btn" type="button" id="loginCancel">Annuleren</button>
     </form>
     <p class="login-error hidden" id="loginError">Onjuiste beheerderscode.</p>
-  </div>
-</div>
-
-
-<div class="modal-backdrop hidden" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
-  <div class="modal task-modal">
-    <div class="modal-head">
-      <div><h2 id="taskModalTitle">Taak</h2><p id="taskModalSub">Stel de kaarten samen.</p></div>
-      <button class="icon-btn" id="taskModalClose" type="button" aria-label="Sluiten">×</button>
-    </div>
-    <div id="taskEditor"></div>
   </div>
 </div>
 

@@ -27,17 +27,23 @@ geen oude toestand hangen.
 
 ## Een taak maken
 
+De pagina is een drieluik: links de lijst met regels en sjablonen, in het
+midden het canvas, rechts de inspector.
+
 1. Open de tab **Taken**.
-2. Kies **Nieuwe taak** of een sjabloon.
-3. Geef de taak een naam en kies **Beleid** of **Gebeurtenis**.
-4. Voeg de eerste kaart toe met **+ kaart toevoegen** (of de **+** op de
+2. Kies **+ Nieuwe regel** of een sjabloon uit de lijst links.
+3. Rechts onder **Taak → Instellingen** geef je de regel een naam, soort en
+   prioriteit en zet je hem aan of uit.
+4. Voeg de eerste kaart toe met **+ Kaart toevoegen** (of de **+** op de
    Start-kaart).
 5. Klik op een gekleurde poort van een kaart om een vertakking te maken.
-6. Klik op een kaart om de instellingen in de inspector te wijzigen.
-7. Gebruik **Test nu** om de route en het resultaat te zien.
-8. Kies **Opslaan**.
+6. Klik op een kaart om de inspector te openen; daar stel je de velden in,
+   dupliceer of verwijder je de kaart en zie je de laatste uitvoer.
+7. Gebruik **Simuleren** om de route en het resultaat te zien.
+8. Kies **Activeren** (nieuwe of gepauzeerde regel) of **Opslaan**.
 
-Alleen beheerders kunnen taken wijzigen. Lezen mag iedereen.
+Importeren en exporteren staan onderaan de linkerkolom. Alleen beheerders
+kunnen taken wijzigen; lezen mag iedereen.
 
 ## Het canvas
 
@@ -46,7 +52,8 @@ Alleen beheerders kunnen taken wijzigen. Lezen mag iedereen.
 De editor is een eigen implementatie; er is geen code, grafisch materiaal of
 merk van derden overgenomen.
 
-Op mobiel staat het canvas bovenaan en scrollen de taakgegevens eronder.
+Op mobiel staat het canvas bovenaan, daaronder de lijst met regels en pas
+daarna de inspector.
 
 ![Taken-canvas op mobiel](images/tasks-canvas-mobile.png)
 
@@ -57,10 +64,13 @@ Op mobiel staat het canvas bovenaan en scrollen de taakgegevens eronder.
   kleur van de lijn volgt de poort.
 - **Klik op een poort** om een nieuwe kaart aan die uitgang te hangen.
 - **Klik op een verbinding** om hem te selecteren en te verwijderen.
-- **Klik op een kaart** om de inspector te openen; daar stel je de velden in en
-  verwijder je de kaart.
+- **Klik op een kaart** om de inspector te openen; daar stel je de velden in,
+  dupliceer je de kaart of verwijder je hem. De inspector toont ook de laatste
+  uitvoer van die kaart.
 - **Actieketens**: een `Dan`-kaart heeft één uitgang (`next`); daar hang je de
   volgende actie aan.
+- **Knoppen onder het canvas**: links het aantal knopen en verbindingen, rechts
+  de zoomknoppen en **Passend**.
 
 ### Poorten: Ja, Nee, Onbekend
 

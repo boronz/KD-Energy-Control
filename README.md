@@ -257,7 +257,7 @@ respectievelijk 100 kwartieren opleveren.
 | Plan | "Nu"-kaart, dag-KPI's, waarom-uitleg, daggrafiek, kwartiertabel, handmatige accu-override en control-plane. De rail toont plannergezondheid en presets. |
 | Grootboek | Netto kosten, import/export, eigen zon, per-apparaatallocatie, energieverloop, benchmark en tariefopbouw. |
 | Uitleg | Hoe de kwartierplanning, de veiligheidslus, de prioriteiten, het grootboek en de laadmodi werken. |
-| Taken | Zelf regels maken op een canvas met Ja/Nee/Onbekend-vertakkingen, sjablonen, uitleg en testknop. |
+| Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
 | Apparaten | Laadpalen (laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE) en Warmtepomp (vermogen, COP, temperaturen) als sub-tabs. |
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
 | Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
