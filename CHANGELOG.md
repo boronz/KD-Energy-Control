@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.4] — 2026-12-11
+
+### Opgelost
+
+- Een nette HEMS-herstart of update stopt een lopende `fast`-laadsessie niet
+  meer met 0 A. De sessie wordt op de minimumstroom gehouden en na de herstart
+  weer begrensd opgepakt; HEMS start zelf geen nieuwe sessie.
+- Na een herstart wordt een verouderde eerste CT-meting niet meer gebruikt voor
+  een valse DLB/overbelastingingreep. De veiligheidslaag wacht op de eerste
+  verse meting.
+- Tests toegevoegd voor beide herstartpaden.
+
 ## [1.145.3] — 2026-12-11
 
 ### Opgelost

@@ -156,18 +156,35 @@ class AdapterManager:
                 message=str(exc),
             )
 
-    async def safe_defaults(self, now: datetime | None = None) -> list[CommandResult]:
-        """Zet alle schrijfbare assets in een veilige, passieve stand."""
+    async def safe_defaults(
+        self,
+        now: datetime | None = None,
+        *,
+        include_ev: bool = True,
+        ev_current: float | None = None,
+    ) -> list[CommandResult]:
+        """Zet alle schrijfbare assets in een veilige, passieve stand.
+
+        ``include_ev=False`` laat een lopende EV-sessie bewust met rust. Bij een
+        nette herstart van de HEMS wordt in ``fast``-modus de stroom naar het
+        minimum teruggebracht in plaats van naar 0, zodat Tibber de sessie niet
+        opnieuw hoeft te starten.
+        """
         now = now or datetime.now(UTC)
         commands: list[ControlCommand] = []
-        if self.config.ev.enabled:
+        if self.config.ev.enabled and include_ev:
+            value = 0.0 if ev_current is None else max(0.0, float(ev_current))
             commands.append(
                 ControlCommand(
                     asset_id=self.config.ev.asset_id,
                     action=CommandAction.SET_CURRENT,
-                    value=0.0,
+                    value=round(value, 1),
                     source=ControlSource.DEADMAN,
-                    reason="Dead-man: veilig terugvalprofiel",
+                    reason=(
+                        "Dead-man: veilig terugvalprofiel"
+                        if value <= 0.0
+                        else "Nette herstart: EV-sessie behouden op minimumstroom"
+                    ),
                     created_at=now,
                 )
             )

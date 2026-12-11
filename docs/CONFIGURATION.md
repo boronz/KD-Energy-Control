@@ -384,6 +384,11 @@ De vier modi:
   sessie. Tibber of de gebruiker start/stopt; HEMS begrenst alleen;
 - `off` — laadstroom 0.
 
+Bij een nette herstart of update wordt een lopende `fast`-sessie op de
+minimumstroom gehouden in plaats van met 0 A gestopt. HEMS start na de herstart
+zelf geen nieuwe sessie; Tibber of de gebruiker doet dat. Een verouderde eerste
+CT-meting na de start wordt genegeerd tot er een verse meting is.
+
 `pv`, `min_pv` en `fast` worden door de realtime loadpointcontroller aangestuurd;
 `smart` door de planner. De controller begrenst altijd op de hoofdzekering en
 respecteert de DLB. `pv_priority` bepaalt de energieprioriteit: bij `ev_first`

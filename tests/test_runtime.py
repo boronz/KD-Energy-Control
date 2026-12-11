@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -996,6 +997,19 @@ def test_data_health_stale_meter_skips_dlb_wait_when_enabled() -> None:
     config.features.data_health = True
     controller = SafetyController(config)
     now = datetime.now(UTC)
+    # Eerst een verse meting, zodat de startup-guard niet meer actief is.
+    fresh = MeterReading(
+        ts=now - timedelta(seconds=1),
+        received_ts=now - timedelta(seconds=1),
+        source_ts=now - timedelta(seconds=1),
+        quality="good",
+        current_l1_a=10.0,
+        current_l2_a=10.0,
+        current_l3_a=10.0,
+        phases=3,
+    )
+    ev = EvState(asset_id=config.ev.asset_id, connected=True, current_a=16.0, phases=3)
+    controller.evaluate(fresh, ev, None, now=now - timedelta(seconds=1))
     meter = MeterReading(
         ts=now - timedelta(seconds=30),
         received_ts=now - timedelta(seconds=30),
@@ -1006,7 +1020,6 @@ def test_data_health_stale_meter_skips_dlb_wait_when_enabled() -> None:
         current_l3_a=16.0,
         phases=3,
     )
-    ev = EvState(asset_id=config.ev.asset_id, connected=True, current_a=16.0, phases=3)
     status, commands = controller.evaluate(meter, ev, None, now=now)
     assert status.dlb_active is True
     assert commands
@@ -1137,6 +1150,17 @@ def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
     config.safety.ev_feedback_settle_s = 5.0
     controller = SafetyController(config)
     now = datetime.now(UTC)
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=15.6, phases=3)
+    fresh = MeterReading(
+        ts=now - timedelta(seconds=1),
+        received_ts=now - timedelta(seconds=1),
+        current_l1_a=10.0,
+        current_l2_a=10.0,
+        current_l3_a=10.0,
+        phases=3,
+        quality="good",
+    )
+    controller.evaluate(fresh, ev, None, now=now - timedelta(seconds=1))
     controller._ev_command_at = now - timedelta(seconds=1)
     meter = MeterReading(
         ts=now - timedelta(seconds=10),
@@ -1146,7 +1170,6 @@ def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
         phases=3,
         quality="stale",
     )
-    ev = EvState(asset_id="ev_charger", connected=True, current_a=15.6, phases=3)
     status, commands = controller.evaluate(meter, ev, None, now=now)
     assert commands == []
     assert any("Wacht" in action for action in status.actions)
@@ -1182,3 +1205,74 @@ async def test_fast_mode_never_starts_a_stopped_ev(tmp_path, monkeypatch) -> Non
     await runtime._ev_control_step()
     assert calls == []
     assert "externe start" in runtime._ev_status_reason
+
+
+def test_safety_ignores_stale_first_meter_after_restart() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.data_health = True
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    config.ev.asset_id = "ev_charger"
+    config.grid.fuse_a = 18.0
+    config.grid.safety_margin_a = 0.0
+    config.safety.dlb_overload_delay_s = 0.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    stale = MeterReading(
+        ts=now - timedelta(seconds=10),
+        current_l1_a=20.2,
+        current_l2_a=10.0,
+        current_l3_a=8.0,
+        phases=3,
+        quality="stale",
+    )
+    ev = EvState(asset_id="ev_charger", connected=True, charging=True, current_a=15.6, phases=3)
+    status, commands = controller.evaluate(stale, ev, None, now=now)
+    assert commands == []
+    assert status.dlb_active is False
+    assert "eerste verse" in status.last_action
+
+    fresh = MeterReading(
+        ts=now,
+        received_ts=now,
+        current_l1_a=20.2,
+        current_l2_a=10.0,
+        current_l3_a=8.0,
+        phases=3,
+        quality="good",
+    )
+    _, commands = controller.evaluate(fresh, ev, None, now=now + timedelta(seconds=1))
+    assert any(command.action is CommandAction.SET_CURRENT for command in commands)
+
+
+@pytest.mark.asyncio
+async def test_graceful_fast_restart_keeps_ev_on_minimum(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'restart.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    config.ev.min_current_a = 6.0
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={
+            "ev": EvState(
+                asset_id="ev_charger",
+                connected=True,
+                charging=True,
+                current_a=15.0,
+                phases=3,
+            )
+        }
+    )
+    calls: list[dict[str, Any]] = []
+
+    async def fake_safe_defaults(**kwargs: Any) -> list[CommandResult]:
+        calls.append(kwargs)
+        return []
+
+    monkeypatch.setattr(runtime.adapters, "safe_defaults", fake_safe_defaults)
+    await runtime._safe_defaults_for_restart()
+    assert calls == [{"ev_current": 6.0}]

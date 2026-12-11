@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.145.3**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.145.4**.
 
 ### Afgerond
 
@@ -265,7 +265,10 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.3**.
 - veiligheidslaag stopt een EV in `fast`/PV-modi niet meer op basis van een leeg
   plannerplan en herstart een gestopte EV niet automatisch;
 - EV-stroomwijzigingen wachten altijd op meetfeedback, ook bij een verouderde
-  CT-meting.
+  CT-meting;
+- een nette herstart/update houdt een lopende `fast`-sessie op minimumstroom in
+  plaats van haar te stoppen; een verouderde eerste CT-meting lokt geen valse
+  DLB-ingreep meer uit.
 
 ### Volgende stappen
 
