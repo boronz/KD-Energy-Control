@@ -241,3 +241,119 @@ def test_success_resets_failure_counter(tmp_path) -> None:
     for _ in range(4):
         runtime.tasks.record_failure("taak", "fout")
     assert "taak" not in runtime.tasks.blocked
+
+
+@pytest.mark.asyncio
+async def test_apply_slot_applies_battery_hold_override(tmp_path, monkeypatch) -> None:
+    from hems.core.domain import CommandResult, Plan, PlanReason, PlanSlot
+
+    runtime = make_runtime(tmp_path)
+    runtime.house = HouseState(
+        now=NOW,
+        battery=BatteryState(soc_pct=60.0),
+        ev=EvState(connected=False),
+    )
+    slot = PlanSlot(
+        start=NOW,
+        end=NOW + timedelta(minutes=15),
+        battery_charge_w=2000.0,
+        reason=PlanReason.PRICE,
+    )
+    plan = Plan(plan_id="p", horizon_start=NOW, horizon_end=NOW + timedelta(minutes=15), slots=[slot])
+    captured = []
+
+    async def fake_apply(command):
+        captured.append(command)
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id="test",
+            ok=True,
+            applied=True,
+            message="ok",
+        )
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    runtime.tasks.step.overrides = TaskOverrides(
+        battery_mode="hold",
+        battery_power_w=0.0,
+        sources={"battery_mode": ["Testtaak"]},
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in captured if command.asset_id == "battery")
+    assert battery.value == 0.0
+    assert battery.mode == "hold"
+    assert "taak" in battery.reason
+
+
+@pytest.mark.asyncio
+async def test_apply_slot_limits_ev_current(tmp_path, monkeypatch) -> None:
+    from hems.core.domain import CommandResult, Plan, PlanReason, PlanSlot
+
+    runtime = make_runtime(tmp_path)
+    runtime.config.ev.mode = "smart"
+    runtime.house = HouseState(
+        now=NOW,
+        battery=None,
+        ev=EvState(connected=True, charging=True, soc_pct=40.0, current_a=16.0),
+    )
+    slot = PlanSlot(
+        start=NOW,
+        end=NOW + timedelta(minutes=15),
+        ev_current_a=16.0,
+        reason=PlanReason.PRICE,
+    )
+    plan = Plan(plan_id="p", horizon_start=NOW, horizon_end=NOW + timedelta(minutes=15), slots=[slot])
+    captured = []
+
+    async def fake_apply(command):
+        captured.append(command)
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id="test",
+            ok=True,
+            applied=True,
+            message="ok",
+        )
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    runtime.tasks.step.overrides = TaskOverrides(ev_max_current_a=8.0)
+    await runtime._apply_slot(plan, slot, force=True)
+    ev = next(command for command in captured if command.asset_id == "ev_charger")
+    assert ev.value == pytest.approx(8.0)
+
+
+@pytest.mark.asyncio
+async def test_apply_slot_pauses_ev(tmp_path, monkeypatch) -> None:
+    from hems.core.domain import CommandResult, Plan, PlanReason, PlanSlot
+
+    runtime = make_runtime(tmp_path)
+    runtime.config.ev.mode = "smart"
+    runtime.house = HouseState(
+        now=NOW,
+        battery=None,
+        ev=EvState(connected=True, charging=True, soc_pct=40.0, current_a=10.0),
+    )
+    slot = PlanSlot(
+        start=NOW,
+        end=NOW + timedelta(minutes=15),
+        ev_current_a=10.0,
+        reason=PlanReason.PRICE,
+    )
+    plan = Plan(plan_id="p", horizon_start=NOW, horizon_end=NOW + timedelta(minutes=15), slots=[slot])
+    captured = []
+
+    async def fake_apply(command):
+        captured.append(command)
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id="test",
+            ok=True,
+            applied=True,
+            message="ok",
+        )
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    runtime.tasks.step.overrides = TaskOverrides(ev_pause=True)
+    await runtime._apply_slot(plan, slot, force=True)
+    ev = next(command for command in captured if command.asset_id == "ev_charger")
+    assert ev.value == 0.0
