@@ -24,6 +24,7 @@ from hems.plugins.homewizard_p1.models import normalize_v1_measurement, parse_me
 from hems.plugins.raedian.adapter import RaedianAdapter
 from hems.plugins.registry import get_plugins, plugin_manifests
 from hems.runtime.engine import HemsRuntime
+from hems.runtime.manager import AggregatedSnapshot
 from hems.storage.database import Database
 
 
@@ -135,12 +136,25 @@ def test_homewizard_mdns_props_to_discovered_device() -> None:
     assert device.metadata["source"] == "mdns"
 
 
-def test_discovery_add_endpoint_creates_adapter_and_asset(tmp_path) -> None:
+def test_discovery_add_endpoint_creates_adapter_and_asset(tmp_path, monkeypatch) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'discovery.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
     config = APP_DEFAULT_CONFIG.model_copy(deep=True)
     config.setup_completed = True
     runtime = HemsRuntime(settings, config, store)
+
+    async def skip_start() -> list[str]:
+        return []
+
+    async def skip_stop() -> None:
+        return None
+
+    async def empty_read(timeout_s: float = 5.0) -> AggregatedSnapshot:
+        return AggregatedSnapshot()
+
+    monkeypatch.setattr(runtime.adapters, "start_all", skip_start)
+    monkeypatch.setattr(runtime.adapters, "stop_all", skip_stop)
+    monkeypatch.setattr(runtime.adapters, "read_all", empty_read)
     client = TestClient(create_app(runtime, settings, store, start_runtime=False))
     with client:
         plugins = client.get("/api/plugins").json()["plugins"]
@@ -223,12 +237,25 @@ def test_homewizard_mdns_p1_uses_certificate_product_name() -> None:
     assert device.metadata["tls_hostname"] == "appliance/p1dongle/5c2faf49137a"
 
 
-def test_delete_adapter_and_asset_endpoints(tmp_path) -> None:
+def test_delete_adapter_and_asset_endpoints(tmp_path, monkeypatch) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'delete.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
     config = APP_DEFAULT_CONFIG.model_copy(deep=True)
     config.setup_completed = True
     runtime = HemsRuntime(settings, config, store)
+
+    async def skip_start() -> list[str]:
+        return []
+
+    async def skip_stop() -> None:
+        return None
+
+    async def empty_read(timeout_s: float = 5.0) -> AggregatedSnapshot:
+        return AggregatedSnapshot()
+
+    monkeypatch.setattr(runtime.adapters, "start_all", skip_start)
+    monkeypatch.setattr(runtime.adapters, "stop_all", skip_stop)
+    monkeypatch.setattr(runtime.adapters, "read_all", empty_read)
     client = TestClient(create_app(runtime, settings, store, start_runtime=False))
     with client:
         added = client.post(
