@@ -18,7 +18,7 @@ def test_flat_day_is_normal() -> None:
     assert classify_price(10.01, 10.0, 10.02, flat_span_eur_kwh=0.03) == PriceLevel.NORMAL
 
 
-def test_hold_for_external_ev_above_cheap_zone() -> None:
+def test_hold_for_plugged_in_ev_above_cheap_zone() -> None:
     policy = PriceHoldPolicy(release_after_s=45)
     now = datetime(2026, 12, 9, 12, tzinfo=UTC)
     decision = policy.update(

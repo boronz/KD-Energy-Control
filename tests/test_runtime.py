@@ -633,12 +633,12 @@ def test_dynamic_target_lowers_unreachable_target(tmp_path) -> None:
     assert data.params.battery_target_kwh == pytest.approx(5.0, abs=0.01)
 
 
-def test_external_ev_has_no_optimizer_reservation(tmp_path) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-ev.db'}")
+def test_fast_ev_has_no_optimizer_reservation(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'fast-ev.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.ev.enabled = True
-    config.ev.mode = "external"
+    config.ev.mode = "fast"
     config.ev.min_current_a = 6.0
     config.ev.max_current_a = 16.0
     runtime = HemsRuntime(settings, config, store)
@@ -653,76 +653,13 @@ def test_external_ev_has_no_optimizer_reservation(tmp_path) -> None:
     assert params.ev_enabled is False
 
 
-@pytest.mark.asyncio
-async def test_external_ev_mode_releases_full_power_once(tmp_path, monkeypatch) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-release.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.enabled = True
-    config.ev.mode = "external"
-    config.ev.max_current_a = 16.0
-    config.assets = [
-        AssetConfig(
-            id=config.ev.asset_id,
-            name="EV",
-            kind=AssetKind.EV_CHARGER,
-            adapter="test",
-            capabilities=[Capability.SET_CURRENT],
-        )
-    ]
-    runtime = HemsRuntime(settings, config, store)
-    runtime.house = runtime.house.model_copy(
-        update={"ev": EvState(connected=True, current_a=0.0, power_w=0.0)}
-    )
-    calls: list[float] = []
-
-    async def fake_apply(current: float, reason: str, mode: str) -> None:
-        calls.append(current)
-
-    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply)
-
-    await runtime._ev_control_step()
-    await runtime._ev_control_step()
-    assert calls == [16.0]
-    assert "vol vermogen vrijgegeven" in runtime._ev_status_reason
-
-    config.ev.mode = "off"
-    await runtime._ev_control_step()
-    config.ev.mode = "external"
-    await runtime._ev_control_step()
-    assert calls == [16.0, 16.0]
-
-
-def test_energy_priority_external_requires_explicit_ev_limit(tmp_path) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'priority.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.enabled = True
-    config.ev.mode = "external"
-    config.ev.pv_priority = "battery_first"
-    runtime = HemsRuntime(settings, config, store)
-    now = datetime.now(UTC)
-    ev = EvState(
-        connected=True,
-        charging=True,
-        soc_pct=50.0,
-        target_soc_pct=80.0,
-        power_w=7000.0,
-        current_a=10.0,
-        departure=now + timedelta(hours=4),
-    )
-    assert runtime._effective_energy_priority(now, ev)[0] == "ev_first"
-
-    runtime.config.ev.external_allow_ev_limit = True
-    assert runtime._effective_energy_priority(now, ev)[0] == "battery_first"
-
 
 def test_energy_priority_ev_minimum_overrides_battery_first(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'priority-min.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.ev.enabled = True
-    config.ev.mode = "external"
+    config.ev.mode = "fast"
     config.ev.pv_priority = "battery_first"
     config.ev.external_allow_ev_limit = True
     runtime = HemsRuntime(settings, config, store)
@@ -740,46 +677,6 @@ def test_energy_priority_ev_minimum_overrides_battery_first(tmp_path) -> None:
     assert priority == "ev_first"
     assert "minimum-SoC" in reason
 
-
-def test_battery_first_ev_cap_reserves_power_for_battery(tmp_path) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'priority-cap.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.enabled = True
-    config.ev.mode = "external"
-    config.ev.pv_priority = "battery_first"
-    config.ev.external_allow_ev_limit = True
-    runtime = HemsRuntime(settings, config, store)
-    now = datetime.now(UTC)
-    runtime.plan = Plan(
-        plan_id="priority-cap",
-        horizon_start=now,
-        horizon_end=now + timedelta(hours=1),
-        slots=[
-            PlanSlot(
-                start=now,
-                end=now + timedelta(minutes=15),
-                baseload_w=1000.0,
-                battery_charge_w=8000.0,
-                ev_power_w=0.0,
-            )
-        ],
-    )
-    runtime.house = runtime.house.model_copy(
-        update={
-            "ev": EvState(
-                connected=True,
-                charging=True,
-                soc_pct=50.0,
-                target_soc_pct=80.0,
-                power_w=7000.0,
-                current_a=10.0,
-            )
-        }
-    )
-    cap = runtime._battery_first_ev_cap_current(now)
-    assert cap is not None
-    assert 0.0 < cap < float(config.ev.max_current_a)
 
 
 def test_dynamic_target_does_not_force_topup_at_high_soc(tmp_path) -> None:
@@ -954,57 +851,6 @@ async def test_thermal_state_tolerates_null_heat_pump_fields(tmp_path) -> None:
     assert thermal.sg_ready_state == 2
 
 
-@pytest.mark.asyncio
-async def test_external_three_phase_room_uses_phase_headroom(tmp_path) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'external-phase.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = APP_DEFAULT_CONFIG.model_copy(deep=True)
-    config.grid.fuse_a = 25.0
-    config.grid.safety_margin_a = 1.0
-    config.ev.max_current_a = 16.0
-    runtime = HemsRuntime(settings, config, store)
-    now = datetime.now(UTC)
-    ev = EvState(
-        asset_id=config.ev.asset_id,
-        connected=True,
-        charging=True,
-        current_a=15.8,
-        power_w=3630.0,
-        phases=1,
-        phase=1,
-    )
-    # L1 bevat de huidige 1-fase-EV; zonder EV is er op alle fasen ruimte
-    # voor 3-fase laden op 16 A.
-    runtime.house = runtime.house.model_copy(
-        update={
-            "ev": ev,
-            "meter": MeterReading(
-                ts=now,
-                power_import_w=7385.0,
-                current_l1_a=21.4,
-                current_l2_a=4.8,
-                current_l3_a=5.2,
-                phases=3,
-            ),
-        }
-    )
-    assert runtime._external_three_phase_has_room() is True
-
-    runtime.house = runtime.house.model_copy(
-        update={
-            "meter": MeterReading(
-                ts=now,
-                power_import_w=9000.0,
-                current_l1_a=14.0,
-                current_l2_a=9.0,
-                current_l3_a=9.0,
-                phases=3,
-            ),
-        }
-    )
-    assert runtime._external_three_phase_has_room() is False
-
-
 def test_safety_waits_for_feedback_after_ev_command() -> None:
     from hems.runtime.safety import SafetyController
     config = DEFAULT_CONFIG.model_copy(deep=True)
@@ -1041,10 +887,10 @@ def test_safety_waits_for_feedback_after_ev_command() -> None:
     assert any("Wacht" in action for action in second_status.actions)
 
 
-def test_safety_does_not_stop_ev_on_empty_plan_in_external_mode() -> None:
+def test_safety_does_not_stop_ev_on_empty_plan_in_fast_mode() -> None:
     from hems.runtime.safety import SafetyController
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.mode = "external"
+    config.ev.mode = "fast"
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 1.0
     controller = SafetyController(config)
@@ -1066,7 +912,7 @@ def test_safety_does_not_stop_ev_on_empty_plan_in_external_mode() -> None:
         phases=3,
     )
     plan = Plan(
-        plan_id="external-empty-ev",
+        plan_id="fast-empty-ev",
         horizon_start=now,
         horizon_end=now + timedelta(minutes=15),
         slots=[
@@ -1084,55 +930,6 @@ def test_safety_does_not_stop_ev_on_empty_plan_in_external_mode() -> None:
         command.reason == "Plan vraagt geen EV-lading" for command in commands
     )
 
-
-def test_safety_soft_restarts_ev_in_external_after_stop() -> None:
-    from hems.runtime.safety import SafetyController
-
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.mode = "external"
-    config.grid.fuse_a = 25.0
-    config.grid.safety_margin_a = 1.0
-    controller = SafetyController(config)
-    controller._ev_restart_after_dlb = True
-    now = datetime.now(UTC)
-    meter = MeterReading(
-        ts=now,
-        power_import_w=3000.0,
-        current_l1_a=10.0,
-        current_l2_a=10.0,
-        current_l3_a=10.0,
-        phases=3,
-    )
-    ev = EvState(
-        asset_id=config.ev.asset_id,
-        connected=True,
-        charging=False,
-        current_a=0.0,
-        power_w=0.0,
-        phases=3,
-    )
-    plan = Plan(
-        plan_id="external-restart",
-        horizon_start=now,
-        horizon_end=now + timedelta(minutes=15),
-        slots=[
-            PlanSlot(
-                start=now,
-                end=now + timedelta(minutes=15),
-                ev_power_w=0.0,
-                ev_current_a=0.0,
-            )
-        ],
-    )
-    _, commands = controller.evaluate(meter, ev, plan, now=now)
-    ev_commands = [
-        command
-        for command in commands
-        if command.asset_id == config.ev.asset_id
-        and command.action is CommandAction.SET_CURRENT
-    ]
-    assert ev_commands
-    assert ev_commands[0].value == config.ev.min_current_a
 
 
 def test_dlb_waits_for_confirmation_before_small_overload_action() -> None:
@@ -1285,12 +1082,12 @@ def test_dlb_curtails_battery_charge_when_no_ev_is_present() -> None:
     assert battery_commands[0].value < 2500.0
 
 
-def test_external_ev_mode_does_not_force_restart_without_dlb() -> None:
+def test_fast_ev_mode_does_not_force_restart_without_dlb() -> None:
     from hems.runtime.safety import SafetyController
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.ev.enabled = True
-    config.ev.mode = "external"
+    config.ev.mode = "fast"
     config.ev.asset_id = "ev_charger"
     config.ev.min_current_a = 6.0
     config.ev.max_current_a = 16.0
@@ -1301,3 +1098,87 @@ def test_external_ev_mode_does_not_force_restart_without_dlb() -> None:
     status, commands = controller.evaluate(meter, ev, None, now=now)
     assert commands == []
     assert not any("hersteld" in action for action in status.actions)
+
+
+def test_safety_never_restarts_a_stopped_ev_after_dlb() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    config.ev.asset_id = "ev_charger"
+    config.grid.fuse_a = 25.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    controller._dlb_active = True
+    controller._dlb_recovered_since = now - timedelta(seconds=31)
+    controller._ev_restart_after_dlb = True
+    meter = MeterReading(
+        ts=now,
+        current_l1_a=1.0,
+        current_l2_a=1.0,
+        current_l3_a=1.0,
+        phases=3,
+    )
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=0.0, phases=3)
+    _, commands = controller.evaluate(meter, ev, None, now=now)
+    assert not any(command.action is CommandAction.SET_CURRENT for command in commands)
+
+
+def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    config.ev.asset_id = "ev_charger"
+    config.features.data_health = True
+    config.grid.fuse_a = 18.0
+    config.safety.ev_feedback_settle_s = 5.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    controller._ev_command_at = now - timedelta(seconds=1)
+    meter = MeterReading(
+        ts=now - timedelta(seconds=10),
+        current_l1_a=20.6,
+        current_l2_a=10.0,
+        current_l3_a=8.0,
+        phases=3,
+        quality="stale",
+    )
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=15.6, phases=3)
+    status, commands = controller.evaluate(meter, ev, None, now=now)
+    assert commands == []
+    assert any("Wacht" in action for action in status.actions)
+
+
+@pytest.mark.asyncio
+async def test_fast_mode_never_starts_a_stopped_ev(tmp_path, monkeypatch) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'fast-start.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.ev.enabled = True
+    config.ev.mode = "fast"
+    config.ev.price_hold_enabled = False
+    config.assets = [
+        AssetConfig(
+            id="ev_charger",
+            name="Laadpaal",
+            kind=AssetKind.EV_CHARGER,
+            adapter="raedian",
+            capabilities=[Capability.SET_CURRENT],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"ev": EvState(asset_id="ev_charger", connected=True, charging=False, current_a=0.0)}
+    )
+    calls: list[float] = []
+
+    async def fake_apply(current: float, reason: str, mode: str) -> None:
+        calls.append(current)
+
+    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply)
+    await runtime._ev_control_step()
+    assert calls == []
+    assert "externe start" in runtime._ev_status_reason

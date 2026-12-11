@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.145.2">
-  <script src="static/api-client.js?v=1.145.2" defer></script>
-  <script src="static/app.js?v=1.145.2" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.145.3">
+  <script src="static/api-client.js?v=1.145.3" defer></script>
+  <script src="static/app.js?v=1.145.3" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -526,7 +526,6 @@
           <button data-ev-mode="min_pv">PV + min</button>
           <button data-ev-mode="fast">Snel</button>
           <button data-ev-mode="smart">Slim</button>
-          <button data-ev-mode="external">Extern slim</button>
         </div>
         <div class="metric-row five">
           <div class="metric"><span>Laadstroom</span><strong id="evCurrent">—</strong></div>
@@ -718,9 +717,8 @@
               <div class="settings-group-head"><div><h3>Energieprioriteit</h3><p>De auto of de thuisaccu?</p></div></div>
               <div class="form-grid">
                 <label><span>Prioriteit</span><select data-config="ev.pv_priority"><option value="ev_first">EV eerst</option><option value="battery_first">Accu eerst</option></select></label>
-                <label class="check-line"><input type="checkbox" data-config="ev.external_allow_ev_limit"><span>EV tijdelijk begrenzen in Extern slim voor de accu</span></label>
               </div>
-              <p class="form-note">Geldt voor PV-overschot, netladen op goedkope momenten en de zekeringbewaking. In Extern slim is “Accu eerst” standaard alleen actief zolang de EV niet laadt; zet de begrenzing hierboven expliciet aan om de EV tijdens laden terug te schroeven. Dat kan een Tibber-sessie beïnvloeden. De veiligheidslaag en Grid Rewards-Hold blijven altijd de harde bovengrens.</p>
+              <p class="form-note">Geldt voor PV-overschot, netladen op goedkope momenten en de zekeringbewaking. De veiligheidslaag en Grid Rewards-Hold blijven altijd de harde bovengrens.</p>
             </div>
           </section><section class="settings-section" data-section="tarief">
             <div class="setup-head">

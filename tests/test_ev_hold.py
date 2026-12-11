@@ -29,7 +29,7 @@ def _runtime(tmp_path: Path) -> HemsRuntime:
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.ev.enabled = True
-    config.ev.mode = "external"
+    config.ev.mode = "smart"
     return HemsRuntime(settings, config, store)
 
 

@@ -3,6 +3,31 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.145.3] — 2026-12-11
+
+### Opgelost
+
+- Deye Remote Mode werd onterecht losgelaten bij kleine afwijkingen tussen
+  setpoint en gemeten batterijvermogen. De effectiviteitscontrole gebruikt nu
+  een proportionele tolerantie met een ondergrens van 60 W.
+- De waarschuwing "Batterij niet in plan" blijft niet meer hangen nadat de
+  batterij weer bestuurbaar is; daardoor gaat `/api/health` niet onterecht op
+  degraded.
+- De veiligheidslaag stopte in `fast`-modus de EV alsnog op basis van een leeg
+  plannerplan. Fast en PV-modi worden nu door de loadpointcontroller bestuurd;
+  alleen `smart` gebruikt het plan als stopconditie.
+- Een gestopte EV wordt niet meer automatisch herstart door de veiligheidslaag.
+- Na een EV-ingreep wacht de veiligheidslaag altijd op meetfeedback, ook bij
+  een verouderde CT-meting, zodat niet elke seconde een nieuw stroomtarget
+  wordt gestuurd.
+
+### Verwijderd
+
+- `external`/Extern slim is verwijderd. Tibber start en stopt de sessie zelf;
+  HEMS begrenst alleen de laadstroom en bewaakt de zekering. Bestaande
+  configuraties met `mode: external` worden bij het laden naar `fast`
+  gemigreerd.
+
 ## [1.145.2] — 2026-12-10
 
 ### Opgelost

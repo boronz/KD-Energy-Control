@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.145.3**.
 
 ### Afgerond
 
@@ -127,8 +127,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
   PVLib/scikit-learn-dependencies;
 - dynamisch laaddoel opnieuw opgebouwd met harde SOC-conditie,
   haalbaarheidscheck en vensterkeuze op vermeden kosten;
-- externe EV-laadmodus (`external`, “Extern slim”) voor Tibber/externe slimme
-  laders: Tibber stuurt de laadstroom; HEMS bewaakt batterij en zekering;
+- `fast` is de modus voor extern beheer: Tibber start/stopt de sessie; HEMS
+  begrenst alleen de laadstroom en bewaakt de zekering;
 - laadvergoeding en ERE-koppeling kunnen expliciet worden verwijderd;
 - laadvergoeding en ERE-koppeling kunnen tijdelijk worden uitgeschakeld zonder
   tarieven of token te wissen;
@@ -171,15 +171,12 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
   via `/api/plan/presets` en een vergelijkingstabel;
 - fase 4 (deel 1): optionele Open-Meteo-forecast voor PV en temperatuur,
   locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias;
-- extern slim geeft bij activeren eenmalig vol EV-vermogen vrij; daarna blijft
-  alleen de veiligheidslus nog leidend;
 - een onhaalbare harde EV-deadline wordt automatisch zacht met een
   waarschuwing, in plaats van de hele MILP infeasible te maken;
 - minimale EV-SoC per auto: bij aansluiten onder de grens plant de planner
   direct vol vermogen tot die grens, zoals Tibber/externe slimladers doen;
-- batterij-Hold bij Extern slim laden buiten goedkope kwartieren, met een
-  expliciete Hold-opdracht (geen release/standby) en veiligheidslus als
-  override;
+- batterij-Hold bij EV-laden buiten goedkope kwartieren, met een expliciete
+  Hold-opdracht (geen release/standby) en veiligheidslus als override;
 - HA-add-on publiceert hostpoort 8098 naar de interne webpoort met optionele `direct_api`; standaard
   geblokkeerd behalve HA-ingress/localhost/Supervisor;
 - directe-API-guard blokkeert alleen de directe poort, niet de HA-ingress;
@@ -192,10 +189,9 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
 - eenvoudige prijs-/EV-Hold-policy met 20/40/60/80-percentielen,
   Grid Rewards-heuristiek, handmatige boost en accu-ondersteuningsknop;
 - toekomstige EV-schatting en EV-reservering uit het laadplan en de MPC
-  verwijderd; Extern slim gebruikt alleen werkelijke EV- en fasegegevens;
-- energieprioriteit uitgebreid naar netladen en Extern slim, met optionele
-  EV-begrenzing voor `battery_first` en overrides voor EV-minimum/deadline en
-  Grid Rewards;
+  verwijderd;
+- energieprioriteit uitgebreid naar netladen, met optionele EV-begrenzing voor
+  `battery_first` en overrides voor EV-minimum/deadline en Grid Rewards;
 - korte EV-laadpauzes worden aan dezelfde sessie gekoppeld via
   `ev.session_merge_gap_s`; oude actieve sessies worden opgeruimd;
 - eenheidfout in het dynamische batterijdoel opgelost: geen onnodige
@@ -220,14 +216,8 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
   `max_self_consumption`; een Hold blijft Hold;
 - warmtepomp-nullwaarden crashen de veiligheids- en grootboeklus niet meer;
   dead-man wordt niet meer onbedoeld geactiveerd door een ontbrekende meting;
-- extern slim herstelt 3-fase laden wanneer het externe maximum op alle fasen
-  binnen de zekeringgrens past;
 - DLB wacht na een EV-commando op meetfeedback en voorkomt stapelen op oude
   CT-data;
-- extern slim negeert plan-EV en wacht met vrijgave op DLB-herstel en
-  fasehoofdruimte;
-- batterij-eerst-cap blijft stabiel actief in extern slim;
-- na DLB herstart een gestopte EV in extern slim zacht op de minimumstroom;
 - max-power arbitrage als experimentele achtste strategie met volledige
   laad-/ontlaadblokken en automatische presetvergelijking;
 - DLB-bevestigingstijd, noodgrens en maximale wachttijd zijn instelbaar;
@@ -269,7 +259,13 @@ Laatst bijgewerkt: **2026-12-10**, versie **1.145.2**.
   audit, diagnostics, volledige SQLite-back-up en gestagede restore;
 - voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
 - shadow mode voor de control-plane met vergelijking van gewenste en echte
-  commandoresultaten, live gevalideerd op de Deye zonder productie-impact.
+  commandoresultaten, live gevalideerd op de Deye zonder productie-impact;
+- Extern slim (`external`) verwijderd; Tibber start/stopt de EV, HEMS begrenst
+  alleen. Oude configuraties migreren automatisch naar `fast`;
+- veiligheidslaag stopt een EV in `fast`/PV-modi niet meer op basis van een leeg
+  plannerplan en herstart een gestopte EV niet automatisch;
+- EV-stroomwijzigingen wachten altijd op meetfeedback, ook bij een verouderde
+  CT-meting.
 
 ### Volgende stappen
 
