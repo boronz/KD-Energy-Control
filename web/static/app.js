@@ -889,7 +889,7 @@ function renderSmartPlugs(status) {
 /* ------------------------------------------------------------------ */
 /* EV-laadmodus                                                      */
 /* ------------------------------------------------------------------ */
-const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim", external: "Extern slim" };
+const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim" };
 const PRICE_LEVEL_LABELS = {
   very_cheap: "Zeer goedkoop",
   cheap: "Goedkoop",
@@ -978,11 +978,7 @@ function renderEvControl() {
   const priorityInfo = $("#evPriorityInfo");
   if (priorityInfo) {
     let text = `Energieprioriteit: ${priority}.`;
-    if (mode === "external" && priority === "Accu eerst" && !state.config?.ev?.external_allow_ev_limit) {
-      text += " In Extern slim wordt de accu alleen vóór de EV-start bevoordeeld; EV-begrenzing staat uit.";
-    } else if (mode === "external" && priority === "Accu eerst") {
-      text += " HEMS mag de EV tijdens laden tijdelijk begrenzen om de accu te laden.";
-    } else if (priority === "Accu eerst") {
+    if (priority === "Accu eerst") {
       text += " De planner geeft de accu voorrang en schroeft de EV terug binnen de zekering.";
     } else {
       text += " De EV houdt voorrang; de accu gebruikt de resterende ruimte.";
@@ -1042,7 +1038,7 @@ async function setEvMode(mode) {
     await api("ev/mode", { method: "PUT", body: { mode } });
     if (state.config?.ev) state.config.ev.mode = mode;
     toast(`Laadmodus: ${EV_MODE_LABELS[mode] || mode}`, "ok");
-    if (mode === "smart" || mode === "external") {
+    if (mode === "smart") {
       await api("plan/run", { method: "POST" });
       await loadPlan();
     }

@@ -125,7 +125,7 @@ class StrategyRequest(BaseModel):
 
 
 class EvModeRequest(BaseModel):
-    mode: Literal["off", "pv", "min_pv", "fast", "smart", "external"]
+    mode: Literal["off", "pv", "min_pv", "fast", "smart"]
 
 
 class EvAssistRequest(BaseModel):
@@ -1042,7 +1042,7 @@ def create_app(
             raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
         await runtime.apply_config(config)
         store.audit("ui", "ev_mode_changed", {"mode": body.mode})
-        if body.mode in ("smart", "external"):
+        if body.mode == "smart":
             task = asyncio.create_task(runtime.run_optimizer())
             task.add_done_callback(
                 lambda done: done.exception() if not done.cancelled() else None

@@ -523,12 +523,12 @@ class EvConfig(BaseModel):
     charge_efficiency: float = 0.92
     vehicle: str = ""
     tag: str = ""
-    mode: Literal["off", "pv", "min_pv", "fast", "smart", "external"] = "smart"
+    mode: Literal["off", "pv", "min_pv", "fast", "smart"] = "smart"
     #: Energieprioriteit voor PV, netladen en zekeringbewaking. De naam
     #: ``pv_priority`` blijft behouden voor configuratiecompatibiliteit.
     pv_priority: Literal["ev_first", "battery_first"] = "ev_first"
-    #: Sta HEMS toe om in Extern slim de EV tijdelijk te begrenzen zodat de
-    #: accu voorrang krijgt. Standaard uit: Tibber-sessies blijven leidend.
+    #: Deprecated: Extern slim is vervallen. Alleen bewaard voor bestaande
+    #: configuraties; ``external`` wordt bij laden naar ``fast`` gemigreerd.
     external_allow_ev_limit: bool = False
     #: Korte laadpauzes binnen deze tijd worden aan dezelfde sessie gekoppeld.
     session_merge_gap_s: int = 600
@@ -564,6 +564,15 @@ class EvConfig(BaseModel):
         if value not in (0, 1, 2, 3):
             raise ValueError("fase moet 0, 1, 2 of 3 zijn")
         return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_external_mode(cls, data: Any) -> Any:
+        """Extern slim is vervallen; Tibber start/stopt de sessie zelf."""
+        if isinstance(data, dict) and data.get("mode") == "external":
+            data = dict(data)
+            data["mode"] = "fast"
+        return data
 
     @model_validator(mode="after")
     def _ensure_vehicle(self) -> EvConfig:

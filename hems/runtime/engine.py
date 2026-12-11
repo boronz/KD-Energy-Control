@@ -132,9 +132,6 @@ class HemsRuntime:
         self._ev_policy = EvLoadpointPolicy()
         self._ev_last_current = 0.0
         self._ev_status_reason = ""
-        self._external_release_done = False
-        self._external_cap_active = False
-        self._ev_mode_seen = ""
         self._ev_startup_pending: float | None = None
         self._ev_hold_active = False
         self._ev_hold_info: dict[str, Any] | None = None
@@ -1005,10 +1002,6 @@ class HemsRuntime:
         )
         ev_min_current = cfg.ev.min_current_a
         ev_max_current = cfg.ev.max_current_a
-        if cfg.ev.mode == "external":
-            # Tibber/externe slimladers laden in de praktijk op vol vermogen.
-            # Laat de planning daarom geen lager EV-vermogen voorstellen.
-            ev_min_current = ev_max_current
         battery_allow_export = bool(cfg.battery.allow_export)
         saldering_active = self.price_service.engine.saldering_active(datetime.now(UTC))
         self._battery_export_guard = bool(
@@ -1043,7 +1036,7 @@ class HemsRuntime:
                 and cfg.ev.mode == "smart"
                 and ev is not None
                 and ev.connected
-                and (cfg.ev.mode == "external" or Capability.SET_CURRENT in ev_caps)
+                and Capability.SET_CURRENT in ev_caps
             ),
             ev_min_current_a=ev_min_current,
             ev_max_current_a=ev_max_current,
@@ -1151,34 +1144,7 @@ class HemsRuntime:
             return "ev_first", override
         if self._ev_hold_active:
             return "ev_first", "Grid Rewards/prijs-Hold"
-        priority = self.config.ev.pv_priority
-        if priority == "battery_first" and self.config.ev.mode == "external" and not self.config.ev.external_allow_ev_limit:
-            return "ev_first", "Accu eerst is in Extern slim niet afdwingbaar zonder EV-begrenzing"
-        return priority, "Gekozen energieprioriteit"
-
-    def _battery_first_ev_cap_current(self, now: datetime) -> float | None:
-        if self.config.ev.mode != "external" or not self.plan:
-            return None
-        ev = self.house.ev
-        priority, _ = self._effective_energy_priority(now, ev)
-        if priority != "battery_first":
-            return None
-        slot = self._slot_at(self.plan, now)
-        if slot is None or float(slot.battery_charge_w) <= 100.0:
-            return None
-        limit_w = effective_grid_limit_a(self.config) * max(1, int(self.config.grid.phases)) * float(self.config.grid.voltage_v)
-        base_w = (
-            max(0.0, float(slot.baseload_w))
-            + max(0.0, float(slot.hp_power_w))
-            - max(0.0, float(slot.pv_w))
-        )
-        available_w = max(0.0, limit_w - base_w - max(0.0, float(slot.battery_charge_w)))
-        phases = max(1, int(ev.phases or self.config.ev.phases)) if ev is not None else 1
-        current = available_w / (max(1.0, float(self.config.ev.voltage_v)) * phases)
-        current = min(float(self.config.ev.max_current_a), max(0.0, current))
-        if current + 1e-9 < float(self.config.ev.min_current_a):
-            return 0.0
-        return round(current, 1)
+        return self.config.ev.pv_priority, "Gekozen energieprioriteit"
 
     def _fuse_guard_values(self, slot: PlanSlot) -> tuple[float, float]:
         """Bepaal EV-stroom en batterijlaadvermogen binnen de zekering.
@@ -1977,10 +1943,6 @@ class HemsRuntime:
             self._ev_status_reason = "dry-run"
             return
         mode = self.config.ev.mode
-        if mode != self._ev_mode_seen:
-            self._ev_mode_seen = mode
-            self._external_release_done = False
-            self._external_cap_active = False
         if self.house.ev is None or not self.house.ev.connected:
             self._ev_assist_active = False
         await self._sync_ev_hold(datetime.now(UTC))
@@ -1989,9 +1951,19 @@ class HemsRuntime:
                 await self._apply_battery_assist(datetime.now(UTC))
             elif mode != "fast":
                 self._ev_assist_active = False
+        ev_state = self.house.ev
+        if mode == "fast" and (
+            ev_state is None
+            or not ev_state.charging
+            or float(ev_state.current_a or 0.0) <= 0.1
+        ):
+            # Snel is de modus voor extern beheer (Tibber): HEMS start geen
+            # sessie en probeert een gestopte auto niet opnieuw te starten.
+            self._ev_last_current = 0.0
+            self._ev_status_reason = "snel laden: wacht op externe start"
+            return
         if (
             self._ev_startup_pending is not None
-            and not self.safety_status.dlb_active
             and self.house.ev is not None
             and self.house.ev.connected
             and float(self.house.ev.current_a or 0.0) >= self.config.ev.min_current_a - 0.2
@@ -1999,56 +1971,6 @@ class HemsRuntime:
             pending = self._ev_startup_pending
             self._ev_startup_pending = None
             await self._apply_ev_current(pending, "opstarten naar maximaal", mode)
-        if mode == "external":
-            self._ev_policy.reset()
-            ev_state = self.house.ev
-            if await self._maybe_restore_external_phases(ev_state):
-                return
-            cap = self._battery_first_ev_cap_current(datetime.now(UTC))
-            if (
-                cap is not None
-                and ev_state is not None
-                and ev_state.connected
-                and not self.safety_status.dlb_active
-                and abs(cap - self._ev_last_current) >= 0.4
-            ):
-                await self._apply_ev_current(cap, "accu eerst: EV begrensd voor batterij", mode)
-                self._external_release_done = True
-                self._external_cap_active = True
-                _, reason = self._effective_energy_priority(datetime.now(UTC), ev_state)
-                self._ev_status_reason = f"extern slim: accu eerst · EV begrensd ({reason})"
-                return
-            if cap is None:
-                self._external_cap_active = False
-            safety_ok = (
-                not self.safety_status.dlb_active
-                and self.safety_status.headroom_a >= 2.0
-            )
-            if (
-                not self._external_release_done
-                and not self._external_cap_active
-                and safety_ok
-                and ev_state is not None
-                and ev_state.connected
-                and Capability.SET_CURRENT
-                in self._asset_capabilities(self.config.ev.asset_id)
-            ):
-                target = max(0.0, float(self.config.ev.max_current_a))
-                if target > 0.0:
-                    await self._apply_ev_current(
-                        target,
-                        "vol vermogen vrijgeven aan externe planner",
-                        mode,
-                    )
-                self._external_release_done = True
-            self._ev_status_reason = (
-                "extern slim: vol vermogen vrijgegeven; externe planner leidt"
-                if self._external_release_done
-                else "extern slim: Tibber leidt; HEMS bewaakt batterij en zekering"
-            )
-            if self._ev_hold_active:
-                self._ev_status_reason += " · batterij Hold (niet-goedkoop kwartier)"
-            return
         if mode == "smart":
             self._ev_policy.reset()
             self._ev_status_reason = "planning"
@@ -2058,7 +1980,6 @@ class HemsRuntime:
         if Capability.SET_CURRENT not in self._asset_capabilities(self.config.ev.asset_id):
             self._ev_status_reason = "laadpaal ondersteunt geen stroomsturing"
             return
-        ev_state = self.house.ev
         if (
             self.config.ev.auto_phases
             and mode in ("pv", "min_pv", "fast")
@@ -2097,46 +2018,6 @@ class HemsRuntime:
         if not changed and not (decision.current_a <= 0.0 < self._ev_last_current):
             return
         await self._apply_ev_current(decision.current_a, decision.reason, mode)
-
-    def _external_three_phase_has_room(self) -> bool:
-        """Controleer of 3-fase laden bij het externe maximum past.
-
-        De gemeten fasestroom bevat de huidige (eventueel 1-fase) EV-bijdrage.
-        Die tellen we eerst weg, waarna we per fase de maximale EV-stroom
-        erbij optellen. Zo schakelen we niet naar 3 fase als een van de
-        fasezekeringen dan alsnog overbelast raakt.
-        """
-        ev = self.house.ev
-        meter = self.house.meter
-        if ev is None or meter is None or not ev.connected:
-            return False
-        currents = list(meter.per_phase_current())
-        if len(currents) < 3:
-            return False
-        phase = getattr(ev, "phase", None)
-        ev_current = float(ev.current_a or 0.0)
-        if phase in (1, 2, 3) and ev_current > 0.0:
-            idx = int(phase) - 1
-            currents[idx] = max(0.0, currents[idx] - ev_current)
-        limit = effective_grid_limit_a(self.config)
-        target = max(0.0, float(self.config.ev.max_current_a))
-        # Kleine marge voor meetruis en de 1s-regellus.
-        return all(current + target <= limit - 0.2 for current in currents[:3])
-
-    async def _maybe_restore_external_phases(self, ev_state) -> bool:
-        if (
-            not self.config.ev.auto_phases
-            or ev_state is None
-            or not ev_state.connected
-            or int(ev_state.phases or 1) >= 3
-            or self.safety_status.dlb_active
-            or Capability.SET_PHASE_MODE not in self._asset_capabilities(self.config.ev.asset_id)
-            or time.monotonic() - self._ev_phase_switch_at <= 12.0
-            or not self._external_three_phase_has_room()
-        ):
-            return False
-        await self._switch_ev_phases(3, "external")
-        return True
 
     async def _switch_ev_phases(self, phases: int, mode: str) -> None:
         phases = 3 if phases >= 3 else 1
@@ -2315,18 +2196,18 @@ class HemsRuntime:
                         self.store.log_command(command, result)
                 previous_dlb = self.safety_status.dlb_active
                 self.safety_status = status
-                if previous_dlb and not status.dlb_active:
-                    # Na een DLB-stop mag Extern slim de lader opnieuw zacht
-                    # laten starten. Zonder deze reset blijft
-                    # _external_release_done op True staan en wordt er nooit
-                    # meer een nieuwe laadstroom gestuurd.
-                    self._external_release_done = False
-                    self._external_cap_active = False
-                    if self.plan is not None:
-                        recovery_slot = self._slot_at(self.plan, datetime.now(UTC))
-                        if recovery_slot is not None:
-                            await self._apply_slot(self.plan, recovery_slot, force=True)
-                            self._last_dispatch_quarter = floor_to(datetime.now(UTC), 15)
+                if (
+                    previous_dlb
+                    and not status.dlb_active
+                    and self.plan is not None
+                    and self.config.ev.mode == "smart"
+                ):
+                    # Alleen de planner mag na DLB opnieuw een plan toepassen.
+                    # In fast/pv-modi bepaalt de laadpaal/gebruiker start/stop.
+                    recovery_slot = self._slot_at(self.plan, datetime.now(UTC))
+                    if recovery_slot is not None:
+                        await self._apply_slot(self.plan, recovery_slot, force=True)
+                        self._last_dispatch_quarter = floor_to(datetime.now(UTC), 15)
                 self._last_safety_at = time.monotonic()
             except asyncio.CancelledError:
                 raise
@@ -2386,14 +2267,6 @@ class HemsRuntime:
                 wait = min(60.0, wait)
             if any(getattr(slot.source, "value", slot.source) == "fallback" for slot in self.prices.slots):
                 wait = min(wait, 300.0)
-            if (
-                self.config.ev.mode == "external"
-                and self.house.ev is not None
-                and self.house.ev.connected
-            ):
-                # Tibber kan op elk moment starten/stoppen. Houd de schatting
-                # actueel zonder de optimizer onbeperkt te laten draaien.
-                wait = min(wait, 60.0)
             self._next_mpc_at = datetime.now(UTC) + timedelta(seconds=wait)
             self.optimizer_status.next_run = self._next_mpc_at
             with contextlib.suppress(TimeoutError):

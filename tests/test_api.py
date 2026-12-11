@@ -284,6 +284,8 @@ def test_ev_mode_endpoint_updates_runtime_config(tmp_path) -> None:
         assert runtime.config.ev.mode == "pv"
         invalid = client.put("/api/ev/mode", json={"mode": "turbo"})
         assert invalid.status_code == 422
+        removed = client.put("/api/ev/mode", json={"mode": "external"})
+        assert removed.status_code == 422
 
 
 

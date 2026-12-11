@@ -147,15 +147,20 @@ class SafetyController:
         tripped = False
         ev_asset = self.config.ev.asset_id
         plan_slot: PlanSlot | None = plan.first_slot if plan else None
-        plan_ev = plan_slot.ev_current_a if plan_slot else 0.0
+        ev_mode = self.config.ev.mode
+        if ev_mode == "smart":
+            plan_ev = plan_slot.ev_current_a if plan_slot else 0.0
+        elif ev_mode == "off":
+            plan_ev = 0.0
+        else:
+            # Fast/PV/min-PV worden door de EV-policy bestuurd. De
+            # veiligheidslaag mag die modes niet alsnog op plan-0 zetten;
+            # Tibber/gebruiker bepaalt start/stop.
+            plan_ev = self.config.ev.max_current_a
         ev_connected = bool(ev_state and ev_state.connected)
         current_ev = float(ev_state.current_a or 0.0) if ev_state else 0.0
         min_current = self.config.ev.min_current_a
         max_current_limit = self.config.ev.max_current_a
-        # In Extern slim is het EV-vermogen niet plan-gestuurd; alleen DLB en
-        # de absolute zekeringgrens mogen de EV dan begrenzen.
-        if self.config.ev.mode == "external":
-            plan_ev = max_current_limit
         voltage = self.config.grid.voltage_v
         phases = max(1, int(ev_state.phases or self.config.ev.phases)) if ev_state else max(1, self.config.ev.phases)
         remaining_excess = 0.0
@@ -221,7 +226,7 @@ class SafetyController:
                 if self._ev_command_at is not None
                 else settle_s
             )
-            if settle_s > 0 and feedback_age_s < settle_s and max_current < limit + 8.0:
+            if settle_s > 0 and feedback_age_s < settle_s:
                 actions.append(
                     f"Wacht {settle_s - feedback_age_s:.0f} s op CT/EV-feedback."
                 )
@@ -433,18 +438,17 @@ class SafetyController:
                 recovered
                 and self._ev_restart_after_dlb
                 and ev_connected
+                and current_ev > 0.1
                 and headroom > 1.5
                 and plan_ev > current_ev + 0.4
             ):
-                if current_ev <= 0.1:
-                    # Zachte herstart na een DLB-stop: eerst weer op de
-                    # minimumstroom, niet direct naar het oude maximum.
-                    target = min(plan_ev, min_current)
-                else:
-                    target = min(
-                        plan_ev,
-                        current_ev + self.config.safety.ev_reduction_step_a,
-                    )
+                # Alleen de stroom van een nog lopende sessie herstellen.
+                # Nooit een gestopte auto opnieuw starten: dat is aan de
+                # gebruiker of Tibber.
+                target = min(
+                    plan_ev,
+                    current_ev + self.config.safety.ev_reduction_step_a,
+                )
                 target = min(target, max_current_limit)
                 if target >= min_current and target != current_ev:
                     commands.append(
@@ -467,7 +471,12 @@ class SafetyController:
                 self._dlb_since = None
                 self._dlb_recovered_since = None
                 self._ev_throttle_target = 0.0
-            if self._ev_limit is not None and plan_ev <= 0 and current_ev > 0:
+            if (
+                self._ev_limit is not None
+                and ev_mode in ("smart", "off")
+                and plan_ev <= 0
+                and current_ev > 0
+            ):
                 commands.append(
                     ControlCommand(
                         asset_id=ev_asset,

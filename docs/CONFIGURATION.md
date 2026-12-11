@@ -293,9 +293,7 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 elke fase apart op nul wilt regelen.
 
 `auto_phases` schakelt in `pv`, `min_pv` en `fast` automatisch tussen 1 en 3
-fase. In `external` herstelt HEMS na het vrijgeven van het externe vermogen
-alsnog 3 fase wanneer het externe maximum op alle drie de fasen binnen de
-zekeringgrens past; anders blijft de huidige fase staan.
+fase.
 
 `local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren
 waarin de planner **expliciet self-consumption** kiest, of bij de
@@ -323,6 +321,10 @@ daardoor onvoldoende laadruimte overblijft, wordt het doel dus vooraf verlaagd
 in plaats van achteraf gemist.
 
 ## EV en auto's
+
+> **Migratie:** `mode: external` is vervallen. Bestaande configuraties worden
+> bij het laden automatisch naar `mode: fast` omgezet. Tibber start en stopt de
+> sessie; HEMS begrenst alleen de laadstroom en de zekering.
 
 Auto-specifieke instellingen staan in `ev.vehicles` (beheer via **Instellingen → Auto's**),
 met `ev.active_vehicle` als actieve profiel. Elk profiel heeft:
@@ -357,8 +359,8 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `auto_phases` | Automatisch 1/3-fase wisselen in PV, PV+min en Snel. |
 | `charge_efficiency` | Laadverlies. |
 | `mode` | `off`, `pv`, `min_pv`, `fast` of `smart` (standaard `smart`). |
-| `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot, netladen en zekeringbewaking. In Extern slim geldt `battery_first` standaard alleen zolang de EV niet laadt. |
-| `external_allow_ev_limit` | Sta HEMS toe om in Extern slim de EV tijdelijk te begrenzen zodat de accu voorrang krijgt. Standaard uit; kan een Tibber-sessie beïnvloeden. |
+| `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot, netladen en zekeringbewaking. |
+| `external_allow_ev_limit` | **Deprecated**: alleen bewaard voor bestaande configuraties; Extern slim is vervallen. |
 | `session_merge_gap_s` | Korte laadpauzes binnen deze tijd worden aan dezelfde EV-sessie gekoppeld in plaats van als nieuwe sessie opgeslagen. |
 | `control_interval_s` | Regellus voor PV/min+PV/snel, 2–60 s (standaard 5). |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
@@ -368,18 +370,18 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 De optimizer kan niet onder 6 A laden: bij 3 fase is dat ongeveer 4,14 kW, bij 1 fase
 1,38 kW. Daarom is de laadvariabele binair boven die drempel.
 
-De vijf modi:
+De vier modi:
 
 - `smart` — de MILP plant de goedkoopste kwartieren tot doel-SoC vóór vertrek en de HEMS stuurt de laadstroom;
-- `external` (**Extern slim**) — de MILP plant en schat de EV-kosten op de goedkoopste momenten, maar de laadstroom wordt extern beheerd (bijvoorbeeld Tibber). De planning rekent met vol EV-laadvermogen. Bij het activeren van deze modus geeft HEMS eenmalig vol vermogen vrij, zodat een eerdere HEMS-limiet de externe planner niet blokkeert; daarna stuurt HEMS geen laadstroom meer mee. Alleen de veiligheidslus mag nog ingrijpen. Tijdens een aangesloten externe sessie wordt de schatting binnen circa 60 seconden herberekend;
 - De eenvoudige prijs-/EV-Hold-policy classificeert de actuele prijs op basis van de dagrange: 0–20% very cheap, 20–40% cheap, 40–60% normal, 60–80% expensive en 80–100% very expensive. Bij een vlakke dag (span kleiner dan `flat_price_span_eur_kwh`) geldt alles als normaal;
 - Laadt de EV buiten de goedkope zone, dan is dat een **heuristiek voor Grid Rewards**: de batterij gaat op 0 W Hold. Bij een handmatige EV-boost (Snel/Direct laden) geldt standaard ook Hold. Met de knop **Accu gebruiken voor deze sessie** mag de accu de EV tijdelijk ondersteunen;
-- In **Extern slim** plant HEMS geen toekomstige EV-laadsessie meer en reserveert het geen EV-vermogen in de MPC. Tibber stuurt de EV; de batterij gebruikt de werkelijke fase- en EV-stroom en wijkt als eerste terug. Het laadplan toont alleen het batterijplan;
+- Bij Tibber/extern beheer kies je `fast`: Tibber start en stopt de sessie, HEMS begrenst alleen de laadstroom en de zekering. HEMS start of stopt de EV nooit zelf;
 - De Hold wordt pas opgeheven nadat de EV `ev_power_stop_w` langer dan `hold_release_s` onder de stopdrempel blijft. Ontbreekt prijsdata, dan blijft de batterij op Hold zolang de EV laadt;
 - De veiligheidslus en DLB mogen de Hold altijd overrulen;
 - `pv` — alleen PV-overschot, met start/stop-hysterese;
 - `min_pv` — minimumlaadstroom uit het net plus al het PV-overschot;
-- `fast` — maximale laadstroom tot doel-SoC;
+- `fast` — maximale laadstroom tot doel-SoC; HEMS start zelf geen nieuwe
+  sessie. Tibber of de gebruiker start/stopt; HEMS begrenst alleen;
 - `off` — laadstroom 0.
 
 `pv`, `min_pv` en `fast` worden door de realtime loadpointcontroller aangestuurd;
@@ -387,9 +389,7 @@ De vijf modi:
 respecteert de DLB. `pv_priority` bepaalt de energieprioriteit: bij `ev_first`
 houdt de EV voorrang en gebruikt de accu de resterende ruimte; bij
 `battery_first` krijgt de accu voorrang en wordt de EV binnen de zekering
-teruggeschroefd. In Extern slim is dat laatste standaard alleen buiten een
-actieve EV-sessie geldig; met `external_allow_ev_limit` mag HEMS de EV ook
-tijdens laden begrenzen. EV-minimum-SoC, een dreigende EV-deadline en
+teruggeschroefd. EV-minimum-SoC, een dreigende EV-deadline en
 Grid Rewards/Hold gaan altijd vóór de gekozen prioriteit.
 
 ## Warmtepomp
@@ -582,10 +582,10 @@ tariefwijziging of strategiewissel werkt zonder herstart.
 De Deye-CT en de EV-adapter leveren niet elke seconde nieuwe waarden. Na een
 EV-ingreep wacht de veiligheidslus daarom `safety.ev_feedback_settle_s`
 (standaard 5 seconden) voordat opnieuw een target wordt berekend. In
-`external`-modus is het plan-EV-vermogen niet leidend: alleen DLB, de harde
-zekeringgrens en de batterij-eerst-cap mogen de EV begrenzen. Vol vermogen
-wordt pas vrijgegeven als DLB inactief is en er minimaal 2 A fasehoofdruimte
-is.
+`fast`- en PV-modi is het plan-EV-vermogen niet leidend: alleen de door de
+gebruiker gekozen laadmodus, DLB en de harde zekeringgrens bepalen de
+laadstroom. HEMS start of stopt de EV niet zelf; dat doet Tibber of de
+gebruiker.
 
 ### Eén EV-laadpunt en één auto
 

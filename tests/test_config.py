@@ -265,3 +265,11 @@ def test_multiple_enabled_ev_assets_are_rejected_for_now() -> None:
     ]
     with pytest.raises(ValueError, match="Meerdere EV-laadpunten"):
         HemsConfig.model_validate(data)
+
+
+def test_deprecated_external_mode_migrates_to_fast() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["ev"]["mode"] = "external"
+    config = HemsConfig.model_validate(data)
+    assert config.ev.mode == "fast"
+    assert config.ev.external_allow_ev_limit is False
