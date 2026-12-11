@@ -253,7 +253,7 @@ respectievelijk 100 kwartieren opleveren.
 
 | Tab | Inhoud |
 |---|---|
-| Overzicht | "Nu"-kaart met live waarden en zekering, energiekarten, kwartierprijzen, vermogensplan, komende kwartieren en een rail met systeemstatus en waarschuwingen. |
+| Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking, taken en waarschuwingen. |
 | Plan | "Nu"-kaart, dag-KPI's, waarom-uitleg, daggrafiek, kwartiertabel, handmatige accu-override en control-plane. De rail toont plannergezondheid en presets. |
 | Grootboek | Netto kosten, import/export, eigen zon, per-apparaatallocatie, energieverloop, benchmark en tariefopbouw. |
 | Uitleg | Hoe de kwartierplanning, de veiligheidslus, de prioriteiten, het grootboek en de laadmodi werken. |

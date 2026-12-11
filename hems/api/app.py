@@ -1569,9 +1569,15 @@ def create_app(
         per_asset: dict[str, dict[str, float]] = {}
         for allocation in allocations:
             asset_id = str(allocation["asset_id"])
-            entry = per_asset.setdefault(asset_id, {"kwh": 0.0, "cost_eur": 0.0})
+            entry = per_asset.setdefault(
+                asset_id,
+                {"kwh": 0.0, "cost_eur": 0.0, "grid_kwh": 0.0, "solar_kwh": 0.0, "battery_kwh": 0.0},
+            )
             entry["kwh"] += float(allocation["total_kwh"] or 0.0)
             entry["cost_eur"] += float(allocation["cost_eur"] or 0.0)
+            entry["grid_kwh"] += float(allocation["grid_kwh"] or 0.0)
+            entry["solar_kwh"] += float(allocation["solar_kwh"] or 0.0)
+            entry["battery_kwh"] += float(allocation["battery_kwh"] or 0.0)
         return {
             "day": day,
             "totals": _model(summary),
@@ -1582,6 +1588,9 @@ def create_app(
                     "name": names.get(asset_id, asset_id),
                     "kwh": round(value["kwh"], 3),
                     "cost_eur": round(value["cost_eur"], 3),
+                    "grid_kwh": round(value["grid_kwh"], 3),
+                    "solar_kwh": round(value["solar_kwh"], 3),
+                    "battery_kwh": round(value["battery_kwh"], 3),
                 }
                 for asset_id, value in sorted(per_asset.items(), key=lambda item: -item[1]["cost_eur"])
             ],

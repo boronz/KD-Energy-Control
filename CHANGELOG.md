@@ -3,6 +3,31 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.10] — 2026-12-11
+
+### Gewijzigd
+
+- **Overzicht herbouwd** volgens het ontwerp: één "NU"-kaart met de actie van
+  dit kwartier, de uitvoeringstijd, vijf metingen (net, PV, accu, woning,
+  warmtepomp) en de fasestromen als verticale balken.
+- **Uurplan komende 24 uur** als matrix: per uur samengevatte accu-, EV-,
+  warmtepomp- en PV-activiteit met legenda en tijdas.
+- **Grootboek vandaag** en **Commando's** staan naast elkaar; de rail bevat
+  veiligheidslus, waarom-dit-kwartier, presetvergelijking, actieve taken en
+  waarschuwingen.
+- De topbar toont nu een lus- en een planchip (`Lus OK · 1 s`,
+  `Plan 14:45 · 2,1 s`) naast de bestaande acties.
+- `/api/ledger/day` geeft per asset ook `grid_kwh`, `solar_kwh` en
+  `battery_kwh`, zodat het grootboek de herkomst per bron kan tonen.
+- De rail is 316px breed en de hoofdkolom 1028px, zoals in het ontwerp.
+
+### Opgelost
+
+- Een enkele vermogenssample van een EV, warmtepomp of slimme stekker werd als
+  kWh geboekt (3000 W werd 3000 kWh). De noodfallback rekent nu met de
+  intervalduur; de trapeziumintegratie blijft leidend zodra er twee samples
+  zijn. Regressietest toegevoegd.
+
 ## [1.146.0-beta.9] — 2026-12-11
 
 ### Gewijzigd

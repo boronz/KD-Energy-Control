@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.9**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.10**.
 
 ### Afgerond
 
@@ -314,6 +314,14 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.9**.
     bij `self_consumption` alleen de release, daarna geen hold/setpoint meer.
     Een taak die ontladen of accu-steun voor de auto blokkeert, blijft leidend;
     bij het bereiken van de accu-reserve gaat de accu ook naar 0 W.
+- **Overzicht** in 1.146.0-beta.10: NU-kaart met actie, vijf metingen en
+  fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast
+  elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking,
+  taken en waarschuwingen. `/api/ledger/day` levert per asset ook de herkomst
+  (net/zon/accu) in kWh.
+- **Grootboekfix** in 1.146.0-beta.10: één vermogenssample van een EV,
+  warmtepomp of slimme stekker werd als kWh geboekt; de fallback rekent nu met
+  de intervalduur en heeft een regressietest.
 - **UI-rework** in 1.146.0-beta.9: één licht designsysteem (warm neutraal,
   groen accent, 4px-raster, radii 4/8/12) met vaste topbar en acht tabs
   (Overzicht, Plan, Grootboek, Uitleg, Taken, Apparaten, Systeem, Instellingen);

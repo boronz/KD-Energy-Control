@@ -408,3 +408,38 @@ def test_ev_sessions_do_not_merge_after_long_gap(tmp_path) -> None:
     )
     assert len(store.active_ev_sessions()) == 1
     assert store.active_ev_sessions()[0].session_id == "s2"
+
+
+def test_single_load_sample_is_scaled_to_interval_energy(tmp_path) -> None:
+    """Eén vermogenssample mag niet als kWh worden geboekt."""
+    config = make_config()
+    store = make_store(tmp_path)
+    start = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+    end = start + timedelta(minutes=15)
+    store.save_prices(
+        PriceSeries(slots=[PriceSlot(start=start, end=end, import_eur_kwh=0.30, export_eur_kwh=0.05)])
+    )
+    for ts, energy in ((start, 100.0), (end, 100.75)):
+        store.add_meter_reading(
+            MeterReading(
+                ts=ts,
+                power_import_w=3000.0,
+                import_energy_kwh=energy,
+                export_energy_kwh=0.0,
+                current_l1_a=4.0,
+                current_l2_a=4.0,
+                current_l3_a=4.0,
+                source="test",
+            )
+        )
+    store.add_asset_states(
+        [AssetState(asset_id="heat_pump", kind=AssetKind.HEAT_PUMP, ts=start, power_w=3000.0)]
+    )
+    recorder = LedgerRecorder(store, config)
+    assert recorder.finalize(now=end + timedelta(minutes=1)) == 1
+    interval = store.energy_intervals(start, end)[0]
+    assert float(interval["heat_pump_kwh"]) == pytest.approx(0.75)
+    assert float(interval["baseload_kwh"]) == pytest.approx(0.0)
+    allocations = store.allocations_between(start, end)
+    heat_pump = next(row for row in allocations if row["asset_id"] == "heat_pump")
+    assert float(heat_pump["total_kwh"]) == pytest.approx(0.75)
