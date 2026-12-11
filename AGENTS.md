@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.145.7**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
 
 ### Afgerond
 
@@ -271,7 +271,9 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.7**.
   pv/min_pv op basis van PV-overschot; een fasewissel onderbreekt de sessie
   kort en hervat daarna automatisch;
 - EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
-  eerste CT-meting lokt geen valse DLB-ingreep uit.
+  eerste CT-meting lokt geen valse DLB-ingreep uit;
+- optimizeroptie `prefer_full_power` laadt EV en netgeladen batterij bij
+  voorkeur in volledige vermogensblokken in de goedkoopste kwartieren.
 
 ### Volgende stappen
 

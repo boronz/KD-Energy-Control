@@ -610,6 +610,8 @@ class OptimizationParams(DomainModel):
     allow_export: bool = True
     allow_curtailment: bool = True
     self_consumption_weight_eur_kwh: float = 0.0
+    prefer_full_power: bool = True
+    full_power_penalty_eur_kwh: float = 1.0
     peak_penalty_eur_kw: float = 0.0
     comfort_band_c: float = 1.0
     soft_constraint_penalty_eur_kwh: float = 50.0

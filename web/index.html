@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.145.7">
-  <script src="static/api-client.js?v=1.145.7" defer></script>
-  <script src="static/app.js?v=1.145.7" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.145.8">
+  <script src="static/api-client.js?v=1.145.8" defer></script>
+  <script src="static/app.js?v=1.145.8" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -983,6 +983,8 @@
                 <label><span>Solver-tijdslimiet (s)</span><input type="number" step="1" data-config="optimizer.time_limit_s"></label>
                 <label><span>MIP-gap</span><input type="number" step="0.001" data-config="optimizer.mip_gap"></label>
                 <label class="check-line"><input type="checkbox" data-config="optimizer.use_milp"><span>MILP gebruiken (anders heuristiek)</span></label>
+                <label class="check-line"><input type="checkbox" data-config="optimizer.prefer_full_power"><span>Laad bij voorkeur in volledige vermogensblokken</span></label>
+                <label><span>Boete voor deelbelasting (€/kWh)</span><input type="number" step="0.1" min="0" max="100" data-config="optimizer.full_power_penalty_eur_kwh"></label>
               </div>
               <p class="form-note">De planner plant tot de laatst bekende marktprijs, met een interne veiligheidslimiet. Onbekende uren worden niet met terugvalprijzen volgepland.</p>
             </div>

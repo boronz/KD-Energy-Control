@@ -432,6 +432,8 @@ diagnostiek geredigeerd.
 | `use_milp` | `false` forceert de heuristiek. |
 | `use_learned_pv_profile` | Gebruik het geleerde PV-profiel voor toekomstige kwartieren. Standaard uit; dit is een climatologie, geen weersvoorspelling. |
 | `self_consumption_weight_eur_kwh` | Extra waarde voor eigen verbruik. |
+| `prefer_full_power` | Laad EV en netgeladen batterij bij voorkeur in volledige vermogensblokken in de goedkoopste kwartieren in plaats van gedeeltelijk over meer kwartieren. Standaard aan. |
+| `full_power_penalty_eur_kwh` | Boete op deelbelasting waarmee de volledige-blokvoorkeur wordt afgedwongen. |
 | `peak_penalty_eur_kw` | Piekboete. |
 | `allow_curtailment` | PV-curtailment toestaan. |
 | `dry_run` | Alleen plannen, niet schakelen. |
