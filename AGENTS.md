@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.1**.
+Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.2**.
 
 ### Afgerond
 
@@ -286,7 +286,10 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.146.0-beta.1**.
     prioriteit voor tegenstrijdige standen en een circuit breaker na vijf
     mislukte opdrachten;
   - aparte beta-add-on `kd_energy_control_tasks_beta` en
-    `docker-compose.tasks-beta.yml`.
+    `docker-compose.tasks-beta.yml`;
+  - een back-up van de `feat/full-power-blocks`-branch wordt bij het laden
+    gemigreerd: `optimizer.prefer_full_power` en
+    `optimizer.full_power_penalty_eur_kwh` blokkeren de start niet meer.
 
 ### Volgende stappen
 

@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.2] — 2026-12-11
+
+### Opgelost
+
+- Een back-up van de `feat/full-power-blocks`-branch bevat
+  `optimizer.prefer_full_power` en `optimizer.full_power_penalty_eur_kwh`.
+  Die velden lieten de app bij het starten crashen met een
+  `ValidationError`. Ze worden nu bij het laden genegeerd, zodat een restore
+  niet in een crashloop eindigt. De waarden blijven in `config.json` staan
+  totdat er wordt opgeslagen.
+- De configuratietabel in `docs/CONFIGURATION.md` liep door een tussenliggende
+  alinea heen; de tabel en de HA App-uitleg staan nu op de juiste plek.
+
 ## [1.146.0-beta.1] — 2026-12-11
 
 ### Toegevoegd

@@ -5,6 +5,11 @@ webinterface onder **Instellingen** te wijzigen. De configuratie wordt bij elke 
 gevalideerd met Pydantic. Adapter- of assetwijzigingen vragen een herstart; tarief-,
 strategie- en optimizerwijzigingen werken direct.
 
+Een back-up van een andere branch kan velden bevatten die hier niet bestaan
+(bijvoorbeeld `optimizer.prefer_full_power` van de full-power-branch). Die
+worden bij het laden genegeerd; de rest van de configuratie blijft werken. Bij
+opslaan verdwijnen ze uit het bestand.
+
 Omgevingsvariabelen (prefix `HEMS_`):
 
 | Variabele | Standaard | Betekenis |
@@ -16,11 +21,14 @@ Omgevingsvariabelen (prefix `HEMS_`):
 | `HEMS_SAFE_MODE` | `false` | Alleen lezen: blokkeert alle schrijfcommando's. |
 | `HEMS_DEV_API` | `false` | Tijdelijke read-only dev-API met OpenAPI; vereist `HEMS_AUTH_TOKEN`. Zie [DEV_API.md](DEV_API.md). |
 
-In de Home Assistant App wordt de beheerderscode via de optie `admin_password` gezet. Zonder code is iedereen beheerder (legacy); met code kunnen gebruikers lezen en alleen de beheerder wijzigen.
 | `HEMS_TRUST_INGRESS` | `true` | Vertrouw HA Ingress-headers. |
 | `HEMS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `HEMS_DEMO` | leeg | Alleen voor tests: forceer simulator aan/uit. Productie start zonder simulator. |
 | `HEMS_OPTIONS_FILE` | leeg (HA App: `/data/options.json`) | HA App-opties; alleen bij de eerste installatie toegepast. |
+
+In de Home Assistant App wordt de beheerderscode via de optie `admin_password`
+gezet. Zonder code is iedereen beheerder (legacy); met code kunnen gebruikers
+lezen en alleen de beheerder wijzigen.
 
 ## Woning en net
 

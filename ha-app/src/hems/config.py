@@ -31,7 +31,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.146.0-beta.1"
+VERSION = "1.146.0-beta.2"
 
 
 # ---------------------------------------------------------------------------
@@ -690,12 +690,24 @@ class OptimizerConfig(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_legacy_horizon(cls, data: Any) -> Any:
-        # horizon_h is vervallen; oude configuraties mogen er nog één keer in
-        # staan zonder de hele configuratie te laten falen.
-        if isinstance(data, dict) and "horizon_h" in data:
-            data = dict(data)
-            data.pop("horizon_h", None)
+    def _drop_legacy_and_cross_branch(cls, data: Any) -> Any:
+        """Verwijder velden die niet op deze branch bestaan.
+
+        ``horizon_h`` is vervallen. ``prefer_full_power`` en
+        ``full_power_penalty_eur_kwh`` horen bij de full-power-branch. Een
+        back-up van een andere branch mag de start hier niet blokkeren; de
+        waarden worden genegeerd en blijven in het configuratiebestand staan
+        totdat de gebruiker opslaat.
+        """
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for key in (
+            "horizon_h",
+            "prefer_full_power",
+            "full_power_penalty_eur_kwh",
+        ):
+            data.pop(key, None)
         return data
 
     @field_validator("interval_s")
