@@ -47,6 +47,7 @@ class SafetyController:
         self._overload_since: datetime | None = None
         self._dlb_active = False
         self._ev_restart_after_dlb = False
+        self._saw_fresh_meter = False
         self._last_action = ""
         self._shed: dict[str, datetime] = {}
 
@@ -110,6 +111,22 @@ class SafetyController:
     def effective_limit_a(self) -> float:
         return effective_grid_limit_a(self.config)
 
+    def _meter_stale(self, meter: MeterReading, now: datetime) -> bool:
+        if self.config.features.data_health:
+            received_ts = meter.received_ts or meter.ts
+            return is_stale(
+                received_ts,
+                meter.quality,
+                now=now,
+                max_age_s=max(4.0, 3.0 * float(self.config.safety.interval_s)),
+            )
+        meter_age_s = (
+            (now - ensure_utc(meter.ts)).total_seconds()
+            if meter.ts is not None
+            else 0.0
+        )
+        return meter_age_s > max(4.0, 3.0 * float(self.config.safety.interval_s))
+
     def evaluate(
         self,
         meter: MeterReading | None,
@@ -164,6 +181,26 @@ class SafetyController:
         voltage = self.config.grid.voltage_v
         phases = max(1, int(ev_state.phases or self.config.ev.phases)) if ev_state else max(1, self.config.ev.phases)
         remaining_excess = 0.0
+        meter_stale = self._meter_stale(meter, now)
+        if meter_stale and not self._saw_fresh_meter:
+            # Na een herstart kan de eerste CT-snapshot nog de oude waarde van
+            # vóór het stoppen bevatten. Niet direct ingrijpen op die meting.
+            status = SafetyStatus(
+                last_check=now,
+                fuse_limit_a=self.fuse_limit_a,
+                effective_limit_a=limit,
+                phase_currents_a=[round(value, 2) for value in currents],
+                max_current_a=round(max_current, 2),
+                headroom_a=round(headroom, 2),
+                dlb_active=False,
+                tripped=False,
+                actions=[],
+                last_action="Wacht op eerste verse CT-meting.",
+                watchdog_ok=True,
+            )
+            return status, commands
+        if not meter_stale:
+            self._saw_fresh_meter = True
 
         if max_current > limit + 0.05:
             self._dlb_active = True
@@ -179,21 +216,7 @@ class SafetyController:
             max_delay_s = max(delay_s, float(self.config.safety.dlb_overload_max_s))
             emergency_extra = max(0.0, float(self.config.safety.dlb_emergency_extra_a))
             overload_age_s = (now - self._overload_since).total_seconds()
-            if self.config.features.data_health:
-                received_ts = meter.received_ts or meter.ts
-                stale = is_stale(
-                    received_ts,
-                    meter.quality,
-                    now=now,
-                    max_age_s=max(4.0, 3.0 * float(self.config.safety.interval_s)),
-                )
-            else:
-                meter_age_s = (
-                    (now - ensure_utc(meter.ts)).total_seconds()
-                    if meter.ts is not None
-                    else 0.0
-                )
-                stale = meter_age_s > max(4.0, 3.0 * float(self.config.safety.interval_s))
+            stale = meter_stale
             emergency = excess > emergency_extra
             if stale:
                 actions.append("CT-meting verouderd; direct ingrijpen zonder wachttijd.")

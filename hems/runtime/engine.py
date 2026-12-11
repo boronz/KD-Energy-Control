@@ -198,6 +198,27 @@ class HemsRuntime:
         await self.mqtt.start()
         logger.info("HEMS runtime gestart (demo=%s, adapters=%s)", self.demo, list(self.adapters.adapters))
 
+    async def _safe_defaults_for_restart(self) -> list[CommandResult]:
+        """Veilige stand bij een nette herstart/update.
+
+        In ``fast``-modus beheert Tibber de sessie. Een lopende sessie wordt
+        daarom op minimumstroom gehouden in plaats van gestopt; een niet
+        lopende sessie krijgt geen commando (HEMS start niet zelf).
+        """
+        ev = self.house.ev
+        if self.config.ev.mode == "fast":
+            if (
+                ev is not None
+                and ev.connected
+                and ev.charging
+                and float(ev.current_a or 0.0) > 0.1
+            ):
+                return await self.adapters.safe_defaults(
+                    ev_current=self.config.ev.min_current_a
+                )
+            return await self.adapters.safe_defaults(include_ev=False)
+        return await self.adapters.safe_defaults()
+
     async def stop(self) -> None:
         self._stop.set()
         with contextlib.suppress(Exception):
@@ -220,7 +241,7 @@ class HemsRuntime:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await asyncio.gather(zero_task, return_exceptions=True)
         try:
-            await self.adapters.safe_defaults()
+            await self._safe_defaults_for_restart()
         except Exception:
             logger.warning("Veilige stand bij afsluiten mislukt", exc_info=True)
         await self.adapters.stop_all()
@@ -2518,7 +2539,7 @@ class HemsRuntime:
         if not needs_reload:
             return False
         try:
-            await self.adapters.safe_defaults()
+            await self._safe_defaults_for_restart()
         except Exception as exc:
             self.warnings.append(f"Veilige stand voor adapterherlaad mislukt: {exc}")
         async with self._read_lock:
