@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.18] — 2026-12-12
+
+### Gewijzigd
+
+- De prijsniveau-gradient op de achtergrond van de planbalkgrafiek loopt nu
+  **verticaal** (boven naar onder) in plaats van per kwartier over de tijdas:
+  boven de kleur van "zeer duur", onder die van "zeer goedkoop", met de drie
+  tussenliggende niveaus ertussenin. Zo blijft de achtergrond rustig en lees je
+  de prijs nog steeds af aan de stippellijn en de tooltip.
+
 ## [1.146.0-beta.17] — 2026-12-12
 
 ### Gewijzigd

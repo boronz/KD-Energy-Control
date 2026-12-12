@@ -937,22 +937,15 @@ function planBarData() {
   return { range, stepMs, data };
 }
 
-function renderPlanPriceBackground(data) {
+function renderPlanPriceBackground() {
   const layer = $("#planPriceBg");
   if (!layer) return;
-  const prices = (state.plan?.slots || [])
-    .map((slot) => Number(slot.price_import_eur_kwh) * 100)
-    .filter((value) => Number.isFinite(value));
-  if (!data.length || !prices.length) {
-    layer.style.background = "transparent";
-    return;
-  }
-  const thresholds = priceChartThresholds(prices);
-  const stops = data.map((item, index) => {
-    const level = item.price === null ? "normal" : priceChartLevel(item.price * 100, thresholds);
-    return `${priceChartColor(level)} ${(((index + 0.5) / data.length) * 100).toFixed(2)}%`;
-  });
-  layer.style.background = `linear-gradient(90deg, ${stops.join(", ")})`;
+  layer.style.background = `linear-gradient(180deg,
+    ${cssVar("--price-very-expensive")} 0%,
+    ${cssVar("--price-expensive")} 25%,
+    ${cssVar("--price-normal")} 50%,
+    ${cssVar("--price-cheap")} 75%,
+    ${cssVar("--price-very-cheap")} 100%)`;
 }
 
 function renderPlanBarLines(data, hidden) {
@@ -1043,7 +1036,7 @@ function renderPlanBars() {
   if (powerAxis) {
     powerAxis.innerHTML = `<span>+${num(limitKw, 0)} kW</span><span>0</span><span>−${num(limitKw, 0)} kW</span>`;
   }
-  renderPlanPriceBackground(data);
+  renderPlanPriceBackground();
   renderPlanBarLines(data, hidden);
   renderPlanBarsAxis(data, stepMs);
   $$("#planBarsLegend [data-plan-series]").forEach((button) => {
