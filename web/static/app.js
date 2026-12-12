@@ -34,6 +34,8 @@ const state = {
   alertDismissed: false,
   pollTimer: null,
   lastRefresh: 0,
+  statusPolling: false,
+  pollTick: 0,
   pending: false,
   setupCompleted: false,
   wizardEditing: false,
@@ -69,6 +71,16 @@ const state = {
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+// Live-updates mogen nooit het veld waar de gebruiker in bezig is overschrijven.
+function setSelectValueIfIdle(select, value) {
+  if (!select || document.activeElement === select) return;
+  if (select.value !== value) select.value = value;
+}
+function setCheckboxIfIdle(input, checked) {
+  if (!input || document.activeElement === input) return;
+  if (input.checked !== checked) input.checked = checked;
+}
 const nf0 = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1493,7 +1505,10 @@ function renderStatus(status) {
     localStorage.removeItem("hems-dismissed-warning");
   }
   const visibleWarnings = warnings.filter((warning) => warning !== dismissedWarning && warning !== localStorage.getItem("hems-dismissed-warning"));
-  $("#warningList").innerHTML = warnings.slice(0, 5).map((warning) => `<div class="warning-item">${esc(warning)}</div>`).join("");
+  const warningList = $("#warningList");
+  if (warningList && !warningList.contains(document.activeElement)) {
+    warningList.innerHTML = warnings.slice(0, 5).map((warning) => `<div class="warning-item">${esc(warning)}</div>`).join("");
+  }
   const warningCount = $("#warningCount");
   if (warningCount) warningCount.textContent = String(warnings.length);
   const noDevices = Boolean(state.config?.setup_completed) && !(state.config.assets || []).length;
@@ -1596,7 +1611,7 @@ function renderEvControl() {
     assistBtn.title = "Alleen bij handmatige EV-boost (Snel/Direct laden).";
   }
   const switchBox = $("#evSwitchPhases");
-  if (switchBox) switchBox.checked = Boolean(state.config?.ev?.switch_phases);
+  if (switchBox) setCheckboxIfIdle(switchBox, Boolean(state.config?.ev?.switch_phases));
   const buttons = $$("#evModeButtons [data-ev-mode]");
   if (!buttons.length) return;
   const ev = state.status?.house?.ev;
@@ -1659,9 +1674,12 @@ function renderEvControl() {
 
 function renderEvVehicleSelect() {
   const select = $("#evVehicleSelect");
-  if (!select) return;
+  if (!select || document.activeElement === select) return;
   const vehicles = state.config?.ev?.vehicles || [];
   const active = state.status?.active_vehicle || state.config?.ev?.active_vehicle || vehicles[0]?.id || "";
+  const signature = `${vehicles.map((vehicle) => `${vehicle.id}:${vehicle.name}`).join("|")}#${active}`;
+  if (select.dataset.signature === signature) return;
+  select.dataset.signature = signature;
   select.innerHTML = vehicles.map((vehicle) => `<option value="${esc(vehicle.id)}" ${vehicle.id === active ? "selected" : ""}>${esc(vehicle.name)}</option>`).join("");
   select.onchange = () => { if (select.value) activateVehicle(select.value); };
 }
@@ -2761,8 +2779,7 @@ async function comparePresets() {
 function renderPlanSummary() {
   const plan = state.plan;
   const strategy = state.status?.strategy || state.config?.optimizer?.strategy || "cost_minimization";
-  const planSelect = $("#planStrategySelect");
-  if (planSelect) planSelect.value = strategy;
+  setSelectValueIfIdle($("#planStrategySelect"), strategy);
   renderPlanDay();
   renderPlanWarnings();
   renderBatteryManual();
@@ -2828,8 +2845,7 @@ async function changeStrategy(strategy) {
 }
 function updateStrategyUI() {
   const strategy = state.config?.optimizer?.strategy || state.status?.strategy || "cost_minimization";
-  const select = $("#planStrategySelect");
-  if (select) select.value = strategy;
+  setSelectValueIfIdle($("#planStrategySelect"), strategy);
 }
 function initPlanning() {
   $("#planStrategySelect")?.addEventListener("change", (event) => changeStrategy(event.target.value));
@@ -3634,6 +3650,7 @@ function setPath(object, path, value) {
 function fillConfigInputs() {
   if (!state.config) return;
   $$("#configForm [data-config]").forEach((input) => {
+    if (document.activeElement === input) return;
     const value = getPath(state.config, input.dataset.config);
     if (input.type === "checkbox") input.checked = Boolean(value);
     else input.value = value ?? "";
@@ -6294,15 +6311,24 @@ async function boot() {
     toast("Kies eerst je prijsbron en leverancier om de installatie af te ronden.", "ok", 6000);
   }
   if (!state.pollTimer) state.pollTimer = setInterval(async () => {
+    // Live-waarden elke seconde; zware data blijft op 5 s / 60 s staan.
+    if (document.hidden || state.pending || state.statusPolling) return;
+    state.statusPolling = true;
     try {
+      state.pollTick += 1;
+      const everyFive = state.pollTick % 5 === 0;
       await loadStatus();
       const age = Date.now() - state.lastRefresh;
       if (age > 60_000) { await loadPrices(); await loadForecast(); await loadPlan(); state.lastRefresh = Date.now(); }
       if (state.tab === "kosten" && age > 55_000) await loadCosts();
-      if (state.tab === "warmtepomp") await loadHeatPump();
-      if (state.tab === "taken" && !state.tasks.draft) await loadTasks();
-    } catch (error) { console.warn(error); }
-  }, 5_000);
+      if (everyFive && state.tab === "warmtepomp") await loadHeatPump();
+      if (everyFive && state.tab === "taken" && !state.tasks.draft) await loadTasks();
+    } catch (error) {
+      console.warn(error);
+    } finally {
+      state.statusPolling = false;
+    }
+  }, 1_000);
 }
 
 /* ------------------------------------------------------------------ */

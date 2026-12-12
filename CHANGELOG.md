@@ -3,6 +3,23 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.23] — 2026-12-12
+
+### Gewijzigd
+
+- **Live-updates elke seconde**: de status wordt elke seconde opgehaald en
+  gerenderd. Zware data blijft op de oude cadans: prijzen/plan elke 60 s,
+  kosten alleen op de kostenpagina, warmtepomp en taken elke 5 s. De poll
+  pauzeert als het browsertabblad verborgen is en als er al een verzoek loopt.
+- **Invoervelden blijven heel tijdens live-updates**: select- en
+  checkboxwaarden worden niet overschreven zolang de gebruiker ze focus heeft,
+  de keuzelijst van de actieve auto wordt niet meer elke seconde herbouwd, de
+  waarschuwingslijst wordt niet vernieuwd terwijl er focus in zit en
+  configuratievelden worden alleen gevuld als ze niet in bewerking zijn.
+- Live data gaat nog via polling. De renderer is gescheiden van de
+  formulierwaarden, zodat een latere overstap naar SSE/WebSocket alleen de
+  transportlaag raakt (`loadStatus`-payload blijft gelijk).
+
 ## [1.146.0-beta.22] — 2026-12-12
 
 ### Gewijzigd

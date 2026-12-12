@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.22**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.23**.
 
 ### Afgerond
 
@@ -126,6 +126,14 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.22**.
   via een selectievakje op de laadpagina aan te zetten; bij een niet
   ondersteunde wissel volgt een backoff van 10 min.
 
+- **Live-UI** in 1.146.0-beta.23: de status pollt elke seconde terwijl
+  prijzen/plan (60 s), kosten (per pagina) en warmtepomp/taken (5 s) op hun
+  oude cadans blijven; de poll pauzeert bij een verborgen tab en overlap.
+  Formulierwaarden (selects, checkboxen, config-velden) worden niet
+  overschreven zolang de gebruiker ze bewerkt; de vehicle-select en
+  waarschuwingslijst worden niet onnodig herbouwd. Live data gaat nog
+  via polling; de renderer is losgekoppeld van formulierwaarden zodat SSE later
+  alleen de transportlaag hoeft te vervangen.
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;
 - Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC;
