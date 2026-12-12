@@ -912,7 +912,8 @@ function planBarData() {
   for (let index = 0; index < count; index += 1) {
     const barStart = start + index * stepMs;
     const barEnd = barStart + stepMs;
-    const totals = { baseload: 0, hp: 0, ev: 0, charge: 0, discharge: 0, pv: 0 };
+    const power = { baseload: 0, hp: 0, ev: 0, charge: 0, discharge: 0, pv: 0 };
+    let covered = 0;
     let priceWeight = 0;
     let priceHours = 0;
     let soc = null;
@@ -922,17 +923,30 @@ function planBarData() {
       const overlap = Math.min(slotEnd, barEnd) - Math.max(slotStart, barStart);
       if (overlap <= 0) continue;
       const hours = overlap / 3_600_000;
-      totals.baseload += Number(slot.baseload_w || 0) * hours / 1000;
-      totals.hp += Number(slot.hp_power_w || 0) * hours / 1000;
-      totals.ev += Number(slot.ev_power_w || 0) * hours / 1000;
-      totals.charge += Number(slot.battery_charge_w || 0) * hours / 1000;
-      totals.discharge += Number(slot.battery_discharge_w || 0) * hours / 1000;
-      totals.pv += Number(slot.pv_w || 0) * hours / 1000;
+      power.baseload += Number(slot.baseload_w || 0) * overlap;
+      power.hp += Number(slot.hp_power_w || 0) * overlap;
+      power.ev += Number(slot.ev_power_w || 0) * overlap;
+      power.charge += Number(slot.battery_charge_w || 0) * overlap;
+      power.discharge += Number(slot.battery_discharge_w || 0) * overlap;
+      power.pv += Number(slot.pv_w || 0) * overlap;
       priceWeight += Number(slot.price_import_eur_kwh || 0) * hours;
       priceHours += hours;
+      covered += overlap;
       if (slot.soc_pct !== null && slot.soc_pct !== undefined) soc = Number(slot.soc_pct);
     }
-    data.push({ start: barStart, end: barEnd, ...totals, price: priceHours > 0 ? priceWeight / priceHours : null, soc });
+    const average = (value) => (covered > 0 ? value / covered / 1000 : 0);
+    data.push({
+      start: barStart,
+      end: barEnd,
+      baseload: average(power.baseload),
+      hp: average(power.hp),
+      ev: average(power.ev),
+      charge: average(power.charge),
+      discharge: average(power.discharge),
+      pv: average(power.pv),
+      price: priceHours > 0 ? priceWeight / priceHours : null,
+      soc,
+    });
   }
   return { range, stepMs, data };
 }
@@ -1021,14 +1035,14 @@ function renderPlanBars() {
   host.innerHTML = data.map((item) => {
     const label = `${timeLabel(new Date(item.start))}–${timeLabel(new Date(item.end))}`;
     const positive = [
-      seg("baseload", item.baseload, maxPos, `${label} · baseload ${num(item.baseload, 1)} kWh`),
-      seg("hp", item.hp, maxPos, `${label} · warmtepomp ${num(item.hp, 1)} kWh`),
-      seg("ev", item.ev, maxPos, `${label} · EV ${num(item.ev, 1)} kWh`),
-      seg("battery", item.charge, maxPos, `${label} · accu laadt ${num(item.charge, 1)} kWh`),
+      seg("baseload", item.baseload, maxPos, `${label} · baseload ${num(item.baseload, 1)} kW`),
+      seg("hp", item.hp, maxPos, `${label} · warmtepomp ${num(item.hp, 1)} kW`),
+      seg("ev", item.ev, maxPos, `${label} · EV ${num(item.ev, 1)} kW`),
+      seg("battery", item.charge, maxPos, `${label} · accu laadt ${num(item.charge, 1)} kW`),
     ].join("");
     const negative = [
-      seg("pv", item.pv, Math.max(0.1, maxNeg), `${label} · zon ${num(item.pv, 1)} kWh`),
-      seg("battery", item.discharge, Math.max(0.1, maxNeg), `${label} · accu ontlaadt ${num(item.discharge, 1)} kWh`),
+      seg("pv", item.pv, Math.max(0.1, maxNeg), `${label} · zon ${num(item.pv, 1)} kW`),
+      seg("battery", item.discharge, Math.max(0.1, maxNeg), `${label} · accu ontlaadt ${num(item.discharge, 1)} kW`),
     ].join("");
     return `<div class="plan-group"><div class="plan-neg">${negative}</div><div class="plan-pos">${positive}</div></div>`;
   }).join("");
@@ -1057,7 +1071,7 @@ function showPlanBarTooltip(event) {
   const item = data[Math.floor(fraction * data.length)];
   if (!item) return;
   const details = [];
-  const push = (label, value) => { if (value > 0.01) details.push(`${label} ${num(value, 1)} kWh`); };
+  const push = (label, value) => { if (Math.abs(value) > 0.01) details.push(`${label} ${num(value, 1)} kW`); };
   push("EV", item.ev);
   push("warmtepomp", item.hp);
   push("accu laadt", item.charge);

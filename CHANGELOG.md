@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.19] — 2026-12-12
+
+### Opgelost
+
+- De balken in de planbalkgrafiek werden gevuld met **kWh per kwartier**,
+  terwijl de vaste as in **kW** staat. Daardoor leken een ontlading van 9 kW of
+  een laadstroom van 5 kW maar een klein balkje (4× te laag). De balken rekenen
+  nu per kwartier de gemiddelde **kW** uit; de hoogte komt overeen met de
+  kwartierdetails en de tooltip toont ook kW in plaats van kWh.
+
 ## [1.146.0-beta.18] — 2026-12-12
 
 ### Gewijzigd

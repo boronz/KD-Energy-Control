@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.18**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.19**.
 
 ### Afgerond
 
@@ -327,7 +327,8 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.18**.
   1.146.0-beta.17 heeft de grafiek een vaste vermogensschaal op de
   zekeringcapaciteit (±17 kW bij 3×25 A) en een prijsniveau-gradient op de
   achtergrond; in 1.146.0-beta.18 loopt die gradient verticaal (boven duur,
-  onder goedkoop).
+  onder goedkoop); in 1.146.0-beta.19 rekenen de balken gemiddelde kW per
+  kwartier (voorheen kWh op een kW-as).
 - **Taken** in 1.146.0-beta.11: drieluik met automatiseringen en sjablonen
   links, canvas met kruimelpad en Simuleren/Activeren in het midden en de
   inspector rechts; geen editor-modal meer, wel Dupliceren, uitvoerlog per
