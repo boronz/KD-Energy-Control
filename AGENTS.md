@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.20**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.21**.
 
 ### Afgerond
 
@@ -119,7 +119,10 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.20**.
   settle, en Slim laat de planner het laadblok en de stroom per kwartier
   bepalen. `_apply_slot` schrijft geen EV-stroom meer; taak-overrides en DLB
   worden centraal toegepast. De oude `ev_control.py` en de "extern
-  slim"-voorspelling zijn verwijderd.
+  slim"-voorspelling zijn verwijderd. In 1.146.0-beta.21 staat fasewisselen
+  standaard uit (`ev.switch_phases`), omdat een fasewissel bij sommige
+  auto's/laadpalen de sessie 1–2 minuten onderbreekt; na een settle gaat een
+  nieuwe fasewens vóór het hervatten van de stroom.
 
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;

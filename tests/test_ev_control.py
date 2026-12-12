@@ -302,6 +302,20 @@ def test_phase_switch_only_in_pv_modes() -> None:
     assert _decide(EvPolicy(), _config("fast"), _snapshot(phases=3), house, phases=3).phase is None
 
 
+def test_phase_switching_is_off_by_default() -> None:
+    from hems.config import DEFAULT_CONFIG as defaults
+
+    assert defaults.ev.switch_phases is False
+    config = _config("smart", ev_switch_phases=False)
+    house = _house(pv=8000.0, baseload=0.0)
+    decision = _decide(
+        EvPolicy(), config, _snapshot(phases=1), house, plan_slot=_slot(10.0), phases=1
+    )
+    assert decision.phase is None
+    fast = _decide(EvPolicy(), _config("fast", ev_switch_phases=False), _snapshot(phases=1), house, phases=1)
+    assert fast.phase is None
+
+
 def test_phase_switch_can_be_disabled() -> None:
     config = _config("pv", ev_switch_phases=False)
     decision = _decide(
@@ -399,6 +413,42 @@ async def test_actuator_phase_switch_waits_for_zero_and_settles() -> None:
     )
     assert not actuator.switching
     assert hardware.currents[-1] == 6.0
+
+
+@pytest.mark.asyncio
+async def test_actuator_switches_again_before_restarting_after_settle() -> None:
+    hardware = FakeHardware()
+    actuator = EvActuator()
+    now = 1000.0
+    stopped = _snapshot(charging=False, current_a=0.0, power_w=0.0, phases=3)
+
+    # Start een wissel naar 1 fase.
+    await actuator.apply(_decision(10.0, phase=1), stopped, hardware, min_current=6.0, max_current=16.0, now=now)
+    await actuator.apply(_decision(10.0, phase=1), stopped, hardware, min_current=6.0, max_current=16.0, now=now + 1)
+    assert hardware.phases == [1]
+
+    # Moduswissel: tijdens/na de settle wordt 3 fase gevraagd. De actuator moet
+    # eerst opnieuw wisselen en niet meteen 6 A gaan laden.
+    target = _snapshot(charging=False, current_a=0.0, power_w=0.0, phases=1)
+    await actuator.apply(
+        _decision(10.0, phase=3),
+        target,
+        hardware,
+        min_current=6.0,
+        max_current=16.0,
+        now=now + PHASE_SETTLE_S + 2,
+    )
+    assert actuator.switching
+    assert hardware.phases == [1]
+    await actuator.apply(
+        _decision(10.0, phase=3),
+        target,
+        hardware,
+        min_current=6.0,
+        max_current=16.0,
+        now=now + PHASE_SETTLE_S + 3,
+    )
+    assert hardware.phases == [1, 3]
 
 
 @pytest.mark.asyncio

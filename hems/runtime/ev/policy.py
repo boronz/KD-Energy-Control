@@ -227,6 +227,8 @@ class EvPolicy:
     def _fixed_phase(config: HemsConfig, current_phases: int) -> int | None:
         """Slim en Snel gebruiken altijd de geconfigureerde 1/3-fase."""
 
+        if not bool(config.ev.switch_phases):
+            return None
         configured = int(config.ev.phases) if int(config.ev.phases) in (1, 3) else None
         if configured is None or current_phases not in (1, 3):
             return None

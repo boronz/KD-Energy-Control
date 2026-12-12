@@ -3,6 +3,23 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.21] — 2026-12-12
+
+### Opgelost
+
+- Een **moduswissel onderbrak de laadsessie 1–2 minuten** doordat de controller
+  automatisch van fase wisselde (0 A → wachten tot de auto stopt → fase schrijven
+  → 60 s settle). De auto hoefde daarna niet opnieuw aangesloten te worden: bij
+  terugschakelen naar Snel hervatte de sessie, maar de onderbreking was
+  onnodig en verwarrend.
+- **Fasewisselen staat nu standaard uit.** PV en PV+min gebruiken de
+  geconfigureerde 1/3-fase; Slim en Snel herstellen de fase niet meer als
+  `switch_phases` uit staat. Wie een auto/laadpaal heeft die fasewisselen
+  zonder sessieverlies ondersteunt, kan `ev.switch_phases` op `true` zetten.
+- Na een fasewissel wordt een nieuwe fasewens (bijvoorbeeld door een
+  moduswissel tijdens de settle) eerst afgehandeld voordat de stroom weer
+  aangaat; dat voorkomt een korte laadpiek op de oude fase.
+
 ## [1.146.0-beta.20] — 2026-12-12
 
 ### Gewijzigd

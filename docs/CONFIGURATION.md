@@ -385,7 +385,7 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `control_interval_s` | Regellus voor de EV-controller (2–60 s, standaard 5). |
 | `enable_delay_s` | PV: hoe lang het overschot boven de minimumstroom moet blijven voordat de sessie start (standaard 60 s). |
 | `disable_delay_s` | PV: hoe lang het overschot onder de minimumstroom mag zakken voordat de sessie stopt (standaard 180 s). |
-| `switch_phases` | Automatisch 1/3-fase wisselen in `pv` en `min_pv` (standaard `true`). In `smart` en `fast` staat de fase altijd vast. |
+| `switch_phases` | Automatisch 1/3-fase wisselen in `pv` en `min_pv` (standaard `false`). In `smart` en `fast` staat de fase altijd vast. Zet dit alleen aan als de combinatie auto/laadpaal fasewisselen zonder sessieverlies doet. |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
 | `soc_max_age_s` | Maximale leeftijd voordat de SoC als verouderd geldt (standaard 1800 s). |
 
@@ -407,11 +407,13 @@ beschikbaar zodat de auto na autorisatie direct kan laden.
 De EV-stroom heeft **één schrijver**: de controller in
 `hems/runtime/ev/`. De policy is puur (geen I/O) en de actuator regelt de ramp
 (eerst minimumstroom, dan omhoog), een dode zone van 0,4 A en de fasewissel.
-In `pv`/`min_pv` wordt de fase automatisch gekozen op basis van het
-PV-overschot; in `smart` en `fast` staat de geconfigureerde 1/3-fase vast. Bij
-een fasewissel gaat de stroom eerst naar 0, wacht HEMS tot de auto stopt
-(maximaal 30 s), schakelt hij de fase en houdt hij 60 s een settle-tijd aan
-voordat de sessie weer op minimumstroom start. Taak-overrides (`ev_pause`,
+In `pv`/`min_pv` kan de fase automatisch gekozen worden op basis van het
+PV-overschot; in `smart` en `fast` staat de geconfigureerde 1/3-fase vast.
+Fasewisselen staat **standaard uit** (`ev.switch_phases: false`): sommige
+auto's/laadpalen onderbreken de sessie bij een fasewissel. Wie het wel wil,
+krijgt de EVCC-achtige volgorde: stroom naar 0, wachten tot de auto stopt
+(maximaal 30 s), fase schakelen en 60 s settle voordat de sessie weer op
+minimumstroom start. Taak-overrides (`ev_pause`,
 `ev_max_current_a`) en de veiligheidslus (DLB) gaan vóór de mode-keuze.
 
 ### Batterij tijdens EV-laden

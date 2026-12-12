@@ -82,6 +82,12 @@ class EvActuator:
             held = await self._advance_phase_switch(snapshot, hardware, now)
             if held is not None:
                 return held
+            # De settle is net afgelopen; een nieuwe fasewens (bijvoorbeeld na
+            # een modewissel) gaat vóór op het opnieuw inschakelen van stroom.
+            if decision.phase is not None:
+                held = await self._maybe_switch_phase(decision.phase, snapshot, hardware, now)
+                if held is not None:
+                    return held
         elif decision.phase is not None:
             held = await self._maybe_switch_phase(decision.phase, snapshot, hardware, now)
             if held is not None:

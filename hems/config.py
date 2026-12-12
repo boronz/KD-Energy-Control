@@ -31,7 +31,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.146.0-beta.20"
+VERSION = "1.146.0-beta.21"
 
 
 # ---------------------------------------------------------------------------
@@ -538,7 +538,11 @@ class EvConfig(BaseModel):
     disable_delay_s: float = 180.0
     #: Automatisch 1/3-fase wisselen in PV en PV+min. In Slim en Snel staat de
     #: fase altijd vast op de geconfigureerde waarde.
-    switch_phases: bool = True
+    #:
+    #: Standaard uit: een fasewissel onderbreekt bij sommige auto's/laadpalen
+    #: de sessie (opnieuw aansluiten of autoriseren nodig). Alleen aanzetten
+    #: als de combinatie auto/laadpaal fasewisselen zonder sessieverlies doet.
+    switch_phases: bool = False
     soc_source: Literal["charger", "home_assistant"] = "charger"
     soc_entity: str = ""
     range_entity: str = ""
