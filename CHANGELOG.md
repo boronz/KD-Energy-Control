@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.16] — 2026-12-12
+
+### Gewijzigd
+
+- De planbalkgrafiek staat **altijd op kwartierbalken**; de grove uurbalken
+  zijn vervallen. Zo zie je in één oogopslag het echte kwartierpatroon, ook
+  zonder te zoomen.
+- Zoomen blijft voor detail: met **− / +**, het muiswiel of slepen kies je een
+  smaller venster; **Passend** toont weer de hele horizon. De ondertitel laat
+  het venster in uren zien.
+
 ## [1.146.0-beta.15] — 2026-12-12
 
 ### Opgelost

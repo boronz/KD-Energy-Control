@@ -888,16 +888,15 @@ function resetPlanChart() {
   renderPlanBars();
 }
 
-function planBarStep(spanMs, boundsSpanMs) {
-  return spanMs >= boundsSpanMs * 0.85 ? 3_600_000 : 900_000;
+function planBarStep() {
+  return 900_000;
 }
 
 function planBarData() {
   const range = planChartRange();
   const slots = state.plan?.slots || [];
   if (!range || !slots.length) return { range: null, stepMs: 900_000, data: [] };
-  const bounds = planChartBounds();
-  const stepMs = planBarStep(range.end - range.start, bounds ? bounds.end - bounds.start : range.end - range.start);
+  const stepMs = planBarStep();
   const start = Math.floor(range.start / stepMs) * stepMs;
   const count = Math.max(1, Math.min(120, Math.ceil((range.end - start) / stepMs)));
   const data = [];
