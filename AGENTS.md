@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.16**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.17**.
 
 ### Afgerond
 
@@ -323,7 +323,10 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.16**.
   meeschalende nullijn; in 1.146.0-beta.14 zoomt de grafiek met prijs- en
   SoC-lijnen en een hover-tooltip; in 1.146.0-beta.15 lijnen de prijs-/SoC-
   lijnen correct uit bij elke zoomstand; in 1.146.0-beta.16 staat de grafiek
-  altijd op kwartierbalken en is zoomen alleen nog voor detail.
+  altijd op kwartierbalken en is zoomen alleen nog voor detail; in
+  1.146.0-beta.17 heeft de grafiek een vaste vermogensschaal op de
+  zekeringcapaciteit (±17 kW bij 3×25 A) en een prijsniveau-gradient op de
+  achtergrond.
 - **Taken** in 1.146.0-beta.11: drieluik met automatiseringen en sjablonen
   links, canvas met kruimelpad en Simuleren/Activeren in het midden en de
   inspector rechts; geen editor-modal meer, wel Dupliceren, uitvoerlog per

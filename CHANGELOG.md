@@ -3,6 +3,21 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.17] — 2026-12-12
+
+### Gewijzigd
+
+- De planbalkgrafiek heeft een **vaste vermogensschaal** op de
+  aansluitcapaciteit: bij 3×25 A loopt de as van **+17 kW tot −17 kW**, met
+  labels links (+17 / 0 / −17 kW). Zo zie je direct hoeveel ruimte het plan
+  tot de zekeringgrens laat.
+- Op de achtergrond loopt een **prijsniveau-gradient**: de vijf
+  prijsniveaus (zeer goedkoop, goedkoop, normaal, duur, zeer duur) kleuren
+  zacht mee over de breedte, zodat dure en goedkope blokken ook zonder de
+  prijslijn opvallen.
+- De SoC-lijn heeft geen eigen aslabels meer; de waarde staat in de
+  hover-tooltip en de legenda.
+
 ## [1.146.0-beta.16] — 2026-12-12
 
 ### Gewijzigd

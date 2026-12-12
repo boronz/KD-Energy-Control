@@ -892,6 +892,15 @@ function planBarStep() {
   return 900_000;
 }
 
+function planPowerLimitKw() {
+  const grid = state.config?.grid || {};
+  const phases = Number(grid.phases || 3);
+  const fuse = Number(state.status?.safety?.fuse_limit_a || grid.fuse_a || 25);
+  const voltage = Number(grid.voltage_v || 230);
+  const limitW = phases * fuse * voltage;
+  return limitW > 0 ? limitW / 1000 : 17;
+}
+
 function planBarData() {
   const range = planChartRange();
   const slots = state.plan?.slots || [];
@@ -928,6 +937,24 @@ function planBarData() {
   return { range, stepMs, data };
 }
 
+function renderPlanPriceBackground(data) {
+  const layer = $("#planPriceBg");
+  if (!layer) return;
+  const prices = (state.plan?.slots || [])
+    .map((slot) => Number(slot.price_import_eur_kwh) * 100)
+    .filter((value) => Number.isFinite(value));
+  if (!data.length || !prices.length) {
+    layer.style.background = "transparent";
+    return;
+  }
+  const thresholds = priceChartThresholds(prices);
+  const stops = data.map((item, index) => {
+    const level = item.price === null ? "normal" : priceChartLevel(item.price * 100, thresholds);
+    return `${priceChartColor(level)} ${(((index + 0.5) / data.length) * 100).toFixed(2)}%`;
+  });
+  layer.style.background = `linear-gradient(90deg, ${stops.join(", ")})`;
+}
+
 function renderPlanBarLines(data, hidden) {
   const svg = $("#planLines");
   if (!svg) return;
@@ -949,16 +976,12 @@ function renderPlanBarLines(data, hidden) {
     priceAxis.innerHTML = "";
   }
   const socs = data.map((item) => item.soc).filter((value) => value !== null);
-  const socAxis = $("#planSocAxis");
   if (!hidden.has("soc") && socs.length > 1) {
     const points = data
       .map((item, index) => (item.soc === null ? null : `${x(index).toFixed(2)},${(100 - item.soc).toFixed(2)}`))
       .filter(Boolean)
       .join(" ");
     parts.push(`<polyline class="plan-line soc" points="${points}"></polyline>`);
-    if (socAxis) socAxis.innerHTML = `<span>100%</span><span>0%</span>`;
-  } else if (socAxis) {
-    socAxis.innerHTML = "";
   }
   svg.innerHTML = parts.join("");
 }
@@ -980,8 +1003,7 @@ function renderPlanChartMeta(stepMs = 3_600_000) {
   const range = planChartRange();
   if (sub && range) {
     const hours = Math.max(1, Math.round((range.end - range.start) / 3_600_000));
-    const label = stepMs >= 3_600_000 ? "per uur" : "per kwartier";
-    sub.textContent = `${hours} uur · ${label} samengevat · per apparaat`;
+    sub.textContent = `${hours} uur · per kwartier · schaal ±${num(planPowerLimitKw(), 0)} kW`;
   }
   const solver = $("#planSolverMeta");
   if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
@@ -995,14 +1017,14 @@ function renderPlanBars() {
   const { data, stepMs } = planBarData();
   state.planBarData = data;
   const hidden = planHiddenSeries();
-  const maxPos = Math.max(0.1, ...data.map((item) => item.baseload + item.hp + item.ev + item.charge));
-  const maxNeg = Math.max(0, ...data.map((item) => item.pv + item.discharge));
-  const baseline = maxNeg > 0 ? (maxNeg / (maxPos + maxNeg)) * 100 : 0;
-  host.style.setProperty("--baseline", `${baseline}%`);
+  const limitKw = planPowerLimitKw();
+  const maxPos = Math.max(0.1, limitKw);
+  const maxNeg = Math.max(0.001, limitKw);
+  host.style.setProperty("--baseline", "50%");
   host.style.gap = data.length > 48 ? "1px" : "4px";
   const seg = (key, value, maximum, label) => (hidden.has(key) || value <= 0.01)
     ? ""
-    : `<span class="seg ${key}" style="height:${(value / maximum) * 100}%" title="${esc(label)}"></span>`;
+    : `<span class="seg ${key}" style="height:${Math.min(100, (value / maximum) * 100)}%" title="${esc(label)}"></span>`;
   host.innerHTML = data.map((item) => {
     const label = `${timeLabel(new Date(item.start))}–${timeLabel(new Date(item.end))}`;
     const positive = [
@@ -1017,6 +1039,11 @@ function renderPlanBars() {
     ].join("");
     return `<div class="plan-group"><div class="plan-neg">${negative}</div><div class="plan-pos">${positive}</div></div>`;
   }).join("");
+  const powerAxis = $("#planPowerAxis");
+  if (powerAxis) {
+    powerAxis.innerHTML = `<span>+${num(limitKw, 0)} kW</span><span>0</span><span>−${num(limitKw, 0)} kW</span>`;
+  }
+  renderPlanPriceBackground(data);
   renderPlanBarLines(data, hidden);
   renderPlanBarsAxis(data, stepMs);
   $$("#planBarsLegend [data-plan-series]").forEach((button) => {

@@ -1286,17 +1286,19 @@ input[type="file"] { font-size: 12px; }
 .plan-chart-actions select { min-width: 156px; }
 .plan-forecast-cost { font-size: 13px; font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plan-plot { position: relative; height: 180px; margin-top: 8px; }
-.plan-bars { --baseline: 0%; position: absolute; top: 0; bottom: 0; left: 26px; right: 30px; display: flex; gap: 4px; cursor: grab; }
+.plan-price-bg { position: absolute; top: 0; bottom: 0; left: 26px; right: 30px; opacity: 0.16; pointer-events: none; }
+.plan-bars { --baseline: 0%; position: absolute; top: 0; bottom: 0; left: 26px; right: 30px; display: flex; gap: 4px; cursor: grab; overflow: hidden; }
 .plan-bars.dragging { cursor: grabbing; }
 .plan-lines { position: absolute; top: 0; left: 26px; width: calc(100% - 56px); height: 100%; pointer-events: none; overflow: visible; }
 .plan-line { fill: none; vector-effect: non-scaling-stroke; }
 .plan-line.price { stroke: var(--price-normal); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .plan-line.soc { stroke: var(--text-strong); stroke-width: 1.3; opacity: 0.7; }
 .plan-axis-labels { position: absolute; inset: 0; pointer-events: none; font-size: 9px; color: var(--muted-2); }
-.plan-axis-soc, .plan-axis-price { position: absolute; inset: 0; }
-.plan-axis-soc span { position: absolute; left: 0; }
-.plan-axis-soc span:first-child { top: 0; }
-.plan-axis-soc span:last-child { bottom: 0; }
+.plan-axis-power, .plan-axis-price { position: absolute; inset: 0; }
+.plan-axis-power span { position: absolute; left: 0; }
+.plan-axis-power span:first-child { top: 0; }
+.plan-axis-power span:nth-child(2) { top: 50%; transform: translateY(-50%); }
+.plan-axis-power span:last-child { bottom: 0; }
 .plan-axis-price span { position: absolute; right: 0; }
 .plan-axis-price span:first-child { top: 0; }
 .plan-axis-price span:last-child { bottom: 0; }

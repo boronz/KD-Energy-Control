@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.16">
-  <script src="static/api-client.js?v=1.146.0-beta.16" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.16" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.17">
+  <script src="static/api-client.js?v=1.146.0-beta.17" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.17" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -432,10 +432,11 @@
               </div>
             </div>
             <div class="plan-plot">
+              <div class="plan-price-bg" id="planPriceBg"></div>
               <div class="plan-bars" id="planBars"></div>
               <svg class="plan-lines" id="planLines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div class="plan-axis-labels">
-                <div class="plan-axis-soc" id="planSocAxis"></div>
+                <div class="plan-axis-power" id="planPowerAxis"></div>
                 <div class="plan-axis-price" id="planPriceAxis"></div>
               </div>
               <div class="plan-tooltip hidden" id="planTooltip"></div>
