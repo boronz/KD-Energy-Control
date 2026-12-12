@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.14**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.15**.
 
 ### Afgerond
 
@@ -320,8 +320,10 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.14**.
   waarschuwing. Nieuw: `GET /api/plan/execution` vergelijkt kwartieren met het
   plan dat toen van kracht was. In 1.146.0-beta.13 is de grafiek een
   gestapelde balkgrafiek per apparaat met schakelbare reeksen en een
-  meeschalende nullijn; in 1.146.0-beta.14 zoomt de grafiek van uur naar
-  half uur en kwartier, met prijs- en SoC-lijnen en een hover-tooltip.
+  meeschalende nullijn; in 1.146.0-beta.14 zoomt de grafiek met prijs- en
+  SoC-lijnen en een hover-tooltip; in 1.146.0-beta.15 splitst inzoomen de
+  uurbalken direct in kwartierbalken en lijnen de prijs-/SoC-lijnen correct
+  uit bij elke zoomstand.
 - **Taken** in 1.146.0-beta.11: drieluik met automatiseringen en sjablonen
   links, canvas met kruimelpad en Simuleren/Activeren in het midden en de
   inspector rechts; geen editor-modal meer, wel Dupliceren, uitvoerlog per

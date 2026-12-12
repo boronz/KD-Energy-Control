@@ -888,17 +888,16 @@ function resetPlanChart() {
   renderPlanBars();
 }
 
-function planBarStep(spanMs) {
-  if (spanMs > 10 * 3_600_000) return 3_600_000;
-  if (spanMs > 3 * 3_600_000) return 1_800_000;
-  return 900_000;
+function planBarStep(spanMs, boundsSpanMs) {
+  return spanMs >= boundsSpanMs * 0.85 ? 3_600_000 : 900_000;
 }
 
 function planBarData() {
   const range = planChartRange();
   const slots = state.plan?.slots || [];
   if (!range || !slots.length) return { range: null, stepMs: 900_000, data: [] };
-  const stepMs = planBarStep(range.end - range.start);
+  const bounds = planChartBounds();
+  const stepMs = planBarStep(range.end - range.start, bounds ? bounds.end - bounds.start : range.end - range.start);
   const start = Math.floor(range.start / stepMs) * stepMs;
   const count = Math.max(1, Math.min(120, Math.ceil((range.end - start) / stepMs)));
   const data = [];
@@ -982,7 +981,7 @@ function renderPlanChartMeta(stepMs = 3_600_000) {
   const range = planChartRange();
   if (sub && range) {
     const hours = Math.max(1, Math.round((range.end - range.start) / 3_600_000));
-    const label = stepMs >= 3_600_000 ? "per uur" : stepMs >= 1_800_000 ? "per half uur" : "per kwartier";
+    const label = stepMs >= 3_600_000 ? "per uur" : "per kwartier";
     sub.textContent = `${hours} uur · ${label} samengevat · per apparaat`;
   }
   const solver = $("#planSolverMeta");

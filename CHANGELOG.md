@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.15] — 2026-12-12
+
+### Opgelost
+
+- De **prijs- en SoC-lijnen** schaalden niet mee als je inzoomde: de SVG kreeg
+  zijn intrinsieke breedte in plaats van de breedte van het grafiekvlak. Ze
+  lopen nu over de volle breedte en blijven op de balken uitgelijnd.
+- Inzoomen splitst de **uurbalken meteen in kwartierbalken**. De grafiek heeft
+  nog twee standen: de hele horizon op **per uur**, en zodra je zoomt **per
+  kwartier**. De ondertitel en de tijdas volgen dat.
+
 ## [1.146.0-beta.14] — 2026-12-12
 
 ### Gewijzigd
