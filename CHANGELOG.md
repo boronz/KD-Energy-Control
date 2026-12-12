@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.14] — 2026-12-12
+
+### Gewijzigd
+
+- De planbalkgrafiek **zoomt**: standaard per uur, bij inzoomen per half uur en
+  per kwartier. Zoomen met de knoppen **− / +**, het muiswiel of slepen;
+  **Passend** zet de hele horizon terug. De ondertitel laat de resolutie zien.
+- **Prijs en SoC als lijnen** over de balken, met een schakelaar in de legenda:
+  SoC op de linker-as (0–100%), prijs op de rechter-as (ct/kWh).
+- **Hover-tooltip** per balk: het kwartier of uur met de kWh per apparaat, de
+  prijs en de SoC.
+- De legenda schakelt nu ook prijs en SoC uit.
+
 ## [1.146.0-beta.13] — 2026-12-12
 
 ### Gewijzigd

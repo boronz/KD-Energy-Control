@@ -25,6 +25,8 @@ const state = {
   costDetailDay: "",
   planTableCentered: false,
   planExecution: [],
+  planChart: { start: null, end: null },
+  planBarData: [],
   sessions: [],
   tab: "overzicht",
   deviceView: "laden",
@@ -855,7 +857,134 @@ function planHiddenSeries() {
   }
 }
 
-function renderPlanChartMeta() {
+function planChartBounds() {
+  const slots = state.plan?.slots || [];
+  if (!slots.length) return null;
+  return { start: new Date(slots[0].start).getTime(), end: new Date(slots[slots.length - 1].end).getTime() };
+}
+
+function planChartRange() {
+  const bounds = planChartBounds();
+  if (!bounds) return null;
+  const selected = state.planChart || {};
+  let start = Number.isFinite(selected.start) ? selected.start : bounds.start;
+  let end = Number.isFinite(selected.end) ? selected.end : bounds.end;
+  start = Math.max(bounds.start, Math.min(start, bounds.end - 3_600_000));
+  end = Math.min(bounds.end, Math.max(end, start + 3_600_000));
+  return { start, end };
+}
+
+function setPlanChartRange(start, end) {
+  const bounds = planChartBounds();
+  if (!bounds) return;
+  const span = Math.min(bounds.end - bounds.start, Math.max(3_600_000, end - start));
+  const nextStart = Math.max(bounds.start, Math.min(start, bounds.end - span));
+  state.planChart = { start: nextStart, end: nextStart + span };
+  renderPlanBars();
+}
+
+function resetPlanChart() {
+  state.planChart = { start: null, end: null };
+  renderPlanBars();
+}
+
+function planBarStep(spanMs) {
+  if (spanMs > 10 * 3_600_000) return 3_600_000;
+  if (spanMs > 3 * 3_600_000) return 1_800_000;
+  return 900_000;
+}
+
+function planBarData() {
+  const range = planChartRange();
+  const slots = state.plan?.slots || [];
+  if (!range || !slots.length) return { range: null, stepMs: 900_000, data: [] };
+  const stepMs = planBarStep(range.end - range.start);
+  const start = Math.floor(range.start / stepMs) * stepMs;
+  const count = Math.max(1, Math.min(120, Math.ceil((range.end - start) / stepMs)));
+  const data = [];
+  for (let index = 0; index < count; index += 1) {
+    const barStart = start + index * stepMs;
+    const barEnd = barStart + stepMs;
+    const totals = { baseload: 0, hp: 0, ev: 0, charge: 0, discharge: 0, pv: 0 };
+    let priceWeight = 0;
+    let priceHours = 0;
+    let soc = null;
+    for (const slot of slots) {
+      const slotStart = new Date(slot.start).getTime();
+      const slotEnd = new Date(slot.end).getTime();
+      const overlap = Math.min(slotEnd, barEnd) - Math.max(slotStart, barStart);
+      if (overlap <= 0) continue;
+      const hours = overlap / 3_600_000;
+      totals.baseload += Number(slot.baseload_w || 0) * hours / 1000;
+      totals.hp += Number(slot.hp_power_w || 0) * hours / 1000;
+      totals.ev += Number(slot.ev_power_w || 0) * hours / 1000;
+      totals.charge += Number(slot.battery_charge_w || 0) * hours / 1000;
+      totals.discharge += Number(slot.battery_discharge_w || 0) * hours / 1000;
+      totals.pv += Number(slot.pv_w || 0) * hours / 1000;
+      priceWeight += Number(slot.price_import_eur_kwh || 0) * hours;
+      priceHours += hours;
+      if (slot.soc_pct !== null && slot.soc_pct !== undefined) soc = Number(slot.soc_pct);
+    }
+    data.push({ start: barStart, end: barEnd, ...totals, price: priceHours > 0 ? priceWeight / priceHours : null, soc });
+  }
+  return { range, stepMs, data };
+}
+
+function renderPlanBarLines(data, hidden) {
+  const svg = $("#planLines");
+  if (!svg) return;
+  const parts = [];
+  const x = (index) => ((index + 0.5) / data.length) * 100;
+  const prices = data.map((item) => item.price).filter((value) => value !== null);
+  const priceAxis = $("#planPriceAxis");
+  if (!hidden.has("price") && prices.length > 1) {
+    const minimum = Math.min(...prices);
+    const maximum = Math.max(...prices);
+    const span = Math.max(0.0001, maximum - minimum);
+    const points = data
+      .map((item, index) => (item.price === null ? null : `${x(index).toFixed(2)},${(95 - ((item.price - minimum) / span) * 90).toFixed(2)}`))
+      .filter(Boolean)
+      .join(" ");
+    parts.push(`<polyline class="plan-line price" points="${points}"></polyline>`);
+    if (priceAxis) priceAxis.innerHTML = `<span>${num(maximum * 100, 0)} ct</span><span>${num(minimum * 100, 0)} ct</span>`;
+  } else if (priceAxis) {
+    priceAxis.innerHTML = "";
+  }
+  const socs = data.map((item) => item.soc).filter((value) => value !== null);
+  const socAxis = $("#planSocAxis");
+  if (!hidden.has("soc") && socs.length > 1) {
+    const points = data
+      .map((item, index) => (item.soc === null ? null : `${x(index).toFixed(2)},${(100 - item.soc).toFixed(2)}`))
+      .filter(Boolean)
+      .join(" ");
+    parts.push(`<polyline class="plan-line soc" points="${points}"></polyline>`);
+    if (socAxis) socAxis.innerHTML = `<span>100%</span><span>0%</span>`;
+  } else if (socAxis) {
+    socAxis.innerHTML = "";
+  }
+  svg.innerHTML = parts.join("");
+}
+
+function renderPlanBarsAxis(data, stepMs) {
+  const axis = $("#planBarsAxis");
+  if (!axis) return;
+  const every = Math.max(1, Math.round(3_600_000 / stepMs));
+  const withMinutes = stepMs < 3_600_000;
+  axis.innerHTML = data.map((item, index) => {
+    if (index % every !== 0) return "<span></span>";
+    const date = new Date(item.start);
+    return `<span>${withMinutes ? timeLabel(date) : `${date.getHours()}u`}</span>`;
+  }).join("");
+}
+
+function renderPlanChartMeta(stepMs = 3_600_000) {
+  const sub = $("#planChartSub");
+  const range = planChartRange();
+  if (sub && range) {
+    const hours = Math.max(1, Math.round((range.end - range.start) / 3_600_000));
+    const label = stepMs >= 3_600_000 ? "per uur" : stepMs >= 1_800_000 ? "per half uur" : "per kwartier";
+    sub.textContent = `${hours} uur · ${label} samengevat · per apparaat`;
+  }
   const solver = $("#planSolverMeta");
   if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
   const cost = $("#planForecastCost");
@@ -865,61 +994,69 @@ function renderPlanChartMeta() {
 function renderPlanBars() {
   const host = $("#planBars");
   if (!host) return;
-  const slots = planWindowSlots();
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
-  const lastEnd = slots.length ? new Date(slots[slots.length - 1].end).getTime() : start.getTime() + 24 * 3_600_000;
-  const hourCount = Math.max(4, Math.min(24, Math.ceil((lastEnd - start.getTime()) / 3_600_000)));
-  const hours = [];
-  for (let index = 0; index < hourCount; index += 1) hours.push(new Date(start.getTime() + index * 3_600_000));
-  const bucket = (field, hourStart) => {
-    let total = 0;
-    for (const slot of slots) {
-      const slotStart = new Date(slot.start).getTime();
-      const slotEnd = new Date(slot.end).getTime();
-      const overlap = Math.min(slotEnd, hourStart + 3_600_000) - Math.max(slotStart, hourStart);
-      if (overlap > 0) total += Number(slot[field] || 0) * (overlap / 3_600_000) / 1000;
-    }
-    return total;
-  };
+  const { data, stepMs } = planBarData();
+  state.planBarData = data;
   const hidden = planHiddenSeries();
-  const data = hours.map((hour) => {
-    const hourStart = hour.getTime();
-    const baseload = bucket("baseload_w", hourStart);
-    const hp = bucket("hp_power_w", hourStart);
-    const ev = bucket("ev_power_w", hourStart);
-    const charge = bucket("battery_charge_w", hourStart);
-    const discharge = bucket("battery_discharge_w", hourStart);
-    const pv = bucket("pv_w", hourStart);
-    return { hour, baseload, hp, ev, charge, discharge, pv };
-  });
   const maxPos = Math.max(0.1, ...data.map((item) => item.baseload + item.hp + item.ev + item.charge));
   const maxNeg = Math.max(0, ...data.map((item) => item.pv + item.discharge));
   const baseline = maxNeg > 0 ? (maxNeg / (maxPos + maxNeg)) * 100 : 0;
-  const seg = (key, value, max, label) => (hidden.has(key) || value <= 0.01)
+  host.style.setProperty("--baseline", `${baseline}%`);
+  host.style.gap = data.length > 48 ? "1px" : "4px";
+  const seg = (key, value, maximum, label) => (hidden.has(key) || value <= 0.01)
     ? ""
-    : `<span class="seg ${key}" style="height:${(value / max) * 100}%" title="${esc(label)}"></span>`;
+    : `<span class="seg ${key}" style="height:${(value / maximum) * 100}%" title="${esc(label)}"></span>`;
   host.innerHTML = data.map((item) => {
+    const label = `${timeLabel(new Date(item.start))}–${timeLabel(new Date(item.end))}`;
     const positive = [
-      seg("baseload", item.baseload, maxPos, `${timeLabel(item.hour)} · baseload ${num(item.baseload, 1)} kWh`),
-      seg("hp", item.hp, maxPos, `${timeLabel(item.hour)} · warmtepomp ${num(item.hp, 1)} kWh`),
-      seg("ev", item.ev, maxPos, `${timeLabel(item.hour)} · EV ${num(item.ev, 1)} kWh`),
-      seg("battery", item.charge, maxPos, `${timeLabel(item.hour)} · accu laadt ${num(item.charge, 1)} kWh`),
+      seg("baseload", item.baseload, maxPos, `${label} · baseload ${num(item.baseload, 1)} kWh`),
+      seg("hp", item.hp, maxPos, `${label} · warmtepomp ${num(item.hp, 1)} kWh`),
+      seg("ev", item.ev, maxPos, `${label} · EV ${num(item.ev, 1)} kWh`),
+      seg("battery", item.charge, maxPos, `${label} · accu laadt ${num(item.charge, 1)} kWh`),
     ].join("");
     const negative = [
-      seg("pv", item.pv, Math.max(0.1, maxNeg), `${timeLabel(item.hour)} · zon ${num(item.pv, 1)} kWh`),
-      seg("battery", item.discharge, Math.max(0.1, maxNeg), `${timeLabel(item.hour)} · accu ontlaadt ${num(item.discharge, 1)} kWh`),
+      seg("pv", item.pv, Math.max(0.1, maxNeg), `${label} · zon ${num(item.pv, 1)} kWh`),
+      seg("battery", item.discharge, Math.max(0.1, maxNeg), `${label} · accu ontlaadt ${num(item.discharge, 1)} kWh`),
     ].join("");
     return `<div class="plan-group"><div class="plan-neg">${negative}</div><div class="plan-pos">${positive}</div></div>`;
   }).join("");
-  host.style.setProperty("--baseline", `${baseline}%`);
-  $("#planBarsAxis").innerHTML = data.map((item, index) => `<span>${index % 3 === 0 ? `${item.hour.getHours()}u` : ""}</span>`).join("");
+  renderPlanBarLines(data, hidden);
+  renderPlanBarsAxis(data, stepMs);
   $$("#planBarsLegend [data-plan-series]").forEach((button) => {
     const off = hidden.has(button.dataset.planSeries);
     button.classList.toggle("off", off);
     button.setAttribute("aria-pressed", String(!off));
   });
-  renderPlanChartMeta();
+  renderPlanChartMeta(stepMs);
+}
+
+function showPlanBarTooltip(event) {
+  const host = $("#planBars");
+  const tooltip = $("#planTooltip");
+  const data = state.planBarData || [];
+  if (!host || !tooltip || !data.length) return;
+  const rect = host.getBoundingClientRect();
+  const fraction = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+  const item = data[Math.floor(fraction * data.length)];
+  if (!item) return;
+  const details = [];
+  const push = (label, value) => { if (value > 0.01) details.push(`${label} ${num(value, 1)} kWh`); };
+  push("EV", item.ev);
+  push("warmtepomp", item.hp);
+  push("accu laadt", item.charge);
+  push("accu ontlaadt", item.discharge);
+  push("zon", item.pv);
+  push("baseload", item.baseload);
+  const price = item.price === null ? "—" : `${num(item.price * 100, 1)} ct`;
+  const soc = item.soc === null ? "—" : `${num(item.soc, 0)}%`;
+  tooltip.innerHTML = `<strong>${timeLabel(new Date(item.start))}–${timeLabel(new Date(item.end))}</strong>${details.map((line) => `<span>${line}</span>`).join("")}<span>prijs ${price} · SoC ${soc}</span>`;
+  tooltip.classList.remove("hidden");
+  const plot = tooltip.parentElement?.getBoundingClientRect();
+  const offset = plot ? rect.left - plot.left : 0;
+  tooltip.style.left = `${Math.min(offset + rect.width - 70, Math.max(offset + 70, offset + fraction * rect.width))}px`;
+}
+
+function hidePlanBarTooltip() {
+  $("#planTooltip")?.classList.add("hidden");
 }
 
 function activeWindow(slots, field, minimum = 100) {
@@ -2637,6 +2774,59 @@ function initPlanning() {
     localStorage.setItem("hems-plan-hidden-series", JSON.stringify([...hidden]));
     renderPlanBars();
   });
+  let planDrag = null;
+  const planBarEl = $("#planBars");
+  if (planBarEl) {
+    planBarEl.addEventListener("mousemove", (event) => { if (!planDrag) showPlanBarTooltip(event); });
+    planBarEl.addEventListener("mouseleave", hidePlanBarTooltip);
+    planBarEl.addEventListener("wheel", (event) => {
+      const range = planChartRange();
+      const bounds = planChartBounds();
+      if (!range || !bounds) return;
+      event.preventDefault();
+      const rect = planBarEl.getBoundingClientRect();
+      const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const span = range.end - range.start;
+      const next = Math.min(bounds.end - bounds.start, Math.max(3_600_000, span * (event.deltaY < 0 ? 0.8 : 1.25)));
+      const anchor = range.start + fraction * span;
+      setPlanChartRange(anchor - fraction * next, anchor + (1 - fraction) * next);
+    }, { passive: false });
+    planBarEl.addEventListener("pointerdown", (event) => {
+      const range = planChartRange();
+      if (!range || event.button !== 0) return;
+      planDrag = { x: event.clientX, start: range.start, end: range.end };
+      planBarEl.setPointerCapture?.(event.pointerId);
+      planBarEl.classList.add("dragging");
+      hidePlanBarTooltip();
+    });
+    planBarEl.addEventListener("pointermove", (event) => {
+      if (!planDrag) return;
+      const rect = planBarEl.getBoundingClientRect();
+      const span = planDrag.end - planDrag.start;
+      const shift = ((event.clientX - planDrag.x) / rect.width) * span;
+      setPlanChartRange(planDrag.start - shift, planDrag.end - shift);
+    });
+    const stopDrag = () => { planDrag = null; planBarEl.classList.remove("dragging"); };
+    planBarEl.addEventListener("pointerup", stopDrag);
+    planBarEl.addEventListener("pointercancel", stopDrag);
+  }
+  $("#planZoomIn")?.addEventListener("click", () => {
+    const range = planChartRange();
+    if (!range) return;
+    const span = range.end - range.start;
+    const next = Math.max(3_600_000, span * 0.65);
+    const center = (range.start + range.end) / 2;
+    setPlanChartRange(center - next / 2, center + next / 2);
+  });
+  $("#planZoomOut")?.addEventListener("click", () => {
+    const range = planChartRange();
+    if (!range) return;
+    const span = range.end - range.start;
+    const next = span * 1.5;
+    const center = (range.start + range.end) / 2;
+    setPlanChartRange(center - next / 2, center + next / 2);
+  });
+  $("#planZoomReset")?.addEventListener("click", resetPlanChart);
   $("#overviewPresetBtn")?.addEventListener("click", comparePresets);
   $("#controlPlaneRefreshBtn")?.addEventListener("click", loadControlPlane);
   $("#modelRollbackBtn").addEventListener("click", async () => {
