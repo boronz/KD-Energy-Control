@@ -132,15 +132,6 @@ def test_optimizer_params_do_not_widen_grid_charge(tmp_path) -> None:
     assert params.battery_allow_grid_charge is False
 
 
-def test_task_ev_current_helper(tmp_path) -> None:
-    runtime = make_runtime(tmp_path)
-    assert runtime._task_ev_current(16.0) == pytest.approx(16.0)
-    runtime.tasks.step.overrides = TaskOverrides(ev_max_current_a=10.0)
-    assert runtime._task_ev_current(16.0) == pytest.approx(10.0)
-    runtime.tasks.step.overrides = TaskOverrides(ev_pause=True, ev_max_current_a=10.0)
-    assert runtime._task_ev_current(16.0) == 0.0
-
-
 def test_task_battery_helper(tmp_path) -> None:
     runtime = make_runtime(tmp_path)
     value, mode, _ = runtime._task_battery(-2000.0, "setpoint", "test")
@@ -286,7 +277,9 @@ async def test_apply_slot_applies_battery_hold_override(tmp_path, monkeypatch) -
 
 
 @pytest.mark.asyncio
-async def test_apply_slot_limits_ev_current(tmp_path, monkeypatch) -> None:
+async def test_apply_slot_leaves_ev_current_to_the_controller(tmp_path, monkeypatch) -> None:
+    """De EV-stroom heeft één schrijver: de controller, niet _apply_slot."""
+
     from hems.core.domain import CommandResult, Plan, PlanReason, PlanSlot
 
     runtime = make_runtime(tmp_path)
@@ -316,44 +309,6 @@ async def test_apply_slot_limits_ev_current(tmp_path, monkeypatch) -> None:
         )
 
     monkeypatch.setattr(runtime, "_apply_control", fake_apply)
-    runtime.tasks.step.overrides = TaskOverrides(ev_max_current_a=8.0)
-    await runtime._apply_slot(plan, slot, force=True)
-    ev = next(command for command in captured if command.asset_id == "ev_charger")
-    assert ev.value == pytest.approx(8.0)
-
-
-@pytest.mark.asyncio
-async def test_apply_slot_pauses_ev(tmp_path, monkeypatch) -> None:
-    from hems.core.domain import CommandResult, Plan, PlanReason, PlanSlot
-
-    runtime = make_runtime(tmp_path)
-    runtime.config.ev.mode = "smart"
-    runtime.house = HouseState(
-        now=NOW,
-        battery=None,
-        ev=EvState(connected=True, charging=True, soc_pct=40.0, current_a=10.0),
-    )
-    slot = PlanSlot(
-        start=NOW,
-        end=NOW + timedelta(minutes=15),
-        ev_current_a=10.0,
-        reason=PlanReason.PRICE,
-    )
-    plan = Plan(plan_id="p", horizon_start=NOW, horizon_end=NOW + timedelta(minutes=15), slots=[slot])
-    captured = []
-
-    async def fake_apply(command):
-        captured.append(command)
-        return CommandResult(
-            asset_id=command.asset_id,
-            command_id="test",
-            ok=True,
-            applied=True,
-            message="ok",
-        )
-
-    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
     runtime.tasks.step.overrides = TaskOverrides(ev_pause=True)
     await runtime._apply_slot(plan, slot, force=True)
-    ev = next(command for command in captured if command.asset_id == "ev_charger")
-    assert ev.value == 0.0
+    assert not any(command.asset_id == "ev_charger" for command in captured)

@@ -1559,7 +1559,7 @@ function renderSmartPlugs(status) {
 /* ------------------------------------------------------------------ */
 /* EV-laadmodus                                                      */
 /* ------------------------------------------------------------------ */
-const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", fast: "Snel", smart: "Slim" };
+const EV_MODE_LABELS = { off: "Uit", pv: "PV", min_pv: "PV + min", smart: "Slim", fast: "Snel" };
 const PRICE_LEVEL_LABELS = {
   very_cheap: "Zeer goedkoop",
   cheap: "Goedkoop",
@@ -1567,6 +1567,24 @@ const PRICE_LEVEL_LABELS = {
   expensive: "Duur",
   very_expensive: "Zeer duur",
 };
+
+function nextEvChargeBlock() {
+  const slots = (state.plan?.slots || []).filter((slot) => Number(slot.ev_current_a || 0) > 0.01);
+  if (!slots.length) return null;
+  const now = Date.now();
+  const upcoming = slots.filter((slot) => new Date(slot.end).getTime() > now);
+  if (!upcoming.length) return null;
+  let first = upcoming[0];
+  let last = first;
+  for (const slot of upcoming.slice(1)) {
+    if (new Date(slot.start).getTime() === new Date(last.end).getTime()) {
+      last = slot;
+    } else {
+      break;
+    }
+  }
+  return { start: first.start, end: last.end };
+}
 
 function renderEvControl() {
   const assistBtn = $("#evAssistBtn");
@@ -1597,6 +1615,17 @@ function renderEvControl() {
     : !ev.connected
       ? "Auto niet aangesloten."
       : (ev.status_reason || (mode === "smart" ? "De planner bepaalt het laadvenster." : "—"));
+  const planInfo = $("#evPlanInfo");
+  if (planInfo) {
+    const block = mode === "smart" ? nextEvChargeBlock() : null;
+    if (block) {
+      const needed = ev?.energy_needed_kwh;
+      planInfo.textContent = `Volgend laadblok: ${timeLabel(block.start)}–${timeLabel(block.end)}${needed ? ` · ${num(needed, 1)} kWh nodig` : ""}.`;
+    } else {
+      planInfo.textContent = mode === "smart" ? "De planner heeft nog geen laadblok voor vandaag." : "";
+    }
+    planInfo.classList.toggle("hidden", !planInfo.textContent);
+  }
   const priority = state.config?.ev?.pv_priority === "battery_first" ? "Accu eerst" : "EV eerst";
   const priorityInfo = $("#evPriorityInfo");
   if (priorityInfo) {

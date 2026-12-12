@@ -108,9 +108,18 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.19**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.20**.
 
 ### Afgerond
+
+- **EV-aansturing** in 1.146.0-beta.20: één controller in
+  `hems/runtime/ev/` (types, pure policy, actuator, controller) met vijf modi
+  (uit, PV, PV+min, Slim, Snel). PV gebruikt EVCC-achtige hysterese (60 s aan,
+  180 s uit), fasewissel gaat via 0 A → wachten tot de auto stopt → 60 s
+  settle, en Slim laat de planner het laadblok en de stroom per kwartier
+  bepalen. `_apply_slot` schrijft geen EV-stroom meer; taak-overrides en DLB
+  worden centraal toegepast. De oude `ev_control.py` en de "extern
+  slim"-voorspelling zijn verwijderd.
 
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;

@@ -382,7 +382,10 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `mode` | `off`, `pv`, `min_pv`, `fast` of `smart` (standaard `smart`). |
 | `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot en zekeringbewaking. |
 | `session_merge_gap_s` | Korte laadpauzes binnen deze tijd worden aan dezelfde EV-sessie gekoppeld. |
-| `control_interval_s` | Regellus voor de EV-state machine (2–60 s, standaard 5). |
+| `control_interval_s` | Regellus voor de EV-controller (2–60 s, standaard 5). |
+| `enable_delay_s` | PV: hoe lang het overschot boven de minimumstroom moet blijven voordat de sessie start (standaard 60 s). |
+| `disable_delay_s` | PV: hoe lang het overschot onder de minimumstroom mag zakken voordat de sessie stopt (standaard 180 s). |
+| `switch_phases` | Automatisch 1/3-fase wisselen in `pv` en `min_pv` (standaard `true`). In `smart` en `fast` staat de fase altijd vast. |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
 | `soc_max_age_s` | Maximale leeftijd voordat de SoC als verouderd geldt (standaard 1800 s). |
 
@@ -390,21 +393,26 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 
 | Modus | Gedrag |
 |---|---|
-| `off` | HEMS stopt de laadsessie. |
-| `pv` | HEMS start/stopt op PV-overschot en volgt het overschot met hysterese. |
-| `min_pv` | HEMS start/stopt op minimumstroom plus PV-overschot. |
-| `fast` | HEMS maakt altijd de maximale laadstroom beschikbaar. Tibber/de auto bepalen start en stop; HEMS start of stopt de sessie niet. |
-| `smart` | HEMS start en stopt op de laadblokken van de planner. |
+| `off` | HEMS stopt de laadsessie (0 A). |
+| `pv` | Alleen laden op PV-overschot. De sessie start pas als het overschot `enable_delay_s` boven de minimumstroom blijft en stopt pas als het `disable_delay_s` onder de minimumstroom zakt. |
+| `min_pv` | Altijd minimaal de minimumstroom (net toegestaan), aangevuld met PV-overschot tot de maximumstroom. |
+| `smart` | De planner bepaalt alles: HEMS laadt alleen in de laadblokken van het MPC-plan, met de geplande stroom per kwartier. Doel-SoC, vertrektijd en zekeringbewaking zitten in de planner. |
+| `fast` | HEMS maakt altijd de maximale laadstroom beschikbaar. De auto of een externe partij (bijv. Tibber) bepaalt start en stop; HEMS start of stopt de sessie niet. |
 
-De EV-state machine kent de toestanden `disconnected`, `auth_required`,
-`ready`, `charging`, `paused` en `fault`. In `auth_required` schrijft HEMS geen
-laadstroom, behalve in `fast`: daar blijft de maximale stroom beschikbaar zodat
-de auto na autorisatie direct kan laden.
+De controller kent vijf genormaliseerde ladersignalen: `disconnected`,
+`auth_required`, `ready`, `charging` en `fault`. In `auth_required` schrijft
+HEMS geen laadstroom, behalve in `fast`: daar blijft de maximale stroom
+beschikbaar zodat de auto na autorisatie direct kan laden.
 
-De controller kiest ook de fase: `fast` en `smart` gebruiken de geconfigureerde
-1/3 fase, `pv`/`min_pv` kiezen op basis van het PV-overschot. Bij een fasewissel
-wordt de stroom kort naar 0 gezet, de laadpaal omgeschakeld en de sessie daarna
-automatisch hervat.
+De EV-stroom heeft **één schrijver**: de controller in
+`hems/runtime/ev/`. De policy is puur (geen I/O) en de actuator regelt de ramp
+(eerst minimumstroom, dan omhoog), een dode zone van 0,4 A en de fasewissel.
+In `pv`/`min_pv` wordt de fase automatisch gekozen op basis van het
+PV-overschot; in `smart` en `fast` staat de geconfigureerde 1/3-fase vast. Bij
+een fasewissel gaat de stroom eerst naar 0, wacht HEMS tot de auto stopt
+(maximaal 30 s), schakelt hij de fase en houdt hij 60 s een settle-tijd aan
+voordat de sessie weer op minimumstroom start. Taak-overrides (`ev_pause`,
+`ev_max_current_a`) en de veiligheidslus (DLB) gaan vóór de mode-keuze.
 
 ### Batterij tijdens EV-laden
 

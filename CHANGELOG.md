@@ -3,6 +3,34 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.20] — 2026-12-12
+
+### Gewijzigd
+
+- **EV-aansturing volledig herschreven** naar één controller in
+  `hems/runtime/ev/` met vier lagen: gedeelde types, een pure policy, een
+  actuator met ramp/fasewissel en een controller die de hardware aanstuurt.
+  Er is nog maar één plek die EV-stroom schrijft; `_apply_slot` schrijft geen
+  EV-commando's meer en de oude `ev_control.py` is verwijderd.
+- Vijf modi met duidelijke semantics: **Uit**, **PV** (alleen overschot, met
+  enable-delay van 60 s en disable-delay van 180 s), **PV + min** (altijd
+  minimaal de minimumstroom, net toegestaan), **Slim** (de planner bepaalt het
+  laadblok en de stroom per kwartier) en **Snel** (maximaal beschikbaar; auto
+  of externe partij bepaalt start/stop).
+- **Fasewissel** zoals EVCC: automatisch in PV en PV+min, vast in Slim en
+  Snel. Bij een wissel gaat de stroom naar 0, wacht HEMS tot de auto stopt
+  (max. 30 s), schakelt de fase en houdt 60 s settle-tijd aan voordat de
+  sessie weer op minimumstroom start.
+- Start altijd op de minimumstroom en schaal daarna op; dode zone van 0,4 A
+  tegen onnodige commando's. Taak-overrides (`ev_pause`,
+  `ev_max_current_a`) en DLB worden op één plek toegepast.
+- Nieuwe configuratievelden `enable_delay_s`, `disable_delay_s` en
+  `switch_phases`; de UI toont in Slim het volgende laadblok en de modusknoppen
+  staan in de volgorde Uit, PV, PV+min, Slim, Snel.
+- Eén voertuigprofiel actief; de accu-steunknop blijft als expliciete override
+  in Snel. De oude "extern slim"-voorspelling bestaat niet meer in de
+  codebase; Snel is puur "maximaal beschikbaar".
+
 ## [1.146.0-beta.19] — 2026-12-12
 
 ### Opgelost

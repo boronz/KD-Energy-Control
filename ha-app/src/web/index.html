@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.19">
-  <script src="static/api-client.js?v=1.146.0-beta.19" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.19" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.20">
+  <script src="static/api-client.js?v=1.146.0-beta.20" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.20" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -271,15 +271,15 @@
           <div class="page-main">
             <article class="panel" id="evControlPanel">
               <div class="panel-head">
-                <div><h2>Laadmodus</h2><p>Alleen zon, minimum plus zon, snel of volgens het goedkope plan.</p></div>
+                <div><h2>Laadmodus</h2><p>Uit, alleen zon, minimum plus zon, volgens het plan of snel.</p></div>
                 <div class="head-actions"><select id="evVehicleSelect" class="compact-select" title="Actieve auto"></select><span class="status-pill" id="evControlStatus">—</span></div>
               </div>
               <div class="ev-mode-row" id="evModeButtons">
                 <button type="button" data-ev-mode="off">Uit</button>
                 <button type="button" data-ev-mode="pv">PV</button>
                 <button type="button" data-ev-mode="min_pv">PV + min</button>
-                <button type="button" data-ev-mode="fast">Snel</button>
                 <button type="button" data-ev-mode="smart">Slim</button>
+                <button type="button" data-ev-mode="fast">Snel</button>
               </div>
               <div class="metric-row five">
                 <div class="metric"><span>Laadstroom</span><strong id="evCurrent">—</strong></div>
@@ -291,6 +291,7 @@
               <p class="form-note" id="evControlReason">—</p>
               <p class="form-note" id="evPriorityInfo">—</p>
               <p class="form-note" id="evSocInfo">—</p>
+              <p class="form-note" id="evPlanInfo">—</p>
               <div class="form-actions">
                 <button class="primary-btn" type="button" id="evDirectBtn">Direct laden</button>
                 <button class="secondary-btn" type="button" id="evAssistBtn">Accu gebruiken voor deze sessie</button>

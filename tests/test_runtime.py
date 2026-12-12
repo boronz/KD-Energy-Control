@@ -122,42 +122,6 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     assert battery_commands[0].value is not None and battery_commands[0].value < 5000.0
 
 
-@pytest.mark.asyncio
-async def test_ev_current_starts_at_minimum_then_ramps(tmp_path, monkeypatch) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev-start.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.min_current_a = 6.0
-    config.ev.max_current_a = 16.0
-    runtime = HemsRuntime(settings, config, store)
-    runtime.house = runtime.house.model_copy(
-        update={"ev": EvState(connected=True, current_a=0.0, power_w=0.0)}
-    )
-    commands = []
-
-    async def fake_apply(command):
-        commands.append(command)
-        return CommandResult(
-            asset_id=command.asset_id,
-            command_id=command.command_id or "test",
-            ok=True,
-            message="ok",
-        )
-
-    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
-
-    await runtime._apply_ev_current(16.0, "test", "fast")
-    assert commands[-1].value == 6.0
-    assert runtime._ev_startup_pending == 16.0
-    assert runtime._ev_last_current == 6.0
-
-    runtime.house = runtime.house.model_copy(
-        update={"ev": runtime.house.ev.model_copy(update={"current_a": 6.0})}
-    )
-    await runtime._apply_ev_current(16.0, "test", "fast")
-    assert commands[-1].value == 16.0
-
-
 def test_battery_headroom_uses_unused_ev_reservation(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'headroom.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))
@@ -1194,12 +1158,19 @@ async def test_fast_mode_always_offers_max_current(tmp_path, monkeypatch) -> Non
     )
     calls: list[float] = []
 
-    async def fake_apply(current: float, reason: str, mode: str) -> None:
-        calls.append(current)
+    async def fake_apply(command):
+        calls.append(float(command.value or 0.0))
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id or "test",
+            ok=True,
+            applied=True,
+        )
 
-    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply)
+    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
     await runtime._ev_control_step()
-    assert calls == [16.0]
+    await runtime._ev_control_step()
+    assert calls == [6.0, 16.0]
     assert "maximaal" in runtime._ev_status_reason
 
 
@@ -1414,11 +1385,16 @@ async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> 
     async def fake_apply_slot(plan_value: Plan, slot: PlanSlot, *, force: bool = False) -> None:
         calls.append(force)
 
-    async def fake_apply_current(current_a: float, reason: str, mode: str) -> None:
-        return None
+    async def fake_apply(command):
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id or "test",
+            ok=True,
+            applied=True,
+        )
 
     monkeypatch.setattr(runtime, "_apply_slot", fake_apply_slot)
-    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply_current)
+    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
     runtime.house = runtime.house.model_copy(
         update={"ev": EvState(asset_id="ev_charger", connected=True, charging=True, current_a=10.0)}
     )

@@ -31,7 +31,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.146.0-beta.19"
+VERSION = "1.146.0-beta.20"
 
 
 # ---------------------------------------------------------------------------
@@ -530,6 +530,15 @@ class EvConfig(BaseModel):
     #: Korte laadpauzes binnen deze tijd worden aan dezelfde sessie gekoppeld.
     session_merge_gap_s: int = 600
     control_interval_s: float = 5.0
+    #: PV: hoelang het overschot boven de minimumstroom moet blijven voordat
+    #: een sessie start (EVCC-achtige hysterese).
+    enable_delay_s: float = 60.0
+    #: PV: hoelang het overschot onder de minimumstroom mag zakken voordat de
+    #: sessie stopt.
+    disable_delay_s: float = 180.0
+    #: Automatisch 1/3-fase wisselen in PV en PV+min. In Slim en Snel staat de
+    #: fase altijd vast op de geconfigureerde waarde.
+    switch_phases: bool = True
     soc_source: Literal["charger", "home_assistant"] = "charger"
     soc_entity: str = ""
     range_entity: str = ""
