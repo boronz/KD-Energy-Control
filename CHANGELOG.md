@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.13] — 2026-12-12
+
+### Gewijzigd
+
+- De planbalkgrafiek toont nu **gestapelde balken per apparaat**: baseload,
+  warmtepomp, EV en accu laden boven de nullijn, zon en accu ontladen eronder.
+  De schaal past de nullijn aan de verhouding tussen verbruik en teruglevering
+  aan, zodat de balken de volle hoogte benutten.
+- De legenda is **schakelbaar per reeks** (zon, accu, EV, warmtepomp,
+  baseload); de keuze wordt in de browser bewaard.
+- De losse lijngrafiek "Vandaag: net, batterij, EV en prijs" is van de
+  planpagina gehaald; prijs en SoC staan in de kwartierdetails.
+
 ## [1.146.0-beta.12] — 2026-12-12
 
 ### Gewijzigd

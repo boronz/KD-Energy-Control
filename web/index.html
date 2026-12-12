@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.12">
-  <script src="static/api-client.js?v=1.146.0-beta.12" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.12" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.13">
+  <script src="static/api-client.js?v=1.146.0-beta.13" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.13" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -415,7 +415,7 @@
 
           <article class="panel plan-chart-card">
             <div class="panel-head">
-              <div><h2>Plan komende 24 uur</h2><p id="planChartMeta">96 kwartieren · per uur samengevat</p></div>
+              <div><h2>Plan komende 24 uur</h2><p>24 uur · per uur samengevat · per apparaat</p></div>
               <div class="plan-chart-actions">
                 <label class="select-wrap"><select id="planStrategySelect" aria-label="Planningstrategie">
                   <option value="cost_minimization">Kostenminimalisatie</option>
@@ -433,11 +433,12 @@
             </div>
             <div class="plan-bars" id="planBars"></div>
             <div class="plan-bars-axis" id="planBarsAxis"></div>
-            <div class="legend plan-bars-legend">
-              <span><span class="legend-dot green"></span>laden</span>
-              <span><span class="legend-dot blue"></span>ontladen</span>
-              <span><span class="legend-dot amber"></span>actief</span>
-              <span><span class="legend-dot solar"></span>zon</span>
+            <div class="legend plan-bars-legend" id="planBarsLegend">
+              <button type="button" class="legend-toggle" data-plan-series="pv"><span class="legend-dot solar"></span>zon</button>
+              <button type="button" class="legend-toggle" data-plan-series="battery"><span class="legend-dot green"></span>accu</button>
+              <button type="button" class="legend-toggle" data-plan-series="ev"><span class="legend-dot blue"></span>EV</button>
+              <button type="button" class="legend-toggle" data-plan-series="hp"><span class="legend-dot amber"></span>warmtepomp</button>
+              <button type="button" class="legend-toggle" data-plan-series="baseload"><span class="legend-dot price-normal"></span>baseload</button>
             </div>
           </article>
 
@@ -483,22 +484,7 @@
           </details>
 
           <details class="advanced-config" id="plannerAnalysis">
-            <summary>Analyse: grafiek, accu-override en control-plane</summary>
-
-            <article class="panel chart-panel">
-              <div class="panel-head">
-                <div><h2>Volledige grafiek</h2><p>00:00–24:00 · werkelijk tot nu, plan daarna</p></div>
-                <div class="legend chart-legend" data-chart="fullPlanChart">
-                  <button type="button" class="legend-toggle" data-series="net"><span class="legend-dot blue"></span>net</button>
-                  <button type="button" class="legend-toggle" data-series="battery"><span class="legend-dot amber"></span>batterij</button>
-                  <button type="button" class="legend-toggle" data-series="ev"><span class="legend-dot green"></span>EV</button>
-                  <button type="button" class="legend-toggle" data-series="pv"><span class="legend-dot solar"></span>zon</button>
-                  <button type="button" class="legend-toggle" data-series="soc"><span class="legend-dot purple"></span>SoC</button>
-                  <button type="button" class="legend-toggle" data-series="price"><span class="legend-dot price"></span>prijs</button>
-                </div>
-              </div>
-              <div class="chart-wrap"><canvas id="fullPlanChart" height="320" style="height:320px" aria-label="Dagplan: net, batterij, EV, zon en prijs"></canvas><div class="chart-tooltip hidden" id="fullPlanTooltip"></div></div>
-            </article>
+            <summary>Analyse: accu-override, control-plane en model</summary>
 
             <article class="battery-manual">
               <div><p class="eyebrow">Handmatige batterijmodus</p><p class="form-note">Tijdelijk de planner overrulen. Stopt automatisch op de SOC-grenzen.</p></div>

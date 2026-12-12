@@ -1285,16 +1285,22 @@ input[type="file"] { font-size: 12px; }
 .plan-chart-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .plan-chart-actions select { min-width: 156px; }
 .plan-forecast-cost { font-size: 13px; font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.plan-bars { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin-top: 4px; padding-top: 8px; border-bottom: 1px solid var(--line); }
-.plan-bar { flex: 1 1 0; min-width: 0; border-radius: 3px 3px 0 0; background: var(--panel-3); transition: height 240ms ease; }
-.plan-bar.load { background: var(--accent); }
-.plan-bar.discharge { background: var(--blue); }
-.plan-bar.active { background: #c98f2e; }
-.plan-bar.solar { background: var(--amber-fill); }
-.plan-bars-axis { display: flex; gap: 4px; margin-top: 6px; }
+.plan-bars { --baseline: 0%; position: relative; display: flex; gap: 6px; height: 160px; margin-top: 8px; }
+.plan-group { position: relative; flex: 1 1 0; min-width: 0; }
+.plan-group::before { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - var(--baseline)); border-top: 1px solid var(--line-strong); z-index: 2; }
+.plan-pos, .plan-neg { position: absolute; left: 0; right: 0; display: flex; }
+.plan-pos { bottom: var(--baseline); height: calc(100% - var(--baseline)); flex-direction: column-reverse; }
+.plan-neg { top: calc(100% - var(--baseline)); height: var(--baseline); flex-direction: column; }
+.plan-bars .seg { display: block; width: 100%; min-height: 0; }
+.plan-bars .seg.baseload { background: #b8b2ab; }
+.plan-bars .seg.hp { background: #a3611c; }
+.plan-bars .seg.ev { background: var(--blue); }
+.plan-bars .seg.pv { background: #d9a514; }
+.plan-pos .seg.battery { background: var(--accent); }
+.plan-neg .seg.battery { background: #6aa9c9; }
+.plan-bars-axis { display: flex; gap: 6px; margin-top: 6px; }
 .plan-bars-axis span { flex: 1 1 0; min-width: 0; font-size: 10px; color: var(--muted-2); }
 .plan-bars-legend { margin-top: 8px; }
-
 .plan-assets-wrap, .plan-execution-wrap { max-height: none; overflow: visible; border: 0; border-radius: 0; }
 .plan-assets th, .plan-execution th { background: transparent; border-bottom: 1px solid var(--line-strong); }
 .plan-assets td, .plan-assets th, .plan-execution td, .plan-execution th { padding-left: 0; padding-right: 10px; }
@@ -1324,6 +1330,5 @@ input[type="file"] { font-size: 12px; }
 .plan-rule span { color: var(--muted); }
 .plan-rule strong { font-weight: 600; }
 @media (max-width: 900px) {
-  .plan-bars { height: 120px; }
   .share-cell { width: 80px; }
 }

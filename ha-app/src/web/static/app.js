@@ -189,7 +189,7 @@ function route() {
   }
   if (state.tab === "taken") loadTasks(true);
   if (state.tab === "instellingen") renderSettings();
-  if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); drawFullPlan(); }
+  if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); }
   if (state.tab === "systeem") loadSystem();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -846,14 +846,29 @@ function horizonLabel(iso) {
   return `${sameDay ? "vandaag" : "morgen"} ${timeLabel(iso)}`;
 }
 
+function planHiddenSeries() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("hems-plan-hidden-series") || "[]");
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch (error) {
+    return new Set();
+  }
+}
+
+function renderPlanChartMeta() {
+  const solver = $("#planSolverMeta");
+  if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
+  const cost = $("#planForecastCost");
+  if (cost) cost.textContent = `verwacht ${euro(planCostEur())}`;
+}
+
 function renderPlanBars() {
   const host = $("#planBars");
   if (!host) return;
   const slots = planWindowSlots();
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
-  const slotsAll = state.plan?.slots || [];
-  const lastEnd = slotsAll.length ? new Date(slotsAll[slotsAll.length - 1].end).getTime() : start.getTime() + 24 * 3_600_000;
+  const lastEnd = slots.length ? new Date(slots[slots.length - 1].end).getTime() : start.getTime() + 24 * 3_600_000;
   const hourCount = Math.max(4, Math.min(24, Math.ceil((lastEnd - start.getTime()) / 3_600_000)));
   const hours = [];
   for (let index = 0; index < hourCount; index += 1) hours.push(new Date(start.getTime() + index * 3_600_000));
@@ -867,38 +882,44 @@ function renderPlanBars() {
     }
     return total;
   };
+  const hidden = planHiddenSeries();
   const data = hours.map((hour) => {
     const hourStart = hour.getTime();
+    const baseload = bucket("baseload_w", hourStart);
+    const hp = bucket("hp_power_w", hourStart);
+    const ev = bucket("ev_power_w", hourStart);
     const charge = bucket("battery_charge_w", hourStart);
     const discharge = bucket("battery_discharge_w", hourStart);
-    const ev = bucket("ev_power_w", hourStart);
-    const hp = bucket("hp_power_w", hourStart);
     const pv = bucket("pv_w", hourStart);
-    const baseload = bucket("baseload_w", hourStart);
-    const load = baseload + ev + hp + charge;
-    let cls = "idle";
-    if (pv >= load && pv > 0.05) cls = "solar";
-    else if (charge > discharge && charge > 0.05) cls = "load";
-    else if (discharge > 0.05) cls = "discharge";
-    else if (ev > 0.05 || hp > 0.05) cls = "active";
-    return { hour, load, cls };
+    return { hour, baseload, hp, ev, charge, discharge, pv };
   });
-  const max = Math.max(...data.map((item) => item.load), 0.1);
+  const maxPos = Math.max(0.1, ...data.map((item) => item.baseload + item.hp + item.ev + item.charge));
+  const maxNeg = Math.max(0, ...data.map((item) => item.pv + item.discharge));
+  const baseline = maxNeg > 0 ? (maxNeg / (maxPos + maxNeg)) * 100 : 0;
+  const seg = (key, value, max, label) => (hidden.has(key) || value <= 0.01)
+    ? ""
+    : `<span class="seg ${key}" style="height:${(value / max) * 100}%" title="${esc(label)}"></span>`;
   host.innerHTML = data.map((item) => {
-    const height = Math.max(4, Math.round((item.load / max) * 100));
-    return `<span class="plan-bar ${item.cls}" style="height:${height}%" title="${timeLabel(item.hour)} · ${num(item.load, 1)} kWh"></span>`;
+    const positive = [
+      seg("baseload", item.baseload, maxPos, `${timeLabel(item.hour)} · baseload ${num(item.baseload, 1)} kWh`),
+      seg("hp", item.hp, maxPos, `${timeLabel(item.hour)} · warmtepomp ${num(item.hp, 1)} kWh`),
+      seg("ev", item.ev, maxPos, `${timeLabel(item.hour)} · EV ${num(item.ev, 1)} kWh`),
+      seg("battery", item.charge, maxPos, `${timeLabel(item.hour)} · accu laadt ${num(item.charge, 1)} kWh`),
+    ].join("");
+    const negative = [
+      seg("pv", item.pv, Math.max(0.1, maxNeg), `${timeLabel(item.hour)} · zon ${num(item.pv, 1)} kWh`),
+      seg("battery", item.discharge, Math.max(0.1, maxNeg), `${timeLabel(item.hour)} · accu ontlaadt ${num(item.discharge, 1)} kWh`),
+    ].join("");
+    return `<div class="plan-group"><div class="plan-neg">${negative}</div><div class="plan-pos">${positive}</div></div>`;
   }).join("");
+  host.style.setProperty("--baseline", `${baseline}%`);
   $("#planBarsAxis").innerHTML = data.map((item, index) => `<span>${index % 3 === 0 ? `${item.hour.getHours()}u` : ""}</span>`).join("");
-
-  const horizonEnd = slotsAll.length ? slotsAll[slotsAll.length - 1].end : null;
-  const meta = $("#planChartMeta");
-  if (meta) {
-    meta.textContent = `${slotsAll.length} kwartieren · per uur samengevat${horizonEnd ? ` · horizon tot ${horizonLabel(horizonEnd)}` : ""}`;
-  }
-  const solver = $("#planSolverMeta");
-  if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
-  const cost = $("#planForecastCost");
-  if (cost) cost.textContent = `verwacht ${euro(planCostEur())}`;
+  $$("#planBarsLegend [data-plan-series]").forEach((button) => {
+    const off = hidden.has(button.dataset.planSeries);
+    button.classList.toggle("off", off);
+    button.setAttribute("aria-pressed", String(!off));
+  });
+  renderPlanChartMeta();
 }
 
 function activeWindow(slots, field, minimum = 100) {
@@ -1109,7 +1130,6 @@ async function loadPlan() {
   renderOverviewDay();
   drawPriceChart();
   drawPlanChart();
-  drawFullPlan();
   renderPlanTable();
   renderPlannerStatus();
   await loadModelHealth();
@@ -2118,7 +2138,6 @@ function initChartLegends() {
       try { localStorage.setItem(CHART_HIDDEN_KEY, JSON.stringify(hidden)); } catch { /* private mode */ }
       updateChartLegendStates();
       if (chart === "planChart") drawPlanChart();
-      else if (chart === "fullPlanChart") drawFullPlan();
     });
   });
   updateChartLegendStates();
@@ -2222,110 +2241,6 @@ function drawPlanChart() {
   bindPlanTooltip(canvas, "#planTooltip", () => chartSlice("planChart", state.plan?.slots || []), pad, plotW);
 }
 
-function drawFullPlan() {
-  const canvas = $("#fullPlanChart");
-  const setup = setupCanvas(canvas);
-  if (!setup) return;
-  const { ctx, width, height } = setup;
-  const allSlots = state.dayTimeline.length ? state.dayTimeline : (state.plan?.slots || []);
-  canvas.dataset.points = String(allSlots.length);
-  installChartZoom(canvas, "fullPlanChart", drawFullPlan);
-  const slots = chartSlice("fullPlanChart", allSlots);
-  if (!slots.length) { drawEmpty(ctx, width, height); return; }
-  const pad = { left: 46, right: 52, top: 18, bottom: 28 };
-  const net = slots.map((slot) => (Number(slot.grid_import_w) - Number(slot.grid_export_w)) / 1000);
-  const ev = slots.map((slot) => Number(slot.ev_power_w) / 1000);
-  const battery = slots.map((slot) => (Number(slot.battery_charge_w) - Number(slot.battery_discharge_w)) / 1000);
-  const pv = slots.map((slot) => Number(slot.pv_w || 0) / 1000);
-  const soc = slots.map((slot) => (slot.soc_pct === null || slot.soc_pct === undefined ? NaN : Number(slot.soc_pct)));
-  const price = slots.map((slot) => Number(slot.price_import_eur_kwh || 0) * 100);
-  const fullPowerSeries = [["net", net], ["ev", ev], ["battery", battery], ["pv", pv]]
-    .filter(([name]) => !chartSeriesHidden("fullPlanChart", name))
-    .map(([, values]) => values);
-  const bounds = planPowerBounds(fullPowerSeries.length ? fullPowerSeries : [[]]);
-  const min = bounds.min, max = bounds.max, range = max - min || 1;
-  const priceBounds = planPriceBounds(price);
-  const priceMin = priceBounds.min, priceMax = priceBounds.max, priceRange = priceMax - priceMin || 1;
-  const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
-  const y = (value) => pad.top + plotH * (1 - (value - min) / range);
-  const ySoc = (value) => pad.top + plotH * (1 - value / 100);
-  const yPrice = (value) => pad.top + plotH * (1 - (value - priceMin) / priceRange);
-  drawGrid(ctx, width, height, pad, min, max, 4);
-  ctx.strokeStyle = cssVar("--line-strong"); ctx.beginPath(); ctx.moveTo(pad.left, y(0)); ctx.lineTo(width - pad.right, y(0)); ctx.stroke();
-  const dayStartMs = new Date(slots[0].start).getTime();
-  const dayEndMs = new Date(slots[slots.length - 1].end).getTime();
-  const nowMs = Date.now();
-  if (nowMs >= dayStartMs && nowMs <= dayEndMs) {
-    const nowX = pad.left + plotW * (nowMs - dayStartMs) / Math.max(1, dayEndMs - dayStartMs);
-    ctx.save();
-    ctx.setLineDash([3, 4]);
-    ctx.strokeStyle = cssVar("--danger");
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(nowX, pad.top); ctx.lineTo(nowX, pad.top + plotH); ctx.stroke();
-    ctx.restore();
-    ctx.fillStyle = cssVar("--danger");
-    ctx.font = "9px " + cssVar("--font");
-    ctx.textAlign = "center";
-    ctx.fillText("nu", nowX, pad.top - 5);
-  }
-
-  const drawLine = (values, color, scale = y, widthPx = 2) => {
-    ctx.beginPath();
-    let started = false;
-    values.forEach((value, index) => {
-      if (!Number.isFinite(value)) { started = false; return; }
-      const x = pad.left + (plotW * index) / (values.length - 1 || 1);
-      const yy = scale(value);
-      if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
-    });
-    ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.stroke();
-  };
-  if (!chartSeriesHidden("fullPlanChart", "net")) {
-    // vlak onder netlijn
-    ctx.beginPath();
-    ctx.moveTo(pad.left, y(0));
-    net.forEach((value, index) => ctx.lineTo(pad.left + (plotW * index) / (net.length - 1 || 1), y(value)));
-    ctx.lineTo(width - pad.right, y(0)); ctx.closePath();
-    ctx.fillStyle = "rgba(74,168,255,.10)"; ctx.fill();
-  }
-
-  if (!chartSeriesHidden("fullPlanChart", "soc")) drawLine(soc, cssVar("--purple"), ySoc, 1.4);
-  if (!chartSeriesHidden("fullPlanChart", "pv")) drawLine(pv, cssVar("--solar"), y, 1.8);
-  if (!chartSeriesHidden("fullPlanChart", "battery")) drawLine(battery, cssVar("--amber"), y, 1.9);
-  if (!chartSeriesHidden("fullPlanChart", "ev")) drawLine(ev, cssVar("--accent"), y, 2);
-  if (!chartSeriesHidden("fullPlanChart", "net")) drawLine(net, cssVar("--blue"), y, 2.3);
-  if (!chartSeriesHidden("fullPlanChart", "price")) {
-    ctx.save();
-    ctx.setLineDash([4, 3]); ctx.strokeStyle = cssVar("--muted-2"); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    price.forEach((value, index) => {
-      const x = pad.left + (plotW * index) / (price.length - 1 || 1);
-      if (index === 0) ctx.moveTo(x, yPrice(value)); else ctx.lineTo(x, yPrice(value));
-    });
-    ctx.stroke(); ctx.restore();
-  }
-
-  ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font");
-  ctx.textAlign = "center";
-  const step = Math.ceil(slots.length / 10);
-  slots.forEach((slot, index) => {
-    if (index % step) return;
-    ctx.fillText(timeLabel(slot.start), pad.left + (plotW * index) / (slots.length - 1 || 1), height - 8);
-  });
-  if (!chartSeriesHidden("fullPlanChart", "soc")) {
-    ctx.textAlign = "left"; ctx.fillStyle = cssVar("--purple");
-    ctx.fillText(`SoC ${Math.round(soc[0])}%`, pad.left + 4, Math.max(pad.top + 10, ySoc(soc[0]) - 4));
-    ctx.fillText(`SoC ${Math.round(soc[soc.length - 1])}%`, pad.left + 4, Math.min(pad.top + plotH - 4, ySoc(soc[soc.length - 1]) + 12));
-  }
-  if (!chartSeriesHidden("fullPlanChart", "price")) {
-    ctx.textAlign = "right"; ctx.fillStyle = cssVar("--muted-2");
-    ctx.fillText(`${Math.round(priceMax)} ct`, width - 6, pad.top + 4);
-    ctx.fillText(`${Math.round(priceMin)} ct`, width - 6, pad.top + plotH);
-    ctx.fillText("prijs", width - 6, pad.top + plotH / 2);
-  }
-  bindPlanTooltip(canvas, "#fullPlanTooltip", () => chartSlice("fullPlanChart", state.dayTimeline.length ? state.dayTimeline : (state.plan?.slots || [])), pad, plotW);
-}
-
 function drawCostOverview() {
   const canvas = $("#costOverviewChart");
   const setup = setupCanvas(canvas);
@@ -2400,7 +2315,7 @@ function drawCostOverview() {
 }
 
 function redrawCharts() {
-  drawPriceChart(); drawPlanChart(); drawFullPlan();
+  drawPriceChart(); drawPlanChart();
   drawCostOverview();
   drawCostEnergyChart();
   if (state.heatpump) drawHeatPumpChart();
@@ -2713,8 +2628,16 @@ function initPlanning() {
   };
   $("#runPlanBtn").addEventListener("click", run);
   $("#comparePresetsBtn")?.addEventListener("click", comparePresets);
+  $("#planBarsLegend")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-plan-series]");
+    if (!button) return;
+    const hidden = planHiddenSeries();
+    const key = button.dataset.planSeries;
+    if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
+    localStorage.setItem("hems-plan-hidden-series", JSON.stringify([...hidden]));
+    renderPlanBars();
+  });
   $("#overviewPresetBtn")?.addEventListener("click", comparePresets);
-  $("#plannerAnalysis")?.addEventListener("toggle", (event) => { if (event.target.open) drawFullPlan(); });
   $("#controlPlaneRefreshBtn")?.addEventListener("click", loadControlPlane);
   $("#modelRollbackBtn").addEventListener("click", async () => {
     if (!confirm("Vorige modelversie terugzetten? De planner gebruikt daarna het vorige baseload-/PV-model.")) return;

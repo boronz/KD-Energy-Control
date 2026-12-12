@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.12**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.13**.
 
 ### Afgerond
 
@@ -318,7 +318,9 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.12**.
   aandeel/kosten/reden, uitvoering van de laatste vier kwartieren (plan versus
   werkelijk) en een rail met volgende solve, planregels, presets en
   waarschuwing. Nieuw: `GET /api/plan/execution` vergelijkt kwartieren met het
-  plan dat toen van kracht was.
+  plan dat toen van kracht was. In 1.146.0-beta.13 is de grafiek een
+  gestapelde balkgrafiek per apparaat met schakelbare reeksen en een
+  meeschalende nullijn.
 - **Taken** in 1.146.0-beta.11: drieluik met automatiseringen en sjablonen
   links, canvas met kruimelpad en Simuleren/Activeren in het midden en de
   inspector rechts; geen editor-modal meer, wel Dupliceren, uitvoerlog per
