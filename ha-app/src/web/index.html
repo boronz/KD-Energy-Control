@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.21">
-  <script src="static/api-client.js?v=1.146.0-beta.21" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.21" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.22">
+  <script src="static/api-client.js?v=1.146.0-beta.22" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.22" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -281,6 +281,10 @@
                 <button type="button" data-ev-mode="smart">Slim</button>
                 <button type="button" data-ev-mode="fast">Snel</button>
               </div>
+              <label class="check-line" for="evSwitchPhases" title="Wisselt 1↔3 fase op minimumstroom; de laadsessie blijft doorlopen.">
+                <input type="checkbox" id="evSwitchPhases">
+                <span>Automatisch 1↔3-fase wisselen (op minimumstroom)</span>
+              </label>
               <div class="metric-row five">
                 <div class="metric"><span>Laadstroom</span><strong id="evCurrent">—</strong></div>
                 <div class="metric"><span>Vermogen</span><strong id="evPower">—</strong></div>

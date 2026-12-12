@@ -133,6 +133,10 @@ class EvAssistRequest(BaseModel):
     enabled: bool
 
 
+class EvSwitchPhasesRequest(BaseModel):
+    enabled: bool
+
+
 class EnabledRequest(BaseModel):
     enabled: bool
 
@@ -1029,6 +1033,18 @@ def create_app(
         runtime._ev_assist_active = bool(body.enabled)
         store.audit("ui", "ev_assist_changed", {"enabled": runtime._ev_assist_active})
         return {"ok": True, "enabled": runtime._ev_assist_active}
+
+    @app.put("/api/ev/switch-phases")
+    async def set_ev_switch_phases(body: EvSwitchPhasesRequest) -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        config.ev.switch_phases = body.enabled
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        store.audit("ui", "ev_switch_phases_changed", {"enabled": body.enabled})
+        return {"ok": True, "enabled": body.enabled}
 
     @app.put("/api/ev/mode")
     async def set_ev_mode(body: EvModeRequest) -> dict[str, Any]:

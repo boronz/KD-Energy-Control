@@ -15,7 +15,6 @@ from .actuator import EvActuator
 from .controller import EvController
 from .policy import EvPolicy
 from .types import (
-    EV_MODES,
     ChargerState,
     EvDecision,
     EvHardware,
@@ -26,7 +25,6 @@ from .types import (
 )
 
 __all__ = [
-    "EV_MODES",
     "ChargerState",
     "EvActuator",
     "EvController",

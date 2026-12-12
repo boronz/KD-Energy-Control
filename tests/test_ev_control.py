@@ -31,7 +31,7 @@ from hems.runtime.ev import (
     EvSnapshot,
     normalize_charge_state,
 )
-from hems.runtime.ev.actuator import PHASE_SETTLE_S, PHASE_ZERO_TIMEOUT_S
+from hems.runtime.ev.actuator import PHASE_MEASURE_GUARD_S
 
 
 def _config(mode: str = "smart", **overrides):
@@ -384,71 +384,61 @@ async def test_actuator_stops_with_zero() -> None:
 
 
 @pytest.mark.asyncio
-async def test_actuator_phase_switch_waits_for_zero_and_settles() -> None:
+async def test_actuator_phase_switch_at_minimum_current() -> None:
+    hardware = FakeHardware()
+    actuator = EvActuator()
+    now = 1000.0
+    charging = _snapshot(charging=True, current_a=16.0, power_w=3700.0, phases=3)
+
+    # EVCC-gedrag: eerst naar minimumstroom, dan direct wisselen; geen 0 A.
+    await actuator.apply(
+        _decision(16.0, phase=1), charging, hardware, min_current=6.0, max_current=16.0, now=now
+    )
+    assert hardware.currents == [6.0]
+    assert hardware.phases == [1]
+
+    # De sessie laadt door; de volgende regelstap schaalt weer op.
+    await actuator.apply(
+        _decision(16.0, phase=1), charging, hardware, min_current=6.0, max_current=16.0, now=now + 5
+    )
+    assert hardware.currents == [6.0, 16.0]
+    assert hardware.phases == [1]
+
+
+@pytest.mark.asyncio
+async def test_actuator_phase_guard_blocks_measurement_and_second_switch() -> None:
     hardware = FakeHardware()
     actuator = EvActuator()
     now = 1000.0
     charging = _snapshot(charging=True, current_a=10.0, power_w=2300.0, phases=3)
+    await actuator.apply(
+        _decision(10.0, phase=1), charging, hardware, min_current=6.0, max_current=16.0, now=now
+    )
+    assert hardware.phases == [1]
+    assert actuator.measurement_locked(now + 1)
 
-    # Eerste stap: de auto laadt nog; stroom naar 0 en wachten.
-    await actuator.apply(_decision(10.0, phase=1), charging, hardware, min_current=6.0, max_current=16.0, now=now)
-    assert hardware.currents == [0.0]
-    assert actuator.switching
+    # Gemeten 3 fase is tijdens de guard onbetrouwbaar en wordt genegeerd.
+    actuator.update_phases(3, now + 1)
+    assert actuator.known_phases == 1
 
-    # Auto stopt: fasecommando wordt uitgevoerd.
-    stopped = _snapshot(charging=False, current_a=0.0, power_w=0.0, phases=3)
-    await actuator.apply(_decision(10.0, phase=1), stopped, hardware, min_current=6.0, max_current=16.0, now=now + 1)
+    # Een tweede wissel start niet tijdens de guard.
+    await actuator.apply(
+        _decision(10.0, phase=3), charging, hardware, min_current=6.0, max_current=16.0, now=now + 10
+    )
     assert hardware.phases == [1]
 
-    # Tijdens settle geen stroom.
+    # Na de guard is de meting weer leidend en kan er opnieuw gewisseld worden.
+    actuator.update_phases(3, now + PHASE_MEASURE_GUARD_S + 1)
+    assert actuator.known_phases == 3
     await actuator.apply(
-        _decision(10.0, phase=1), stopped, hardware, min_current=6.0, max_current=16.0, now=now + 2
-    )
-    assert actuator.switching
-
-    # Na settle start de sessie weer op minimum.
-    after = _snapshot(charging=False, current_a=0.0, power_w=0.0, phases=1)
-    await actuator.apply(
-        _decision(10.0, phase=1), after, hardware, min_current=6.0, max_current=16.0, now=now + PHASE_SETTLE_S + 2
-    )
-    assert not actuator.switching
-    assert hardware.currents[-1] == 6.0
-
-
-@pytest.mark.asyncio
-async def test_actuator_switches_again_before_restarting_after_settle() -> None:
-    hardware = FakeHardware()
-    actuator = EvActuator()
-    now = 1000.0
-    stopped = _snapshot(charging=False, current_a=0.0, power_w=0.0, phases=3)
-
-    # Start een wissel naar 1 fase.
-    await actuator.apply(_decision(10.0, phase=1), stopped, hardware, min_current=6.0, max_current=16.0, now=now)
-    await actuator.apply(_decision(10.0, phase=1), stopped, hardware, min_current=6.0, max_current=16.0, now=now + 1)
-    assert hardware.phases == [1]
-
-    # Moduswissel: tijdens/na de settle wordt 3 fase gevraagd. De actuator moet
-    # eerst opnieuw wisselen en niet meteen 6 A gaan laden.
-    target = _snapshot(charging=False, current_a=0.0, power_w=0.0, phases=1)
-    await actuator.apply(
-        _decision(10.0, phase=3),
-        target,
+        _decision(10.0, phase=1),
+        charging,
         hardware,
         min_current=6.0,
         max_current=16.0,
-        now=now + PHASE_SETTLE_S + 2,
+        now=now + PHASE_MEASURE_GUARD_S + 2,
     )
-    assert actuator.switching
-    assert hardware.phases == [1]
-    await actuator.apply(
-        _decision(10.0, phase=3),
-        target,
-        hardware,
-        min_current=6.0,
-        max_current=16.0,
-        now=now + PHASE_SETTLE_S + 3,
-    )
-    assert hardware.phases == [1, 3]
+    assert hardware.phases == [1, 1]
 
 
 @pytest.mark.asyncio
@@ -460,7 +450,10 @@ async def test_actuator_does_not_loop_on_unsupported_phase_switch() -> None:
     await actuator.apply(
         _decision(10.0, phase=1), snapshot, hardware, min_current=6.0, max_current=16.0, now=now
     )
-    assert actuator.switching
+    assert hardware.phases == [1]
+    # De stroomregeling gaat gewoon door (start op minimum).
+    assert hardware.currents == [6.0]
+    # Binnen de backoff geen nieuwe fasepoging.
     await actuator.apply(
         _decision(10.0, phase=1),
         snapshot,
@@ -468,35 +461,6 @@ async def test_actuator_does_not_loop_on_unsupported_phase_switch() -> None:
         min_current=6.0,
         max_current=16.0,
         now=now + 1,
-    )
-    assert hardware.phases == [1]
-    assert not actuator.switching
-    assert hardware.currents == [6.0]  # ramp start ondanks mislukte fasewissel
-    # Binnen de retry-tijd geen nieuwe poging.
-    await actuator.apply(
-        _decision(10.0, phase=1),
-        snapshot,
-        hardware,
-        min_current=6.0,
-        max_current=16.0,
-        now=now + 2,
-    )
-    assert hardware.phases == [1]
-
-
-@pytest.mark.asyncio
-async def test_actuator_zero_timeout_still_switches() -> None:
-    hardware = FakeHardware()
-    actuator = EvActuator()
-    charging = _snapshot(charging=True, current_a=10.0, phases=3)
-    await actuator.apply(_decision(10.0, phase=1), charging, hardware, min_current=6.0, max_current=16.0, now=1.0)
-    await actuator.apply(
-        _decision(10.0, phase=1),
-        charging,
-        hardware,
-        min_current=6.0,
-        max_current=16.0,
-        now=1.0 + PHASE_ZERO_TIMEOUT_S + 1.0,
     )
     assert hardware.phases == [1]
 
@@ -559,7 +523,7 @@ async def test_controller_task_pause_and_limit() -> None:
 
 
 @pytest.mark.asyncio
-async def test_controller_respects_phase_decisions_from_policy() -> None:
+async def test_controller_switches_phase_immediately_and_keeps_charging() -> None:
     hardware = FakeHardware()
     controller = EvController(hardware)
     config = _config("pv")
@@ -578,15 +542,31 @@ async def test_controller_respects_phase_decisions_from_policy() -> None:
     await controller.tick(
         config=config, house=house, plan_slot=None, safety=SafetyStatus(), now=now
     )
-    assert hardware.phases == []  # wacht op de enable-delay
+    # Fasewissel gebeurt meteen; de auto hoeft niet eerst te stoppen.
+    assert hardware.phases == [3]
+
+    # Na de enable-delay start het laden op minimumstroom, zonder extra wissel
+    # (de lader meet nu 3 fase).
+    house_after = _house(
+        pv=8000.0,
+        baseload=0.0,
+        ev=EvState(
+            asset_id="ev",
+            connected=True,
+            current_a=0.0,
+            phases=3,
+            extra={"phases_measured": True},
+        ),
+    )
     await controller.tick(
         config=config,
-        house=house,
+        house=house_after,
         plan_slot=None,
         safety=SafetyStatus(),
         now=now + timedelta(seconds=61),
     )
     assert hardware.phases == [3]
+    assert 6.0 in hardware.currents
 
 
 @pytest.mark.asyncio

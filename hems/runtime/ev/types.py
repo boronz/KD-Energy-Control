@@ -19,9 +19,6 @@ class EvMode(StrEnum):
     FAST = "fast"
 
 
-EV_MODES = tuple(mode.value for mode in EvMode)
-
-
 class ChargerState(StrEnum):
     """Genormaliseerde laderstatus; adapters mogen deze zelf invullen."""
 
@@ -53,7 +50,6 @@ class EvReason(StrEnum):
     PHASE_SWITCH = "fasewissel naar {phases}-fase"
     TASK_PAUSE = "taak: EV gepauzeerd"
     TASK_LIMIT = "taak: stroom begrensd"
-    ERROR = "regelfout"
 
 
 @dataclass(frozen=True)
@@ -164,7 +160,6 @@ class EvHardware(Protocol):
 
 
 __all__ = [
-    "EV_MODES",
     "ChargerState",
     "EvDecision",
     "EvHardware",

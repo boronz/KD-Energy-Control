@@ -156,7 +156,7 @@ function applyRole() {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
   }
-  const controls = ["#runPlanBtn", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn", "#taskNewBtn", "#taskImportBtn"];
+  const controls = ["#runPlanBtn", "#evDirectBtn", "#evAssistBtn", "#evSwitchPhases", "#modelRollbackBtn", "#taskNewBtn", "#taskImportBtn"];
   controls.forEach((selector) => {
     const button = $(selector);
     if (button) { button.disabled = !admin; button.title = admin ? "" : "Alleen beheerders kunnen dit uitvoeren"; }
@@ -227,6 +227,7 @@ function initNav() {
   $$("#evModeButtons [data-ev-mode]").forEach((button) => button.addEventListener("click", () => setEvMode(button.dataset.evMode)));
   $("#evDirectBtn")?.addEventListener("click", toggleEvDirect);
   $("#evAssistBtn")?.addEventListener("click", toggleEvAssist);
+  $("#evSwitchPhases")?.addEventListener("change", toggleEvSwitchPhases);
   $("#adminLoginBtn")?.addEventListener("click", showLogin);
   $("#loginCancel")?.addEventListener("click", hideLogin);
   $("#adminLogoutBtn")?.addEventListener("click", async () => {
@@ -1594,6 +1595,8 @@ function renderEvControl() {
     assistBtn.classList.toggle("active", assist);
     assistBtn.title = "Alleen bij handmatige EV-boost (Snel/Direct laden).";
   }
+  const switchBox = $("#evSwitchPhases");
+  if (switchBox) switchBox.checked = Boolean(state.config?.ev?.switch_phases);
   const buttons = $$("#evModeButtons [data-ev-mode]");
   if (!buttons.length) return;
   const ev = state.status?.house?.ev;
@@ -1681,6 +1684,19 @@ async function toggleEvDirect() {
   } else {
     state.evDirectReturnMode = mode;
     await setEvMode("fast");
+  }
+}
+
+async function toggleEvSwitchPhases(event) {
+  const enabled = Boolean(event.target.checked);
+  try {
+    await api("ev/switch-phases", { method: "PUT", body: { enabled } });
+    if (state.config?.ev) state.config.ev.switch_phases = enabled;
+    toast(enabled ? "Fasewisselen aan: HEMS wisselt op minimumstroom." : "Fasewisselen uit.", "ok");
+    await loadStatus();
+  } catch (error) {
+    event.target.checked = !enabled;
+    toast(`Fasewisselen wijzigen mislukt: ${error.message}`, "neg");
   }
 }
 

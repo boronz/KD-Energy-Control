@@ -108,21 +108,23 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.21**.
+Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.22**.
 
 ### Afgerond
 
 - **EV-aansturing** in 1.146.0-beta.20: één controller in
   `hems/runtime/ev/` (types, pure policy, actuator, controller) met vijf modi
   (uit, PV, PV+min, Slim, Snel). PV gebruikt EVCC-achtige hysterese (60 s aan,
-  180 s uit), fasewissel gaat via 0 A → wachten tot de auto stopt → 60 s
-  settle, en Slim laat de planner het laadblok en de stroom per kwartier
+  180 s uit), en Slim laat de planner het laadblok en de stroom per kwartier
   bepalen. `_apply_slot` schrijft geen EV-stroom meer; taak-overrides en DLB
   worden centraal toegepast. De oude `ev_control.py` en de "extern
-  slim"-voorspelling zijn verwijderd. In 1.146.0-beta.21 staat fasewisselen
-  standaard uit (`ev.switch_phases`), omdat een fasewissel bij sommige
-  auto's/laadpalen de sessie 1–2 minuten onderbreekt; na een settle gaat een
-  nieuwe fasewens vóór het hervatten van de stroom.
+  slim"-voorspelling zijn verwijderd.
+- **EV-fasewissel** in 1.146.0-beta.22: volgt EVCC — eerst naar de
+  minimumstroom (nooit 0 A), dan direct wisselen terwijl de sessie doorloopt,
+  gevolgd door een meet-guard van 60 s waarin de gemeten fasen niet worden
+  gebruikt en geen tweede wissel start. Fasewisselen staat standaard uit en is
+  via een selectievakje op de laadpagina aan te zetten; bij een niet
+  ondersteunde wissel volgt een backoff van 10 min.
 
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;

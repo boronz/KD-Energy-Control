@@ -3,6 +3,25 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.22] — 2026-12-12
+
+### Gewijzigd
+
+- **Fasewissel opnieuw opgebouwd naar EVCC-gedrag**: niet langer 0 A →
+  wachten tot de auto stopt → 60 s settle, maar eerst terug naar de
+  **minimumstroom**, dan direct de fase schrijven terwijl de laadsessie
+  doorloopt. Daarna volgt 60 s **meet-guard** (gemeten fasen niet gebruiken,
+  geen tweede wissel), maar het laden gaat gewoon door. Dit voorkomt de
+  1–2 minuten onderbreking bij een moduswissel.
+- Fasewisselen blijft standaard uit en is nu **zonder config-bestand aan te
+  zetten**: selectievakje **"Automatisch 1↔3-fase wisselen"** op de
+  laadpagina (API `PUT /api/ev/switch-phases`). Bij een niet-ondersteunde
+  wissel volgt 10 minuten backoff en blijft HEMS op de huidige fase laden.
+- **Opgeruimd**: ongebruikte EV-actuatorstate (startup-pending, switch-
+  timestamp), de ongebruikte `EV_MODES`-export, `EvReason.ERROR`, de
+  `running`-property van de policy en de oude pycache van de verwijderde
+  `ev_control.py`.
+
 ## [1.146.0-beta.21] — 2026-12-12
 
 ### Opgelost

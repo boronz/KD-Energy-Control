@@ -49,10 +49,6 @@ class EvPolicy:
         self._enable_since = None
         self._disable_since = None
 
-    @property
-    def running(self) -> bool:
-        return self._running
-
     def decide(
         self,
         *,

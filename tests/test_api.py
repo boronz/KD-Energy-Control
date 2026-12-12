@@ -292,6 +292,21 @@ def test_ev_mode_endpoint_updates_runtime_config(tmp_path) -> None:
 
 
 
+def test_ev_switch_phases_endpoint_updates_config(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        assert runtime.config.ev.switch_phases is False
+        response = client.put("/api/ev/switch-phases", json={"enabled": True})
+        assert response.status_code == 200
+        assert response.json()["enabled"] is True
+        assert runtime.config.ev.switch_phases is True
+        response = client.put("/api/ev/switch-phases", json={"enabled": False})
+        assert response.status_code == 200
+        assert runtime.config.ev.switch_phases is False
+        invalid = client.put("/api/ev/switch-phases", json={"enabled": "ja"})
+        assert invalid.status_code == 422
+
+
 def test_vehicle_profiles_api(tmp_path) -> None:
     client, runtime, _ = make_client(tmp_path)
     with client:

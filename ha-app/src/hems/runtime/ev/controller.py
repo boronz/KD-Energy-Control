@@ -43,12 +43,19 @@ class EvController:
         """Bereken en schrijf één regelstap."""
 
         snapshot = EvSnapshot.from_ev(house.ev)
-        self.actuator.update_phases(snapshot.phases)
-        current_phases = int(
-            snapshot.phases
-            or self.actuator.known_phases
-            or max(1, min(3, int(config.ev.phases)))
-        )
+        timestamp = now.timestamp()
+        self.actuator.update_phases(snapshot.phases, timestamp)
+        configured_phases = max(1, min(3, int(config.ev.phases)))
+        if self.actuator.measurement_locked(timestamp):
+            # Net gewisseld: de meting is nog niet betrouwbaar. Blijf bij de
+            # aangenomen fase, zodat de policy niet terug wisselt.
+            current_phases = int(self.actuator.known_phases or configured_phases)
+        else:
+            current_phases = int(
+                snapshot.phases
+                or self.actuator.known_phases
+                or configured_phases
+            )
         decision = self.policy.decide(
             config=config,
             snapshot=snapshot,
