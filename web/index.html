@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.11">
-  <script src="static/api-client.js?v=1.146.0-beta.11" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.11" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.12">
+  <script src="static/api-client.js?v=1.146.0-beta.12" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.12" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -410,63 +410,63 @@
 
     <!-- ================= PLANNING ================= -->
     <section class="tab-page" id="tab-planning">
-      <div class="page-head">
-        <div><p class="eyebrow">Dagplan en analyse</p><h1>Plan van vandaag</h1><p class="lede" id="planDaySub">00:00–24:00 · huidig plan en werkelijke uitvoering</p></div>
-        <div class="head-actions">
-          <label class="select-wrap"><span>Strategie</span><select id="planStrategySelect" aria-label="Planningstrategie">
-            <option value="cost_minimization">Kostenminimalisatie</option>
-            <option value="max_self_consumption">Eigen zon</option>
-            <option value="self_sufficiency">Zelfvoorzienend</option>
-            <option value="peak_guard">Piekbewaking</option>
-            <option value="comfort">Comfort &amp; vertrektijd</option>
-            <option value="backup">Back-up</option>
-            <option value="battery_health">Accu sparen</option>
-            <option value="max_power_arbitrage">Max-power arbitrage</option>
-          </select></label>
-          <button class="primary-btn" type="button" id="runPlanBtn2">Opnieuw oplossen</button>
-        </div>
-      </div>
-
       <div class="page-grid">
         <div class="page-main">
-          <article class="panel plan-now-panel" id="planNowPanel">
-            <div class="panel-head"><div><p class="eyebrow">Nu</p><h2 id="planNowAction">—</h2><p id="planNowDetail">—</p></div><span class="status-pill" id="planNowLevel">—</span></div>
-            <div class="metric-row five">
-              <div class="metric"><span>Nu doen</span><strong id="planNowBattery">—</strong></div>
-              <div class="metric"><span>Net</span><strong id="planNowGrid">—</strong></div>
-              <div class="metric"><span>EV</span><strong id="planNowEv">—</strong></div>
-              <div class="metric"><span>Volgende actie</span><strong id="planNowNext">—</strong></div>
-              <div class="metric"><span>Volgend kwartier</span><strong id="planNowCountdown">—</strong></div>
-            </div>
-            <p class="form-note" id="planNowWhy">—</p>
-          </article>
 
-          <div class="metric-row five">
-            <div class="metric"><span>Verwachte import</span><strong id="planDayImport">—</strong><small id="planDayImportSub">—</small></div>
-            <div class="metric"><span>Verwachte opbrengst</span><strong id="planDayExport">—</strong><small>heel vandaag</small></div>
-            <div class="metric"><span>Verwacht netto</span><strong id="planDayNet">—</strong><small id="planDayNetSub">—</small></div>
-            <div class="metric"><span>Accucycli</span><strong id="planDayCycles">—</strong><small>heel vandaag</small></div>
-            <div class="metric"><span>Eind-SoC</span><strong id="planDaySoc">—</strong><small id="planDayCoverage">—</small></div>
-          </div>
-
-          <article class="panel" id="planWhyPanel">
-            <div class="panel-head"><div><h2>Waarom deze keuze?</h2><p>Samenvatting van de actieve planning en de belangrijkste grenzen.</p></div><span class="muted" id="planWhyTime">—</span></div>
-            <p class="form-note" id="planWhyText">—</p>
-          </article>
-
-          <article class="panel chart-panel">
+          <article class="panel plan-chart-card">
             <div class="panel-head">
-              <div><h2>Net, batterij, EV en prijs</h2><p>00:00–24:00 · werkelijk tot nu, plan daarna · positief = verbruik/laden</p></div>
-              <div class="legend chart-legend" data-chart="fullPlanChart">
-                <button type="button" class="legend-toggle" data-series="net"><span class="legend-dot blue"></span>net</button>
-                <button type="button" class="legend-toggle" data-series="battery"><span class="legend-dot amber"></span>batterij</button>
-                <button type="button" class="legend-toggle" data-series="ev"><span class="legend-dot green"></span>EV</button>
-                <button type="button" class="legend-toggle" data-series="pv"><span class="legend-dot solar"></span>zon</button>
-                <button type="button" class="legend-toggle" data-series="soc"><span class="legend-dot purple"></span>SoC</button>
-                <button type="button" class="legend-toggle" data-series="price"><span class="legend-dot price"></span>prijs</button>
+              <div><h2>Plan komende 24 uur</h2><p id="planChartMeta">96 kwartieren · per uur samengevat</p></div>
+              <div class="plan-chart-actions">
+                <label class="select-wrap"><select id="planStrategySelect" aria-label="Planningstrategie">
+                  <option value="cost_minimization">Kostenminimalisatie</option>
+                  <option value="max_self_consumption">Eigen zon</option>
+                  <option value="self_sufficiency">Zelfvoorzienend</option>
+                  <option value="peak_guard">Piekbewaking</option>
+                  <option value="comfort">Comfort &amp; vertrektijd</option>
+                  <option value="backup">Back-up</option>
+                  <option value="battery_health">Accu sparen</option>
+                  <option value="max_power_arbitrage">Max-power arbitrage</option>
+                </select></label>
+                <span class="muted small" id="planSolverMeta">MILP —</span>
+                <strong class="plan-forecast-cost" id="planForecastCost">—</strong>
               </div>
             </div>
-            <div class="chart-wrap"><canvas id="fullPlanChart" height="320" style="height:320px" aria-label="Dagplan: net, batterij, EV, zon en prijs"></canvas><div class="chart-tooltip hidden" id="fullPlanTooltip"></div></div>
+            <div class="plan-bars" id="planBars"></div>
+            <div class="plan-bars-axis" id="planBarsAxis"></div>
+            <div class="legend plan-bars-legend">
+              <span><span class="legend-dot green"></span>laden</span>
+              <span><span class="legend-dot blue"></span>ontladen</span>
+              <span><span class="legend-dot amber"></span>actief</span>
+              <span><span class="legend-dot solar"></span>zon</span>
+            </div>
+          </article>
+
+          <article class="panel plan-assets-card">
+            <div class="panel-head">
+              <div><h2>Per asset</h2></div>
+              <span class="muted small" id="planAssetsMeta">—</span>
+            </div>
+            <div class="table-wrap plan-assets-wrap">
+              <table class="data-table compact plan-assets">
+                <thead><tr><th>Asset</th><th>Aandeel</th><th class="num">Plan 24 u</th><th class="num">Kosten</th><th>Reden</th></tr></thead>
+                <tbody id="planAssetsBody"><tr><td colspan="5" class="empty">Nog geen plan beschikbaar.</td></tr></tbody>
+              </table>
+            </div>
+            <p class="form-note" id="planAssetsNote">Kosten zijn een toerekening op basis van het energieaandeel in het plan.</p>
+          </article>
+
+          <article class="panel plan-execution-card">
+            <div class="panel-head">
+              <div><h2>Uitvoering · laatste 4 kwartieren</h2></div>
+              <span class="muted small">plan vs werkelijkheid</span>
+            </div>
+            <div class="table-wrap plan-execution-wrap">
+              <table class="data-table compact plan-execution">
+                <thead><tr><th>Kwartier</th><th class="num">Plan</th><th class="num">Werkelijk</th><th class="num">Afwijking</th><th>Reden</th></tr></thead>
+                <tbody id="planExecutionBody"><tr><td colspan="5" class="empty">Nog geen afgesloten kwartieren.</td></tr></tbody>
+              </table>
+            </div>
+            <p class="form-note">Een DLB-ingreep past het plan opnieuw toe; de veiligheidslaag blijft leidend.</p>
           </article>
 
           <details class="advanced-config" open>
@@ -483,7 +483,23 @@
           </details>
 
           <details class="advanced-config" id="plannerAnalysis">
-            <summary>Analyse: handmatige override en control-plane</summary>
+            <summary>Analyse: grafiek, accu-override en control-plane</summary>
+
+            <article class="panel chart-panel">
+              <div class="panel-head">
+                <div><h2>Volledige grafiek</h2><p>00:00–24:00 · werkelijk tot nu, plan daarna</p></div>
+                <div class="legend chart-legend" data-chart="fullPlanChart">
+                  <button type="button" class="legend-toggle" data-series="net"><span class="legend-dot blue"></span>net</button>
+                  <button type="button" class="legend-toggle" data-series="battery"><span class="legend-dot amber"></span>batterij</button>
+                  <button type="button" class="legend-toggle" data-series="ev"><span class="legend-dot green"></span>EV</button>
+                  <button type="button" class="legend-toggle" data-series="pv"><span class="legend-dot solar"></span>zon</button>
+                  <button type="button" class="legend-toggle" data-series="soc"><span class="legend-dot purple"></span>SoC</button>
+                  <button type="button" class="legend-toggle" data-series="price"><span class="legend-dot price"></span>prijs</button>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="fullPlanChart" height="320" style="height:320px" aria-label="Dagplan: net, batterij, EV, zon en prijs"></canvas><div class="chart-tooltip hidden" id="fullPlanTooltip"></div></div>
+            </article>
+
             <article class="battery-manual">
               <div><p class="eyebrow">Handmatige batterijmodus</p><p class="form-note">Tijdelijk de planner overrulen. Stopt automatisch op de SOC-grenzen.</p></div>
               <div class="segmented" id="batteryManualModes">
@@ -492,6 +508,21 @@
                 <button type="button" data-battery-manual="discharge">Ontladen (max.)</button>
               </div>
               <span class="muted" id="batteryManualStatus">—</span>
+            </article>
+
+            <article class="panel" id="modelHealthPanel">
+              <div class="panel-head">
+                <div><p class="eyebrow">Spoor A · leren en evalueren</p><h2>Plannergezondheid</h2><p>Modelconfidence, plancoverage en plan versus werkelijkheid.</p></div>
+                <button class="secondary-btn compact" type="button" id="modelRollbackBtn" disabled>Terugrollen</button>
+              </div>
+              <div class="metric-row">
+                <div class="metric"><span>Modelstatus</span><strong id="modelHealthStatus">—</strong></div>
+                <div class="metric"><span>Confidence</span><strong id="modelHealthConfidence">—</strong></div>
+                <div class="metric"><span>Baseload-MAE</span><strong id="modelHealthMae">—</strong></div>
+                <div class="metric"><span>Plancoverage</span><strong id="planEvaluationCoverage">—</strong></div>
+                <div class="metric"><span>Kostenverschil</span><strong id="planEvaluationDelta">—</strong></div>
+              </div>
+              <p class="form-note" id="modelHealthNotes">Nog geen modelgegevens beschikbaar.</p>
             </article>
 
             <article class="panel" id="controlPlanePanel">
@@ -524,32 +555,38 @@
         </div>
 
         <aside class="page-rail">
-          <div class="warning-list plan-warnings hidden" id="planWarnings">
-            <button class="plan-warning-close" type="button" id="planWarningsClose" title="Waarschuwing accepteren">×</button>
-            <div id="planWarningsItems"></div>
-          </div>
-
-          <article class="panel" id="modelHealthPanel">
-            <div class="panel-head">
-              <div><p class="eyebrow">Spoor A · leren en evalueren</p><h2>Plannergezondheid</h2><p>Modelconfidence, plancoverage en plan versus werkelijkheid.</p></div>
-              <button class="secondary-btn compact" type="button" id="modelRollbackBtn" disabled>Terugrollen</button>
+          <article class="panel next-solve-card">
+            <div class="panel-head"><div><h2>Volgende solve</h2><p id="nextSolveInterval">elke —</p></div></div>
+            <p class="next-solve-time" id="nextSolveTime">—</p>
+            <div class="next-solve-bar"><span id="nextSolveFill"></span></div>
+            <p class="next-solve-meta" id="nextSolveMeta">—</p>
+            <div class="plan-kv">
+              <div><span>Kwartieren</span><strong id="nextSolveSlots">—</strong></div>
+              <div><span>Solver</span><strong id="nextSolveSolver">—</strong></div>
+              <div><span>Status</span><strong id="nextSolveStatus">—</strong></div>
             </div>
-            <div class="metric-row">
-              <div class="metric"><span>Modelstatus</span><strong id="modelHealthStatus">—</strong></div>
-              <div class="metric"><span>Confidence</span><strong id="modelHealthConfidence">—</strong></div>
-              <div class="metric"><span>Baseload-MAE</span><strong id="modelHealthMae">—</strong></div>
-              <div class="metric"><span>Plancoverage</span><strong id="planEvaluationCoverage">—</strong></div>
-              <div class="metric"><span>Kostenverschil</span><strong id="planEvaluationDelta">—</strong></div>
-            </div>
-            <p class="form-note" id="modelHealthNotes">Nog geen modelgegevens beschikbaar.</p>
           </article>
 
-          <article class="panel">
+          <article class="panel plan-rules-card">
+            <div class="panel-head"><div><h2>Planregels actief</h2></div><span class="muted small" id="planRulesCount">—</span></div>
+            <div class="plan-rules-list" id="planRulesList"></div>
+          </article>
+
+          <article class="panel presets-card">
             <div class="panel-head">
-              <div><p class="eyebrow">Spoor A · presets</p><h2>Presets vergelijken</h2><p>Zelfde historie, alle strategieën naast elkaar.</p></div>
-              <button class="secondary-btn compact" type="button" id="comparePresetsBtn">Vergelijk 1 dag</button>
+              <div><h2>Presetvergelijking</h2><p id="planPresetMeta">plan · —</p></div>
+              <button class="secondary-btn compact" type="button" id="comparePresetsBtn">Vergelijk</button>
             </div>
-            <div id="presetComparison"><p class="muted">Nog geen vergelijking.</p></div>
+            <div id="presetComparison" class="preset-list"><p class="muted">Nog geen vergelijking.</p></div>
+          </article>
+
+          <article class="panel warnings-card">
+            <div class="panel-head"><div><h2>Waarschuwing</h2></div></div>
+            <div class="warning-list plan-warnings hidden" id="planWarnings">
+              <button class="plan-warning-close" type="button" id="planWarningsClose" title="Waarschuwing accepteren">×</button>
+              <div id="planWarningsItems"></div>
+            </div>
+            <p class="muted small" id="planWarningEmpty">Geen waarschuwingen.</p>
           </article>
         </aside>
       </div>

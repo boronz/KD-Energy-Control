@@ -24,6 +24,7 @@ const state = {
   costMetric: "total_eur",
   costDetailDay: "",
   planTableCentered: false,
+  planExecution: [],
   sessions: [],
   tab: "overzicht",
   deviceView: "laden",
@@ -153,7 +154,7 @@ function applyRole() {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
   }
-  const controls = ["#runPlanBtn", "#runPlanBtn2", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn", "#taskNewBtn", "#taskImportBtn"];
+  const controls = ["#runPlanBtn", "#evDirectBtn", "#evAssistBtn", "#modelRollbackBtn", "#taskNewBtn", "#taskImportBtn"];
   controls.forEach((selector) => {
     const button = $(selector);
     if (button) { button.disabled = !admin; button.title = admin ? "" : "Alleen beheerders kunnen dit uitvoeren"; }
@@ -765,18 +766,9 @@ function renderOverviewPresets() {
     $("#presetNote").textContent = "Vergelijk de actieve strategie met de vaste presets over de laatste dag.";
     return;
   }
-  const active = state.status?.strategy || state.config?.optimizer?.strategy;
+  list.innerHTML = presetRowsHtml(results);
   const sorted = [...results].sort((a, b) => Number(a.optimized_cost_eur) - Number(b.optimized_cost_eur));
-  const chosen = sorted.find((row) => row.strategy === active);
-  const others = sorted.filter((row) => row !== chosen).slice(0, 2);
-  const rows = [chosen, ...others].filter(Boolean);
-  const max = Math.max(...rows.map((row) => Number(row.optimized_cost_eur || 0)), 0.01);
-  list.innerHTML = rows.map((row) => {
-    const width = Math.max(6, Math.min(100, (Number(row.optimized_cost_eur || 0) / max) * 100));
-    const isActive = row.strategy === active;
-    return `<div class="preset-row${isActive ? " active" : ""}"><span class="label">${esc(row.label)}${isActive ? " · actief" : ""}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
-  }).join("");
-  if (rows.length > 1) {
+  if (sorted.length > 1) {
     const best = sorted[0];
     $("#presetNote").textContent = `Goedkoopst: ${best.label} · ${euro(Number(sorted[sorted.length - 1].optimized_cost_eur) - Number(best.optimized_cost_eur))} verschil met de duurste preset.`;
   } else {
@@ -834,49 +826,277 @@ function renderOverviewDay() {
   renderOverviewFooter();
 }
 
-function renderPlanDay() {
+function planWindowSlots() {
   const now = Date.now();
-  const summary = dayCostSummary();
-  const dayLabel = dayFmt.format(new Date());
-  const sub = $("#planDaySub");
-  if (sub) sub.textContent = `${dayLabel} · 00:00–24:00 · werkelijk tot nu, plan daarna`;
-  $("#planDayImport").textContent = euro(summary.importCost);
-  $("#planDayImportSub").textContent = `werkelijk + plan · ${num(summary.coverage * 100, 0)}% plan`;
-  $("#planDayExport").textContent = euro(summary.exportIncome);
-  $("#planDayNet").textContent = euro(summary.net);
-  $("#planDayNetSub").textContent = `netto kosten · plan ${num(summary.coverage * 100, 0)}% gedekt`;
-  $("#planDayCycles").textContent = `${num(summary.cycles, 1)}×`;
-  const lastPlanned = [...state.dayTimeline].reverse().find((slot) => slot.soc_pct !== null && slot.soc_pct !== undefined);
-  $("#planDaySoc").textContent = lastPlanned ? `${num(lastPlanned.soc_pct, 0)}%` : (state.status?.house?.battery?.soc_pct !== undefined ? `${num(state.status.house.battery.soc_pct, 0)}%` : "—");
-  $("#planDayCoverage").textContent = `plan ${num(summary.coverage * 100, 0)}%`;
+  return (state.plan?.slots || []).filter((slot) => new Date(slot.end).getTime() > now);
+}
 
-  const current = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime());
-  const next = state.plan?.slots?.find((slot) => new Date(slot.start).getTime() > now);
-  const level = null;
-  const levelPill = $("#planNowLevel");
-  if (levelPill) {
-    levelPill.textContent = level ? (PRICE_LEVEL_LABELS[level] || level) : "Prijs onbekend";
-    levelPill.className = `status-pill ${level === "cheap" || level === "very_cheap" ? "ok" : level === "expensive" || level === "very_expensive" ? "work" : ""}`;
+function planCostEur(slots = planWindowSlots()) {
+  return slots.reduce((total, slot) => total + Number(slot.cost_eur || 0), 0);
+}
+
+function planEnergyKwh(slots, field) {
+  return slots.reduce((total, slot) => total + Number(slot[field] || 0) * Number(slot.duration_h || 0.25) / 1000, 0);
+}
+
+function horizonLabel(iso) {
+  const end = new Date(iso);
+  const now = new Date();
+  const sameDay = end.toDateString() === now.toDateString();
+  return `${sameDay ? "vandaag" : "morgen"} ${timeLabel(iso)}`;
+}
+
+function renderPlanBars() {
+  const host = $("#planBars");
+  if (!host) return;
+  const slots = planWindowSlots();
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
+  const slotsAll = state.plan?.slots || [];
+  const lastEnd = slotsAll.length ? new Date(slotsAll[slotsAll.length - 1].end).getTime() : start.getTime() + 24 * 3_600_000;
+  const hourCount = Math.max(4, Math.min(24, Math.ceil((lastEnd - start.getTime()) / 3_600_000)));
+  const hours = [];
+  for (let index = 0; index < hourCount; index += 1) hours.push(new Date(start.getTime() + index * 3_600_000));
+  const bucket = (field, hourStart) => {
+    let total = 0;
+    for (const slot of slots) {
+      const slotStart = new Date(slot.start).getTime();
+      const slotEnd = new Date(slot.end).getTime();
+      const overlap = Math.min(slotEnd, hourStart + 3_600_000) - Math.max(slotStart, hourStart);
+      if (overlap > 0) total += Number(slot[field] || 0) * (overlap / 3_600_000) / 1000;
+    }
+    return total;
+  };
+  const data = hours.map((hour) => {
+    const hourStart = hour.getTime();
+    const charge = bucket("battery_charge_w", hourStart);
+    const discharge = bucket("battery_discharge_w", hourStart);
+    const ev = bucket("ev_power_w", hourStart);
+    const hp = bucket("hp_power_w", hourStart);
+    const pv = bucket("pv_w", hourStart);
+    const baseload = bucket("baseload_w", hourStart);
+    const load = baseload + ev + hp + charge;
+    let cls = "idle";
+    if (pv >= load && pv > 0.05) cls = "solar";
+    else if (charge > discharge && charge > 0.05) cls = "load";
+    else if (discharge > 0.05) cls = "discharge";
+    else if (ev > 0.05 || hp > 0.05) cls = "active";
+    return { hour, load, cls };
+  });
+  const max = Math.max(...data.map((item) => item.load), 0.1);
+  host.innerHTML = data.map((item) => {
+    const height = Math.max(4, Math.round((item.load / max) * 100));
+    return `<span class="plan-bar ${item.cls}" style="height:${height}%" title="${timeLabel(item.hour)} · ${num(item.load, 1)} kWh"></span>`;
+  }).join("");
+  $("#planBarsAxis").innerHTML = data.map((item, index) => `<span>${index % 3 === 0 ? `${item.hour.getHours()}u` : ""}</span>`).join("");
+
+  const horizonEnd = slotsAll.length ? slotsAll[slotsAll.length - 1].end : null;
+  const meta = $("#planChartMeta");
+  if (meta) {
+    meta.textContent = `${slotsAll.length} kwartieren · per uur samengevat${horizonEnd ? ` · horizon tot ${horizonLabel(horizonEnd)}` : ""}`;
   }
-  $("#planNowAction").textContent = current ? slotAction(current) : "Geen actueel plan";
-  $("#planNowDetail").textContent = current ? `${timeLabel(current.start)}–${timeLabel(current.end)} · ${reasonLabel(current.reason)}` : "Wacht op een nieuw plan.";
-  const battery = Number(current?.battery_charge_w || 0) - Number(current?.battery_discharge_w || 0);
-  const net = Number(current?.grid_import_w || 0) - Number(current?.grid_export_w || 0);
-  $("#planNowBattery").textContent = batteryPlanLabel(current);
-  $("#planNowGrid").textContent = net === 0 ? "0 W" : `${net > 0 ? "+" : ""}${num(net, 0)} W`;
-  $("#planNowEv").textContent = `${num(current?.ev_power_w || 0, 0)} W`;
-  $("#planNowNext").textContent = next ? `${timeLabel(next.start)} · ${slotAction(next)}` : "—";
-  const nextQuarter = new Date(Math.ceil(now / 900000) * 900000);
-  const seconds = Math.max(0, Math.round((nextQuarter.getTime() - now) / 1000));
-  $("#planNowCountdown").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  $("#planNowWhy").textContent = current
-    ? `HEMS kiest nu ${slotAction(current).toLowerCase()} omdat ${reasonLabel(current.reason)} het actieve plannermotief is. Net ${net > 0 ? "import" : net < 0 ? "export" : "nul"} en EV ${num(current.ev_power_w, 0)} W.`
-    : "Er is nog geen plan voor dit kwartier.";
-  $("#planWhyTime").textContent = current ? `${timeLabel(current.start)}–${timeLabel(current.end)}` : "—";
-  $("#planWhyText").textContent = current
-    ? `${reasonLabel(current.reason)} · batterij ${num(battery, 0)} W · net ${num(net, 0)} W · prijs ${num(Number(current.price_import_eur_kwh || 0) * 100, 1)} ct/kWh.`
-    : "Nog geen plan.";
+  const solver = $("#planSolverMeta");
+  if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
+  const cost = $("#planForecastCost");
+  if (cost) cost.textContent = `verwacht ${euro(planCostEur())}`;
+}
+
+function activeWindow(slots, field, minimum = 100) {
+  const active = slots.filter((slot) => Number(slot[field] || 0) > minimum);
+  if (!active.length) return "";
+  return `${timeLabel(active[0].start)}–${timeLabel(active[active.length - 1].end)}`;
+}
+
+function planAssetReason(kind, slots) {
+  if (kind.startsWith("Accu")) {
+    const parts = [];
+    const charge = activeWindow(slots, "battery_charge_w");
+    const discharge = activeWindow(slots, "battery_discharge_w");
+    if (charge) parts.push(`laden ${charge}`);
+    if (discharge) parts.push(`ontladen ${discharge}`);
+    return parts.join(", ") || "geen actie";
+  }
+  if (kind.startsWith("Auto")) {
+    const window = activeWindow(slots, "ev_power_w");
+    return window ? `laden ${window}` : "niet gepland";
+  }
+  if (kind.startsWith("Warmtepomp")) {
+    const window = activeWindow(slots, "hp_power_w");
+    return window ? `aan ${window}` : "niet gepland";
+  }
+  if (kind.startsWith("Baseload")) return "vlak, niet verschuifbaar";
+  return "levert, prioriteit eigen verbruik";
+}
+
+function renderPlanAssets() {
+  const body = $("#planAssetsBody");
+  if (!body) return;
+  const slots = planWindowSlots();
+  const batteryName = assetLabel("battery", "");
+  const evName = assetLabel("ev_charger", "");
+  const hpName = assetLabel("heat_pump", "");
+  const pvName = assetLabel("pv_inverter", "");
+  const discharge = planEnergyKwh(slots, "battery_discharge_w");
+  const evKwh = planEnergyKwh(slots, "ev_power_w");
+  const hpKwh = planEnergyKwh(slots, "hp_power_w");
+  const baseKwh = planEnergyKwh(slots, "baseload_w");
+  const pvKwh = planEnergyKwh(slots, "pv_w");
+  const total = discharge + evKwh + hpKwh + baseKwh - pvKwh;
+  const cost = planCostEur(slots);
+  const positive = Math.max(0.001, discharge + evKwh + hpKwh + baseKwh);
+  const meta = $("#planAssetsMeta");
+  if (meta) meta.textContent = `${num(Math.abs(total), 1)} kWh · komende 24 uur`;
+  if (!slots.length) {
+    body.innerHTML = `<tr><td colspan="5" class="empty">Nog geen plan beschikbaar.</td></tr>`;
+    return;
+  }
+  const rows = [
+    [`Accu${batteryName ? ` · ${batteryName}` : ""}`, discharge],
+    [`Auto${evName ? ` · ${evName}` : ""}`, evKwh],
+    [`Warmtepomp${hpName ? ` · ${hpName}` : ""}`, hpKwh],
+    ["Baseload woning", baseKwh],
+    [`PV${pvName ? ` · ${pvName}` : ""}`, -pvKwh],
+  ];
+  const maxAbs = Math.max(...rows.map(([, value]) => Math.abs(value)), 0.1);
+  const html = rows.map(([label, kwh], index) => {
+    const share = Math.min(100, (Math.abs(kwh) / maxAbs) * 100);
+    const rowCost = index < 4 ? cost * (Math.max(0, kwh) / positive) : 0;
+    return `<tr><td>${esc(label)}</td><td class="share-cell"><span class="share-bar"><i style="width:${share}%"></i></span></td><td class="num">${num(kwh, 1)} kWh</td><td class="num">${euro(rowCost)}</td><td class="asset-reason">${esc(planAssetReason(label, slots))}</td></tr>`;
+  }).join("");
+  const average = positive > 0 ? cost / positive : 0;
+  const totalRow = `<tr class="ledger-total-row"><td><strong>Totaal</strong></td><td class="asset-reason">netto ${num(Math.abs(total), 1)} kWh</td><td class="num"><strong>${num(total, 1)} kWh</strong></td><td class="num"><strong>${euro(cost)}</strong></td><td class="asset-reason">incl. ${num(average, 2)} €/kWh gemiddeld</td></tr>`;
+  body.innerHTML = html + totalRow;
+}
+
+function executionReason(row) {
+  const delta = Number(row.delta_w || 0);
+  if (Math.abs(delta) < 200) return "volgens plan";
+  const diffs = [
+    ["accu", Number(row.actual_battery_w || 0) - Number(row.planned_battery_w || 0)],
+    ["EV", Number(row.actual_ev_w || 0) - Number(row.planned_ev_w || 0)],
+    ["warmtepomp", Number(row.actual_hp_w || 0) - Number(row.planned_hp_w || 0)],
+  ].sort((left, right) => Math.abs(right[1]) - Math.abs(left[1]));
+  if (Math.abs(diffs[0][1]) >= 200) {
+    return `${diffs[0][0]} wijkt ${num(Math.abs(diffs[0][1]) / 1000, 1)} kW ${diffs[0][1] > 0 ? "hoger" : "lager"} af`;
+  }
+  return "net wijkt af";
+}
+
+function renderPlanExecution() {
+  const body = $("#planExecutionBody");
+  if (!body) return;
+  const rows = state.planExecution || [];
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="5" class="empty">Nog geen afgesloten kwartieren.</td></tr>`;
+    return;
+  }
+  body.innerHTML = rows.map((row) => {
+    const planned = Number(row.planned_w || 0);
+    const actual = Number(row.actual_w || 0);
+    const delta = Number(row.delta_w || 0);
+    const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+    return `<tr><td>${timeLabel(row.start)}</td><td class="num">${num(planned / 1000, 1)} kW</td><td class="num">${num(actual / 1000, 1)} kW</td><td class="num">${sign}${num(Math.abs(delta) / 1000, 1)} kW</td><td class="asset-reason">${esc(executionReason(row))}</td></tr>`;
+  }).join("");
+}
+
+function renderNextSolve() {
+  const optimizer = state.optimizer || state.status?.optimizer || {};
+  const next = optimizer.next_run ? new Date(optimizer.next_run) : null;
+  const last = optimizer.last_run ? new Date(optimizer.last_run) : null;
+  const interval = Number(state.config?.optimizer?.interval_s || 60);
+  const intervalEl = $("#nextSolveInterval");
+  if (intervalEl) intervalEl.textContent = `elke ${interval >= 60 ? `${num(interval / 60, 0)} min` : `${num(interval, 0)} s`}`;
+  const timeEl = $("#nextSolveTime");
+  if (timeEl) {
+    timeEl.textContent = next
+      ? new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TZ }).format(next)
+      : "—";
+  }
+  const remaining = next ? Math.max(0, (next.getTime() - Date.now()) / 1000) : null;
+  const planSlots = state.plan?.slots || [];
+  const horizonHours = planSlots.length > 1
+    ? Math.round((new Date(planSlots[planSlots.length - 1].end).getTime() - new Date(planSlots[0].start).getTime()) / 3_600_000)
+    : null;
+  const meta = $("#nextSolveMeta");
+  if (meta) {
+    meta.textContent = `${remaining === null ? "wacht op een solve" : `over ${num(remaining, 0)} s`}${horizonHours ? ` · horizon ${horizonHours} u` : ""}`;
+  }
+  const fill = $("#nextSolveFill");
+  if (fill) {
+    const total = last && next ? Math.max(1, next.getTime() - last.getTime()) : 1;
+    const done = last ? Math.min(1, Math.max(0, (Date.now() - last.getTime()) / total)) : 0;
+    fill.style.width = `${Math.round(done * 100)}%`;
+  }
+  const slots = $("#nextSolveSlots");
+  if (slots) slots.textContent = `${(state.plan?.slots || []).length} van 96`;
+  const solver = $("#nextSolveSolver");
+  if (solver) solver.textContent = optimizer.solver ? `${optimizer.solver} · ${num(Number(optimizer.last_solve_ms || 0) / 1000, 1)} s` : "—";
+  const status = $("#nextSolveStatus");
+  if (status) status.textContent = optimizer.feasible ? "zinvol" : "geen plan";
+}
+
+function renderPlanRules() {
+  const list = $("#planRulesList");
+  if (!list) return;
+  const safety = state.config?.safety || {};
+  const ev = state.config?.ev || {};
+  const fuse = Number(state.status?.safety?.fuse_limit_a || state.config?.grid?.fuse_a || 0);
+  const rules = [
+    ["Veiligheidslus", safety.watchdog_enabled === false ? "uit" : `${num(Number(safety.interval_s || 1), 0)} s`],
+    ["Fasegrens", fuse ? `${num(fuse, 0)} A` : "—"],
+    ["DLB · EV", ev.min_current_a ? `${num(Number(ev.min_current_a), 1)} A` : "—"],
+    ["Dead-man", safety.deadman_timeout_s ? `${num(Number(safety.deadman_timeout_s), 0)} s` : "—"],
+  ];
+  const count = $("#planRulesCount");
+  if (count) count.textContent = `${rules.length} regels`;
+  list.innerHTML = rules.map(([label, value]) => `<div class="plan-rule"><span>${label}</span><strong>${value}</strong></div>`).join("");
+}
+
+function presetRowsHtml(results) {
+  const active = state.status?.strategy || state.config?.optimizer?.strategy;
+  const sorted = [...results].sort((left, right) => Number(left.optimized_cost_eur) - Number(right.optimized_cost_eur));
+  const chosen = sorted.find((row) => row.strategy === active);
+  const others = sorted.filter((row) => row !== chosen).slice(0, 2);
+  const rows = [chosen, ...others].filter(Boolean);
+  const max = Math.max(...rows.map((row) => Number(row.optimized_cost_eur || 0)), 0.01);
+  return rows.map((row) => {
+    const width = Math.max(6, Math.min(100, (Number(row.optimized_cost_eur || 0) / max) * 100));
+    const isActive = row.strategy === active;
+    return `<div class="preset-row${isActive ? " active" : ""}"><span class="label">${esc(row.label)}${isActive ? " · actief" : ""}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
+  }).join("");
+}
+
+function renderPlanPresets() {
+  const host = $("#presetComparison");
+  if (!host) return;
+  const meta = $("#planPresetMeta");
+  if (meta) meta.textContent = `plan · ${euro(planCostEur())}`;
+  const results = state.presetResults || [];
+  if (!results.length) {
+    host.innerHTML = `<p class="muted">Nog geen vergelijking.</p>`;
+    return;
+  }
+  host.innerHTML = presetRowsHtml(results);
+}
+
+function renderPlanDay() {
+  renderPlanBars();
+  renderPlanAssets();
+  renderPlanExecution();
+  renderNextSolve();
+  renderPlanRules();
+  renderPlanPresets();
+  const summary = dayCostSummary();
   $("#planSlotCount").textContent = `${state.dayTimeline.length} kwartieren · ${summary.coverage < 0.98 ? "deels plan" : "plan + werkelijk"}`;
+}
+
+async function loadPlanExecution() {
+  try {
+    const data = await api("plan/execution?slots=4");
+    state.planExecution = data.slots || [];
+  } catch (error) {
+    state.planExecution = [];
+  }
 }
 
 async function loadPlan() {
@@ -884,6 +1104,7 @@ async function loadPlan() {
   state.plan = data.plan;
   state.optimizer = data.optimizer;
   await loadDayData();
+  await loadPlanExecution();
   renderPlanSummary();
   renderOverviewDay();
   drawPriceChart();
@@ -1086,7 +1307,7 @@ function renderStatus(status) {
   const warningCount = $("#warningCount");
   if (warningCount) warningCount.textContent = String(warnings.length);
   const noDevices = Boolean(state.config?.setup_completed) && !(state.config.assets || []).length;
-  [$("#runPlanBtn"), $("#runPlanBtn2")].forEach((button) => {
+  [$("#runPlanBtn")].forEach((button) => {
     if (!button) return;
     button.disabled = noDevices;
     button.title = noDevices ? "Voeg eerst een apparaat toe" : "";
@@ -1104,6 +1325,7 @@ function renderStatus(status) {
     $("#alertBanner").classList.add("hidden");
   }
   renderSmartPlugs(status);
+  if (state.tab === "planning") renderNextSolve();
 }
 
 function renderSmartPlugs(status) {
@@ -2205,6 +2427,8 @@ function renderPlanWarnings() {
   const visible = warnings.filter((warning) => !dismissed.has(warning));
   items.innerHTML = visible.map((warning) => `<div class="warning-item">${esc(warning)}</div>`).join("");
   box.classList.toggle("hidden", !visible.length);
+  const empty = $("#planWarningEmpty");
+  if (empty) empty.classList.toggle("hidden", visible.length > 0);
 }
 
 function acknowledgePlanWarnings() {
@@ -2397,19 +2621,7 @@ async function comparePresets() {
     }
     state.presetResults = results;
     renderOverviewPresets();
-    container.innerHTML = `
-      <div class="table-wrap">
-        <table class="data-table compact">
-          <thead><tr><th>Preset</th><th>Optimum</th><th>Besparing</th><th>Oplosser</th></tr></thead>
-          <tbody>${results.map((row) => `<tr>
-            <td>${esc(row.label)}</td>
-            <td>${euro(row.optimized_cost_eur)}</td>
-            <td class="${Number(row.savings_eur) >= 0 ? "pos" : "neg"}">${euro(row.savings_eur)}</td>
-            <td>${esc(row.solver || "—")}</td>
-          </tr>`).join("")}</tbody>
-        </table>
-      </div>
-      <p class="form-note">Perfect-foresight vergelijking op ${num(data.actual_cost_eur, 2)} EUR werkelijke kosten. EV en warmtepomp zijn als vaste last meegenomen.</p>`;
+    renderPlanPresets();
   } catch (error) {
     container.innerHTML = `<p class="muted">${esc(error.message)}</p>`;
   } finally {
@@ -2425,11 +2637,6 @@ function renderPlanSummary() {
   renderPlanDay();
   renderPlanWarnings();
   renderBatteryManual();
-  if (plan?.slots?.length) {
-    const now = Date.now();
-    const current = plan.slots.find((slot) => new Date(slot.start).getTime() <= now && now < new Date(slot.end).getTime());
-    if (current) $("#planWhyTime").textContent = `${timeLabel(current.start)}–${timeLabel(current.end)}`;
-  }
 }
 
 function renderPlanTable() {
@@ -2498,15 +2705,16 @@ function updateStrategyUI() {
 function initPlanning() {
   $("#planStrategySelect")?.addEventListener("change", (event) => changeStrategy(event.target.value));
   const run = async () => {
-    const button = $("#runPlanBtn"); const button2 = $("#runPlanBtn2");
-    button.disabled = true; button2.disabled = true;
+    const button = $("#runPlanBtn");
+    button.disabled = true;
     try { await api("plan/run", { method: "POST" }); toast("Nieuwe planning berekend.", "ok"); await loadPlan(); }
     catch (error) { toast(error.message, "err"); }
-    finally { button.disabled = false; button2.disabled = false; }
+    finally { button.disabled = false; }
   };
   $("#runPlanBtn").addEventListener("click", run);
-  $("#runPlanBtn2").addEventListener("click", run);
   $("#comparePresetsBtn")?.addEventListener("click", comparePresets);
+  $("#overviewPresetBtn")?.addEventListener("click", comparePresets);
+  $("#plannerAnalysis")?.addEventListener("toggle", (event) => { if (event.target.open) drawFullPlan(); });
   $("#controlPlaneRefreshBtn")?.addEventListener("click", loadControlPlane);
   $("#modelRollbackBtn").addEventListener("click", async () => {
     if (!confirm("Vorige modelversie terugzetten? De planner gebruikt daarna het vorige baseload-/PV-model.")) return;

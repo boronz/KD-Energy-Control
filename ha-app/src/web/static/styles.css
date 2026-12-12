@@ -1280,3 +1280,50 @@ input[type="file"] { font-size: 12px; }
   flex-direction: column;
 }
 
+
+/* 32. Plan: 24-uursgrafiek, assets en uitvoering ------------------------- */
+.plan-chart-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plan-chart-actions select { min-width: 156px; }
+.plan-forecast-cost { font-size: 13px; font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-bars { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin-top: 4px; padding-top: 8px; border-bottom: 1px solid var(--line); }
+.plan-bar { flex: 1 1 0; min-width: 0; border-radius: 3px 3px 0 0; background: var(--panel-3); transition: height 240ms ease; }
+.plan-bar.load { background: var(--accent); }
+.plan-bar.discharge { background: var(--blue); }
+.plan-bar.active { background: #c98f2e; }
+.plan-bar.solar { background: var(--amber-fill); }
+.plan-bars-axis { display: flex; gap: 4px; margin-top: 6px; }
+.plan-bars-axis span { flex: 1 1 0; min-width: 0; font-size: 10px; color: var(--muted-2); }
+.plan-bars-legend { margin-top: 8px; }
+
+.plan-assets-wrap, .plan-execution-wrap { max-height: none; overflow: visible; border: 0; border-radius: 0; }
+.plan-assets th, .plan-execution th { background: transparent; border-bottom: 1px solid var(--line-strong); }
+.plan-assets td, .plan-assets th, .plan-execution td, .plan-execution th { padding-left: 0; padding-right: 10px; }
+.plan-assets td:first-child, .plan-execution td:first-child { white-space: nowrap; }
+.share-cell { width: 120px; }
+.share-bar { display: block; width: 100%; height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+.share-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.plan-assets tbody tr:nth-child(1) .share-bar i { background: var(--accent); }
+.plan-assets tbody tr:nth-child(2) .share-bar i { background: var(--purple); }
+.plan-assets tbody tr:nth-child(3) .share-bar i { background: #c98f2e; }
+.plan-assets tbody tr:nth-child(4) .share-bar i { background: var(--muted-2); }
+.plan-assets tbody tr:nth-child(5) .share-bar i { background: var(--amber-fill); }
+.asset-reason { font-size: 11px; line-height: 1.4; color: var(--muted); }
+.plan-assets .ledger-total-row td, .plan-execution .ledger-total-row td { border-top: 1px solid var(--line-strong); }
+
+.next-solve-time { margin-top: 4px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.next-solve-bar { height: 4px; margin: 7px 0; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+.next-solve-bar span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width 500ms linear; }
+.next-solve-meta { font-size: 10px; color: var(--muted); }
+.plan-kv { display: flex; flex-direction: column; margin-top: 10px; }
+.plan-kv > div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 11px; }
+.plan-kv span { color: var(--muted); }
+.plan-kv strong { font-weight: 600; text-align: right; }
+.plan-rules-list { display: flex; flex-direction: column; }
+.plan-rule { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 11px; }
+.plan-rule:first-child { border-top: 0; }
+.plan-rule span { color: var(--muted); }
+.plan-rule strong { font-weight: 600; }
+@media (max-width: 900px) {
+  .plan-bars { height: 120px; }
+  .share-cell { width: 80px; }
+}

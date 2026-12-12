@@ -254,7 +254,7 @@ respectievelijk 100 kwartieren opleveren.
 | Tab | Inhoud |
 |---|---|
 | Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking, taken en waarschuwingen. |
-| Plan | "Nu"-kaart, dag-KPI's, waarom-uitleg, daggrafiek, kwartiertabel, handmatige accu-override en control-plane. De rail toont plannergezondheid en presets. |
+| Plan | Uurplan komende 24 uur als balkgrafiek met solver en verwachte kosten, per-asset-tabel met aandeel, kosten en reden, uitvoering van de laatste vier kwartieren (plan versus werkelijk), kwartierdetails en een analyseblok. De rail toont de volgende solve, actieve planregels, presetvergelijking en waarschuwingen. |
 | Grootboek | Netto kosten, import/export, eigen zon, per-apparaatallocatie, energieverloop, benchmark en tariefopbouw. |
 | Uitleg | Hoe de kwartierplanning, de veiligheidslus, de prioriteiten, het grootboek en de laadmodi werken. |
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |

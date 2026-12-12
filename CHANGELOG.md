@@ -3,6 +3,28 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.12] — 2026-12-12
+
+### Gewijzigd
+
+- **Plan herbouwd** volgens het ontwerp: een balkgrafiek met het uurplan voor
+  de komende 24 uur (kleur per dominante actie, solver en verwachte kosten in
+  de kop), een **Per asset**-tabel met aandeel, gepland kWh, kosten en reden,
+  en een **Uitvoering**-tabel met de laatste vier afgesloten kwartieren
+  (plan versus werkelijk).
+- De rail toont de **volgende solve** met voortgangsbalk, de actieve
+  **planregels** (veiligheidslus, fasegrens, DLB, dead-man), de
+  **presetvergelijking** en de waarschuwing.
+- De daggrafiek, kwartierdetails, handmatige accu-override, control-plane en
+  modelgezondheid staan nu in het ingeklapte analyseblok.
+- Nieuwe API `GET /api/plan/execution?slots=4`: vergelijkt de laatste
+  kwartieren met het plan dat **toen** van kracht was, opgezocht in de
+  planhistorie.
+- **Vervallen** op de planpagina: de "Nu"-kaart (staat op Overzicht), de
+  dag-KPI-strip en het aparte waarom-paneel; de motivatie zit nu in de
+  per-asset-redenen en de uitvoeringstabel. De knop **Opnieuw oplossen** is
+  vervallen; de topbar heeft **Plan opnieuw**.
+
 ## [1.146.0-beta.11] — 2026-12-11
 
 ### Gewijzigd
