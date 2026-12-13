@@ -31,6 +31,8 @@ const state = {
   tab: "overzicht",
   deviceView: "laden",
   settingsSection: "algemeen",
+  settingsDirty: false,
+  settingsDirtySections: new Set(),
   alertDismissed: false,
   pollTimer: null,
   lastRefresh: 0,
@@ -192,6 +194,14 @@ function route() {
     if (location.hash === "#warmtepomp") location.hash = "apparaten";
   }
   if (tab === "instellingen" && state.role !== "admin") tab = "overzicht";
+  if (state.tab === "instellingen" && tab !== "instellingen" && state.settingsDirty) {
+    const leave = window.confirm("Er zijn niet-opgeslagen instellingen. Wil je ze laten vallen?");
+    if (!leave) {
+      location.hash = "instellingen";
+      return;
+    }
+    resetSettingsDirty();
+  }
   state.tab = tab;
   $$(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === state.tab));
   $$(".tab-page").forEach((page) => page.classList.toggle("active", page.id === `tab-${state.tab}`));
@@ -3920,7 +3930,65 @@ function renderSettings() {
   renderAdapterForms();
   renderWizard();
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
-  showSettingsSection(saved);
+  showSettingsSection(settingsSectionAlias(saved));
+}
+
+const SETTINGS_SECTION_ALIASES = {
+  prioriteiten: "optimizer",
+  voorspelling: "optimizer",
+  pv: "apparaten",
+  adapters: "apparaten",
+};
+
+function settingsSectionAlias(section) {
+  return SETTINGS_SECTION_ALIASES[section] || section;
+}
+
+function setSettingsSaveState(text) {
+  ["#settingsDirtyStatus", "#settingsHeadStatus", "#configSaveState"].forEach((selector) => {
+    const el = $(selector);
+    if (el) el.textContent = text;
+  });
+}
+
+function refreshSettingsDirtyUI() {
+  const dirty = state.settingsDirty;
+  const label = dirty ? "Niet-opgeslagen wijzigingen" : "Alle wijzigingen opgeslagen";
+  setSettingsSaveState(label);
+  $("#settingsSaveBar")?.classList.toggle("dirty", dirty);
+  $("#settingsUndoBtn")?.toggleAttribute("disabled", !dirty);
+  const save = $("#saveConfigBtn");
+  if (save) save.dataset.dirty = dirty ? "true" : "false";
+  $$("#settingsNav button").forEach((button) => {
+    button.classList.toggle("dirty", state.settingsDirtySections.has(button.dataset.settings));
+  });
+}
+
+function markSettingsDirty(event) {
+  if (event?.target?.closest?.("#configForm")) {
+    const section = event.target.closest(".settings-section")?.dataset.section;
+    state.settingsDirty = true;
+    if (section) state.settingsDirtySections.add(section);
+    refreshSettingsDirtyUI();
+  }
+}
+
+function resetSettingsDirty() {
+  state.settingsDirty = false;
+  state.settingsDirtySections.clear();
+  refreshSettingsDirtyUI();
+}
+
+async function undoSettingsChanges() {
+  if (!state.settingsDirty) return;
+  try {
+    await loadConfig();
+    renderSettings();
+    resetSettingsDirty();
+    toast("Wijzigingen ongedaan gemaakt.", "ok");
+  } catch (error) {
+    toast(`Ongedaan maken mislukt: ${error.message}`, "err");
+  }
 }
 async function loadMqttStatus() {
   try {
@@ -3958,12 +4026,13 @@ async function testMqtt() {
 }
 
 function showSettingsSection(section) {
+  section = settingsSectionAlias(section);
   state.settingsSection = section;
   localStorage.setItem("hems-settings-section", section);
   $$("#configForm .settings-section").forEach((node) => node.classList.toggle("active", node.dataset.section === section));
   $$("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.settings === section));
   if (section === "mqtt") loadMqttStatus();
-  if (section === "adapters") { loadDiscovery(); loadDeviceSetup(); }
+  if (section === "apparaten") { loadDiscovery(); loadDeviceSetup(); }
   if (section === "declaratie") {
     showEreStep(state.ereStep || "connect");
     showCompensationStep(state.compensationStep || "model");
@@ -4132,7 +4201,8 @@ async function openAdvancedAdapters() {
   state.setup.categoryLocked = false;
   state.setup.step = "category";
   moveDeviceWizard("adapters");
-  showSettingsSection("adapters");
+  showSettingsSection("apparaten");
+  document.querySelector("#deviceWizard")?.classList.remove("hidden");
   await loadDeviceSetup();
 }
 
@@ -4438,7 +4508,7 @@ async function saveConfig(event, options = {}) {
   const wizardButton = $("#setupSave");
   if (button) button.disabled = true;
   if (wizardButton) wizardButton.disabled = true;
-  $("#configSaveState").textContent = "Bezig met opslaan…";
+  setSettingsSaveState("Bezig met opslaan…");
   try {
     const config = collectConfig();
     const complete = Boolean(options.completeSetup || (!state.config.setup_completed && state.wizardStep === "review"));
@@ -4457,13 +4527,14 @@ async function saveConfig(event, options = {}) {
     state.wizardSource = result.config.tariffs?.price_source || "epexprijzen";
     state.wizardProvider = result.config.tariffs?.epexprijzen_provider || "energyzero";
     state.wizardInterval = result.config.tariffs?.contract_type === "dynamic_hour" ? "60m" : "15m";
-    $("#configSaveState").textContent = result.restart_required ? "Opgeslagen. Herstart de app om adapterwijzigingen te laden." : "Opgeslagen.";
+    setSettingsSaveState(result.restart_required ? "Opgeslagen. Herstart de app om adapterwijzigingen te laden." : "Opgeslagen.");
     toast(complete ? "Setup voltooid. De eerste planning wordt gemaakt." : "Configuratie opgeslagen.", "ok");
     if (result.restart_required) {
       state.alertDismissed = false;
       $("#alertText").textContent = "Adapterconfiguratie is gewijzigd. Herstart de app (Docker of Home Assistant App) om de nieuwe koppelingen te activeren.";
       $("#alertBanner").classList.remove("hidden");
     }
+    resetSettingsDirty();
     renderSettings();
     if (complete) {
       setTimeout(async () => {
@@ -4472,7 +4543,7 @@ async function saveConfig(event, options = {}) {
     }
     return true;
   } catch (error) {
-    $("#configSaveState").textContent = "Opslaan mislukt.";
+    setSettingsSaveState("Opslaan mislukt.");
     toast(error.message, "err", 6000);
     return false;
   } finally {
@@ -6205,6 +6276,14 @@ function initSettings() {
   $("#configForm").addEventListener("submit", saveConfig);
   $("#configForm [data-config=\"battery.dynamic_target\"]")?.addEventListener("change", updateBatteryTargetVisibility);
   $("#saveConfigBtn").addEventListener("click", saveConfig);
+  $("#settingsUndoBtn")?.addEventListener("click", undoSettingsChanges);
+  $("#configForm").addEventListener("input", markSettingsDirty);
+  $("#configForm").addEventListener("change", markSettingsDirty);
+  window.addEventListener("beforeunload", (event) => {
+    if (!state.settingsDirty) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
   $("#mqttTestBtn")?.addEventListener("click", testMqtt);
   $$("#configForm [data-add-device]").forEach((button) => button.addEventListener("click", () => openDeviceSetup(button.dataset.addDevice, button.dataset.deviceSection)));
   $("#openAdvancedAdapters")?.addEventListener("click", openAdvancedAdapters);

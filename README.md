@@ -69,7 +69,7 @@ docker compose up -d --build
 
 Open <http://localhost:8099>. De app start zonder apparaten: eerst doorloop je de
 prijsbron-wizard, daarna voeg je bijvoorbeeld een HomeWizard P1-meter toe via
-**Instellingen → Apparaten & adapters → Apparaat toevoegen**.
+**Instellingen → Algemeen → Netmeter toevoegen** (of **Slimme stekker**).
 
 ```bash
 docker compose logs -f hems
@@ -224,7 +224,7 @@ energie- en schakelaarentiteit kiezen. Zie
 
 ### Van Zigbee2MQTT naar de HEMS
 
-Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Algemeen & net → Slimme
+Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Algemeen → Slimme
 stekker → Zigbee2MQTT**. De plugin leest standaard:
 
 ```text
@@ -277,7 +277,7 @@ respectievelijk 100 kwartieren opleveren.
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
 | Apparaten | Laadpalen (laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE) en Warmtepomp (vermogen, COP, temperaturen) als sub-tabs. |
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
-| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
+| Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
 De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
 met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is

@@ -3,6 +3,26 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.151.0-beta.1] — 2026-12-13
+
+### Gewijzigd
+
+- **Instellingen opnieuw ingedeeld en vormgegeven**: elf tabs in drie
+  groepen, kaarten met duidelijke labels, ingeklapte "Gevorderd"-secties,
+  sticky opslaanbalk, dirty-indicator per tab, undo en een waarschuwing bij
+  het verlaten met niet-opgeslagen wijzigingen. De indeling is responsief voor
+  mobiel gebruik.
+- Uitleg-pagina verwijderd; de uitleg staat nu in de relevante schermen en
+  documentatie.
+- `grid.connection` en `optimizer.dry_run` zijn uit de UI verwijderd;
+  `grid.connection` wordt afgeleid uit fasen en zekering, dry-run blijft alleen
+  voor ontwikkelaars beschikbaar.
+
+### Opgelost
+
+- De Instellingen-pagina oogt rustiger en houdt de configuratie en de
+  Apparaten-pagina (uitlezen/besturen) gescheiden.
+
 ## [1.150.0] — 2026-12-13
 
 ### Toegevoegd

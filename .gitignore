@@ -63,3 +63,6 @@ screenshots/
 # Beta-testomgeving
 .hems-beta/
 .hems-tasks-beta/
+
+# Lokale UI-verificatie en builds
+.build/

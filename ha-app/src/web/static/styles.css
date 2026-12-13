@@ -1343,3 +1343,45 @@ input[type="file"] { font-size: 12px; }
 @media (max-width: 900px) {
   .share-cell { width: 80px; }
 }
+
+/* 26. Instellingen makeover ------------------------------------------------- */
+.settings-layout { grid-template-columns: 224px minmax(0, 1fr); gap: 24px; }
+.settings-nav { gap: 4px; }
+.settings-nav button { position: relative; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; }
+.settings-nav button.active { background: var(--panel-3); box-shadow: inset 2px 0 0 var(--accent); }
+.settings-nav button.dirty::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--amber); }
+.settings-save-state { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.settings-section > .panel-head,
+.settings-section > .settings-group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-top: 14px; }
+.settings-section > .panel-head:first-child { margin-top: 0; }
+.settings-section > .panel-head h2 { font-size: 18px; }
+.settings-section > .settings-group { border-top: 1px solid var(--line); }
+.settings-section > .settings-group .settings-group-head { margin-bottom: 12px; }
+.settings-section > .settings-group .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+.settings-section > .settings-group .form-grid > label.check-line { align-self: end; }
+.settings-section > .settings-group .form-note { margin-top: 12px; }
+.settings-section .advanced-config { margin-top: 14px; }
+.settings-section .advanced-config > summary + * { margin: 12px 0 0; }
+.settings-section .advanced-config .settings-group { padding: 14px 0 0; border: 0; background: transparent; }
+.settings-savebar { grid-column: 1 / -1; z-index: 20; margin-top: 6px; box-shadow: 0 -6px 24px rgba(20, 24, 20, 0.06); }
+.settings-savebar.dirty { border-color: var(--amber); }
+.settings-savebar .settings-save-state { color: var(--muted); }
+.settings-save-actions { display: flex; align-items: center; gap: 8px; }
+.settings-save-actions #settingsUndoBtn[disabled] { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 1000px) {
+  .settings-savebar { position: sticky; bottom: 0; }
+  .settings-section > .settings-group .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .settings-section > .settings-group .form-grid { grid-template-columns: 1fr; }
+  .settings-savebar { flex-wrap: wrap; }
+  .settings-save-state { flex-basis: 100%; }
+}
+.settings-nav-group { margin: 14px 10px 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-2); }
+.settings-nav-group:first-child { margin-top: 2px; }
+@media (max-width: 1000px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-nav { flex-direction: row; overflow-x: auto; position: static; padding-bottom: 6px; gap: 4px; }
+  .settings-nav-group { display: none; }
+  .settings-nav button { flex: 0 0 auto; white-space: nowrap; }
+}

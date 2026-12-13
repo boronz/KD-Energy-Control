@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.1**.
 
 ### Afgerond
 
@@ -139,6 +139,13 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **UI-overhaul** op `beta/ui-overhaul` (1.151.0-beta.1): de Uitleg-pagina is
+  verwijderd; Instellingen is heringedeeld in gegroepeerde tabs met
+  kaartlayout, ingeklapte "Gevorderd"-secties, een sticky opslaanbalk,
+  dirty-indicator per tab, undo en een waarschuwing bij het verlaten met
+  niet-opgeslagen wijzigingen. `grid.connection` en `optimizer.dry_run` zijn
+  uit de UI gehaald. De pagina Apparaten blijft voor uitlezen en besturen;
+  configureren gebeurt in Instellingen.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.
