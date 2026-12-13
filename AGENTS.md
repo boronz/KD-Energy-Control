@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.2**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.3**.
 
 ### Afgerond
 
@@ -151,7 +151,12 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.2**.
 - **Grootboek** in 1.151.0-beta.2: boekingen per kwartier met filters, een
   samenvatting per periode, categorieverdeling, controlekaart, CSV-export en
   een energieverloop in de stijl van de plan-grafiek (gestapelde bronnen en
-  verbruik, prijs- en SoC-lijn).
+  verbruik, prijs- en SoC-lijn). In 1.151.0-beta.3 is de richting gecorrigeerd
+  (bestemming boven, bron onder) en zijn legenda- en balkkleuren gelijkgetrokken.
+- **Laadpaal en warmtepomp** in 1.151.0-beta.3: hero-kaarten met live status,
+  laadmodi, sessies en E-Flux/ERE in de rail; warmtepomp met plan-stijl
+  grafiek (warmte boven, elektriciteit onder, COP-lijn), temperaturen en
+  ingeklapte techniek.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.

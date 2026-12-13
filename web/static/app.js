@@ -1920,89 +1920,69 @@ function renderHeatPump() {
 }
 
 function drawHeatPumpChart() {
-  const canvas = $("#hpChart");
-  const setup = setupCanvas(canvas);
-  if (!setup) return;
-  const { ctx, width, height } = setup;
+  const host = $("#hpBars");
+  if (!host) return;
   const allSeries = state.heatpump?.series || { ts: [], power_w: [], cop: [] };
-  if (!allSeries.ts || !allSeries.ts.length) {
-    drawEmpty(ctx, width, height, "Nog geen metingen");
-    const emptySub = $("#hpChartSub");
-    if (emptySub) emptySub.textContent = "Laatste 24 uur";
+  const ts = allSeries.ts || [];
+  if (!ts.length) {
+    host.innerHTML = "";
+    $("#hpLines").innerHTML = "";
+    $("#hpPowerAxis").innerHTML = "";
+    $("#hpCopAxis").innerHTML = "";
+    $("#hpBarsAxis").innerHTML = "";
+    $("#hpChartSub").textContent = "Nog geen metingen in de laatste 24 uur.";
     return;
   }
-  canvas.dataset.points = String(allSeries.ts.length);
-  installChartZoom(canvas, "hpChart", drawHeatPumpChart);
-  const window = chartWindow("hpChart", allSeries.ts.length);
-  const series = {
-    ts: allSeries.ts.slice(window.start, window.end),
-    power_w: allSeries.power_w.slice(window.start, window.end),
-    cop: allSeries.cop.slice(window.start, window.end),
-  };
-  const pad = { left: 46, right: 40, top: 16, bottom: 24 };
-  const powerKw = series.power_w.map((value) => Number(value || 0) / 1000);
-  const pmax = Math.max(0.5, ...powerKw);
-  const cops = series.cop.map((value) => (value === null || value === undefined ? null : Number(value)));
-  const knownCops = cops.filter((value) => value !== null && Number.isFinite(value));
-  const cmax = Math.max(2, ...knownCops);
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const x = (index) => pad.left + (plotW * index) / (powerKw.length - 1 || 1);
-  const yPower = (value) => pad.top + plotH * (1 - clamp(value, 0, pmax) / pmax);
-  const yCop = (value) => pad.top + plotH * (1 - clamp(value, 0, cmax) / cmax);
-
-  ctx.clearRect(0, 0, width, height);
-  drawGrid(ctx, width, height, pad, 0, pmax, 4);
-
-  ctx.beginPath();
-  powerKw.forEach((value, index) => {
-    const px = x(index);
-    const py = yPower(value);
-    if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  const data = ts.map((value, index) => {
+    const electric = Number(allSeries.power_w?.[index] || 0) / 1000;
+    const copValue = allSeries.cop?.[index];
+    const cop = copValue === null || copValue === undefined ? null : Number(copValue);
+    const heat = cop !== null && cop > 0 ? electric * cop : 0;
+    return { start: value, electric, heat, cop };
   });
-  ctx.strokeStyle = cssVar("--blue");
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.lineTo(x(powerKw.length - 1), yPower(0));
-  ctx.lineTo(x(0), yPower(0));
-  ctx.closePath();
-  ctx.fillStyle = cssVar("--blue");
-  ctx.globalAlpha = 0.12;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  ctx.beginPath();
-  let started = false;
-  cops.forEach((value, index) => {
-    if (value === null || !Number.isFinite(value)) { started = false; return; }
-    const px = x(index);
-    const py = yCop(value);
-    if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
-  });
-  ctx.strokeStyle = cssVar("--amber");
-  ctx.lineWidth = 1.8;
-  ctx.setLineDash([4, 4]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = cssVar("--muted-2");
-  ctx.font = "10px " + cssVar("--font");
-  ctx.textAlign = "left";
-  ctx.fillText("kW", 8, pad.top + 6);
-  ctx.textAlign = "right";
-  ctx.fillText("COP", width - 6, pad.top + 6);
-  ctx.fillText(cmax.toFixed(1), width - 6, yCop(cmax) + 3);
-  ctx.fillText("0", width - 6, height - pad.bottom);
-  ctx.textAlign = "center";
-  const step = Math.max(1, Math.ceil(series.ts.length / 6));
-  series.ts.forEach((ts, index) => {
-    if (index % step) return;
-    ctx.fillText(timeLabel(ts), x(index), height - 8);
-  });
-
-  const sub = $("#hpChartSub");
-  if (sub) {
-    sub.textContent = `${series.ts.length} metingen · ${timeLabel(series.ts[0])}–${timeLabel(series.ts[series.ts.length - 1])}`;
+  state.hpChartData = data;
+  const maxSide = Math.max(0.1, ...data.map((item) => Math.max(item.electric, item.heat))) * 1.08;
+  host.style.setProperty("--baseline", "50%");
+  host.style.gap = data.length > 48 ? "1px" : "3px";
+  const seg = (value, cls, label) => value <= 0.0001 ? "" : `<span class="seg ${cls}" style="height:${Math.min(100, (value / maxSide) * 100)}%" title="${esc(label)}"></span>`;
+  host.innerHTML = data.map((item) => {
+    const label = timeLabel(new Date(item.start));
+    return `<div class="plan-group"><div class="plan-neg">${seg(item.electric, "electric", `${label} · elektrisch ${num(item.electric, 2)} kW`)}</div><div class="plan-pos">${seg(item.heat, "heat", `${label} · warmte ${num(item.heat, 2)} kW`)}</div></div>`;
+  }).join("");
+  const copValues = data.map((item) => item.cop).filter((value) => value !== null && Number.isFinite(value));
+  const copMax = Math.max(2, ...copValues);
+  if (copValues.length > 1) {
+    const points = data.map((item, index) => item.cop === null ? null : `${(((index + 0.5) / data.length) * 100).toFixed(2)},${(95 - (Math.max(0, item.cop) / copMax) * 90).toFixed(2)}`).filter(Boolean).join(" ");
+    $("#hpLines").innerHTML = `<polyline class="plan-line cop" points="${points}"></polyline>`;
+    $("#hpCopAxis").innerHTML = `<span>COP ${num(copMax, 1)}</span><span>0</span>`;
+  } else {
+    $("#hpLines").innerHTML = "";
+    $("#hpCopAxis").innerHTML = "";
+  }
+  $("#hpPowerAxis").innerHTML = `<span>+${num(maxSide, 1)} kW</span><span>0</span><span>−${num(maxSide, 1)} kW</span>`;
+  const axis = $("#hpBarsAxis");
+  const every = Math.max(1, Math.ceil(data.length / 8));
+  axis.innerHTML = data.map((item, index) => index % every ? "<span></span>" : `<span>${esc(timeLabel(new Date(item.start)))}</span>`).join("");
+  const first = new Date(data[0].start), last = new Date(data[data.length - 1].start);
+  $("#hpChartSub").textContent = `${data.length} ${data.length === 1 ? "meting" : "metingen"} · ${timeLabel(first)}–${timeLabel(last)}`;
+  if (!host.dataset.hpBound) {
+    host.dataset.hpBound = "1";
+    host.addEventListener("mousemove", (event) => {
+      const points = state.hpChartData || [];
+      const tooltip = $("#hpTooltip");
+      if (!points.length || !tooltip) return;
+      const rect = host.getBoundingClientRect();
+      const fraction = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const item = points[Math.floor(fraction * points.length)];
+      if (!item) return;
+      tooltip.innerHTML = `<strong>${timeLabel(new Date(item.start))}</strong><br>` +
+        `warmte ${num(item.heat, 2)} kW · elektrisch ${num(item.electric, 2)} kW<br>` +
+        `COP ${item.cop === null ? "—" : num(item.cop, 2)}`;
+      tooltip.style.left = `${clamp(event.clientX - rect.left, 80, rect.width - 80)}px`;
+      tooltip.style.top = `${clamp(event.clientY - rect.top - 74, 4, rect.height - 84)}px`;
+      tooltip.classList.remove("hidden");
+    });
+    host.addEventListener("mouseleave", () => $("#hpTooltip")?.classList.add("hidden"));
   }
 }
 
@@ -3130,9 +3110,9 @@ function renderCostEnergyChart() {
   });
   state.costEnergyChartData = data;
   const hidden = state.costEnergyHidden || new Set();
-  const supply = data.map((item) => item.gridImport + item.solar + item.batteryDischarge);
-  const use = data.map((item) => item.house + item.ev + item.hp + item.batteryCharge + item.gridExport);
-  const maxSide = Math.max(0.01, ...supply, ...use) * 1.04;
+  const destinations = data.map((item) => item.house + item.ev + item.hp + item.batteryCharge + item.gridExport);
+  const sources = data.map((item) => item.gridImport + item.solar + item.batteryDischarge);
+  const maxSide = Math.max(0.01, ...sources, ...destinations) * 1.04;
   host.style.setProperty("--baseline", "50%");
   host.style.gap = data.length > 48 ? "1px" : "4px";
   const seg = (key, value, cls, label) => {
@@ -3142,16 +3122,16 @@ function renderCostEnergyChart() {
   host.innerHTML = data.map((item) => {
     const label = `${costEnergyTickLabel(item.start, bucketS)}`;
     const positive = [
-      seg("net", item.gridImport, "net", `${label} · net import ${num(item.gridImport, 1)} kWh`),
-      seg("solar", item.solar, "solar", `${label} · zon ${num(item.solar, 1)} kWh`),
-      seg("battery", item.batteryDischarge, "battery-pos", `${label} · accu ontlaadt ${num(item.batteryDischarge, 1)} kWh`),
-    ].join("");
-    const negative = [
       seg("house", item.house, "house", `${label} · huis ${num(item.house, 1)} kWh`),
       seg("ev", item.ev, "ev", `${label} · EV ${num(item.ev, 1)} kWh`),
       seg("hp", item.hp, "hp", `${label} · warmtepomp ${num(item.hp, 1)} kWh`),
-      seg("battery", item.batteryCharge, "battery-neg", `${label} · accu laadt ${num(item.batteryCharge, 1)} kWh`),
+      seg("battery_charge", item.batteryCharge, "battery-charge", `${label} · accu laadt ${num(item.batteryCharge, 1)} kWh`),
       seg("export", item.gridExport, "export", `${label} · teruglevering ${num(item.gridExport, 1)} kWh`),
+    ].join("");
+    const negative = [
+      seg("grid_import", item.gridImport, "grid", `${label} · net import ${num(item.gridImport, 1)} kWh`),
+      seg("solar", item.solar, "solar", `${label} · zon ${num(item.solar, 1)} kWh`),
+      seg("battery_discharge", item.batteryDischarge, "battery-discharge", `${label} · accu ontlaadt ${num(item.batteryDischarge, 1)} kWh`),
     ].join("");
     return `<div class="plan-group"><div class="plan-neg">${negative}</div><div class="plan-pos">${positive}</div></div>`;
   }).join("");
@@ -3183,7 +3163,7 @@ function renderCostEnergyChart() {
     const every = Math.max(1, Math.ceil(data.length / 8));
     axis.innerHTML = data.map((item, index) => index % every ? "<span></span>" : `<span>${esc(costEnergyTickLabel(item.start, bucketS))}</span>`).join("");
   }
-  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${costEnergyBucketLabel(bucketS)} · bronnen boven, verbruik en teruglevering onder`;
+  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${costEnergyBucketLabel(bucketS)} · bestemming boven, bron onder`;
   $$("#costEnergyLegend [data-cost-series]").forEach((button) => {
     const off = hidden.has(button.dataset.costSeries);
     button.classList.toggle("off", off);
@@ -3200,11 +3180,10 @@ function renderCostEnergyChart() {
       const item = points[Math.floor(fraction * points.length)];
       if (!item) return;
       tooltip.innerHTML = `<strong>${costEnergyTickLabel(item.start, Number(state.costEnergy?.bucket_s || 900))}</strong><br>` +
-        `net import ${num(item.gridImport, 2)} kWh · zon ${num(item.solar, 2)} kWh<br>` +
-        `huis ${num(item.house, 2)} · EV ${num(item.ev, 2)} · warmtepomp ${num(item.hp, 2)}<br>` +
-        `accu laden ${num(item.batteryCharge, 2)} · ontladen ${num(item.batteryDischarge, 2)}<br>` +
-        `teruglevering ${num(item.gridExport, 2)} kWh · prijs ${num(item.price * 100, 1)} ct` +
-        (item.soc === null ? "" : ` · SoC ${num(item.soc, 0)}%`);
+        `bestemming: huis ${num(item.house, 2)} · EV ${num(item.ev, 2)} · warmtepomp ${num(item.hp, 2)}<br>` +
+        `accu laden ${num(item.batteryCharge, 2)} · teruglevering ${num(item.gridExport, 2)} kWh<br>` +
+        `bron: net ${num(item.gridImport, 2)} · zon ${num(item.solar, 2)} · accu ${num(item.batteryDischarge, 2)} kWh<br>` +
+        `prijs ${num(item.price * 100, 1)} ct` + (item.soc === null ? "" : ` · SoC ${num(item.soc, 0)}%`);
       tooltip.style.left = `${clamp(event.clientX - rect.left, 80, rect.width - 80)}px`;
       tooltip.style.top = `${clamp(event.clientY - rect.top - 96, 4, rect.height - 106)}px`;
       tooltip.classList.remove("hidden");

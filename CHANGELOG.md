@@ -3,6 +3,24 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.151.0-beta.3] — 2026-12-13
+
+### Gewijzigd
+
+- **Laadpaal- en warmtepomp-pagina's opnieuw vormgegeven** in dezelfde stijl
+  als Instellingen en Grootboek: hero-kaarten met live status, duidelijke
+  laadmodi, samenvattingen in de rail en technische details ingeklapt.
+- Warmtepompgrafiek in plan-stijl: warmte boven, elektriciteit onder en een
+  COP-lijn, met tooltip.
+- Sessieoverzicht en sessiedetail van de laadpaal krijgen dezelfde kaart- en
+  tabelopmaak.
+
+### Opgelost
+
+- Grootboek-energiegrafiek: verbruik/bestemming staat nu boven en bronnen
+  (net, zon, accu) onder, zodat een warmtepomp niet als teruglevering lijkt.
+  De legenda-kleuren komen exact overeen met de balkkleuren.
+
 ## [1.151.0-beta.2] — 2026-12-13
 
 ### Gewijzigd

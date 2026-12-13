@@ -1492,3 +1492,66 @@ input[type="file"] { font-size: 12px; }
   .cost-energy-plot { height: 190px; }
   .ledger-toolbar input[type="search"] { max-width: none; }
 }
+
+/* 29. Apparaten: laadpaal en warmtepomp ------------------------------------ */
+.device-subnav { background: var(--panel); border: 1px solid var(--line); padding: 4px; }
+.device-subnav .subnav-btn { padding: 7px 16px; font-size: 13px; }
+.device-hero { padding: 20px; }
+.device-hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.device-hero-head h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-strong); margin-top: 2px; }
+.device-hero-note { margin-top: 5px; max-width: 72ch; font-size: 12px; color: var(--muted); }
+.device-hero-head .head-actions { align-items: center; flex-wrap: wrap; }
+.ev-mode-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 14px; }
+.ev-mode-row button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); text-align: left; }
+.ev-mode-row button strong { font-size: 12.5px; font-weight: 600; color: var(--text-strong); }
+.ev-mode-row button small { font-size: 10.5px; color: var(--muted-2); }
+.ev-mode-row button:hover { border-color: var(--muted-2); }
+.ev-mode-row button.active { background: var(--accent-soft); border-color: var(--accent); }
+.ev-mode-row button.active strong { color: var(--brand-dark); }
+.hero-metrics { padding: 4px 0 2px; }
+.hero-metrics .metric small { color: var(--muted-2); font-size: 10px; }
+.device-hero-foot { display: grid; gap: 4px; margin: 8px 0 4px; }
+.device-hero-foot .form-note { margin: 0; }
+.device-hero-foot .form-note:empty, .device-hero-foot .form-note.hidden { display: none; }
+.hp-hero .hp-live-strip { margin: 18px 0 0; }
+.hp-live-strip > div { background: var(--panel); }
+.hp-plan-plot { height: 220px; min-height: 180px; }
+.plan-bars .seg.heat { background: #d9a514; }
+.plan-bars .seg.electric { background: #7ba7c4; }
+.plan-line.cop { stroke: var(--purple); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.session-table td { font-size: 12px; }
+.session-table tbody tr.clickable { cursor: pointer; }
+.session-table tbody tr.clickable:hover { background: var(--panel-2); }
+#evSessionSummaryPanel .cost-summary-body { margin-top: 2px; }
+#sessionDetail.session-detail-expanded { background: var(--panel); }
+#hpWarnings:empty { display: none; }
+#hpReadOnlyNote { margin-top: 0; }
+@media (max-width: 1000px) {
+  .ev-mode-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .device-hero-head { flex-direction: column; gap: 10px; }
+  .ev-mode-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hp-plan-plot { height: 190px; }
+}
+
+/* 30. Grootboek-grafiek: legenda en balkkleuren gelijk ---------------------- */
+.plan-bars .seg.house { background: #b8b2ab; }
+.plan-bars .seg.ev { background: #4b7bec; }
+.plan-bars .seg.hp { background: #a3611c; }
+.plan-bars .seg.battery-charge { background: var(--accent); }
+.plan-bars .seg.export { background: #9b7ad6; }
+.plan-bars .seg.grid { background: #7ba7c4; }
+.plan-bars .seg.solar { background: #d9a514; }
+.plan-bars .seg.battery-discharge { background: #6aa9c9; }
+.legend-dot.huis { background: #b8b2ab; }
+.legend-dot.ev { background: #4b7bec; }
+.legend-dot.hp { background: #a3611c; }
+.legend-dot.accu-charge { background: var(--accent); }
+.legend-dot.accu-discharge { background: #6aa9c9; }
+.legend-dot.export { background: #9b7ad6; }
+.legend-dot.grid { background: #7ba7c4; }
+.legend-dot.zon { background: #d9a514; }
+.legend-dot.heat { background: #d9a514; }
+.legend-dot.electric { background: #7ba7c4; }
+.legend-dot.cop { background: var(--purple); }
