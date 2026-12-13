@@ -5,6 +5,12 @@ webinterface onder **Instellingen** te wijzigen. De configuratie wordt bij elke 
 gevalideerd met Pydantic. Adapter- of assetwijzigingen vragen een herstart; tarief-,
 strategie- en optimizerwijzigingen werken direct.
 
+Vervallen velden worden bij het laden genegeerd, zodat een oudere configuratie
+of een back-up van een andere branch de start niet blokkeert. De
+full-power-velden `optimizer.prefer_full_power` en
+`optimizer.full_power_penalty_eur_kwh` horen bij deze release en worden
+gewoon ondersteund.
+
 Omgevingsvariabelen (prefix `HEMS_`):
 
 | Variabele | Standaard | Betekenis |
@@ -16,11 +22,14 @@ Omgevingsvariabelen (prefix `HEMS_`):
 | `HEMS_SAFE_MODE` | `false` | Alleen lezen: blokkeert alle schrijfcommando's. |
 | `HEMS_DEV_API` | `false` | Tijdelijke read-only dev-API met OpenAPI; vereist `HEMS_AUTH_TOKEN`. Zie [DEV_API.md](DEV_API.md). |
 
-In de Home Assistant App wordt de beheerderscode via de optie `admin_password` gezet. Zonder code is iedereen beheerder (legacy); met code kunnen gebruikers lezen en alleen de beheerder wijzigen.
 | `HEMS_TRUST_INGRESS` | `true` | Vertrouw HA Ingress-headers. |
 | `HEMS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `HEMS_DEMO` | leeg | Alleen voor tests: forceer simulator aan/uit. Productie start zonder simulator. |
 | `HEMS_OPTIONS_FILE` | leeg (HA App: `/data/options.json`) | HA App-opties; alleen bij de eerste installatie toegepast. |
+
+In de Home Assistant App wordt de beheerderscode via de optie `admin_password`
+gezet. Zonder code is iedereen beheerder (legacy); met code kunnen gebruikers
+lezen en alleen de beheerder wijzigen.
 
 ## Woning en net
 
@@ -40,19 +49,31 @@ In de Home Assistant App wordt de beheerderscode via de optie `admin_password` g
 }
 ```
 
-De veiligheidslus gebruikt `fuse_a − safety_margin_a` als harde grens per fase. Bij
-`3×25 A` is dat standaard 24 A. De optimizer gebruikt dezelfde grens.
-`safety.ev_throttle_grace_s` (standaard 8 s) bepaalt hoe lang de lader krijgt om een
-stroomverlaging te volgen voordat de batterijlaadstroom wordt verlaagd.
-`safety.dlb_recovery_s` (standaard 30 s) houdt de verlaging vast voordat de EV
-weer mag opschalen, zodat de lader niet gaat pendelen.
+De planner plant standaard tot `grid.plan_limit_a` (`fuse_a − 1 A`, dus 24 A per
+fase bij 3×25 A). De veiligheidslus gebruikt twee drempels op de **gemeten**
+fasecurrent:
 
-`safety.dlb_overload_delay_s` (standaard 5 s) is de bevestigingstijd voor een
-kleine overbelasting. `safety.dlb_emergency_extra_a` (standaard 5 A) bepaalt
-wanneer DLB zonder wachttijd mag ingrijpen. Na
-`safety.dlb_overload_max_s` (standaard 30 s) gaat de EV naar 0 A. Een
-verouderde CT-meting schakelt de wachttijd uit, zodat de beveiliging niet op
-oude data blijft wachten.
+- `safety.dlb_start_a` (standaard `fuse_a + 0,5 A` = 25,5 A): hier begint de
+  DLB bij te sturen — eerst de EV, daarna slimme stekkers/warmtepomp, daarna de
+  batterij.
+- `safety.emergency_cutoff_a` (standaard `fuse_a + 2 A` = 27 A):
+  **noodafschakeling**. Alle aanstuurbare verbruikers gaan naar 0: EV 0 A,
+  slimme stekkers en warmtepomp uit, accu-laden 0 W. Een accu die ontlaadt of
+  teruglevert blijft ongemoeid (die verlaagt de netstroom juist).
+
+Na een noodafschakeling start het herstel pas onder
+`emergency_cutoff_a − emergency_release_margin_a` (standaard 26 A) gedurende
+`emergency_release_s` (30 s; verdubbelt na elke nieuwe noodafschakeling tot
+`recovery_backoff_max_s`). Daarna komen **eerst de warmtepomp en slimme
+stekkers** terug; na `recovery_loads_stable_s` (60 s) gaat de **EV op
+minimumstroom**, en na `recovery_ev_min_s` (60 s) rampt de EV met
+`recovery_ev_step_a` per `recovery_ev_step_s` (standaard 1 A per 5 s) naar het
+doel. De **batterij** volgt pas daarna de normale regeling. Een verouderde
+CT-meting schakelt alle nieuwe ingrepen uit.
+
+De oude velden `dlb_overload_delay_s`, `dlb_emergency_extra_a`,
+`dlb_overload_max_s` en `dlb_recovery_s` zijn vervallen en worden niet meer
+gebruikt.
 
 ## Eerste installatie: prijsbron-wizard
 
@@ -292,15 +313,44 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 `fuse_a − grid.safety_margin_a` per fase. Zet de optie alleen aan als je bewust
 elke fase apart op nul wilt regelen.
 
-`local_self_consumption` laat de omvormer het restvermogen regelen in kwartieren
-waarin de planner **expliciet self-consumption** kiest, of bij de
-`max_self_consumption`-strategie in een rustig kwartier. De Deye-adapter laat
-dan Remote Mode los, zodat de lokale zero-export/self-consumptionregeling het
-werkelijke huisverbruik volgt in plaats van een voorspeld wattage. Voorwaarde
-is dat de omvormer lokaal op zero export/self-consumption staat. Een gewone
-planner-Hold (`reason=idle`) blijft een expliciete 0 W-Hold; de batterij gaat
-dan niet naar de lokale CT-loop. De planner blijft de laad- en exportvensters
-bepalen.
+`local_self_consumption` laat de omvormer het restvermogen regelen. In de
+strategie `self_sufficiency` is de lokale CT-loop de **standaard** voor ieder
+kwartier. De planner schrijft de gekozen uitvoermodus per kwartier in
+`battery_mode` (`self_consumption`, `hold` of `setpoint`); de runtime voert
+die mode uit en verzint hem niet meer zelf. In het plan zie je daardoor
+"Lokaal CT" of "Hold" in plaats van een setpoint dat toch niet wordt gestuurd. De Deye/Solis-adapter laat dan Remote Mode los, zodat de lokale
+zero-export/self-consumptionregeling het werkelijke huisverbruik volgt in
+plaats van een voorspeld wattage. Voorwaarde is dat de omvormer lokaal op zero
+export/self-consumption staat en dat `local_self_consumption` aan staat.
+
+In `self_sufficiency` zijn er drie uitzonderingen:
+
+1. **Laadplan.** Plant de planner een acculaadvermogen van meer dan 1 W (of
+   `reason=grid_charge`), dan stuurt de HEMS een expliciet laadsetpoint in
+   plaats van de CT-loop.
+2. **Prijs te dicht bij de laadprijs.** De referentie is de goedkoopste
+   laadprijs in het plan; is er geen laadplan, dan
+   `max_charge_price_eur_kwh`. De drempel is die prijs gedeeld door het
+   round-triprendement, plus `degradation_cost_eur_kwh`. Ligt de actuele
+   importprijs op of onder die drempel, dan houdt de accu 0 W vast en levert
+   het net. Zo wordt ontladen niet onrendabel ten opzichte van later laden.
+   Staat `max_charge_price_eur_kwh` op 0 en is er geen laadplan, dan is er geen
+   expliciete laadprijs en telt alleen de degradatie als drempel.
+3. **Taak of reserve blokkeert ontladen.** Een taak met
+   `battery_block_discharge` of `ev_battery_support=no` (tijdens een
+   EV-sessie) houdt de accu op 0 W. Ook wanneer de SoC de ingestelde
+   `reserve_soc_pct` (of de reserve van de omvormer) bereikt, gaat de accu naar
+   0 W in plaats van lokaal verder te ontladen.
+
+Tijdens een EV-sessie geldt dezelfde local-CT-regel: de accu volgt het
+huisverbruik, tenzij de planner een laadplan heeft, de prijsdrempel niet
+gehaald wordt of een taak accu-ondersteuning voor de auto blokkeert.
+
+Voor de overige strategieën blijft het oude gedrag gelden: de CT-loop alleen in
+kwartieren waarin de planner expliciet self-consumption kiest, of bij
+`max_self_consumption` in een rustig kwartier. Een gewone planner-Hold
+(`reason=idle`) blijft een expliciete 0 W-Hold. De planner blijft de laad- en
+exportvensters bepalen.
 
 `dynamic_target` kiest elke MPC-run een toekomstig venster van
 `target_window_h` uur (standaard 4) op basis van **vermeden kosten**:
@@ -345,7 +395,13 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `mode` | `off`, `pv`, `min_pv`, `fast` of `smart` (standaard `smart`). |
 | `pv_priority` | `ev_first` of `battery_first`: energieprioriteit voor PV-overschot en zekeringbewaking. |
 | `session_merge_gap_s` | Korte laadpauzes binnen deze tijd worden aan dezelfde EV-sessie gekoppeld. |
-| `control_interval_s` | Regellus voor de EV-state machine (2–60 s, standaard 5). |
+| `control_interval_s` | Regellus voor de EV-controller (2–60 s, standaard 5). |
+| `enable_delay_s` | PV: hoe lang het overschot boven de minimumstroom moet blijven voordat de sessie start (standaard 60 s). |
+| `disable_delay_s` | PV: hoe lang het overschot onder de minimumstroom mag zakken voordat de sessie stopt (standaard 180 s). |
+| `plan_limit_a` | Planningslimiet per fase (standaard `null` = `fuse_a - 1 A`; bij 3×25 A dus 24 A). De planner plant hier niet boven; de 1 A buffer is voor onvoorspelbare loads zoals quooker en wasmachine. |
+| `protection_curve` | Karakteristiek van de hoofdbeveiliging: `B` (standaard), `C`, `D` of `gG`. B/C/D zijn installatieautomaten (IEC 60898-1), gG is een hoofdzekering (IEC 60269). De curve wordt gebruikt voor de thermische beveiliging en de DLB. |
+| `ambient_c` | Omgevingstemperatuur van de meterkast voor de thermische derating (standaard 25 °C; referentie van de curve is 30 °C). |
+| `switch_phases` | Automatisch 1/3-fase wisselen in `pv` en `min_pv` (standaard `false`, aan te zetten met het selectievakje op de laadpagina). In `smart` en `fast` staat de fase vast op de configuratie. |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
 | `soc_max_age_s` | Maximale leeftijd voordat de SoC als verouderd geldt (standaard 1800 s). |
 
@@ -353,21 +409,35 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 
 | Modus | Gedrag |
 |---|---|
-| `off` | HEMS stopt de laadsessie. |
-| `pv` | HEMS start/stopt op PV-overschot en volgt het overschot met hysterese. |
-| `min_pv` | HEMS start/stopt op minimumstroom plus PV-overschot. |
-| `fast` | HEMS maakt altijd de maximale laadstroom beschikbaar. Tibber/de auto bepalen start en stop; HEMS start of stopt de sessie niet. |
-| `smart` | HEMS start en stopt op de laadblokken van de planner. |
+| `off` | HEMS stopt de laadsessie (0 A). |
+| `pv` | Alleen laden op PV-overschot. De sessie start pas als het overschot `enable_delay_s` boven de minimumstroom blijft en stopt pas als het `disable_delay_s` onder de minimumstroom zakt. |
+| `min_pv` | Altijd minimaal de minimumstroom (net toegestaan), aangevuld met PV-overschot tot de maximumstroom. |
+| `smart` | De planner bepaalt alles: HEMS laadt alleen in de laadblokken van het MPC-plan, met de geplande stroom per kwartier. Doel-SoC, vertrektijd en zekeringbewaking zitten in de planner. |
+| `fast` | HEMS maakt altijd de maximale laadstroom beschikbaar. De auto of een externe partij (bijv. Tibber) bepaalt start en stop; HEMS start of stopt de sessie niet. |
 
-De EV-state machine kent de toestanden `disconnected`, `auth_required`,
-`ready`, `charging`, `paused` en `fault`. In `auth_required` schrijft HEMS geen
-laadstroom, behalve in `fast`: daar blijft de maximale stroom beschikbaar zodat
-de auto na autorisatie direct kan laden.
+De controller kent vijf genormaliseerde ladersignalen: `disconnected`,
+`auth_required`, `ready`, `charging` en `fault`. In `auth_required` blijft de
+modus leidend: `fast` biedt altijd de maximale stroom aan, `smart` biedt de
+geplande stroom aan zodra er een laadblok is, `pv` biedt stroom aan bij
+voldoende overschot en `min_pv` biedt altijd de minimumstroom aan. Dat is
+belangrijk omdat een laadpaal na een 0 A-stop (bijvoorbeeld `smart` buiten een
+laadblok) terug kan vallen naar "wacht op autorisatie"; zonder stroomaanbod
+zou de sessie dan nooit meer starten. De statusregel toont in dat geval
+`…; wacht op auto`.
 
-De controller kiest ook de fase: `fast` en `smart` gebruiken de geconfigureerde
-1/3 fase, `pv`/`min_pv` kiezen op basis van het PV-overschot. Bij een fasewissel
-wordt de stroom kort naar 0 gezet, de laadpaal omgeschakeld en de sessie daarna
-automatisch hervat.
+De EV-stroom heeft **één schrijver**: de controller in
+`hems/runtime/ev/`. De policy is puur (geen I/O) en de actuator regelt de ramp
+(eerst minimumstroom, dan omhoog), een dode zone van 0,4 A en de fasewissel.
+In `pv`/`min_pv` kan de fase automatisch gekozen worden op basis van het
+PV-overschot; in `smart` en `fast` staat de geconfigureerde 1/3-fase vast.
+Fasewisselen staat **standaard uit** en is aan te zetten met het selectievakje
+op de laadpagina. De volgorde is die van EVCC: eerst terug naar de
+minimumstroom (nooit 0 A), dan direct de fase schrijven terwijl de sessie
+doorloopt, gevolgd door een meet-guard van 60 s. In die guard worden de
+gemeten fasen niet gebruikt en start geen tweede wissel, maar er wordt wel
+gewoon geladen. Kan de laadpaal niet wisselen, dan volgt 10 minuten backoff en
+blijft HEMS op de huidige fase laden. Taak-overrides (`ev_pause`,
+`ev_max_current_a`) en de veiligheidslus (DLB) gaan vóór de mode-keuze.
 
 ### Batterij tijdens EV-laden
 
@@ -421,6 +491,58 @@ probeert de bridge 8123 en 80; `http://host` betekent poort 80, `https://…`
 blijft ongewijzigd. Het HA-token
 staat in `config.json` (zoals bij de bestaande HA-bridge) en wordt in
 diagnostiek geredigeerd.
+
+## Taken
+
+De takenfunctie staat achter `features.tasks` en is standaard uit. Zie
+[`TASKS.md`](TASKS.md) voor de gebruikerskant en
+[`adr/ADR-004-tasks.md`](adr/ADR-004-tasks.md) voor het ontwerp.
+
+| Veld | Betekenis |
+|---|---|
+| `features.tasks` | Zet de takenfunctie aan. |
+| `tasks.interval_s` | Evaluatieronde in seconden, 1–300; standaard 5. |
+| `tasks.max_tasks` | Maximaal aantal taken, 1–200; standaard 25. |
+| `tasks.items` | Lijst met taken; zie het voorbeeld hieronder. |
+
+Een taak heeft `id`, `name`, `kind` (`policy` of `event`), `enabled`,
+`priority` (0–100), `nodes`, `edges` en optioneel `cooldown_s`. Een knoop heeft
+een `id`, `type`, `args`, `x`/`y` en — alleen bij voorwaarden — `for_s` en
+`negate`. Een verbinding heeft `source`, `port` (`next`, `true`, `false` of
+`error`) en `target`. Oude configuraties met `triggers`, `conditions` en
+`actions` worden bij het laden automatisch als lineaire graaf ingelezen.
+
+```json
+{
+  "tasks": {
+    "interval_s": 5.0,
+    "max_tasks": 25,
+    "items": [
+      {
+        "id": "geen_accu_voor_ev",
+        "name": "Geen accu naar de auto bij dure stroom",
+        "kind": "policy",
+        "enabled": true,
+        "priority": 60,
+        "nodes": [
+          {"id": "c1", "type": "ev_connected", "args": {}, "x": 40, "y": 120},
+          {"id": "c2", "type": "ev_mode_is", "args": {"mode": "fast"}, "x": 320, "y": 120},
+          {"id": "c3", "type": "price_is_above", "args": {"ct": 22}, "for_s": 300, "x": 600, "y": 120},
+          {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}, "x": 880, "y": 120}
+        ],
+        "edges": [
+          {"source": "c1", "port": "true", "target": "c2"},
+          {"source": "c2", "port": "true", "target": "c3"},
+          {"source": "c3", "port": "true", "target": "a1"}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Een ongeldige taak blokkeert de runtime niet: hij wordt overgeslagen en in de
+Taken-pagina gemeld. De veiligheidslaag en DLB gaan altijd vóór de taken.
 
 ## Optimizer
 

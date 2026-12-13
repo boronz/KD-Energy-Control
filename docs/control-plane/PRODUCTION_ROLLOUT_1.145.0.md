@@ -1,5 +1,10 @@
 # Productie-uitrol 1.145.0
 
+> **Update 2026-12-11:** dit is een historisch uitrolplan. De feature flags
+> (`control_plane`, `shadow_control_plane`, `data_health`, `api_v1`) zijn in
+> 1.146.0-beta.6 verwijderd; deze lagen staan altijd aan. Oude
+> configuratiesleutels worden bij het laden genegeerd.
+
 ## Status
 
 Release-branch:

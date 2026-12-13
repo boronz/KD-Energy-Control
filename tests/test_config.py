@@ -20,12 +20,9 @@ from hems.config import (
 from hems.core.domain import AssetConfig, AssetKind, AssetLimits
 
 
-def test_beta_feature_flags_default_off() -> None:
-    assert DEFAULT_CONFIG.features.control_plane is False
-    assert DEFAULT_CONFIG.features.shadow_control_plane is False
-    assert DEFAULT_CONFIG.features.data_health is False
-    assert DEFAULT_CONFIG.features.multi_asset is False
-    assert DEFAULT_CONFIG.features.api_v1 is False
+def test_only_tasks_is_still_a_feature_flag() -> None:
+    assert DEFAULT_CONFIG.features.tasks is False
+    assert set(DEFAULT_CONFIG.features.model_dump()) == {"tasks"}
 
 
 def test_tax_tables_and_capacity_tariffs() -> None:
@@ -274,3 +271,87 @@ def test_deprecated_external_mode_migrates_to_fast() -> None:
     data["ev"]["auto_phases"] = True
     config = HemsConfig.model_validate(data)
     assert config.ev.mode == "fast"
+
+
+def test_tasks_feature_flag_default_off() -> None:
+    assert DEFAULT_CONFIG.features.tasks is False
+    assert DEFAULT_CONFIG.tasks.items == []
+
+
+def test_tasks_config_roundtrip(tmp_path: Path) -> None:
+    from hems.config import save_config
+    from hems.core.tasks import Task, TaskCard, TaskKind
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.features.tasks = True
+    config.tasks.interval_s = 10.0
+    config.tasks.items = [
+        Task(
+            id="test_taak",
+            name="Testtaak",
+            kind=TaskKind.POLICY,
+            conditions=[TaskCard(id="c1", type="price_is_above", args={"ct": 22})],
+            actions=[TaskCard(id="a1", type="ev_pause")],
+        )
+    ]
+    path = tmp_path / "config.json"
+    save_config(config, path)
+    loaded = load_config(path)
+    assert loaded.features.tasks is True
+    assert loaded.tasks.interval_s == 10.0
+    assert len(loaded.tasks.items) == 1
+    assert loaded.tasks.items[0].id == "test_taak"
+
+
+def test_tasks_config_rejects_invalid_values() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["tasks"]["interval_s"] = 0.0
+    with pytest.raises(ValueError, match="taken-interval"):
+        HemsConfig.model_validate(data)
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["tasks"]["max_tasks"] = 0
+    with pytest.raises(ValueError, match="max_tasks"):
+        HemsConfig.model_validate(data)
+
+
+def test_full_power_fields_from_main_are_supported(tmp_path: Path) -> None:
+    """Configuraties met de full-power-velden van main blijven bruikbaar."""
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["prefer_full_power"] = True
+    data["optimizer"]["full_power_penalty_eur_kwh"] = 2.5
+    config = HemsConfig.model_validate(data)
+    assert config.optimizer.peak_penalty_eur_kw == 0.0
+    assert config.optimizer.prefer_full_power is True
+    assert config.optimizer.full_power_penalty_eur_kwh == 2.5
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    loaded = load_config(path)
+    assert loaded.optimizer.prefer_full_power is True
+    assert loaded.optimizer.full_power_penalty_eur_kwh == 2.5
+    assert loaded.optimizer.interval_s == DEFAULT_CONFIG.optimizer.interval_s
+
+
+def test_retired_flags_and_safety_fields_are_migrated() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["features"].update(
+        {
+            "control_plane": True,
+            "shadow_control_plane": True,
+            "data_health": True,
+            "multi_asset": True,
+            "api_v1": True,
+        }
+    )
+    data["safety"].update(
+        {
+            "dlb_enabled": False,
+            "emergency_margin_a": 2.0,
+            "max_ev_pause_s": 60,
+            "fuse_margin_a": 1.0,
+        }
+    )
+    config = HemsConfig.model_validate(data)
+    assert config.features.model_dump() == {"tasks": False}
+    assert not hasattr(config.safety, "dlb_enabled")
+    assert not hasattr(config.safety, "emergency_margin_a")
+    assert not hasattr(config.safety, "max_ev_pause_s")

@@ -292,6 +292,42 @@ def test_ev_mode_endpoint_updates_runtime_config(tmp_path) -> None:
 
 
 
+def test_ev_switch_phases_endpoint_updates_config(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        assert runtime.config.ev.switch_phases is False
+        response = client.put("/api/ev/switch-phases", json={"enabled": True})
+        assert response.status_code == 200
+        assert response.json()["enabled"] is True
+        assert runtime.config.ev.switch_phases is True
+        response = client.put("/api/ev/switch-phases", json={"enabled": False})
+        assert response.status_code == 200
+        assert runtime.config.ev.switch_phases is False
+        invalid = client.put("/api/ev/switch-phases", json={"enabled": "ja"})
+        assert invalid.status_code == 422
+
+
+def test_grid_protection_config_roundtrip(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        config = runtime.config.model_dump(mode="json")
+        config["grid"]["plan_limit_a"] = 23.5
+        config["grid"]["protection_curve"] = "gG"
+        config["grid"]["ambient_c"] = 30.0
+        config["safety"]["dlb_start_a"] = 26.0
+        config["safety"]["emergency_cutoff_a"] = 28.0
+        config["safety"]["recovery_ev_step_a"] = 0.5
+        response = client.put("/api/config", json=config)
+        assert response.status_code == 200
+        saved = runtime.config
+        assert saved.grid.plan_limit_a == 23.5
+        assert saved.grid.protection_curve == "gG"
+        assert saved.grid.ambient_c == 30.0
+        assert saved.safety.dlb_start_a == 26.0
+        assert saved.safety.emergency_cutoff_a == 28.0
+        assert saved.safety.recovery_ev_step_a == 0.5
+
+
 def test_vehicle_profiles_api(tmp_path) -> None:
     client, runtime, _ = make_client(tmp_path)
     with client:
@@ -401,11 +437,9 @@ def test_ledger_energy_endpoint_returns_bucketed_series(tmp_path) -> None:
     assert payload["devices"] == []
 
 
-def test_versioned_api_is_off_by_default(tmp_path) -> None:
-    client, runtime, _ = make_client(tmp_path)
+def test_versioned_api_is_always_available(tmp_path) -> None:
+    client, _runtime, _ = make_client(tmp_path)
     with client:
-        assert client.get("/api/v1/status").status_code == 404
-        runtime.config.features.api_v1 = True
         assert client.get("/api/v1/status").status_code == 200
         assert client.get("/api/v1/control-plane").status_code == 200
         assert client.get("/api/v1/devices").status_code == 200
@@ -433,7 +467,6 @@ def test_v1_status_accepts_live_meter_computed_fields(tmp_path) -> None:
     from hems.core.domain import HouseState, MeterReading
 
     client, runtime, _ = make_client(tmp_path)
-    runtime.config.features.api_v1 = True
     runtime.house = HouseState(
         meter=MeterReading(
             power_import_w=1200.0,

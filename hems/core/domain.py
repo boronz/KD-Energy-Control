@@ -129,6 +129,7 @@ class MeasurementQuality(StrEnum):
 
 class ControlSource(StrEnum):
     OPTIMIZER = "optimizer"
+    TASK = "task"
     SAFETY = "safety"
     USER = "user"
     DEADMAN = "deadman"
@@ -580,11 +581,16 @@ class OptimizationParams(DomainModel):
     battery_allow_grid_charge: bool = False
     battery_grid_charge_tax_ack: bool = False
     battery_max_charge_price_eur_kwh: float = 0.0
+    #: Laat de planner per kwartier local-CT/hold modi aanwijzen.
+    battery_local_ct: bool = False
     battery_target_kwh: float = 0.0
     battery_target_index: int | None = None
     battery_target_max_price_eur_kwh: float = 0.0
     battery_target_penalty_eur_kwh: float = 0.10
     battery_target_hard: bool = False
+    #: Harde SOC-vloer tot een tijdstip (taak: "houd accu boven X% tot Y").
+    battery_reserve_until_pct: float = 0.0
+    battery_reserve_until: datetime | None = None
     ev_enabled: bool = True
     ev_min_current_a: float = 6.0
     ev_max_current_a: float = 16.0
@@ -594,6 +600,8 @@ class OptimizationParams(DomainModel):
     ev_minimum_soc_pct: float = 0.0
     ev_departure: datetime | None = None
     ev_deadline_hard: bool = True
+    #: Mag de accu ontladen om de auto te laden? Uit = nooit accu naar de auto.
+    ev_allow_battery_support: bool = True
     ev_battery_capacity_kwh: float = 60.0
     ev_charge_efficiency: float = 0.92
     heat_pump_enabled: bool = False
@@ -673,6 +681,12 @@ class PlanSlot(TimeSlot):
     grid_export_w: float = 0.0
     battery_charge_w: float = 0.0
     battery_discharge_w: float = 0.0
+    #: Uitvoermodus die de planner voor dit kwartier kiest.
+    #: ``self_consumption`` = lokale CT-loop, ``hold`` = 0 W, ``setpoint`` =
+    #: het geplande laad-/ontlaadvermogen.
+    battery_mode: Literal["setpoint", "self_consumption", "hold"] = "setpoint"
+    #: Korte uitleg waarom de planner deze modus koos (voor de UI/trace).
+    battery_reason: str = ""
     ev_power_w: float = 0.0
     ev_current_a: float = 0.0
     ev_connected: bool = False
@@ -749,6 +763,12 @@ class SafetyStatus(DomainModel):
     headroom_a: float = 25.0
     dlb_active: bool = False
     tripped: bool = False
+    #: Noodafschakeling actief (alle aanstuurbare verbruikers op 0).
+    emergency_active: bool = False
+    #: Fase van het gefaseerde herstel: "", wait, loads, ev_min, ev_ramp, done.
+    recovery_phase: str = ""
+    dlb_start_a: float | None = None
+    emergency_cutoff_a: float | None = None
     actions: list[str] = Field(default_factory=list)
     last_action: str = ""
     watchdog_ok: bool = True
@@ -906,6 +926,7 @@ class RuntimeStatus(DomainModel):
     battery_control: dict[str, Any] | None = None
     active_vehicle: str = ""
     ev_assist: bool = False
+    tasks: dict[str, Any] = Field(default_factory=dict)
     data_health: dict[str, Any] = Field(default_factory=dict)
     control_plane: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)

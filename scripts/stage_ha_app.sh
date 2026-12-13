@@ -17,5 +17,12 @@ for item in config.yaml Dockerfile README.md icon.png logo.png src docker .docke
   cp -a "$ROOT/ha-app/$item" "$TARGET/$item"
 done
 
+# Lokaal stagen betekent lokaal bouwen: haal de registry-image-reference weg,
+# zodat Supervisor de Dockerfile gebruikt in plaats van de gepubliceerde image.
+if grep -q '^image:' "$TARGET/config.yaml"; then
+  sed -i '/^image:/d' "$TARGET/config.yaml"
+  echo "image-regel verwijderd voor lokale build."
+fi
+
 echo "Home Assistant App gestaged in: $TARGET"
 echo "Kopieer deze map naar /addons op Home Assistant OS, of voeg de repository toe in de Add-on Store."

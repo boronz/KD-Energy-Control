@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 
 from hems.core.domain import OptimizationInput, TimeSlot
 from hems.core.optimizer.strategies import DispatchResult, Strategy, StrategyProfile
+from hems.core.timeutil import ensure_utc
 
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
@@ -398,6 +399,8 @@ def heuristic_plan(
     soc_min_kwh = 0.0
     soc_max_kwh = 0.0
     floor_kwh = 0.0
+    reserve_floor_kwh = 0.0
+    reserve_until = None
     start_pct = 0.0
     if battery is not None:
         start_pct = _clamp(float(battery.soc_pct), 0.0, 100.0)
@@ -418,6 +421,17 @@ def heuristic_plan(
         soc_max_kwh = soc_max_pct / 100.0 * capacity
         floor_kwh = floor_pct / 100.0 * capacity
         soc_kwh = _clamp(start_pct, soc_min_pct, soc_max_pct) / 100.0 * capacity
+        if (
+            float(params.battery_reserve_until_pct) > 0.0
+            and params.battery_reserve_until is not None
+        ):
+            reserve_until = ensure_utc(params.battery_reserve_until)
+            reserve_pct = _clamp(
+                min(float(params.battery_reserve_until_pct), start_pct),
+                soc_min_pct,
+                soc_max_pct,
+            )
+            reserve_floor_kwh = max(floor_kwh, reserve_pct / 100.0 * capacity)
         if use_battery:
             efficiency = _clamp(float(battery.efficiency), 0.05, 1.0)
             round_trip_eta = float(np.sqrt(efficiency))
@@ -476,16 +490,22 @@ def heuristic_plan(
 
         # 4. Accu ontladen in dure slots.
         discharge = 0.0
+        effective_floor = floor_kwh
+        if reserve_until is not None and ensure_utc(data.slots[index].start) < reserve_until:
+            effective_floor = max(effective_floor, reserve_floor_kwh)
         if (
             use_battery
             and max_discharge > 0.0
             and import_price[index] >= high_price - EPS
-            and soc_kwh > floor_kwh + EPS
+            and soc_kwh > effective_floor + EPS
             and need > EPS
         ):
-            deliverable_kwh = max(0.0, soc_kwh - floor_kwh) * eta_discharge
+            deliverable_kwh = max(0.0, soc_kwh - effective_floor) * eta_discharge
             max_by_energy = deliverable_kwh / (dt_slot / 1000.0)
             discharge = min(need, max_discharge, max_by_energy)
+            if not bool(params.ev_allow_battery_support) and ev_request > EPS:
+                # Geen accu naar de auto: de accu dekt alleen het huis.
+                discharge = min(discharge, deficit)
             need -= discharge
 
         # 5. Accu laden uit het net in goedkope slots (alleen met expliciete ack).

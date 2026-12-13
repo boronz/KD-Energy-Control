@@ -51,11 +51,9 @@ nieuwe uitlezing, dezelfde CT-waarde
 
 ## Data-health
 
-`features.data_health` is standaard `false`.
+De data-health-gate staat altijd aan; de oude flag is vervallen.
 
-Als de flag aan staat:
-
-- gebruikt de veiligheidslaag `received_ts` en `quality`;
+- de veiligheidslaag gebruikt `received_ts` en `quality`;
 - een stale/unknown meting slaat de DLB-bevestigingstijd over;
 - de status/API toont meetleeftijd en kwaliteit.
 

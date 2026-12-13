@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from hems.core.domain import Plan, PlanSlot
-from hems.core.evaluation import evaluate_latest_plan, evaluate_plan
+from hems.core.evaluation import evaluate_latest_plan, evaluate_plan, evaluate_recent_execution
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC
 from hems.storage.database import Database
@@ -111,3 +111,75 @@ def test_evaluate_latest_plan_serializes_from_store(tmp_path) -> None:
     assert evaluation.evaluated_slots == 2
     payload = evaluation.model_dump(mode="json")
     assert payload["slots"][0]["start"]
+
+
+def test_recent_execution_uses_plan_that_was_active(tmp_path) -> None:
+    store = LedgerStore(Database(f"sqlite:///{tmp_path / 'execution.db'}"))
+    base = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+
+    early = Plan(
+        plan_id="plan-early",
+        created_at=base + timedelta(minutes=2),
+        horizon_start=base + timedelta(minutes=15),
+        horizon_end=base + timedelta(minutes=45),
+        slots=[
+            PlanSlot(
+                start=base + timedelta(minutes=15 * index),
+                end=base + timedelta(minutes=15 * (index + 1)),
+                grid_import_w=1000.0,
+                battery_charge_w=500.0,
+                cost_eur=0.10,
+            )
+            for index in (1, 2)
+        ],
+    )
+    store.save_plan(early)
+    late = Plan(
+        plan_id="plan-late",
+        created_at=base + timedelta(minutes=20),
+        horizon_start=base + timedelta(minutes=30),
+        horizon_end=base + timedelta(minutes=45),
+        slots=[
+            PlanSlot(
+                start=base + timedelta(minutes=30),
+                end=base + timedelta(minutes=45),
+                grid_import_w=800.0,
+                battery_charge_w=500.0,
+                cost_eur=0.10,
+            )
+        ],
+    )
+    store.save_plan(late)
+    for index in (1, 2):
+        start = base + timedelta(minutes=15 * index)
+        store.save_energy_interval(
+            {
+                "interval_start": start,
+                "interval_end": start + timedelta(minutes=15),
+                "grid_import_kwh": 0.30,
+                "grid_export_kwh": 0.0,
+                "solar_kwh": 0.0,
+                "battery_charge_kwh": 0.125,
+                "battery_discharge_kwh": 0.0,
+                "ev_kwh": 0.0,
+                "heat_pump_kwh": 0.0,
+                "baseload_kwh": 0.30,
+                "import_price_eur_kwh": 0.20,
+                "export_price_eur_kwh": 0.05,
+                "cost_eur": 0.06,
+            },
+            [],
+        )
+
+    rows = evaluate_recent_execution(store, count=2, now=base + timedelta(minutes=45))
+
+    assert len(rows) == 2
+    newest, oldest = rows
+    assert newest["start"] == (base + timedelta(minutes=30)).isoformat()
+    assert newest["planned_w"] == pytest.approx(800.0)
+    assert newest["actual_w"] == pytest.approx(1200.0)
+    assert newest["delta_w"] == pytest.approx(400.0)
+    assert newest["actual_battery_w"] == pytest.approx(500.0)
+    assert newest["planned_cost_eur"] == pytest.approx(0.10)
+    assert oldest["start"] == (base + timedelta(minutes=15)).isoformat()
+    assert oldest["planned_w"] == pytest.approx(1000.0)

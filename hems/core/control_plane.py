@@ -27,6 +27,7 @@ from .timeutil import UTC, ensure_utc
 class AuthorityLevel(IntEnum):
     ADAPTER = 10
     OPTIMIZER = 50
+    TASK = 60
     USER = 80
     SAFETY = 90
     DEADMAN = 100
@@ -35,6 +36,7 @@ class AuthorityLevel(IntEnum):
 SOURCE_AUTHORITY: dict[ControlSource, AuthorityLevel] = {
     ControlSource.ADAPTER: AuthorityLevel.ADAPTER,
     ControlSource.OPTIMIZER: AuthorityLevel.OPTIMIZER,
+    ControlSource.TASK: AuthorityLevel.TASK,
     ControlSource.USER: AuthorityLevel.USER,
     ControlSource.SAFETY: AuthorityLevel.SAFETY,
     ControlSource.DEADMAN: AuthorityLevel.DEADMAN,
@@ -422,7 +424,7 @@ class ControlPlane:
         now = datetime.now(UTC)
         self._prune_expired(now)
         return {
-            "feature_enabled": bool(self.config.features.control_plane),
+            "feature_enabled": True,  # altijd aan sinds het verwijderen van de flag
             "shadow": self.shadow,
             "authorities": {
                 asset_id: {

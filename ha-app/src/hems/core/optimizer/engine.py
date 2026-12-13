@@ -23,6 +23,7 @@ from hems.core.domain import (
     PlanSlot,
     StrategyName,
 )
+from hems.core.optimizer.battery_policy import annotate_battery_modes
 from hems.core.optimizer.heuristic import heuristic_plan
 from hems.core.optimizer.milp import solve_milp
 from hems.core.optimizer.strategies import (
@@ -166,7 +167,7 @@ def _build_plan(data: OptimizationInput, result: DispatchResult, solve_ms: float
                 reason=_slot_reason(index, data, result, strategy),
             )
         )
-    return Plan(
+    plan = Plan(
         plan_id=uuid4().hex,
         created_at=datetime.now(UTC),
         strategy=strategy,
@@ -179,6 +180,7 @@ def _build_plan(data: OptimizationInput, result: DispatchResult, solve_ms: float
         feasible=bool(result.feasible),
         warnings=list(dict.fromkeys(result.warnings)),
     )
+    return annotate_battery_modes(plan, data)
 
 
 def _empty_plan(data: OptimizationInput, message: str = "Lege horizon: geen slots om te optimaliseren.") -> Plan:

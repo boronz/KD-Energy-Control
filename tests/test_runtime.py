@@ -23,6 +23,7 @@ from hems.core.domain import (
     Plan,
     PlanSlot,
     PriceSlot,
+    StrategyName,
     TimeSlot,
 )
 from hems.core.ledger import LedgerStore
@@ -82,6 +83,7 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     config.grid.fuse_a = 25
     config.grid.safety_margin_a = 1
     config.safety.ev_throttle_grace_s = 3.0
+    config.safety.dlb_overload_delay_s = 0.0
     if not any(asset.id == "battery" for asset in config.assets):
         config.assets.append(
             AssetConfig(
@@ -96,8 +98,8 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
-        power_import_w=8000.0,
-        current_l1_a=30.0,
+        power_import_w=14000.0,
+        current_l1_a=26.5,
         current_l2_a=20.0,
         current_l3_a=20.0,
         phases=3,
@@ -119,42 +121,6 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     ]
     assert battery_commands
     assert battery_commands[0].value is not None and battery_commands[0].value < 5000.0
-
-
-@pytest.mark.asyncio
-async def test_ev_current_starts_at_minimum_then_ramps(tmp_path, monkeypatch) -> None:
-    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'ev-start.db'}")
-    store = LedgerStore(Database(settings.resolved_database_url))
-    config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.ev.min_current_a = 6.0
-    config.ev.max_current_a = 16.0
-    runtime = HemsRuntime(settings, config, store)
-    runtime.house = runtime.house.model_copy(
-        update={"ev": EvState(connected=True, current_a=0.0, power_w=0.0)}
-    )
-    commands = []
-
-    async def fake_apply(command):
-        commands.append(command)
-        return CommandResult(
-            asset_id=command.asset_id,
-            command_id=command.command_id or "test",
-            ok=True,
-            message="ok",
-        )
-
-    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
-
-    await runtime._apply_ev_current(16.0, "test", "fast")
-    assert commands[-1].value == 6.0
-    assert runtime._ev_startup_pending == 16.0
-    assert runtime._ev_last_current == 6.0
-
-    runtime.house = runtime.house.model_copy(
-        update={"ev": runtime.house.ev.model_copy(update={"current_a": 6.0})}
-    )
-    await runtime._apply_ev_current(16.0, "test", "fast")
-    assert commands[-1].value == 16.0
 
 
 def test_battery_headroom_uses_unused_ev_reservation(tmp_path) -> None:
@@ -229,37 +195,30 @@ async def test_battery_headroom_guard_backs_off_before_ev(tmp_path, monkeypatch)
     assert commands[-1].asset_id == runtime.config.battery.asset_id
 
 
-def test_dlb_steps_down_to_minimum_before_zero() -> None:
+def test_dlb_trims_ev_between_start_and_emergency() -> None:
     from hems.core.domain import EvState
     from hems.runtime.safety import SafetyController
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.grid.fuse_a = 25
-    config.grid.safety_margin_a = 0
-    config.safety.ev_throttle_grace_s = 8.0
+    config.safety.dlb_overload_delay_s = 0.0
     controller = SafetyController(config)
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
-        power_import_w=30000.0,
-        current_l1_a=40.0,
+        power_import_w=14000.0,
+        current_l1_a=26.5,
         current_l2_a=20.0,
         current_l3_a=20.0,
         phases=3,
     )
     ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
 
-    _, first = controller.evaluate(meter, ev, None, now=now)
+    status, first = controller.evaluate(meter, ev, None, now=now)
+    assert status.dlb_active is True
+    assert status.emergency_active is False
     assert first
-    assert first[0].value == 6.0
-
-    ev_min = ev.model_copy(update={"current_a": 6.0})
-    _, hold = controller.evaluate(meter, ev_min, None, now=now + timedelta(seconds=2))
-    assert not hold
-
-    _, zero = controller.evaluate(meter, ev_min, None, now=now + timedelta(seconds=10))
-    assert zero
-    assert zero[0].value == 0.0
+    assert first[0].value == pytest.approx(15.0, abs=0.2)  # 16 - (26,5 - 25,5)
 
 
 def test_safety_controller_reduces_ev_current(tmp_path) -> None:
@@ -300,6 +259,150 @@ async def test_optimizer_is_blocked_until_setup_completed(tmp_path) -> None:
     assert runtime.status().setup_required is True
 
 
+def test_optimizer_params_use_plan_limit(tmp_path) -> None:
+    from hems.core.limits import planning_limit_a, planning_limit_w
+
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'plan.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    runtime = HemsRuntime(settings, config, store)
+    params = runtime._optimizer_params(None)
+    assert planning_limit_a(config) == 24.0
+    assert planning_limit_w(config) == 24.0 * 3 * 230.0
+    assert params.grid_safety_margin_a == pytest.approx(1.0)
+
+
+def test_emergency_cutoff_switches_controllable_loads_off() -> None:
+    from hems.core.domain import AssetKind, EvState
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.assets.append(
+        AssetConfig(id="heat_pump", name="WP", kind=AssetKind.HEAT_PUMP, adapter="sim", enabled=True)
+    )
+    config.assets.append(
+        AssetConfig(id="plug", name="Plug", kind=AssetKind.SMART_PLUG, adapter="sim", enabled=True)
+    )
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=25000.0,
+        current_l1_a=28.0,
+        current_l2_a=20.0,
+        current_l3_a=20.0,
+        phases=3,
+    )
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    states = [
+        AssetState(asset_id="heat_pump", kind=AssetKind.HEAT_PUMP, power_w=3000.0, phase=1),
+        AssetState(asset_id="plug", kind=AssetKind.SMART_PLUG, power_w=500.0),
+        AssetState(asset_id="battery", kind=AssetKind.BATTERY, power_w=2000.0),
+    ]
+    status, commands = controller.evaluate(meter, ev, None, states, now=now)
+    assert status.emergency_active is True
+    assert status.recovery_phase == "wait"
+    assert status.dlb_start_a == 25.5
+    assert status.emergency_cutoff_a == 27.0
+    actions = {(command.asset_id, command.action, round(float(command.value or 0.0), 1)) for command in commands}
+    assert ("ev_charger", CommandAction.SET_CURRENT, 0.0) in actions
+    assert ("heat_pump", CommandAction.SET_ON_OFF, 0.0) in actions
+    assert ("plug", CommandAction.SET_ON_OFF, 0.0) in actions
+    assert ("battery", CommandAction.SET_POWER, 0.0) in actions
+
+
+def test_emergency_does_not_stop_battery_discharge() -> None:
+    from hems.core.domain import AssetKind
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=25000.0,
+        current_l1_a=28.0,
+        current_l2_a=20.0,
+        current_l3_a=20.0,
+        phases=3,
+    )
+    states = [AssetState(asset_id="battery", kind=AssetKind.BATTERY, power_w=-2000.0)]
+    _, commands = controller.evaluate(meter, None, None, states, now=now)
+    assert not any(
+        command.asset_id == "battery" and command.action is CommandAction.SET_POWER
+        for command in commands
+    )
+
+
+def test_emergency_recovery_order_loads_then_ev_then_battery() -> None:
+    from hems.core.domain import AssetKind, EvState
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.assets.append(
+        AssetConfig(id="heat_pump", name="WP", kind=AssetKind.HEAT_PUMP, adapter="sim", enabled=True)
+    )
+    config.assets.append(
+        AssetConfig(id="plug", name="Plug", kind=AssetKind.SMART_PLUG, adapter="sim", enabled=True)
+    )
+    config.ev.mode = "fast"
+    config.safety.emergency_release_s = 10.0
+    config.safety.recovery_loads_stable_s = 10.0
+    config.safety.recovery_ev_min_s = 10.0
+    config.safety.recovery_ev_step_s = 5.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+
+    def meter(current: float, at: datetime | None = None):
+        return MeterReading(
+            ts=at or now,
+            power_import_w=current * 230.0 * 3,
+            current_l1_a=current,
+            current_l2_a=current,
+            current_l3_a=current,
+            phases=3,
+        )
+
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    states = [
+        AssetState(asset_id="heat_pump", kind=AssetKind.HEAT_PUMP, power_w=3000.0),
+        AssetState(asset_id="plug", kind=AssetKind.SMART_PLUG, power_w=500.0),
+        AssetState(asset_id="battery", kind=AssetKind.BATTERY, power_w=2000.0),
+    ]
+    trigger = meter(28.0)
+    status, _ = controller.evaluate(trigger, ev, None, states, now=now)
+    assert status.emergency_active is True
+
+    t = now + timedelta(seconds=1)
+    status, _ = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "wait"
+    t = t + timedelta(seconds=11)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "loads"
+    restored = {(command.asset_id, command.value) for command in commands if command.value}
+    assert ("heat_pump", 1.0) in restored
+    assert ("plug", 1.0) in restored
+
+    t = t + timedelta(seconds=11)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "ev_min"
+    ev_cmds = [command for command in commands if command.asset_id == "ev_charger"]
+    assert ev_cmds and ev_cmds[0].value == 6.0
+    ev = ev.model_copy(update={"current_a": 6.0})
+
+    t = t + timedelta(seconds=11)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "ev_ramp"
+    t = t + timedelta(seconds=6)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    ev_cmds = [command for command in commands if command.asset_id == "ev_charger"]
+    assert ev_cmds and ev_cmds[0].value == 7.0
+
+
 def test_effective_grid_limit_uses_provider_fuse() -> None:
     from hems.core.limits import effective_grid_limit_a
     from hems.runtime.safety import SafetyController
@@ -320,7 +423,9 @@ def test_effective_grid_limit_uses_provider_fuse() -> None:
     )
     status, _ = controller.evaluate(meter, None, None, now=meter.ts)
     assert status.fuse_limit_a == 24
-    assert status.effective_limit_a == 24
+    assert status.effective_limit_a == 25.5
+    assert status.dlb_start_a == 25.5
+    assert status.emergency_cutoff_a == 27.0
 
 
 @pytest.mark.asyncio
@@ -543,7 +648,7 @@ def test_planned_battery_charge_pre_throttles_ev(tmp_path) -> None:
         battery_charge_w=11000,
         baseload_w=1000,
     )
-    limited = runtime._fuse_limited_ev_current(slot)
+    limited = runtime._fuse_guard_values(slot)[0]
     assert 0 < limited < 16
 
     config.ev.pv_priority = "ev_first"
@@ -857,12 +962,13 @@ def test_safety_waits_for_feedback_after_ev_command() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 1.0
     config.safety.ev_feedback_settle_s = 5.0
+    config.safety.dlb_overload_delay_s = 0.0
     controller = SafetyController(config)
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
-        power_import_w=20000.0,
-        current_l1_a=30.5,
+        power_import_w=14000.0,
+        current_l1_a=26.5,
         current_l2_a=10.0,
         current_l3_a=10.0,
         phases=3,
@@ -993,7 +1099,6 @@ def test_data_health_stale_meter_skips_dlb_wait_when_enabled() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 0.0
     config.safety.dlb_overload_delay_s = 30.0
-    config.features.data_health = True
     controller = SafetyController(config)
     now = datetime.now(UTC)
     # Eerst een verse meting, zodat de startup-guard niet meer actief is.
@@ -1032,7 +1137,6 @@ def test_data_health_fresh_reading_still_uses_confirmation_delay() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 0.0
     config.safety.dlb_overload_delay_s = 30.0
-    config.features.data_health = True
     controller = SafetyController(config)
     now = datetime.now(UTC)
     meter = MeterReading(
@@ -1144,7 +1248,6 @@ def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
     config.ev.enabled = True
     config.ev.mode = "fast"
     config.ev.asset_id = "ev_charger"
-    config.features.data_health = True
     config.grid.fuse_a = 18.0
     config.safety.ev_feedback_settle_s = 5.0
     controller = SafetyController(config)
@@ -1196,12 +1299,19 @@ async def test_fast_mode_always_offers_max_current(tmp_path, monkeypatch) -> Non
     )
     calls: list[float] = []
 
-    async def fake_apply(current: float, reason: str, mode: str) -> None:
-        calls.append(current)
+    async def fake_apply(command):
+        calls.append(float(command.value or 0.0))
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id or "test",
+            ok=True,
+            applied=True,
+        )
 
-    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply)
+    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
     await runtime._ev_control_step()
-    assert calls == [16.0]
+    await runtime._ev_control_step()
+    assert calls == [6.0, 16.0]
     assert "maximaal" in runtime._ev_status_reason
 
 
@@ -1209,7 +1319,6 @@ def test_safety_ignores_stale_first_meter_after_restart() -> None:
     from hems.runtime.safety import SafetyController
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.data_health = True
     config.ev.enabled = True
     config.ev.mode = "fast"
     config.ev.asset_id = "ev_charger"
@@ -1417,11 +1526,16 @@ async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> 
     async def fake_apply_slot(plan_value: Plan, slot: PlanSlot, *, force: bool = False) -> None:
         calls.append(force)
 
-    async def fake_apply_current(current_a: float, reason: str, mode: str) -> None:
-        return None
+    async def fake_apply(command):
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id=command.command_id or "test",
+            ok=True,
+            applied=True,
+        )
 
     monkeypatch.setattr(runtime, "_apply_slot", fake_apply_slot)
-    monkeypatch.setattr(runtime, "_apply_ev_current", fake_apply_current)
+    monkeypatch.setattr(runtime.adapters, "apply", fake_apply)
     runtime.house = runtime.house.model_copy(
         update={"ev": EvState(asset_id="ev_charger", connected=True, charging=True, current_a=10.0)}
     )
@@ -1435,3 +1549,182 @@ async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> 
     await runtime._ev_control_step()
     assert calls == [True, True]
     assert runtime._ev_battery_guard_active is False
+
+
+def _self_sufficiency_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
+    settings = Settings(
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'self-sufficiency.db'}",
+    )
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.optimizer.strategy = StrategyName.SELF_SUFFICIENCY
+    config.battery.enabled = True
+    config.battery.local_self_consumption = True
+    config.battery.max_charge_price_eur_kwh = max_charge_price
+    config.assets = [
+        AssetConfig(
+            id=config.battery.asset_id,
+            name="Accu",
+            kind=AssetKind.BATTERY,
+            adapter="test",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=60.0, power_w=0.0)}
+    )
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    return runtime, commands, config
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.30,
+        battery_mode="self_consumption",
+        battery_reason="lokaal eigen verbruik",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-ct",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "self_consumption"
+    assert battery.value == pytest.approx(0.0)
+    assert "lokaal eigen verbruik" in battery.reason
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_charge_w=2000.0,
+        price_import_eur_kwh=0.05,
+        reason="grid_charge",
+        battery_mode="setpoint",
+        battery_reason="laadplan",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-charge",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "setpoint"
+    assert battery.value == pytest.approx(2000.0)
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.10,
+        battery_mode="hold",
+        battery_reason="prijs 10.0 ct < 23.1 ct",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-hold",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "hold"
+    assert battery.value == pytest.approx(0.0)
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=9.0, power_w=0.0)}
+    )
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        battery_discharge_w=1000.0,
+        price_import_eur_kwh=0.30,
+        battery_mode="self_consumption",
+        battery_reason="lokaal eigen verbruik",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-reserve",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "hold"
+    assert battery.value == pytest.approx(0.0)
+    assert "reserve" in battery.reason
+
+
+@pytest.mark.asyncio
+async def test_self_sufficiency_local_ct_yields_to_an_ev_task(tmp_path, monkeypatch) -> None:
+    from hems.core.tasks.evaluator import PlannerIntents, TaskStep
+
+    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime.tasks.step = TaskStep(planner=PlannerIntents(ev_battery_support=False))
+    runtime.house = runtime.house.model_copy(
+        update={
+            "ev": EvState(
+                asset_id=config.ev.asset_id,
+                connected=True,
+                charging=True,
+                power_w=3000.0,
+            ),
+            "battery": BatteryState(online=True, soc_pct=60.0, power_w=0.0),
+        }
+    )
+    now = datetime.now(UTC)
+    slot = PlanSlot(
+        start=now,
+        end=now + timedelta(minutes=15),
+        ev_power_w=3000.0,
+        price_import_eur_kwh=0.30,
+        battery_mode="self_consumption",
+        battery_reason="lokaal eigen verbruik",
+    )
+    plan = Plan(
+        plan_id="self-sufficiency-ev-task",
+        strategy=StrategyName.SELF_SUFFICIENCY,
+        horizon_start=now,
+        horizon_end=slot.end,
+        slots=[slot],
+    )
+    await runtime._apply_slot(plan, slot, force=True)
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "hold"
+    assert "taak" in battery.reason.lower()

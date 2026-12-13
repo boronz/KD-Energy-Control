@@ -27,6 +27,7 @@ from numpy.typing import NDArray
 
 from hems.core.domain import OptimizationInput, TimeSlot
 from hems.core.optimizer.strategies import DispatchResult, Strategy, StrategyProfile
+from hems.core.timeutil import ensure_utc
 
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
@@ -362,6 +363,7 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     soc_kwh: cp.Variable | None = None
     terminal_kwh: cp.Expression | None = None
     eta_discharge = 1.0
+    battery_max_discharge_w = 0.0
     if use_battery and battery is not None:
         capacity = max(0.1, float(battery.capacity_kwh))
         efficiency = _clamp(float(battery.efficiency), 0.05, 1.0)
@@ -382,6 +384,7 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         )
         max_charge = max(0.0, float(battery.max_charge_w))
         max_discharge = max(0.0, float(battery.max_discharge_w))
+        battery_max_discharge_w = max_discharge
         if params.prefer_full_power and max_charge > 0.0:
             battery_full_on = cp.Variable(count, boolean=True)
             constraints.extend(
@@ -414,6 +417,19 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 battery_discharge <= max_discharge * (1.0 - battery_charging_mode),
             ]
         )
+        reserve_until_pct = _clamp(
+            float(params.battery_reserve_until_pct), 0.0, 100.0
+        )
+        if reserve_until_pct > 0.0 and params.battery_reserve_until is not None:
+            # Een taak mag de accu niet onder een vloer laten zakken tot een
+            # tijdstip. De vloer wordt begrensd door de huidige SoC, zodat een
+            # onhaalbare wens nooit de hele solve infeasible maakt.
+            until = ensure_utc(params.battery_reserve_until)
+            floor_kwh = min(reserve_until_pct, soc_start_pct) / 100.0 * capacity
+            for reserve_index, reserve_slot in enumerate(data.slots):
+                if ensure_utc(reserve_slot.start) >= until:
+                    break
+                constraints.append(soc_kwh[reserve_index + 1] >= floor_kwh)
         if profile.max_power_blocks:
             # Max-power-arbitrage: een actief laad-/ontlaadblok gebruikt
             # altijd het volledige batterijvermogen. De solver kiest alleen
@@ -593,6 +609,18 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         if ev is not None:
             ev_soc_pct_values = np.full(count, _clamp(float(ev.soc_pct or 0.0), 0.0, 100.0))
 
+    if use_ev and use_battery and not bool(params.ev_allow_battery_support):
+        # Geen accu naar de auto: tijdens een laadblok mag de accu maximaal
+        # het huis (baseload + warmtepomp) voeden. Zo kan de accu het huis
+        # blijven ondersteunen zonder de auto te laden.
+        for slot in range(count):
+            constraints.append(
+                battery_discharge[slot]
+                <= baseload_w[slot]
+                + hp_power[slot]
+                + battery_max_discharge_w * (1.0 - ev_on[slot])
+            )
+
     # --- warmtepomp en thermisch RC-model -------------------------------
     thermal = data.thermal
     use_hp = bool(params.heat_pump_enabled) and thermal is not None
@@ -763,7 +791,9 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     if full_power_penalty > 0.0:
         if use_ev and ev_full_power_w > 0.0:
             ev_partial_w = ev_full_power_w * ev_on - ev_power
-            objective += full_power_penalty * cp.sum(cp.multiply(kwh_factor, ev_partial_w))
+            objective += full_power_penalty * cp.sum(
+                cp.multiply(kwh_factor, ev_partial_w)
+            )
         if battery_full_on is not None:
             battery_partial_w = max_charge * battery_full_on - battery_charge
             objective += full_power_penalty * cp.sum(

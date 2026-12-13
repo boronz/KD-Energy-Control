@@ -1,5 +1,10 @@
 # Control Plane Roadmap — van één woning naar een generaliseerbaar HEMS
 
+> **Update 2026-12-11:** de feature flags uit dit document zijn in
+> 1.146.0-beta.6 verwijderd. Control-plane, data-health en API v1 staan altijd
+> aan; oude configuraties worden bij het laden gemigreerd. Dit document blijft
+> als historische roadmap staan.
+
 > **Status:** ✅ Fase 0 · ✅ Fase 1-kern · ✅ Fase 2 · 🟡 Fase 3/5
 > **Branch:** `beta/control-plane`
 > **Baseline:** `main` op 1.144.0

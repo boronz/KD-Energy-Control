@@ -26,7 +26,7 @@ onafhankelijk van de solver.
 | **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en acht presets (kosten, eigen zon, zelfvoorzienend, piek, comfort, back-up, accu sparen, max-power arbitrage). De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
-| **EV, laadvergoeding & ERE** | RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
+| **EV, laadvergoeding & ERE** | Vijf laadmodi (uit, PV, PV+min, Slim, Snel) met één EV-controller: PV-hysterese en optionele fasewissel zoals EVCC (zonder sessiepauze), Slim laat de planner het laadvenster bepalen en Snel maakt maximaal vermogen beschikbaar. RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
 | **PV en voorspelling** | Optionele Open-Meteo forecast voor PV (global tilted irradiance) en temperatuur, met cache en fallback. Zonder forecast: actuele meting en het geleerde profiel. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
 | **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
@@ -81,8 +81,12 @@ een back-up van. De simulator is alleen bedoeld voor ontwikkeling en tests.
 
 ## Home Assistant App
 
-De repository is een **self-contained Home Assistant App-repository**. Home Assistant
-bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
+De repository is een **self-contained Home Assistant App-repository**. De App-image
+wordt door GitHub Actions multi-arch (amd64/aarch64) gebouwd en naar GitHub
+Container Registry gepubliceerd; Home Assistant pulled de kant-en-klare image bij
+een update in plaats van lokaal te bouwen. Dat maakt updates snel en voorkomt dat
+de Docker-buildcache op de HA-machine volloopt. Lokaal bouwen kan nog via
+`scripts/stage_ha_app.sh` (dat de `image:`-regel voor de lokale build verwijdert).
 
 ### Installeren
 
@@ -92,7 +96,21 @@ bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
 4. Zoek **KD Energy Control** en kies **Installeren**.
 5. Start de App en open hem via het zijpaneel (Ingress).
 
-De eerste build duurt doorgaans 5–15 minuten vanwege CVXPY en SciPy.
+Een update duurt normaal 1–2 minuten (image pullen in plaats van lokaal bouwen).
+
+### Update niet zichtbaar?
+
+De App-image wordt door GitHub Actions gebouwd en naar GHCR gepubliceerd. Supervisor
+ververst zijn repository-cache niet altijd direct. Als een nieuwe versie niet in de
+Add-on Store verschijnt:
+
+1. Add-on Store → **⋮ → Check for updates** (of via SSH: `ha store reload`);
+2. Nog steeds niet? `ha supervisor restart` ververst de repository- en App-metadata.
+   De draaiende Apps blijven daarbij gewoon draaien.
+
+Een update bouwt de App niet meer lokaal: Supervisor pullt
+`ghcr.io/boronz/kd-energy-control-addon:<versie>`. Daardoor groeit de
+Docker-buildcache op de HA-machine niet meer.
 
 ### App-opties
 
@@ -144,7 +162,7 @@ ontwerprichting voor de adaptieve planner staat in
 | Apparaat | Protocol | Status en bijzonderheden |
 |---|---|---|
 | Slimme meter | HomeWizard P1 API v1/v2, DSMR 5.0 P1 serieel of TCP | Read-only; levert fasecurrenten voor de 1s-veiligheidslus. |
-| EV-laadpaal | RAEDIAN, Alfen | Via hun eigen koppeling. OCPP is voorlopig uit de codebase verwijderd. |
+| EV-laadpaal | RAEDIAN, Alfen | Via hun eigen koppeling; vijf laadmodi met planner-gestuurd Slim. OCPP is voorlopig uit de codebase verwijderd. |
 | Deye hybride | Solarman V5 of Modbus TCP | 3-fase LV/HV; Remote Mode met whitelist en watchdog. |
 | Solis hybride | Modbus TCP of RS485 (9600 8N1) | S5/S6, 1- en 3-fase. Remote Dispatch alleen bij `34502 = 0xAA55`; nog niet op echte hardware getest. |
 | Marstek | Open API (UDP) of Modbus TCP/RTU | Bestaande koppeling; controleer firmware en registers per model. |
@@ -253,15 +271,40 @@ respectievelijk 100 kwartieren opleveren.
 
 | Tab | Inhoud |
 |---|---|
-| Overzicht | Live kaarten, prijzen, vermogensplan en slimme stekkers/schakelaars. |
-| Planning | Strategie, horizon, solverstatistieken en kwartiertabel. |
-| Kosten | Netto kosten, import/export, eigen zon, per-apparaatallocatie en benchmark. |
-| Laden | Laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE. |
-| Warmtepomp | Vermogen, COP, temperaturen en verwachte elektriciteit. |
+| Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking, taken en waarschuwingen. |
+| Plan | Kwartierplan komende 24 uur als gestapelde balkgrafiek per apparaat (met schakelbare reeksen, zoom voor detail, vaste zekering-schaal, prijsniveau-gradient, prijs- en SoC-lijnen en een hover-tooltip), solver en verwachte kosten in de kop, per-asset-tabel met aandeel, kosten en reden, uitvoering van de laatste vier kwartieren (plan versus werkelijk), kwartierdetails en een analyseblok. De rail toont de volgende solve, actieve planregels, presetvergelijking en waarschuwingen. |
+| Grootboek | Netto kosten, import/export, eigen zon, per-apparaatallocatie, energieverloop, benchmark en tariefopbouw. |
+| Uitleg | Hoe de kwartierplanning, de veiligheidslus, de prioriteiten, het grootboek en de laadmodi werken. |
+| Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
+| Apparaten | Laadpalen (laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE) en Warmtepomp (vermogen, COP, temperaturen) als sub-tabs. |
+| Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
 | Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
+
+De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
+met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is
+geen themakeuze meer: de donkere variant is vervallen.
 
 De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
 externe CDN's of buildstappen nodig.
+
+## Taken (beta)
+
+Op de tab **Taken** stel je zelf regels samen zonder code, op een visueel
+canvas met kaarten en vertakkingen. Je sleept kaarten, verbindt ze en kiest per
+voorwaarde **Ja**, **Nee** of **Onbekend**. Een **beleid** geldt zolang de route klopt; een
+**gebeurtenis** start bij één `Als`-kaart en vuurt één keer. De kaartcatalogus
+komt uit de capabilities van de plugins, dus een nieuwe plugin krijgt
+automatisch de bijbehorende kaarten. Taken zijn als YAML te importeren en te
+exporteren, zodat je ze kunt delen of versiebeheren.
+
+Voorbeeld: *zolang de auto op snel laden staat en de stroom duur is, mag de
+accu de auto niet ondersteunen*. Dat is een planner-randvoorwaarde, geen
+setpoint: de MILP houdt er bij de volgende solve rekening mee.
+
+De functie staat achter `features.tasks` en is standaard uit. Zie
+[`docs/TASKS.md`](docs/TASKS.md) voor de kaarten, voorbeelden, veiligheid en
+het toevoegen van een nieuwe kaart. Het ontwerp staat in
+[`docs/adr/ADR-004-tasks.md`](docs/adr/ADR-004-tasks.md).
 
 ## API
 
@@ -277,6 +320,8 @@ GET  /api/ev/sessions             GET  /api/ev/declaration
 GET  /api/ev/declaration.csv      GET  /api/ev/declaration.pdf
 POST /api/devices/{id}/command
 POST /api/mqtt/test               GET  /api/mqtt/status
+GET  /api/tasks                   POST /api/tasks
+GET  /api/tasks/catalog           POST /api/tasks/test
 WS   /ws/status
 ```
 

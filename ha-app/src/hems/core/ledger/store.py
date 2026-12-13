@@ -590,6 +590,21 @@ class LedgerStore:
             warnings=json.loads(row["warnings_json"] or "[]"),
         )
 
+    def plan_slot_at(self, moment: datetime) -> dict[str, Any] | None:
+        """Planregel die op *moment* van kracht was.
+
+        Kiest het nieuwste opgeslagen plan dat vóór dat kwartier is gemaakt en
+        het kwartier dekt, zodat de evaluatie het plan gebruikt dat destijds
+        gold en niet het plan van nu.
+        """
+        return self.db.query_one(
+            "SELECT plan_slots.*, plans.created_at AS plan_created_at FROM plan_slots "
+            "JOIN plans ON plans.plan_id = plan_slots.plan_id "
+            "WHERE plan_slots.start_ts = ? AND plans.created_at <= ? "
+            "ORDER BY plans.created_at DESC LIMIT 1",
+            (_ts(moment), _ts(moment)),
+        )
+
     def plan_history(self, limit: int = 20) -> list[dict[str, Any]]:
         return self.db.query("SELECT * FROM plans ORDER BY created_at DESC LIMIT ?", (limit,))
 

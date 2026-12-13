@@ -1,0 +1,25 @@
+# Aparte taken-bètaomgeving. Gebruikt nooit de productie-add-on of productiedata.
+services:
+  hems-tasks-beta:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kd-energy-control:tasks-beta
+    container_name: kd-energy-control-tasks-beta
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8097:8099"   # taken-bèta webinterface/API
+    environment:
+      HEMS_DATA_DIR: /data
+      HEMS_DATABASE_URL: sqlite:////data/hems.db
+      HEMS_LOG_LEVEL: ${HEMS_LOG_LEVEL:-INFO}
+      HEMS_AUTH_TOKEN: ${HEMS_AUTH_TOKEN:-}
+    volumes:
+      - ./.hems-tasks-beta/data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8099/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

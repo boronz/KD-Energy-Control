@@ -1,6 +1,6 @@
 # ADR-001 — Centrale control authority en prioriteiten
 
-- **Status:** Accepted (beta)
+- **Status:** Accepted (beta; flag verwijderd in 1.146.0-beta.6)
 - **Datum:** 2026-12-10
 - **Fase:** 2
 
@@ -51,6 +51,10 @@ noodstop
 - extra laag en latentie;
 - bestaande directe paden moeten tijdelijk naast de nieuwe laag blijven
   werken achter `features.control_plane`.
+
+> **Update 2026-12-11:** de control-plane staat sinds 1.146.0-beta.6 altijd
+> aan. `features.control_plane` en `features.shadow_control_plane` zijn
+> verwijderd; oude configuraties worden bij het laden gemigreerd.
 
 ## Implementatie
 

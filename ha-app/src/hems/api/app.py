@@ -54,7 +54,7 @@ from ..core.domain import (
     StrategyName,
 )
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
-from ..core.evaluation import evaluate_latest_plan
+from ..core.evaluation import evaluate_latest_plan, evaluate_recent_execution
 from ..core.home_model import HomeModelStore
 from ..core.ledger import LedgerStore, declaration_to_csv, declaration_to_pdf, period_bounds
 from ..core.ledger.compensation import average_rate
@@ -71,6 +71,7 @@ from ..runtime.vehicle_soc import _ha_credentials
 from ..storage.backup import create_full_backup, stage_restore
 from ..storage.database import DatabaseError
 from .dev import build_dev_router
+from .tasks_routes import register_task_routes
 from .v1_models import (
     V1AuditResponse,
     V1BackupResponse,
@@ -129,6 +130,10 @@ class EvModeRequest(BaseModel):
 
 
 class EvAssistRequest(BaseModel):
+    enabled: bool
+
+
+class EvSwitchPhasesRequest(BaseModel):
     enabled: bool
 
 
@@ -538,10 +543,6 @@ def create_app(
     # ------------------------------------------------------------------
     # Authenticatie en gezondheid
     # ------------------------------------------------------------------
-    def _require_v1() -> None:
-        if not runtime.config.features.api_v1:
-            raise HTTPException(status_code=404, detail="API v1 staat uit")
-
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
         database_ok = True
@@ -612,19 +613,16 @@ def create_app(
 
     @app.get("/api/v1/status", response_model=V1StatusResponse)
     async def v1_status() -> dict[str, Any]:
-        _require_v1()
         return _model(runtime.status())
 
     @app.get("/api/v1/control-plane", response_model=V1ControlPlaneResponse)
     async def v1_control_plane() -> dict[str, Any]:
-        _require_v1()
         return runtime.control_plane.status()
 
     @app.get("/api/v1/control-plane/audit", response_model=V1AuditResponse)
     async def v1_control_plane_audit(
         limit: int = Query(default=50, ge=1, le=500)
     ) -> dict[str, Any]:
-        _require_v1()
         return {"events": store.recent_audit("control_plane", limit=limit)}
 
     def _diagnostics_payload() -> dict[str, Any]:
@@ -649,7 +647,6 @@ def create_app(
 
     @app.get("/api/v1/system/diagnostics", response_model=V1DiagnosticsResponse)
     async def v1_system_diagnostics() -> dict[str, Any]:
-        _require_v1()
         return _diagnostics_payload()
 
     @app.get("/api/system/backup", response_model=V1BackupResponse)
@@ -1037,6 +1034,18 @@ def create_app(
         store.audit("ui", "ev_assist_changed", {"enabled": runtime._ev_assist_active})
         return {"ok": True, "enabled": runtime._ev_assist_active}
 
+    @app.put("/api/ev/switch-phases")
+    async def set_ev_switch_phases(body: EvSwitchPhasesRequest) -> dict[str, Any]:
+        config = runtime.config.model_copy(deep=True)
+        config.ev.switch_phases = body.enabled
+        try:
+            save_config(config, settings.resolved_config_file)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Configuratie opslaan mislukt: {exc}") from exc
+        await runtime.apply_config(config)
+        store.audit("ui", "ev_switch_phases_changed", {"enabled": body.enabled})
+        return {"ok": True, "enabled": body.enabled}
+
     @app.put("/api/ev/mode")
     async def set_ev_mode(body: EvModeRequest) -> dict[str, Any]:
         config = runtime.config.model_copy(deep=True)
@@ -1094,6 +1103,11 @@ def create_app(
             "available": evaluation is not None,
             "evaluation": _model(evaluation) if evaluation is not None else None,
         }
+
+    @app.get("/api/plan/execution")
+    async def plan_execution(slots: int = Query(4, ge=1, le=12)) -> dict[str, Any]:
+        rows = await asyncio.to_thread(evaluate_recent_execution, store, slots)
+        return {"slots": rows}
 
     @app.get("/api/forecast")
     async def forecast_status() -> dict[str, Any]:
@@ -1190,7 +1204,6 @@ def create_app(
 
     @app.get("/api/v1/devices", response_model=V1DevicesResponse)
     async def v1_devices() -> dict[str, Any]:
-        _require_v1()
         return await devices()
 
     @app.get("/api/heatpump")
@@ -1577,9 +1590,15 @@ def create_app(
         per_asset: dict[str, dict[str, float]] = {}
         for allocation in allocations:
             asset_id = str(allocation["asset_id"])
-            entry = per_asset.setdefault(asset_id, {"kwh": 0.0, "cost_eur": 0.0})
+            entry = per_asset.setdefault(
+                asset_id,
+                {"kwh": 0.0, "cost_eur": 0.0, "grid_kwh": 0.0, "solar_kwh": 0.0, "battery_kwh": 0.0},
+            )
             entry["kwh"] += float(allocation["total_kwh"] or 0.0)
             entry["cost_eur"] += float(allocation["cost_eur"] or 0.0)
+            entry["grid_kwh"] += float(allocation["grid_kwh"] or 0.0)
+            entry["solar_kwh"] += float(allocation["solar_kwh"] or 0.0)
+            entry["battery_kwh"] += float(allocation["battery_kwh"] or 0.0)
         return {
             "day": day,
             "totals": _model(summary),
@@ -1590,6 +1609,9 @@ def create_app(
                     "name": names.get(asset_id, asset_id),
                     "kwh": round(value["kwh"], 3),
                     "cost_eur": round(value["cost_eur"], 3),
+                    "grid_kwh": round(value["grid_kwh"], 3),
+                    "solar_kwh": round(value["solar_kwh"], 3),
+                    "battery_kwh": round(value["battery_kwh"], 3),
                 }
                 for asset_id, value in sorted(per_asset.items(), key=lambda item: -item[1]["cost_eur"])
             ],
@@ -2284,6 +2306,11 @@ def create_app(
         results = await runtime.adapters.safe_defaults()
         store.audit("ui", "safe_defaults", {})
         return {"results": [_model(result) for result in results]}
+
+    # ------------------------------------------------------------------
+    # Taken: door de gebruiker programmeerbare regels
+    # ------------------------------------------------------------------
+    register_task_routes(app, runtime, settings, store)
 
     # ------------------------------------------------------------------
     # WebSocket voor live status

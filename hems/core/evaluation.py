@@ -8,7 +8,7 @@ gebruikt.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
@@ -173,6 +173,63 @@ def evaluate_plan(plan: Plan, intervals: list[dict[str, Any]]) -> PlanEvaluation
     )
 
 
+def evaluate_recent_execution(
+    store: LedgerStore,
+    count: int = 4,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Vergelijk de laatste kwartieren met het plan dat toen van kracht was.
+
+    Per afgesloten kwartier zoekt de functie het nieuwste opgeslagen plan dat
+    vóór dat kwartier is gemaakt en het kwartier dekt. Zo blijft de vergelijking
+    eerlijk, ook al is het actieve plan inmiddels een nieuwer plan.
+    """
+    moment = ensure_utc(now or datetime.now(UTC))
+    end = moment.replace(minute=(moment.minute // 15) * 15, second=0, microsecond=0)
+    rows: list[dict[str, Any]] = []
+    for index in range(max(1, count)):
+        start = end - timedelta(minutes=15 * (index + 1))
+        interval_end = start + timedelta(minutes=15)
+        plan_slot = store.plan_slot_at(start)
+        intervals = store.energy_intervals(start, interval_end)
+        if not plan_slot or not intervals:
+            continue
+        actual = intervals[0]
+        duration_h = max(0.01, (interval_end - start).total_seconds() / 3600)
+
+        planned_w = float(plan_slot["grid_import_w"] or 0.0) - float(plan_slot["grid_export_w"] or 0.0)
+        actual_w = (
+            float(actual["grid_import_kwh"] or 0.0) - float(actual["grid_export_kwh"] or 0.0)
+        ) / duration_h * 1000.0
+        planned_battery_w = float(plan_slot["battery_charge_w"] or 0.0) - float(plan_slot["battery_discharge_w"] or 0.0)
+        actual_battery_w = (
+            float(actual["battery_charge_kwh"] or 0.0) - float(actual["battery_discharge_kwh"] or 0.0)
+        ) / duration_h * 1000.0
+        planned_ev_w = float(plan_slot["ev_power_w"] or 0.0)
+        actual_ev_w = float(actual["ev_kwh"] or 0.0) / duration_h * 1000.0
+        planned_hp_w = float(plan_slot["hp_power_w"] or 0.0)
+        actual_hp_w = float(actual["heat_pump_kwh"] or 0.0) / duration_h * 1000.0
+        rows.append(
+            {
+                "start": start.isoformat(),
+                "end": interval_end.isoformat(),
+                "planned_w": round(planned_w, 1),
+                "actual_w": round(actual_w, 1),
+                "delta_w": round(actual_w - planned_w, 1),
+                "planned_cost_eur": round(float(plan_slot["cost_eur"] or 0.0), 4),
+                "actual_cost_eur": round(float(actual["cost_eur"] or 0.0), 4),
+                "planned_reason": str(plan_slot["reason"] or ""),
+                "planned_battery_w": round(planned_battery_w, 1),
+                "actual_battery_w": round(actual_battery_w, 1),
+                "planned_ev_w": round(planned_ev_w, 1),
+                "actual_ev_w": round(actual_ev_w, 1),
+                "planned_hp_w": round(planned_hp_w, 1),
+                "actual_hp_w": round(actual_hp_w, 1),
+            }
+        )
+    return rows
+
+
 def evaluate_latest_plan(store: LedgerStore) -> PlanEvaluation | None:
     """Evalueer het laatst opgeslagen plan tegen het grootboek."""
     plan = store.latest_plan()
@@ -182,4 +239,10 @@ def evaluate_latest_plan(store: LedgerStore) -> PlanEvaluation | None:
     return evaluate_plan(plan, intervals)
 
 
-__all__ = ["PlanEvaluation", "PlanEvaluationSlot", "evaluate_latest_plan", "evaluate_plan"]
+__all__ = [
+    "PlanEvaluation",
+    "PlanEvaluationSlot",
+    "evaluate_latest_plan",
+    "evaluate_plan",
+    "evaluate_recent_execution",
+]

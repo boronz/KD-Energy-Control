@@ -55,6 +55,7 @@ waarschuwing in de status.
 | GET | `/api/plan` | Laatste plan en optimizerstatus. |
 | GET | `/api/plan/history?limit=20` | Planmetadata. |
 | GET | `/api/plan/evaluation` | Plan-versus-werkelijkheid van het laatste plan: energie, kosten, MAE en coverage. |
+| GET | `/api/plan/execution?slots=4` | Laatste afgesloten kwartieren vergeleken met het plan dat toen van kracht was: plan- en werkelijk vermogen, afwijking, kosten en de geplande reden. |
 | GET | `/api/forecast` | Status, locatie, kwaliteit en uurpunten van de optionele forecastlaag. |
 | GET | `/api/plan/presets?days=1` | Vergelijk alle presets op dezelfde historie (perfect-foresight backtest). |
 | GET | `/api/model-health` | Per-woning modelstatus, confidence/MAE, vorige versie en evaluatie. |
@@ -136,9 +137,9 @@ warmtepomp-asset is `asset` `null` en zijn de reeksen leeg.
 | GET | `/api/ledger/summary?period=today` | `CostSummary` met per-apparaatallocatie en capaciteitstarief. |
 | GET | `/api/ledger/intervals?start=...&end=...` | Energie-intervallen en allocaties. |
 | GET | `/api/ledger/daily?days=30` | Dagreeksen voor grafieken. |
-| GET | `/api/ledger/overview?start=&end=&group=day` | KPI's, reeksen, apparaatverdeling, inzichten en vergelijking voor de Kosten-tab. |
+| GET | `/api/ledger/overview?start=&end=&group=day` | KPI's, reeksen, apparaatverdeling, inzichten en vergelijking voor de Grootboek-tab. |
 | GET | `/api/ledger/day?day=2026-12-04` | Dagdetail met duurste kwartieren en toerekening. |
-| GET | `/api/ledger/energy?start=...&end=...` | Gedownsamplede energiereeks (net, batterij, EV, zon, prijs, SoC) en per-apparaatreeksen voor de historische energiegrafiek op de Kosten-tab. |
+| GET | `/api/ledger/energy?start=...&end=...` | Gedownsamplede energiereeks (net, batterij, EV, zon, prijs, SoC) en per-apparaatreeksen voor de historische energiegrafiek op de Grootboek-tab. |
 | GET | `/api/commands?limit=30` | Recente besturingscommando's met resultaat. |
 
 Periodeformaten: `today`, `yesterday`, `week`, `month`, `30d`, `YYYY-MM`,
@@ -220,15 +221,7 @@ curl -s "http://localhost:8099/api/ev/declaration?period=2026-11" | jq '.integra
 
 ## API v1
 
-De versioned API is standaard uit en wordt per configuratie aangezet:
-
-```json
-{
-  "features": {
-    "api_v1": true
-  }
-}
-```
+De versioned API is altijd beschikbaar. De oude feature flag is vervallen.
 
 Beschikbare endpoints:
 
@@ -238,8 +231,6 @@ Beschikbare endpoints:
 | GET | `/api/v1/devices` | Apparaten, registry en contracten. |
 | GET | `/api/v1/control-plane` | Autoriteit, commando-historie en incidenten. |
 | GET | `/api/v1/control-plane/audit` | Persistent control-plane-auditlog. |
-
-Zonder de feature flag geven deze endpoints `404`.
 
 De v1-endpoints gebruiken expliciete response-modellen:
 
@@ -251,6 +242,55 @@ RuntimeStatus
 ```
 
 Daarmee blijven veldnamen en types stabiel voor externe integraties.
+
+## Taken
+
+De takenfunctie staat achter `features.tasks`. Schrijfacties vereisen
+beheerdersrechten; lezen mag iedereen.
+
+| Methode | Pad | Omschrijving |
+|---|---|---|
+| GET | `/api/tasks` | Lijst met taken, status, trace en sjablonen. |
+| GET | `/api/tasks/catalog` | Kaartcatalogus, beschikbare apparaten en capabilities. |
+| GET | `/api/tasks/templates` | Ingebouwde sjablonen. |
+| POST | `/api/tasks` | Taak aanmaken; `400` bij validatiefouten, `409` bij een dubbele id. |
+| PUT | `/api/tasks/{id}` | Taak volledig vervangen; id in pad en body moeten gelijk zijn. |
+| DELETE | `/api/tasks/{id}` | Taak verwijderen. |
+| POST | `/api/tasks/validate` | Voorstel valideren zonder op te slaan. |
+| POST | `/api/tasks/test` | Voorstel nu uitleggen tegen de actuele context. |
+| GET | `/api/tasks/export.yaml` | Alle taken als YAML-download. |
+| POST | `/api/tasks/import` | YAML importeren; body `{yaml, mode: "add"|"replace", dry_run}`. |
+| GET | `/api/tasks/{id}` | Taak met laatste trace. |
+| GET | `/api/tasks/{id}/trace` | Laatste evaluatie van één taak. |
+| POST | `/api/tasks/enabled` | `{"enabled": true}` zet de functie aan of uit. |
+| GET | `/api/tasks/notifications` | Meldingen van gebeurtenistaken. |
+| DELETE | `/api/tasks/notifications` | Meldingslijst wissen. |
+
+Voorbeeld van een validatie- of testverzoek:
+
+```json
+{
+  "task": {
+    "id": "geen_accu_voor_ev",
+    "name": "Geen accu naar de auto",
+    "kind": "policy",
+    "enabled": true,
+    "priority": 60,
+    "nodes": [
+      {"id": "c1", "type": "price_is_above", "args": {"ct": 22}, "x": 40, "y": 120},
+      {"id": "a1", "type": "ev_battery_support", "args": {"allowed": "no"}, "x": 320, "y": 120}
+    ],
+    "edges": [
+      {"source": "c1", "port": "true", "target": "a1"}
+    ]
+  }
+}
+```
+
+`POST /api/tasks/test` retourneert `valid`, `errors` en een `explanation` met
+de gevolgde route: per knoop de rol, het resultaat (`true`, `false` of `null`)
+en de gekozen poort, plus de acties die nu zouden gelden. Er wordt niets
+toegepast.
 
 ## Systeem en operations
 

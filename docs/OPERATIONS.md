@@ -86,7 +86,7 @@ Controleer na een update:
 1. `/api/health` en de systeemstatus;
 2. de eerstvolgende MPC-run (solver en `feasible`);
 3. de veiligheidslus (fasecurrenten, geen DLB-ingrepen);
-4. een testdeclaratie in de EV-tab.
+4. een testdeclaratie in **Apparaten → Laadpalen**.
 
 ## Terugval en noodprocedure
 

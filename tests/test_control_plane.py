@@ -25,7 +25,6 @@ def _command(asset_id: str, source: ControlSource, value: float = 1.0) -> Contro
 @pytest.mark.asyncio
 async def test_control_plane_safety_overrides_optimizer_and_blocks_lower_priority() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
     applied: list[ControlSource] = []
 
@@ -56,7 +55,6 @@ async def test_control_plane_safety_overrides_optimizer_and_blocks_lower_priorit
 @pytest.mark.asyncio
 async def test_control_plane_supersedes_same_or_higher_priority() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
 
     async def apply(command: ControlCommand) -> CommandResult:
@@ -78,7 +76,6 @@ async def test_control_plane_supersedes_same_or_higher_priority() -> None:
 @pytest.mark.asyncio
 async def test_control_plane_records_failed_apply() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
 
     async def apply(command: ControlCommand) -> CommandResult:
@@ -110,7 +107,6 @@ async def test_control_plane_observes_ev_current_after_acknowledge() -> None:
     from hems.core.domain import EvState, HouseState
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
 
     async def apply(command: ControlCommand) -> CommandResult:
@@ -140,7 +136,6 @@ async def test_control_plane_observes_battery_power_by_magnitude() -> None:
     from hems.core.domain import BatteryState, HouseState
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
 
     async def apply(command: ControlCommand) -> CommandResult:
@@ -166,7 +161,6 @@ async def test_control_plane_observes_battery_power_by_magnitude() -> None:
 
 def test_control_plane_records_deadman_safe_defaults_as_highest_authority() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
     plane.record_emergency(
         "geen besturingscyclus",
@@ -197,7 +191,6 @@ def test_control_plane_records_deadman_safe_defaults_as_highest_authority() -> N
 @pytest.mark.asyncio
 async def test_control_plane_expires_acknowledged_command_after_valid_until() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     events: list[str] = []
     plane = ControlPlane(config, event_sink=lambda event, _payload: events.append(event))
 
@@ -238,7 +231,6 @@ def test_intent_roundtrip_preserves_command_fields() -> None:
 @pytest.mark.asyncio
 async def test_control_plane_rejects_unsupported_device_action() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     plane = ControlPlane(config)
 
     async def apply(command: ControlCommand) -> CommandResult:
@@ -261,7 +253,6 @@ async def test_control_plane_rejects_mode_outside_contract() -> None:
     from hems.core.domain import AssetConfig, AssetKind, Capability
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = True
     config.adapters = [AdapterConfig(id="generic", type="modbus", enabled=True)]
     config.assets = [
         AssetConfig(
@@ -290,8 +281,6 @@ async def test_control_plane_rejects_mode_outside_contract() -> None:
 @pytest.mark.asyncio
 async def test_shadow_plane_records_decision_and_actual_result() -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.features.control_plane = False
-    config.features.shadow_control_plane = True
     plane = ControlPlane(config, shadow=True)
 
     async def no_hardware(command: ControlCommand) -> CommandResult:

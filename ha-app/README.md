@@ -1,7 +1,13 @@
 # KD Energy Control — Home Assistant App
 
-Deze map is de complete, self-contained Home Assistant App. Home Assistant bouwt de image
-lokaal uit `src/`; er is geen registry-image nodig.
+Deze map is de complete, self-contained Home Assistant App. Bij een update haalt Home
+Assistant de kant-en-klare multi-arch image uit GitHub Container Registry
+(`ghcr.io/boronz/kd-energy-control-addon`, tag = `version`). De image wordt door
+GitHub Actions gebouwd uit `ha-app/`; de HA-machine bouwt dus niet meer lokaal en
+er groeit geen Docker-buildcache meer op de HA-host.
+
+Voor lokaal ontwikkelen kan de App nog steeds lokaal gebouwd worden: staging
+verwijdert de `image:`-regel, waarna Supervisor de `Dockerfile` gebruikt.
 
 ## Installeren via de repository
 

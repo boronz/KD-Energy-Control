@@ -108,10 +108,61 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
 
 ### Afgerond
 
+- **EV-aansturing** in 1.146.0-beta.20: één controller in
+  `hems/runtime/ev/` (types, pure policy, actuator, controller) met vijf modi
+  (uit, PV, PV+min, Slim, Snel). PV gebruikt EVCC-achtige hysterese (60 s aan,
+  180 s uit), en Slim laat de planner het laadblok en de stroom per kwartier
+  bepalen. `_apply_slot` schrijft geen EV-stroom meer; taak-overrides en DLB
+  worden centraal toegepast. De oude `ev_control.py` en de "extern
+  slim"-voorspelling zijn verwijderd.
+- **EV-fasewissel** in 1.146.0-beta.22: volgt EVCC — eerst naar de
+  minimumstroom (nooit 0 A), dan direct wisselen terwijl de sessie doorloopt,
+  gevolgd door een meet-guard van 60 s waarin de gemeten fasen niet worden
+  gebruikt en geen tweede wissel start. Fasewisselen staat standaard uit en is
+  via een selectievakje op de laadpagina aan te zetten; bij een niet
+  ondersteunde wissel volgt een backoff van 10 min.
+
+- **Live-UI** in 1.146.0-beta.23: de status pollt elke seconde terwijl
+  prijzen/plan (60 s), kosten (per pagina) en warmtepomp/taken (5 s) op hun
+  oude cadans blijven; de poll pauzeert bij een verborgen tab en overlap.
+  Formulierwaarden (selects, checkboxen, config-velden) worden niet
+  overschreven zolang de gebruiker ze bewerkt; de vehicle-select en
+  waarschuwingslijst worden niet onnodig herbouwd. Live data gaat nog
+  via polling; de renderer is losgekoppeld van formulierwaarden zodat SSE later
+  alleen de transportlaag hoeft te vervangen.
+- **EV-autorisatiefix** in 1.146.0-beta.24: na een 0 A-stop kan de RAEDIAN
+  terugvallen naar "wacht op autorisatie". De policy blokkeerde in niet-`fast`-
+  modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
+  Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
+  (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
+  live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
+  (`optimizer.prefer_full_power`) uit main.
+- **Add-on-images via GHCR** in 1.146.0-beta.28: GitHub Actions bouwt de
+  multi-arch App-image (amd64/aarch64) en publiceert die als
+  `ghcr.io/boronz/kd-energy-control-addon:<versie>`. Supervisor pulled de image
+  bij updates; lokaal stagen verwijdert de `image:`-regel om lokaal te bouwen.
+  Dit voorkomt de Docker-buildcache-groei op de HA-host.
+- **Beveiligings-UI** in 1.146.0-beta.27: Instellingen → Algemeen & net
+  bevat planlimiet, curve, meterkasttemperatuur, DLB-start, noodafschakeling
+  en de herstelinstellingen; het Veiligheidslus-paneel toont DLB-start,
+  noodrem en herstelfase. De oude marge-/DLB-velden zijn uit de UI verwijderd.
+- **DLB-curve en noodafschakeling** in 1.146.0-beta.26: DLB start bij
+  25,5 A gemeten, noodafschakeling bij 27 A (alles aanstuurbaar → 0, accu-
+  ontlading uitgezonderd). Herstel gaat in de volgorde warmtepomp/stekkers →
+  EV op minimum met +1 A/5 s → batterij. Tijdens nood/herstel pauzeren de
+  normale EV-, plan- en batterijbesturing; verouderde CT-metingen blokkeren
+  nieuwe ingrepen. De oude vaste DLB-velden zijn vervallen.
+- **Aansluiting benutten** in 1.146.0-beta.25: de planner plant standaard tot
+  `fuse_a - 1 A` per fase (24 A bij 3×25 A) via `grid.plan_limit_a`; de oude
+  `safety_margin_a` beïnvloedt de planning niet meer. Nieuwe pure module
+  `hems/core/protection.py` met B/C/D/gG-curves en thermische derating op
+  meterkasttemperatuur (standaard 25 °C). Volgende stap: DLB op de curve
+  (start 25,5 A, noodafschakeling 27 A, gefaseerd herstel met EV-ramp).
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;
 - Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC;
@@ -207,8 +258,9 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
 - herstelde sectiesluiting voor Kosten, Laden, Warmtepomp en Instellingen;
 - KPI-strip op de laadpagina en live-statusstrook op de warmtepomp-pagina;
 - geforceerde planhertoepassing na DLB voorkomt een blijvend safety-setpoint;
-- lokale self-consumption alleen bij expliciete plannerkeuze of
-  `max_self_consumption`; een Hold blijft Hold;
+- lokale self-consumption bij expliciete plannerkeuze of
+  `max_self_consumption`; in zelfvoorzienend is het de standaard; een Hold
+  blijft Hold;
 - warmtepomp-nullwaarden crashen de veiligheids- en grootboeklus niet meer;
   dead-man wordt niet meer onbedoeld geactiveerd door een ontbrekende meting;
 - DLB wacht na een EV-commando op meetfeedback en voorkomt stapelen op oude
@@ -226,11 +278,11 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
 - control-plane-roadmap en fase 0-voorbereiding op `beta/control-plane`
   (feature flags, ADR's, pluginmatrix, beta-testomgeving);
 - fase 1 (deel 1): meetcontract met bron-/ontvangsttijd, kwaliteit en sequence;
-  Deye-CT-brontijd, stale-helper en data-health-gate achter de feature flag;
+  Deye-CT-brontijd, stale-helper en data-health-gate (flag later verwijderd);
 - fase 1 (deel 1) live read-only gevalideerd op de Deye/Waveshare;
 - device registry met rollen en expliciete plugin-action-contracten;
 - control-plane-fundering met prioriteiten, per-asset lock,
-  commandolevenscyclus en `/api/control-plane`, achter de feature flag;
+  commandolevenscyclus en `/api/control-plane` (flag later verwijderd);
 - beta draait als lokale Home Assistant-app `KD Energy Control Beta`
   (eigen slug, Ingress en Deye-configuratie);
 - eerste live Deye SET_POWER-test uitgevoerd en productie veilig hersteld;
@@ -243,7 +295,7 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
 - fase 2 afgerond: expliciete intentlaag, contractvalidatie en live
   autoriteits-/DLB-tests;
 - fase 3: plugincontracten, conformanceharness en pluginbouwdocumentatie;
-- API v1 achter feature flag met status, devices, control-plane en audit;
+- API v1 met status, devices, control-plane en audit (flag later verwijderd);
 - planvalidatie tegen devicecontracten en een complexe-woningtest;
 - persistent control-plane-audit zichtbaar in het dashboard;
 - OCPP is voorlopig uit de codebase verwijderd; RAEDIAN/Alfen blijven de
@@ -254,14 +306,16 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
   audit, diagnostics, volledige SQLite-back-up en gestagede restore;
 - voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
 - shadow mode voor de control-plane met vergelijking van gewenste en echte
-  commandoresultaten, live gevalideerd op de Deye zonder productie-impact;
+  commandoresultaten, live gevalideerd op de Deye zonder productie-impact
+  (later uit de runtime verwijderd);
 - EV-laag herschreven naar één state machine:
   - `off` stopt, `pv`/`min_pv` starten op PV of minimum+PV;
   - `smart` start op planner-laadblokken;
   - `fast` maakt altijd maximaal vermogen beschikbaar; Tibber/auto bepalen
     start/stop en HEMS start daar geen sessie;
-- tijdens EV-laden volgt de batterij het planner-target buiten de local
-  CT-loop; geen automatische batterij-ondersteuning voor de EV;
+- buiten zelfvoorzienend volgt de batterij tijdens EV-laden het
+  planner-target buiten de local CT-loop; in zelfvoorzienend geldt de
+  local-CT-regel, tenzij een taak accu-steun blokkeert;
 - in `pv`-modus gaat PV-overschot eerst naar de EV;
 - na de sessie direct terug naar CT-loop/plan;
 - accu-ondersteuningsknop alleen in `fast`;
@@ -271,9 +325,87 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
   pv/min_pv op basis van PV-overschot; een fasewissel onderbreekt de sessie
   kort en hervat daarna automatisch;
 - EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
-  eerste CT-meting lokt geen valse DLB-ingreep uit;
-- optimizeroptie `prefer_full_power` laadt EV en netgeladen batterij bij
-  voorkeur in volledige vermogensblokken in de goedkoopste kwartieren.
+  eerste CT-meting lokt geen valse DLB-ingreep uit.
+- **Taken** (branch `beta/tasks`, feature flag `features.tasks`, standaard
+  uit): gebruikers stellen zelf beleid- en gebeurtenistaken samen uit een
+  gesloten kaartcatalogus op een canvas met Ja/Nee/Onbekend-vertakkingen
+  zonder code per randgeval;
+  - planner-randvoorwaarden voor EV-accusteun, netladen, maximale laadprijs en
+    een SOC-vloer tot een tijdstip, gerespecteerd door zowel de MILP als de
+    heuristische fallback;
+  - `ControlSource.TASK` met autoriteit 60 voor eenmalige acties; aangehouden
+    acties gaan als override door de bestaande EV-, accu- en warmtepompregelaars;
+  - REST-API, Taken-tab met **canvas-editor** (sleepbare kaarten,
+    Ja/Nee/Onbekend-poorten, actieketens, slepen van poort naar kaart,
+    verbindingen verwijderen, pan/zoom, inspector), sjablonen, uitleg- en
+    testknop, trace en meldingen;
+  - taken zijn een graaf (`nodes`/`edges`); het oude kolommenmodel wordt bij
+    het laden automatisch als lineaire graaf gemigreerd;
+  - drie-waarden-logica (onbekend blokkeert), stapelende grenzen,
+    prioriteit voor tegenstrijdige standen en een circuit breaker na vijf
+    mislukte opdrachten;
+  - aparte beta-add-on `kd_energy_control_tasks_beta` en
+    `docker-compose.tasks-beta.yml`;
+  - de full-power-laadblokken uit main (`optimizer.prefer_full_power` en
+    `optimizer.full_power_penalty_eur_kwh`) zijn behouden en werken samen met
+    de nieuwe planner;
+  - graafvalidatie weigert cycli, dubbele inkomende verbindingen, meerdere
+    verbindingen per poort, onbereikbare kaarten en een tweede startpunt bij
+    een gebeurtenis;
+  - YAML import/export met validatie, dry-run, toevoegen/vervangen en
+    automatische layout als posities ontbreken;
+  - mobiele canvas-first indeling; het canvas staat bovenaan en de
+    taakgegevens scrollen eronder.
+  - **Zelfvoorzienend**: de planner schrijft per kwartier
+    `battery_mode`/`battery_reason` (`self_consumption`, `hold` of
+    `setpoint`). De lokale CT-loop is de standaard (als
+    `local_self_consumption` aan staat), behalve bij een laadplan of een
+    importprijs onder de laadprijsdrempel (round-trip + degradatie); in die
+    gevallen plant de planner een hold. De runtime voert de mode uit en stuurt
+    bij `self_consumption` alleen de release, daarna geen hold/setpoint meer.
+    Een taak die ontladen of accu-steun voor de auto blokkeert, blijft leidend;
+    bij het bereiken van de accu-reserve gaat de accu ook naar 0 W.
+- **Plan** in 1.146.0-beta.12: 24-uurs balkgrafiek, per-asset-tabel met
+  aandeel/kosten/reden, uitvoering van de laatste vier kwartieren (plan versus
+  werkelijk) en een rail met volgende solve, planregels, presets en
+  waarschuwing. Nieuw: `GET /api/plan/execution` vergelijkt kwartieren met het
+  plan dat toen van kracht was. In 1.146.0-beta.13 is de grafiek een
+  gestapelde balkgrafiek per apparaat met schakelbare reeksen en een
+  meeschalende nullijn; in 1.146.0-beta.14 zoomt de grafiek met prijs- en
+  SoC-lijnen en een hover-tooltip; in 1.146.0-beta.15 lijnen de prijs-/SoC-
+  lijnen correct uit bij elke zoomstand; in 1.146.0-beta.16 staat de grafiek
+  altijd op kwartierbalken en is zoomen alleen nog voor detail; in
+  1.146.0-beta.17 heeft de grafiek een vaste vermogensschaal op de
+  zekeringcapaciteit (±17 kW bij 3×25 A) en een prijsniveau-gradient op de
+  achtergrond; in 1.146.0-beta.18 loopt die gradient verticaal (boven duur,
+  onder goedkoop); in 1.146.0-beta.19 rekenen de balken gemiddelde kW per
+  kwartier (voorheen kWh op een kW-as).
+- **Taken** in 1.146.0-beta.11: drieluik met automatiseringen en sjablonen
+  links, canvas met kruimelpad en Simuleren/Activeren in het midden en de
+  inspector rechts; geen editor-modal meer, wel Dupliceren, uitvoerlog per
+  knoop en canvasstatistieken. Meldingen- en Nu-actief-paneel zijn vervangen
+  door een compacte strip.
+- **Overzicht** in 1.146.0-beta.10: NU-kaart met actie, vijf metingen en
+  fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast
+  elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking,
+  taken en waarschuwingen. `/api/ledger/day` levert per asset ook de herkomst
+  (net/zon/accu) in kWh.
+- **Grootboekfix** in 1.146.0-beta.10: één vermogenssample van een EV,
+  warmtepomp of slimme stekker werd als kWh geboekt; de fallback rekent nu met
+  de intervalduur en heeft een regressietest.
+- **UI-rework** in 1.146.0-beta.9: één licht designsysteem (warm neutraal,
+  groen accent, 4px-raster, radii 4/8/12) met vaste topbar en acht tabs
+  (Overzicht, Plan, Grootboek, Uitleg, Taken, Apparaten, Systeem, Instellingen);
+  per scherm een hoofdkolom met een rail van 360px; nieuwe Uitleg-pagina;
+  Apparaten als hub met sub-tabs Laadpalen en Warmtepomp (deep links `#laden`
+  en `#warmtepomp` blijven werken); Systeem blijft een eigen tab. Het donkere
+  thema en de themaknop zijn vervallen. Alle bestaande DOM-id's, routes en
+  API-koppelingen zijn behouden.
+- **Opgeruimd** in 1.146.0-beta.6: dode engine-methodes
+  (`_apply_battery_hold`, `_apply_battery_assist`, `_fuse_limited_*`), de
+  genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en
+  `max_ev_pause_s`, en de vijf verouderde feature flags. Oude configuraties
+  worden bij het laden gemigreerd.
 
 ### Volgende stappen
 
@@ -283,7 +415,10 @@ Laatst bijgewerkt: **2026-12-11**, versie **1.145.8**.
 - forecastkwaliteit op lange historie valideren en in shadow mode draaien;
 - hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
-- OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase.
+- OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase;
+- taken op echte hardware en met echte gebruikers valideren;
+- kaartcatalogus uitbreiden (stekkers, notificaties, warmtepomp);
+- samenvoegen/ANY/ALL, meerdere triggers en pushmeldingen toevoegen.
 
 ## 4. Repositorykaart
 

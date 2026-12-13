@@ -131,7 +131,10 @@ class LedgerRecorder:
                 battery_charge.append((ts, max(0.0, power)))
                 battery_discharge.append((ts, max(0.0, -power)))
             elif kind in (AssetKind.EV_CHARGER.value, AssetKind.HEAT_PUMP.value, AssetKind.SMART_PLUG.value) and power > 0:
-                loads[asset_id] = loads.get(asset_id, 0.0) + max(0.0, power)
+                # Noodfallback zolang er nog geen trapezium over meerdere
+                # samples is: vermogen maal intervalduur, in kWh.
+                hours = (end - start).total_seconds() / 3600.0
+                loads[asset_id] = max(loads.get(asset_id, 0.0), max(0.0, power) / 1000.0 * hours)
 
         solar = _trapezoid(pv_power, start, end)
         charge = _trapezoid(battery_charge, start, end)
@@ -158,11 +161,11 @@ class LedgerRecorder:
                         break
         outdoor_temp = round(sum(outdoor_values) / len(outdoor_values), 2) if outdoor_values else None
         load_energy = {asset_id: _trapezoid(samples, start, end) for asset_id, samples in load_samples.items()}
-        ev_kwh = sum(value for asset_id, value in load_energy.items() if self._kind(asset_rows, asset_id) == AssetKind.EV_CHARGER.value)
-        hp_kwh = sum(value for asset_id, value in load_energy.items() if self._kind(asset_rows, asset_id) == AssetKind.HEAT_PUMP.value)
         for asset_id, value in load_energy.items():
             if value > 1e-9:
                 loads[asset_id] = value
+        ev_kwh = sum(value for asset_id, value in loads.items() if self._kind(asset_rows, asset_id) == AssetKind.EV_CHARGER.value)
+        hp_kwh = sum(value for asset_id, value in loads.items() if self._kind(asset_rows, asset_id) == AssetKind.HEAT_PUMP.value)
 
         measured_load = import_kwh + solar + discharge - export_kwh - charge
         baseload = max(0.0, measured_load - ev_kwh - hp_kwh)

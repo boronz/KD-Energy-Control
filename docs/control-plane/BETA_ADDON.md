@@ -51,8 +51,11 @@ De configuratie moet:
 - alleen de Deye-adapter bevatten;
 - `control_enabled=false` hebben;
 - `safe_mode=true` en `optimizer.dry_run=true` hebben;
-- `features.data_health=true` en `features.control_plane=true` hebben;
 - geen HA-, ERE- of MQTT-tokens bevatten.
+
+Sinds 1.146.0-beta.6 staan de control-plane en de data-health-gate altijd aan;
+de bijbehorende feature flags zijn vervallen. Oude configuraties met die
+sleutels worden bij het laden genegeerd.
 
 ## Later
 
@@ -79,8 +82,6 @@ alleen Deye-adapter
 control_enabled = false
 safe_mode = true
 optimizer.dry_run = true
-features.data_health = true
-features.control_plane = true
 geen HA/ERE/MQTT-tokens
 ```
 

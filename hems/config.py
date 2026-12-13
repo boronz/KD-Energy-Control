@@ -28,9 +28,10 @@ from .core.domain import (
     StrategyName,
     TaxTable,
 )
+from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.145.8"
+VERSION = "1.150.0"
 
 
 # ---------------------------------------------------------------------------
@@ -276,7 +277,15 @@ class GridConfig(BaseModel):
     phases: int = 3
     fuse_a: float = 25.0
     voltage_v: float = 230.0
+    #: Verouderde marge; wordt niet meer door de planner gebruikt. De
+    #: veiligheidslaag gebruikt hem tot de curve-DLB is ingevoerd.
     safety_margin_a: float = 1.0
+    #: Planningslimiet per fase. ``None`` = fuse_a - 1 A veiligheidsbuffer.
+    plan_limit_a: float | None = None
+    #: Karakteristiek van de hoofdbeveiliging (B/C/D-automaat of gG-zekering).
+    protection_curve: Literal["B", "C", "D", "gG"] = "B"
+    #: Omgevingstemperatuur van de meterkast voor de thermische derating.
+    ambient_c: float = 25.0
     max_import_w: float | None = None
     max_export_w: float | None = None
     heavy_connection: bool = False
@@ -294,6 +303,19 @@ class GridConfig(BaseModel):
         if not 5 <= value <= 200:
             raise ValueError("hoofdzekering moet tussen 5 en 200 A liggen")
         return value
+
+    @field_validator("ambient_c")
+    @classmethod
+    def _ambient(cls, value: float) -> float:
+        if not 0 <= value <= 60:
+            raise ValueError("omgevingstemperatuur moet tussen 0 en 60 °C liggen")
+        return value
+
+    @model_validator(mode="after")
+    def _plan_limit(self) -> GridConfig:
+        if self.plan_limit_a is not None and not 1.0 <= self.plan_limit_a <= self.fuse_a:
+            raise ValueError("plan_limit_a moet tussen 1 en fuse_a liggen")
+        return self
 
 
 class TariffConfig(BaseModel):
@@ -529,6 +551,19 @@ class EvConfig(BaseModel):
     #: Korte laadpauzes binnen deze tijd worden aan dezelfde sessie gekoppeld.
     session_merge_gap_s: int = 600
     control_interval_s: float = 5.0
+    #: PV: hoelang het overschot boven de minimumstroom moet blijven voordat
+    #: een sessie start (EVCC-achtige hysterese).
+    enable_delay_s: float = 60.0
+    #: PV: hoelang het overschot onder de minimumstroom mag zakken voordat de
+    #: sessie stopt.
+    disable_delay_s: float = 180.0
+    #: Automatisch 1/3-fase wisselen in PV en PV+min. In Slim en Snel staat de
+    #: fase altijd vast op de geconfigureerde waarde.
+    #:
+    #: Standaard uit: een fasewissel onderbreekt bij sommige auto's/laadpalen
+    #: de sessie (opnieuw aansluiten of autoriseren nodig). Alleen aanzetten
+    #: als de combinatie auto/laadpaal fasewisselen zonder sessieverlies doet.
+    switch_phases: bool = False
     soc_source: Literal["charger", "home_assistant"] = "charger"
     soc_entity: str = ""
     range_entity: str = ""
@@ -685,6 +720,7 @@ class OptimizerConfig(BaseModel):
     #: Laad EV en batterij bij voorkeur in volledige vermogensblokken in de
     #: goedkoopste kwartieren, in plaats van gedeeltelijk over meer kwartieren.
     prefer_full_power: bool = True
+    #: Boete op deelbelasting waarmee de volledige-blokvoorkeur wordt afgedwongen.
     full_power_penalty_eur_kwh: float = 1.0
     peak_penalty_eur_kw: float = 0.0
     soft_constraint_penalty_eur_kwh: float = 50.0
@@ -693,12 +729,13 @@ class OptimizerConfig(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_legacy_horizon(cls, data: Any) -> Any:
-        # horizon_h is vervallen; oude configuraties mogen er nog één keer in
-        # staan zonder de hele configuratie te laten falen.
-        if isinstance(data, dict) and "horizon_h" in data:
-            data = dict(data)
-            data.pop("horizon_h", None)
+    def _drop_legacy_and_cross_branch(cls, data: Any) -> Any:
+        """Verwijder vervallen velden uit oude configuraties."""
+
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        data.pop("horizon_h", None)
         return data
 
     @field_validator("full_power_penalty_eur_kwh")
@@ -719,26 +756,56 @@ class OptimizerConfig(BaseModel):
 class SafetyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     interval_s: float = 1.0
-    dlb_enabled: bool = True
-    emergency_margin_a: float = 0.0
     deadman_timeout_s: int = 300
     write_throttle_s: float = 30.0
     ev_reduction_step_a: float = 1.0
     ev_throttle_grace_s: float = 8.0
     ev_feedback_settle_s: float = 5.0
+    #: Verouderde DLB-instellingen (oude vaste drempel). Blijven voor
+    #: compatibiliteit; de curve-DLB gebruikt de drempels hieronder.
     dlb_overload_delay_s: float = 5.0
     dlb_emergency_extra_a: float = 5.0
     dlb_overload_max_s: float = 30.0
     dlb_recovery_s: float = 30.0
-    max_ev_pause_s: int = 900
+    #: Fasecurrent (gemeten) waarbij de DLB begint bij te sturen.
+    #: None = fuse_a + 0,5 A (25,5 A bij 3x25 A).
+    dlb_start_a: float | None = None
+    #: Fasecurrent (gemeten) waarbij alle aanstuurbare verbruikers naar 0 gaan.
+    #: None = fuse_a + 2 A (27 A bij 3x25 A).
+    emergency_cutoff_a: float | None = None
+    #: Herstel start pas onder cutoff - deze marge.
+    emergency_release_margin_a: float = 1.0
+    #: Wachttijd onder de release-drempel voordat herstel begint; verdubbelt
+    #: na elke nieuwe noodafschakeling (max recovery_backoff_max_s).
+    emergency_release_s: float = 30.0
+    recovery_backoff_max_s: float = 300.0
+    #: Na het herstel: hoe lang warmtepomp/stekkers stabiel moeten zijn.
+    recovery_loads_stable_s: float = 60.0
+    #: Daarna EV op minimum; hoe lang dat stabiel moet zijn.
+    recovery_ev_min_s: float = 60.0
+    #: EV-ramp na herstel: stapgrootte en interval.
+    recovery_ev_step_a: float = 1.0
+    recovery_ev_step_s: float = 5.0
     watchdog_enabled: bool = True
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_legacy_margin(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "fuse_margin_a" in data:
-            data = dict(data)
-            data.pop("fuse_margin_a", None)
+    def _drop_legacy(cls, data: Any) -> Any:
+        """Verwijder veiligheidsvelden die nooit zijn aangesloten.
+
+        Ze stonden wel in oude configuraties en wekten de indruk dat DLB of de
+        EV-pauze instelbaar was. Ze worden bij het laden genegeerd.
+        """
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for key in (
+            "fuse_margin_a",
+            "dlb_enabled",
+            "emergency_margin_a",
+            "max_ev_pause_s",
+        ):
+            data.pop(key, None)
         return data
 
     @field_validator("dlb_recovery_s")
@@ -943,14 +1010,50 @@ def _legacy_ha_entities(kind: AssetKind, entities: dict[str, Any]) -> dict[str, 
     return source
 
 class FeatureFlags(BaseModel):
-    """Nieuwe architectuurfasen zijn standaard uit."""
+    """Nieuwe features die nog niet algemeen beschikbaar zijn."""
 
     model_config = ConfigDict(extra="forbid")
-    control_plane: bool = False
-    shadow_control_plane: bool = False
-    data_health: bool = False
-    multi_asset: bool = False
-    api_v1: bool = False
+    tasks: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired(cls, data: Any) -> Any:
+        """Verwijder flags van features die inmiddels altijd aan staan."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for key in (
+            "control_plane",
+            "shadow_control_plane",
+            "data_health",
+            "multi_asset",
+            "api_v1",
+        ):
+            data.pop(key, None)
+        return data
+
+
+class TasksConfig(BaseModel):
+    """Door de gebruiker programmeerbare taken."""
+
+    model_config = ConfigDict(extra="forbid")
+    interval_s: float = 5.0
+    max_tasks: int = 25
+    items: list[Task] = Field(default_factory=list)
+
+    @field_validator("interval_s")
+    @classmethod
+    def _interval(cls, value: float) -> float:
+        if not 1.0 <= float(value) <= 300.0:
+            raise ValueError("taken-interval moet tussen 1 en 300 seconden liggen")
+        return float(value)
+
+    @field_validator("max_tasks")
+    @classmethod
+    def _max_tasks(cls, value: int) -> int:
+        if not 1 <= int(value) <= 200:
+            raise ValueError("max_tasks moet tussen 1 en 200 liggen")
+        return int(value)
 
 
 class HemsConfig(BaseModel):
@@ -968,6 +1071,7 @@ class HemsConfig(BaseModel):
     optimizer: OptimizerConfig = Field(default_factory=OptimizerConfig)
     forecast: ForecastConfig = Field(default_factory=ForecastConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
+    tasks: TasksConfig = Field(default_factory=TasksConfig)
     ledger: LedgerConfig = Field(default_factory=LedgerConfig)
     ere: EreConfig = Field(default_factory=EreConfig)
     compensation: CompensationConfig = Field(default_factory=CompensationConfig)
