@@ -1276,6 +1276,8 @@ class HemsRuntime:
         return round(target, 1)
 
     async def _apply_slot(self, plan: Plan, slot: PlanSlot, *, force: bool = False) -> None:
+        if self.safety_status.emergency_active:
+            return
         now = datetime.now(UTC)
         commands: list[ControlCommand] = []
         if (
@@ -1900,6 +1902,9 @@ class HemsRuntime:
         )
 
     async def _ev_control_step(self) -> None:
+        if self.safety_status.emergency_active:
+            self._ev_status_reason = "noodafschakeling"
+            return
         if not self.config.ev.enabled or self.config.optimizer.dry_run:
             self._ev_status_reason = "dry-run" if self.config.optimizer.dry_run else ""
             return
@@ -2149,8 +2154,10 @@ class HemsRuntime:
             try:
                 await self.refresh_house()
                 now = datetime.now(UTC)
-                await self._dispatch_quarter(now)
-                guarded = await self._guard_battery_headroom(now)
+                guarded = False
+                if not self.safety_status.emergency_active:
+                    await self._dispatch_quarter(now)
+                    guarded = await self._guard_battery_headroom(now)
                 ev = self.house.ev
                 status, commands = self.safety.evaluate(
                     self.house.meter, ev, self.plan, self.house.assets, now
@@ -2180,13 +2187,11 @@ class HemsRuntime:
                     with contextlib.suppress(Exception):
                         self.store.log_command(command, result)
                 previous_dlb = self.safety_status.dlb_active
+                previous_emergency = self.safety_status.emergency_active
                 self.safety_status = status
                 if (
-                    previous_dlb
-                    and not status.dlb_active
-                    and self.plan is not None
-                    and self.config.ev.mode == "smart"
-                ):
+                    (previous_dlb and not status.dlb_active) or (previous_emergency and not status.emergency_active)
+                ) and self.plan is not None and self.config.ev.mode == "smart":
                     # Alleen de planner mag na DLB opnieuw een plan toepassen.
                     # In fast/pv-modi bepaalt de laadpaal/gebruiker start/stop.
                     recovery_slot = self._slot_at(self.plan, datetime.now(UTC))

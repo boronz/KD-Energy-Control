@@ -135,6 +135,34 @@ def trip_time_s(config: Any, current_phase_a: float) -> float | None:
     return 0.0
 
 
+def dlb_start_a(config: Any) -> float:
+    """Fasecurrent waarbij de DLB begint bij te sturen (standaard fuse + 0,5 A)."""
+
+    safety = getattr(config, "safety", None)
+    configured = getattr(safety, "dlb_start_a", None) if safety is not None else None
+    if configured is not None:
+        return max(1.0, float(configured))
+    return max(1.0, float(config.grid.fuse_a) + 0.5)
+
+
+def emergency_cutoff_a(config: Any) -> float:
+    """Fasecurrent waarbij alle aanstuurbare verbruikers naar 0 gaan."""
+
+    safety = getattr(config, "safety", None)
+    configured = getattr(safety, "emergency_cutoff_a", None) if safety is not None else None
+    if configured is not None:
+        return max(1.0, float(configured))
+    return max(1.0, float(config.grid.fuse_a) + 2.0)
+
+
+def emergency_release_a(config: Any) -> float:
+    """Fasecurrent waaronder de noodafschakeling mag herstellen."""
+
+    safety = config.safety
+    margin = max(0.0, float(getattr(safety, "emergency_release_margin_a", 1.0)))
+    return max(1.0, emergency_cutoff_a(config) - margin)
+
+
 def allowed_current_a(config: Any, duration_s: float) -> float:
     """Hoogste fasecurrent die volgens de curve ``duration_s`` mag aanhouden."""
 
@@ -160,6 +188,9 @@ __all__ = [
     "allowed_current_a",
     "ambient_factor",
     "curve",
+    "dlb_start_a",
     "effective_nominal_a",
+    "emergency_cutoff_a",
+    "emergency_release_a",
     "trip_time_s",
 ]

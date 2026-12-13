@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.25**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.26**.
 
 ### Afgerond
 
@@ -139,6 +139,12 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.25**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **DLB-curve en noodafschakeling** in 1.146.0-beta.26: DLB start bij
+  25,5 A gemeten, noodafschakeling bij 27 A (alles aanstuurbaar → 0, accu-
+  ontlading uitgezonderd). Herstel gaat in de volgorde warmtepomp/stekkers →
+  EV op minimum met +1 A/5 s → batterij. Tijdens nood/herstel pauzeren de
+  normale EV-, plan- en batterijbesturing; verouderde CT-metingen blokkeren
+  nieuwe ingrepen. De oude vaste DLB-velden zijn vervallen.
 - **Aansluiting benutten** in 1.146.0-beta.25: de planner plant standaard tot
   `fuse_a - 1 A` per fase (24 A bij 3×25 A) via `grid.plan_limit_a`; de oude
   `safety_margin_a` beïnvloedt de planning niet meer. Nieuwe pure module

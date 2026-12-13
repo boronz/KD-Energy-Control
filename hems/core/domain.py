@@ -761,6 +761,12 @@ class SafetyStatus(DomainModel):
     headroom_a: float = 25.0
     dlb_active: bool = False
     tripped: bool = False
+    #: Noodafschakeling actief (alle aanstuurbare verbruikers op 0).
+    emergency_active: bool = False
+    #: Fase van het gefaseerde herstel: "", wait, loads, ev_min, ev_ramp, done.
+    recovery_phase: str = ""
+    dlb_start_a: float | None = None
+    emergency_cutoff_a: float | None = None
     actions: list[str] = Field(default_factory=list)
     last_action: str = ""
     watchdog_ok: bool = True

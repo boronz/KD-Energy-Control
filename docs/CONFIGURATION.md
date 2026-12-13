@@ -48,19 +48,31 @@ lezen en alleen de beheerder wijzigen.
 }
 ```
 
-De veiligheidslus gebruikt `fuse_a − safety_margin_a` als harde grens per fase. Bij
-`3×25 A` is dat standaard 24 A. De optimizer gebruikt dezelfde grens.
-`safety.ev_throttle_grace_s` (standaard 8 s) bepaalt hoe lang de lader krijgt om een
-stroomverlaging te volgen voordat de batterijlaadstroom wordt verlaagd.
-`safety.dlb_recovery_s` (standaard 30 s) houdt de verlaging vast voordat de EV
-weer mag opschalen, zodat de lader niet gaat pendelen.
+De planner plant standaard tot `grid.plan_limit_a` (`fuse_a − 1 A`, dus 24 A per
+fase bij 3×25 A). De veiligheidslus gebruikt twee drempels op de **gemeten**
+fasecurrent:
 
-`safety.dlb_overload_delay_s` (standaard 5 s) is de bevestigingstijd voor een
-kleine overbelasting. `safety.dlb_emergency_extra_a` (standaard 5 A) bepaalt
-wanneer DLB zonder wachttijd mag ingrijpen. Na
-`safety.dlb_overload_max_s` (standaard 30 s) gaat de EV naar 0 A. Een
-verouderde CT-meting schakelt de wachttijd uit, zodat de beveiliging niet op
-oude data blijft wachten.
+- `safety.dlb_start_a` (standaard `fuse_a + 0,5 A` = 25,5 A): hier begint de
+  DLB bij te sturen — eerst de EV, daarna slimme stekkers/warmtepomp, daarna de
+  batterij.
+- `safety.emergency_cutoff_a` (standaard `fuse_a + 2 A` = 27 A):
+  **noodafschakeling**. Alle aanstuurbare verbruikers gaan naar 0: EV 0 A,
+  slimme stekkers en warmtepomp uit, accu-laden 0 W. Een accu die ontlaadt of
+  teruglevert blijft ongemoeid (die verlaagt de netstroom juist).
+
+Na een noodafschakeling start het herstel pas onder
+`emergency_cutoff_a − emergency_release_margin_a` (standaard 26 A) gedurende
+`emergency_release_s` (30 s; verdubbelt na elke nieuwe noodafschakeling tot
+`recovery_backoff_max_s`). Daarna komen **eerst de warmtepomp en slimme
+stekkers** terug; na `recovery_loads_stable_s` (60 s) gaat de **EV op
+minimumstroom**, en na `recovery_ev_min_s` (60 s) rampt de EV met
+`recovery_ev_step_a` per `recovery_ev_step_s` (standaard 1 A per 5 s) naar het
+doel. De **batterij** volgt pas daarna de normale regeling. Een verouderde
+CT-meting schakelt alle nieuwe ingrepen uit.
+
+De oude velden `dlb_overload_delay_s`, `dlb_emergency_extra_a`,
+`dlb_overload_max_s` en `dlb_recovery_s` zijn vervallen en worden niet meer
+gebruikt.
 
 ## Eerste installatie: prijsbron-wizard
 

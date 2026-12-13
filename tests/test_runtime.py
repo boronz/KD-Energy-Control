@@ -83,6 +83,7 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     config.grid.fuse_a = 25
     config.grid.safety_margin_a = 1
     config.safety.ev_throttle_grace_s = 3.0
+    config.safety.dlb_overload_delay_s = 0.0
     if not any(asset.id == "battery" for asset in config.assets):
         config.assets.append(
             AssetConfig(
@@ -97,8 +98,8 @@ def test_safety_controller_reduces_battery_charge_when_ev_does_not_follow() -> N
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
-        power_import_w=8000.0,
-        current_l1_a=30.0,
+        power_import_w=14000.0,
+        current_l1_a=26.5,
         current_l2_a=20.0,
         current_l3_a=20.0,
         phases=3,
@@ -194,37 +195,30 @@ async def test_battery_headroom_guard_backs_off_before_ev(tmp_path, monkeypatch)
     assert commands[-1].asset_id == runtime.config.battery.asset_id
 
 
-def test_dlb_steps_down_to_minimum_before_zero() -> None:
+def test_dlb_trims_ev_between_start_and_emergency() -> None:
     from hems.core.domain import EvState
     from hems.runtime.safety import SafetyController
 
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.grid.fuse_a = 25
-    config.grid.safety_margin_a = 0
-    config.safety.ev_throttle_grace_s = 8.0
+    config.safety.dlb_overload_delay_s = 0.0
     controller = SafetyController(config)
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
-        power_import_w=30000.0,
-        current_l1_a=40.0,
+        power_import_w=14000.0,
+        current_l1_a=26.5,
         current_l2_a=20.0,
         current_l3_a=20.0,
         phases=3,
     )
     ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
 
-    _, first = controller.evaluate(meter, ev, None, now=now)
+    status, first = controller.evaluate(meter, ev, None, now=now)
+    assert status.dlb_active is True
+    assert status.emergency_active is False
     assert first
-    assert first[0].value == 6.0
-
-    ev_min = ev.model_copy(update={"current_a": 6.0})
-    _, hold = controller.evaluate(meter, ev_min, None, now=now + timedelta(seconds=2))
-    assert not hold
-
-    _, zero = controller.evaluate(meter, ev_min, None, now=now + timedelta(seconds=10))
-    assert zero
-    assert zero[0].value == 0.0
+    assert first[0].value == pytest.approx(15.0, abs=0.2)  # 16 - (26,5 - 25,5)
 
 
 def test_safety_controller_reduces_ev_current(tmp_path) -> None:
@@ -279,6 +273,136 @@ def test_optimizer_params_use_plan_limit(tmp_path) -> None:
     assert params.grid_safety_margin_a == pytest.approx(1.0)
 
 
+def test_emergency_cutoff_switches_controllable_loads_off() -> None:
+    from hems.core.domain import AssetKind, EvState
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.assets.append(
+        AssetConfig(id="heat_pump", name="WP", kind=AssetKind.HEAT_PUMP, adapter="sim", enabled=True)
+    )
+    config.assets.append(
+        AssetConfig(id="plug", name="Plug", kind=AssetKind.SMART_PLUG, adapter="sim", enabled=True)
+    )
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=25000.0,
+        current_l1_a=28.0,
+        current_l2_a=20.0,
+        current_l3_a=20.0,
+        phases=3,
+    )
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    states = [
+        AssetState(asset_id="heat_pump", kind=AssetKind.HEAT_PUMP, power_w=3000.0, phase=1),
+        AssetState(asset_id="plug", kind=AssetKind.SMART_PLUG, power_w=500.0),
+        AssetState(asset_id="battery", kind=AssetKind.BATTERY, power_w=2000.0),
+    ]
+    status, commands = controller.evaluate(meter, ev, None, states, now=now)
+    assert status.emergency_active is True
+    assert status.recovery_phase == "wait"
+    assert status.dlb_start_a == 25.5
+    assert status.emergency_cutoff_a == 27.0
+    actions = {(command.asset_id, command.action, round(float(command.value or 0.0), 1)) for command in commands}
+    assert ("ev_charger", CommandAction.SET_CURRENT, 0.0) in actions
+    assert ("heat_pump", CommandAction.SET_ON_OFF, 0.0) in actions
+    assert ("plug", CommandAction.SET_ON_OFF, 0.0) in actions
+    assert ("battery", CommandAction.SET_POWER, 0.0) in actions
+
+
+def test_emergency_does_not_stop_battery_discharge() -> None:
+    from hems.core.domain import AssetKind
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    meter = MeterReading(
+        ts=now,
+        power_import_w=25000.0,
+        current_l1_a=28.0,
+        current_l2_a=20.0,
+        current_l3_a=20.0,
+        phases=3,
+    )
+    states = [AssetState(asset_id="battery", kind=AssetKind.BATTERY, power_w=-2000.0)]
+    _, commands = controller.evaluate(meter, None, None, states, now=now)
+    assert not any(
+        command.asset_id == "battery" and command.action is CommandAction.SET_POWER
+        for command in commands
+    )
+
+
+def test_emergency_recovery_order_loads_then_ev_then_battery() -> None:
+    from hems.core.domain import AssetKind, EvState
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.assets.append(
+        AssetConfig(id="heat_pump", name="WP", kind=AssetKind.HEAT_PUMP, adapter="sim", enabled=True)
+    )
+    config.assets.append(
+        AssetConfig(id="plug", name="Plug", kind=AssetKind.SMART_PLUG, adapter="sim", enabled=True)
+    )
+    config.ev.mode = "fast"
+    config.safety.emergency_release_s = 10.0
+    config.safety.recovery_loads_stable_s = 10.0
+    config.safety.recovery_ev_min_s = 10.0
+    config.safety.recovery_ev_step_s = 5.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+
+    def meter(current: float, at: datetime | None = None):
+        return MeterReading(
+            ts=at or now,
+            power_import_w=current * 230.0 * 3,
+            current_l1_a=current,
+            current_l2_a=current,
+            current_l3_a=current,
+            phases=3,
+        )
+
+    ev = EvState(asset_id="ev_charger", connected=True, current_a=16.0, phases=3, soc_pct=50)
+    states = [
+        AssetState(asset_id="heat_pump", kind=AssetKind.HEAT_PUMP, power_w=3000.0),
+        AssetState(asset_id="plug", kind=AssetKind.SMART_PLUG, power_w=500.0),
+        AssetState(asset_id="battery", kind=AssetKind.BATTERY, power_w=2000.0),
+    ]
+    trigger = meter(28.0)
+    status, _ = controller.evaluate(trigger, ev, None, states, now=now)
+    assert status.emergency_active is True
+
+    t = now + timedelta(seconds=1)
+    status, _ = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "wait"
+    t = t + timedelta(seconds=11)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "loads"
+    restored = {(command.asset_id, command.value) for command in commands if command.value}
+    assert ("heat_pump", 1.0) in restored
+    assert ("plug", 1.0) in restored
+
+    t = t + timedelta(seconds=11)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "ev_min"
+    ev_cmds = [command for command in commands if command.asset_id == "ev_charger"]
+    assert ev_cmds and ev_cmds[0].value == 6.0
+    ev = ev.model_copy(update={"current_a": 6.0})
+
+    t = t + timedelta(seconds=11)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    assert status.recovery_phase == "ev_ramp"
+    t = t + timedelta(seconds=6)
+    status, commands = controller.evaluate(meter(20.0, t), ev, None, states, now=t)
+    ev_cmds = [command for command in commands if command.asset_id == "ev_charger"]
+    assert ev_cmds and ev_cmds[0].value == 7.0
+
+
 def test_effective_grid_limit_uses_provider_fuse() -> None:
     from hems.core.limits import effective_grid_limit_a
     from hems.runtime.safety import SafetyController
@@ -299,7 +423,9 @@ def test_effective_grid_limit_uses_provider_fuse() -> None:
     )
     status, _ = controller.evaluate(meter, None, None, now=meter.ts)
     assert status.fuse_limit_a == 24
-    assert status.effective_limit_a == 24
+    assert status.effective_limit_a == 25.5
+    assert status.dlb_start_a == 25.5
+    assert status.emergency_cutoff_a == 27.0
 
 
 @pytest.mark.asyncio
@@ -836,12 +962,13 @@ def test_safety_waits_for_feedback_after_ev_command() -> None:
     config.grid.fuse_a = 25.0
     config.grid.safety_margin_a = 1.0
     config.safety.ev_feedback_settle_s = 5.0
+    config.safety.dlb_overload_delay_s = 0.0
     controller = SafetyController(config)
     now = datetime.now(UTC)
     meter = MeterReading(
         ts=now,
-        power_import_w=20000.0,
-        current_l1_a=30.5,
+        power_import_w=14000.0,
+        current_l1_a=26.5,
         current_l2_a=10.0,
         current_l3_a=10.0,
         phases=3,

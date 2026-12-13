@@ -31,7 +31,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.146.0-beta.25"
+VERSION = "1.146.0-beta.26"
 
 
 # ---------------------------------------------------------------------------
@@ -760,10 +760,31 @@ class SafetyConfig(BaseModel):
     ev_reduction_step_a: float = 1.0
     ev_throttle_grace_s: float = 8.0
     ev_feedback_settle_s: float = 5.0
+    #: Verouderde DLB-instellingen (oude vaste drempel). Blijven voor
+    #: compatibiliteit; de curve-DLB gebruikt de drempels hieronder.
     dlb_overload_delay_s: float = 5.0
     dlb_emergency_extra_a: float = 5.0
     dlb_overload_max_s: float = 30.0
     dlb_recovery_s: float = 30.0
+    #: Fasecurrent (gemeten) waarbij de DLB begint bij te sturen.
+    #: None = fuse_a + 0,5 A (25,5 A bij 3x25 A).
+    dlb_start_a: float | None = None
+    #: Fasecurrent (gemeten) waarbij alle aanstuurbare verbruikers naar 0 gaan.
+    #: None = fuse_a + 2 A (27 A bij 3x25 A).
+    emergency_cutoff_a: float | None = None
+    #: Herstel start pas onder cutoff - deze marge.
+    emergency_release_margin_a: float = 1.0
+    #: Wachttijd onder de release-drempel voordat herstel begint; verdubbelt
+    #: na elke nieuwe noodafschakeling (max recovery_backoff_max_s).
+    emergency_release_s: float = 30.0
+    recovery_backoff_max_s: float = 300.0
+    #: Na het herstel: hoe lang warmtepomp/stekkers stabiel moeten zijn.
+    recovery_loads_stable_s: float = 60.0
+    #: Daarna EV op minimum; hoe lang dat stabiel moet zijn.
+    recovery_ev_min_s: float = 60.0
+    #: EV-ramp na herstel: stapgrootte en interval.
+    recovery_ev_step_a: float = 1.0
+    recovery_ev_step_s: float = 5.0
     watchdog_enabled: bool = True
 
     @model_validator(mode="before")

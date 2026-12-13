@@ -3,6 +3,28 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.26] — 2026-12-13
+
+### Gewijzigd
+
+- **DLB op de gemeten fasecurrent met twee drempels**:
+  `safety.dlb_start_a` (standaard `fuse_a + 0,5 A` = 25,5 A) laat de DLB
+  bijsturen; `safety.emergency_cutoff_a` (standaard `fuse_a + 2 A` = 27 A)
+  schakelt alle aanstuurbare verbruikers naar 0. De thermische curve en
+  `ambient_c` bepalen wanneer een meting als urgent geldt.
+- **Noodafschakeling**: EV 0 A, slimme stekkers en warmtepomp uit, accu-laden
+  0 W. Een accu die ontlaadt/teruglevert blijft ongemoeid.
+- **Gefaseerd herstel** in de volgorde die de gebruiker wil: eerst warmtepomp
+  en slimme stekkers, daarna de EV op minimumstroom en vervolgens met
+  +1 A per 5 s omhoog, en pas daarna de batterij. De wachttijd verdubbelt na
+  een nieuwe noodafschakeling (max. 5 min) om pendelen te voorkomen.
+- Tijdens noodafschakeling/herstel pauzeren de normale EV-, plan- en
+  batterijbesturing; daarna wordt het plan opnieuw toegepast.
+- Verouderde CT-metingen triggeren geen noodafschakeling en zetten het herstel
+  tijdelijk stil.
+- Oude DLB-velden (`dlb_overload_delay_s`, `dlb_emergency_extra_a`,
+  `dlb_overload_max_s`, `dlb_recovery_s`) zijn vervallen.
+
 ## [1.146.0-beta.25] — 2026-12-13
 
 ### Gewijzigd
