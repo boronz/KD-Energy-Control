@@ -38,8 +38,8 @@ verwijderen bij een release.
 | GET | `/api/status` | Volledige `RuntimeStatus`: huis, optimizer, safety, watchdog, `battery_target`, warnings. |
 | GET | `/api/config` | `{config, restart_required, mode}`. |
 | PUT | `/api/config` | Volledige `HemsConfig`; valideert en slaat op. |
-| GET | `/api/meta` | Strategieën, belastingtabellen, netbeheerders, versie. |
-| PUT | `/api/strategy` | Body `{"strategy": "..."}`; past alleen de strategie aan. |
+| GET | `/api/meta` | De drie planner-modi met label, belastingtabellen, netbeheerders, versie. |
+| PUT | `/api/strategy` | Body `{"strategy": "cost_minimization"\|"self_consumption"\|"off"}`; past alleen de modus aan. |
 | PUT | `/api/ev/mode` | Body `{"mode": "off"\|"pv"\|"min_pv"\|"fast"\|"smart"}`; past de laadmodus live toe. |
 
 Adapter- en assetwijzigingen worden **live toegepast**: oude adapters worden gestopt,
@@ -57,10 +57,10 @@ waarschuwing in de status.
 | GET | `/api/plan/evaluation` | Plan-versus-werkelijkheid van het laatste plan: energie, kosten, MAE en coverage. |
 | GET | `/api/plan/execution?slots=4` | Laatste afgesloten kwartieren vergeleken met het plan dat toen van kracht was: plan- en werkelijk vermogen, afwijking, kosten en de geplande reden. |
 | GET | `/api/forecast` | Status, locatie, kwaliteit en uurpunten van de optionele forecastlaag. |
-| GET | `/api/plan/presets?days=1` | Vergelijk alle presets op dezelfde historie (perfect-foresight backtest). |
+| GET | `/api/plan/presets?days=1` | Vergelijk beide planner-modi en de nulmeting "geen slimme sturing" op dezelfde historie. |
 | GET | `/api/model-health` | Per-woning modelstatus, confidence/MAE, vorige versie en evaluatie. |
 | POST | `/api/model/rollback` | Zet de vorige modelversie terug. |
-| POST | `/api/plan/run` | Voert direct een MPC-cyclus uit. |
+| POST | `/api/plan/run` | Voert direct een MPC-cyclus uit; met de planner op `off` geeft de respons `ok: false` en `message: "Planner staat uit."`. |
 
 ## Device-setup
 
@@ -215,7 +215,7 @@ curl -s http://localhost:8099/api/status | jq '.house.meter.net_power_w'
 curl -s -X POST http://localhost:8099/api/plan/run | jq '.plan.objective_eur'
 curl -s -X PUT http://localhost:8099/api/strategy \
   -H 'Content-Type: application/json' \
-  -d '{"strategy":"max_self_consumption"}'
+  -d '{"strategy":"self_consumption"}'
 curl -s "http://localhost:8099/api/ev/declaration?period=2026-11" | jq '.integral_cost_eur'
 ```
 

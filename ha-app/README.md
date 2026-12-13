@@ -1,9 +1,12 @@
 # KD Energy Control — Home Assistant App
 
-> **1.151.0-beta.5** — deze bèta bevat de vernieuwde gegroepeerde
-> hoofdnavigatie, de opnieuw ingedeelde Instellingen-pagina, het Grootboek met
-> boekingen en plan-stijl energiegrafiek, de vernieuwde laadpaal- en
-> warmtepomp-pagina's en de verwijderde Uitleg-pagina. Zie de hoofd-`CHANGELOG.md` voor details.
+> **1.152.0-beta.1** — deze bèta brengt de planner terug tot drie modi:
+> **Kostenminimalisatie**, **Zelfconsumptie** (samenvoeging van "Eigen zon" en
+> "Zelfvoorzienend") en de nieuwe stand **Uit**. De vijf niet-afgemaakte modi
+> (piekbewaking, comfort, back-up, accu sparen en max-power arbitrage) zijn
+> verwijderd. Bestaande configuraties migreren automatisch; de vergelijking
+> toont beide modi plus "geen slimme sturing". Zie de hoofd-`CHANGELOG.md` voor
+> details.
 
 
 Deze map is de complete, self-contained Home Assistant App. Bij een update haalt Home

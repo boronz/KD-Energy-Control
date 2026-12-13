@@ -1216,6 +1216,8 @@ input[type="file"] { font-size: 12px; }
 .preset-row.active .bar i { background: var(--accent); }
 .preset-row .amount { text-align: right; font-family: var(--mono); color: var(--muted); }
 .preset-row.active .label, .preset-row.active .amount { color: var(--text-strong); font-weight: 600; }
+.preset-row.baseline .label, .preset-row.baseline .amount { color: var(--muted-2); }
+.preset-row.baseline .bar i { background: repeating-linear-gradient(90deg, var(--muted-2) 0 4px, transparent 4px 7px); }
 .overview-tasks { display: flex; flex-direction: column; }
 .overview-task { padding: 8px 0; border-top: 1px solid var(--line); }
 .overview-task:first-child { padding-top: 0; border-top: 0; }

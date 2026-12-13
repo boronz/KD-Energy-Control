@@ -355,6 +355,12 @@ configuratie-API.
 - Een gebeurtenis die plaatsvond terwijl de app uit stond, wordt na het
   opstarten niet ingehaald.
 - Plannerkaarten worden op solve-moment toegepast, niet elke 5 seconden.
+- Staat de planner op **Uit**, dan doet een taak niets. Zet per taak
+  "ook actief als de planner uit staat" aan om dat te doorbreken: de taak wordt
+  dan wel geëvalueerd en haar aangehouden accu- en warmtepompacties worden via
+  een planloos pad uitgevoerd, met dezelfde commandogate, control-plane en
+  audit als normale sturing. Plannerkaarten hebben in dat geval geen effect,
+  omdat er geen plan is.
 - Er is één actief EV-laadpunt (zoals in de rest van de app).
 - Meldingen blijven in de app; er is nog geen pushkanaal.
 

@@ -74,10 +74,10 @@ def _mode_for_slot(
 def annotate_battery_modes(plan: Plan, data: OptimizationInput) -> Plan:
     """Vul ``battery_mode`` en ``battery_reason`` per planslot.
 
-    Alleen in de zelfvoorzienend-strategie met local CT. In andere gevallen
-    blijft de standaard ``setpoint`` staan.
+    Alleen in de zelfconsumptie-modus met local CT. In andere gevallen blijft
+    de standaard ``setpoint`` staan en volgt de accu het geplande vermogen.
     """
-    if data.params.strategy is not StrategyName.SELF_SUFFICIENCY:
+    if data.params.strategy is not StrategyName.SELF_CONSUMPTION:
         return plan
     if not data.params.battery_local_ct:
         return plan

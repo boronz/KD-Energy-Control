@@ -105,6 +105,11 @@ def _battery_modes(adapter_type: str) -> tuple[str, ...]:
     return ("setpoint",)
 
 
+def battery_control_modes(adapter_type: str) -> tuple[str, ...]:
+    """Accumodi die een adaptertype kent (publieke ingang voor de runtime)."""
+    return _battery_modes(adapter_type)
+
+
 class DeviceRegistry:
     """Statische, uit de config afgeleide registerlaag."""
 

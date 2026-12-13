@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from ..core.domain import AssetKind
+from ..core.domain import AssetKind, StrategyName
 from ..core.tasks import (
     Task,
     TaskCapabilities,
@@ -194,7 +194,13 @@ class TasksEngine:
             self.reload()
         try:
             context = self.build_context(now)
-            active = [task for task in self._tasks if task.id not in self.blocked]
+            planner_off = self.runtime.config.optimizer.strategy is StrategyName.OFF
+            active = [
+                task
+                for task in self._tasks
+                if task.id not in self.blocked
+                and (not planner_off or task.run_without_planner)
+            ]
             step = self.state.step(active, context, self.limits(), self.runtime.tz)
         except Exception as exc:  # een evaluatiefout mag de runtime niet stoppen
             self.warnings = [f"Taken evalueren mislukt: {type(exc).__name__}: {exc}"]

@@ -1,5 +1,10 @@
 # ADR-002 — Adaptieve planner per woning
 
+> **Bijgewerkt in 1.152.0:** de presetarchitectuur in dit ADR is het
+> streefbeeld. Alleen kostenminimalisatie en zelfconsumptie zijn geïmplementeerd;
+> de overige presets zijn uitgesteld. Zie
+> [ADR-005](adr/ADR-005-drie-plannermodi.md).
+
 - **Status:** geaccepteerd als ontwerprichting; fase 1 afgerond in 1.101.0
 - **Datum:** 2026-12-07
 - **Relatie:** bouwt voort op [ADR-001](ADR-001-docker-first.md) en de
@@ -10,8 +15,8 @@
 ## Context
 
 De huidige planner is één lineair MILP met HiGHS, een heuristische fallback en
-vier strategieën. De solver is technisch gezond, maar het systeem eromheen is
-niet adaptief:
+een klein aantal strategieën. De solver is technisch gezond, maar het systeem
+eromheen is niet adaptief:
 
 - de planner kreeg 0 W PV en een vast baseloadprofiel, ook als actuele metingen
   beschikbaar waren;
@@ -147,6 +152,12 @@ eigen, kleine interface en wordt niet in de veiligheidslus of de UI-huishouding
 verweven.
 
 ## Presets en doelconflicten
+
+> **Status in 1.152.0:** geïmplementeerd zijn *Kostenminimalisatie* en
+> *Zelfconsumptie* (samenvoeging van "Eigen zon" en "Zelfvoorzienend"), plus de
+> stand *Uit*. De andere presets hieronder zijn ontwerp, geen code. Zie
+> [ADR-005](adr/ADR-005-drie-plannermodi.md) voor de voorwaarden waaronder ze
+> terugkomen.
 
 De planner heeft één doelfunctie met:
 

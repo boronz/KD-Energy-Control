@@ -168,7 +168,7 @@
 
           <article class="panel presets-card">
             <div class="panel-head">
-              <div><p class="eyebrow">Presetvergelijking</p><h2 id="presetToday">vandaag</h2></div>
+              <div><p class="eyebrow">Vergelijking</p><h2 id="presetToday">vandaag</h2></div>
               <button class="secondary-btn compact" type="button" id="overviewPresetBtn">Vergelijk 1 dag</button>
             </div>
             <div id="presetList" class="preset-list"></div>
@@ -404,13 +404,8 @@
               <div class="plan-chart-actions">
                 <label class="select-wrap"><select id="planStrategySelect" aria-label="Planningstrategie">
                   <option value="cost_minimization">Kostenminimalisatie</option>
-                  <option value="max_self_consumption">Eigen zon</option>
-                  <option value="self_sufficiency">Zelfvoorzienend</option>
-                  <option value="peak_guard">Piekbewaking</option>
-                  <option value="comfort">Comfort &amp; vertrektijd</option>
-                  <option value="backup">Back-up</option>
-                  <option value="battery_health">Accu sparen</option>
-                  <option value="max_power_arbitrage">Max-power arbitrage</option>
+                  <option value="self_consumption">Zelfconsumptie</option>
+                  <option value="off">Uit</option>
                 </select></label>
                 <span class="muted small" id="planSolverMeta">MILP —</span>
                 <strong class="plan-forecast-cost" id="planForecastCost">—</strong>
@@ -563,7 +558,7 @@
 
           <article class="panel presets-card">
             <div class="panel-head">
-              <div><h2>Presetvergelijking</h2><p id="planPresetMeta">plan · —</p></div>
+              <div><h2>Vergelijking</h2><p id="planPresetMeta">plan · —</p></div>
               <button class="secondary-btn compact" type="button" id="comparePresetsBtn">Vergelijk</button>
             </div>
             <div id="presetComparison" class="preset-list"><p class="muted">Nog geen vergelijking.</p></div>
@@ -1167,7 +1162,7 @@
           </section>
 <section class="settings-section" data-section="optimizer"><div class="panel-head"><div><p class="eyebrow">Planning</p><h2>Strategie en prioriteiten</h2><p class="settings-lede">Bepaal hoe de planner afweegt, wie voorrang krijgt en of voorspellingen worden gebruikt.</p></div></div><div class="settings-group">
               <div class="settings-group-head"><div><h3>Strategie</h3><p>De standaardafweging voor elk plan.</p></div></div>
-              <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kosten</option><option value="max_self_consumption">Eigen zon</option><option value="self_sufficiency">Zelfvoorzienend</option><option value="peak_guard">Piek</option><option value="comfort">Comfort</option><option value="backup">Back-up</option><option value="battery_health">Accu sparen</option><option value="max_power_arbitrage">Max-power arbitrage</option></select></label></div>
+              <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kostenminimalisatie</option><option value="self_consumption">Zelfconsumptie</option><option value="off">Uit</option></select></label></div>
             </div>
 <details class="advanced-config"><summary>Gevorderd: rekeninstellingen</summary><div class="settings-group">
               <div class="settings-group-head"><div><h3>Rekeninstellingen</h3><p>Horizon, interval en solvergrenzen.</p></div></div>

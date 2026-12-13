@@ -134,6 +134,12 @@ control-plane.
   verschijnt een waarschuwing.
 - De planner-randvoorwaarden zijn **beperkingen**. Een taak mag netladen of
   batterij-export niet verruimen als de configuratie dat niet toestaat.
+- **Los van de planner.** Een taak heeft `run_without_planner` (standaard
+  `false`). Zonder die vlag wordt de taak overgeslagen zolang de planner op
+  `off` staat. Met de vlag blijven gebeurtenissen en aangehouden accu- en
+  warmtepompacties werken, via een planloos pad met dezelfde gate,
+  control-plane-prioriteit en audit; plannerkaarten zijn dan inert omdat er geen
+  plan is.
 
 ### 6. Geen programmeertaal
 

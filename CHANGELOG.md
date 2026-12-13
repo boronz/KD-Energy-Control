@@ -3,6 +3,60 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.152.0-beta.1] — 2026-12-13
+
+### Toegevoegd
+
+- **Modus Uit**: de planner kan volledig uit. Er wordt geen plan berekend en
+  niets automatisch gestuurd; de veiligheidslus, DLB, dead-man en het grootboek
+  blijven werken. Bij de overgang krijgt de accu één eindopdracht (local CT bij
+  Deye/Solis, anders een hold van 0 W), stopt een lopende slimme EV-sessie, gaat
+  SG-Ready naar normaal en wordt curtailment opgeheven. Ook bij een koude start
+  met Uit gebeurt dat, zodat een oud setpoint niet blijft hangen.
+- **`run_without_planner` per taak**: standaard doen taken niets zolang de
+  planner uit staat. Met deze schakelaar in de taak-inspector blijven
+  gebeurtenissen en aangehouden accu- en warmtepompacties werken, via een
+  planloos pad met dezelfde commandogate, control-plane-prioriteit en audit.
+- De vergelijking toont naast beide planner-modi een solver-vrije nulmeting
+  **Geen slimme sturing**: een local-CT-simulatie op dezelfde historie, zodat
+  zichtbaar is wat plannen oplevert.
+
+### Gewijzigd
+
+- **Zelfconsumptie** vervangt "Eigen zon" en "Zelfvoorzienend": exportboete van
+  ten minste 2 ct/kWh, nooit accu-export en per kwartier local-CT/hold/setpoint
+  uit `battery_policy`. De kunstmatige importboete van 1 EUR/kWh is vervallen,
+  zodat de echte kwartierprijzen weer leidend zijn.
+- De strategiekeuze in de UI en Instellingen heeft nog drie opties en dezelfde
+  labels; de plan-kop toont "Planner uit" in plaats van een solverregel.
+- `POST /api/plan/run` geeft met de planner uit `ok: false` en
+  `message: "Planner staat uit."`; `/api/plan` levert `plan: null`.
+- `GET /api/plan/presets` levert drie regels met `key`/`label` in plaats van de
+  acht strategieën met `strategy`.
+- `StrategyProfile` is versmald tot de knoppen die de twee resterende modi
+  gebruiken; `import_price_factor`, `export_price_factor`, `economy_weight`,
+  `thermal_hard`, `terminal_soc_mode`, `reserve_floor_pct`,
+  `degradation_multiplier` en `max_power_blocks` zijn verwijderd.
+
+### Verwijderd
+
+- De vijf niet-afgemaakte planner-modi `peak_guard`, `comfort`, `backup`,
+  `battery_health` en `max_power_arbitrage`, inclusief hun profielen, de
+  bijbehorende takken in de MILP en heuristiek en hun tests. Zie
+  `docs/adr/ADR-005-drie-plannermodi.md` voor wat later terugkomt en onder welke
+  voorwaarden.
+
+### Opgelost
+
+- Een bestaande `config.json` met een verwijderde strategie laat de app niet
+  meer stuklopen: bij het laden wordt de waarde gemapt (`max_self_consumption`
+  en `self_sufficiency` naar `self_consumption`, de rest naar
+  `cost_minimization`) en één keer gelogd.
+- Een strategiewissel via Instellingen (`PUT /api/config`) voert dezelfde
+  overgang uit als de keuze op de planpagina (`PUT /api/strategy`).
+- De dead-man blijft in leven als de planner uit staat; anders zou de watchdog
+  na de time-out onterecht alle assets passief zetten.
+
 ## [1.151.0-beta.5] — 2026-12-13
 
 ### Gewijzigd

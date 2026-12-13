@@ -137,19 +137,20 @@ heuristiek. Die levert altijd een veilig plan en markeert
 
 ### Strategieën
 
-| Strategie | Aanpassing |
+Er zijn drie planner-modi. Alleen de eerste twee komen bij de solver; `off` slaat
+de solve volledig over.
+
+| Modus | Aanpassing |
 |---|---|
 | `cost_minimization` | Ongewijzigde netto kosten. |
-| `max_self_consumption` | Export wordt extra ontmoedigd; eigen verbruik krijgt een voorkeurswaarde. |
-| `self_sufficiency` | Import krijgt een zware boete; daarnaast is de lokale CT-loop de standaard, behalve bij een laadplan of een te kleine prijsmarge. |
-| `peak_guard` | Piekvariabele met harde zekeringgrens en zware boete. |
-| `comfort` | EV-doel en temperatuurband worden hard; economie is ondergeschikt. |
-| `backup` | Houdt een reserve van 50% (of de bestaande SoC) en exporteert niet uit de accu. |
-| `battery_health` | Vijfvoudige degradatiekosten; minder cycli en meer gespaarde accu. |
-| `max_power_arbitrage` | Laad- en ontlaadblokken op maximaal batterijvermogen; experimenteel en alleen rendabel bij voldoende prijsspread. |
+| `self_consumption` | Export wordt met ten minste 2 ct/kWh ontmoedigd en de accu exporteert nooit; de lokale CT-loop is de standaard, behalve bij een laadplan of een te kleine prijsmarge. |
+| `off` | Geen plan en geen automatische sturing. De veiligheidslus, DLB, dead-man en het grootboek blijven werken en de accu wordt aan de omvormer overgedragen. |
 
-De strategie verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is één
-MILP-kern.
+De modus verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is
+één MILP-kern. De vijf experimentele modi (piekbewaking, comfort, back-up, accu
+sparen en max-power arbitrage) zijn in 1.152.0 verwijderd; zie
+[ADR-005](adr/ADR-005-drie-plannermodi.md) voor wat er later terugkomt en onder
+welke voorwaarden.
 
 De planner schrijft de gekozen accu-uitvoermodus per kwartier in
 `PlanSlot.battery_mode` (`setpoint`, `self_consumption` of `hold`), met een
@@ -158,12 +159,18 @@ wordt alleen de Remote Mode losgelaten en daarna geen hold- of setpointcommando
 meer gestuurd. Zo blijft het plan de bron van waarheid en gaat de Deye/Solis
 naar de lokale CT/0-exportregeling.
 
-In `self_sufficiency` bepaalt niet alleen het plan maar ook de actuele
+In `self_consumption` bepaalt niet alleen het plan maar ook de actuele
 importprijs of de accu lokaal mag ontladen. De grens is de goedkoopste
 laadprijs in het plan (anders `max_charge_price_eur_kwh`) gedeeld door het
 round-triprendement, plus degradatie. Ligt de importprijs daaronder, dan houdt
 de accu 0 W vast en levert het net. Een laadplan of een taakdie ontladen
 blokkeert, gaat vóór de CT-loop.
+
+Bij `off` wist de runtime het plan, stuurt één eindopdracht per bestuurbare
+asset (accu naar de omvormer, EV-sessie stoppen, SG-Ready normaal, curtailment
+opheffen) en plant daarna niets meer. De MPC-lus blijft draaien om prijzen en
+metingen te verversen en de dead-man aan te raken; zonder dat laatste zou de
+watchdog na de time-out alle assets passief zetten.
 
 ## Veiligheid en besturing
 
