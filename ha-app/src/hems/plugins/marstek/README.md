@@ -139,4 +139,4 @@ Bij Modbus kan een registerblok worden uitgelezen via
   plugin leest de grens en cap't het setpoint.
 - Modbus TCP is slechts één verbinding; gebruik geen tweede master tegelijk.
 - De plugin is nog niet op alle modellen op echte hardware gevalideerd; zie
-  `docs/PLAN-MARSTEK.md` voor de resterende validatie.
+  `docs/MARSTEK.md` voor de resterende validatie.

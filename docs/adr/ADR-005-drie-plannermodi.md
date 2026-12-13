@@ -2,9 +2,9 @@
 
 - **Status:** Accepted (beta)
 - **Datum:** 2026-12-13
-- **Versie:** 1.152.0
+- **Versie:** 1.153.0
 - **Vervangt:** de presetroute in
-  [ADR-002](../ADR-002-adaptive-planner.md#presets-en-doelconflicten) voor zover
+  [ADR-007](ADR-007-adaptive-planner.md#presets-en-doelconflicten) voor zover
   die als geïmplementeerd gold.
 
 ## Context
@@ -36,7 +36,7 @@ Er zijn drie planner-modi:
 | Modus | Enum | Betekenis |
 |---|---|---|
 | **Kostenminimalisatie** | `cost_minimization` | Ongewijzigd: minimaliseer de netto energierekening. |
-| **Zelfconsumptie** | `self_consumption` | Samenvoeging van "Eigen zon" en "Zelfvoorzienend": exportboete van ten minste 2 ct/kWh, nooit accu-export, en per kwartier local-CT/hold/setpoint uit `battery_policy`. De importboete van 1 EUR/kWh vervalt. |
+| **Zelfconsumptie** | `self_consumption` | Samenvoeging van "Eigen zon" en "Zelfvoorzienend": exportboete van ten minste 2 ct/kWh, nooit accu-export, en per kwartier local-CT/hold/setpoint uit `battery_policy` als `battery.local_self_consumption` aan staat. De importboete van 1 EUR/kWh vervalt. |
 | **Uit** | `off` | Geen plan en geen automatische sturing. De accu wordt aan de omvormer overgedragen (local-CT, of 0 W als de adapter die modus niet kent), een slimme EV-sessie stopt, SG-Ready gaat naar normaal en curtailment wordt opgeheven. Veiligheidslus, DLB, dead-man, grootboek en handmatige bediening blijven werken. |
 
 Verder:
@@ -81,7 +81,7 @@ Een verwijderde preset komt pas terug als:
 4. de modus zich in de vergelijking met de nulmeting bewijst.
 
 Voor piek/capaciteit geldt bovendien het ontwerp in
-[ADR-002](../ADR-002-adaptive-planner.md#piek-en-capaciteitstarief).
+[ADR-007](ADR-007-adaptive-planner.md#piek-en-capaciteitstarief).
 
 ## Niet gekozen
 

@@ -1,8 +1,9 @@
 # ADR-002 — Meetkwaliteit, bron-tijd en stale data
 
-- **Status:** Accepted (beta)
+- **Status:** Accepted; geïmplementeerd. De data-health-gate staat altijd aan.
 - **Datum:** 2026-12-10
 - **Fase:** 1
+- **Versie:** 1.153.0
 
 ## Context
 

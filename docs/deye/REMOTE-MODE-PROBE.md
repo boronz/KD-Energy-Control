@@ -1,4 +1,4 @@
-# Deye Remote Mode-probe (Phase 0)
+# Deye Remote Mode-probe
 
 Deze procedure bewijst op de echte omvormer of Remote Mode werkt, vóór je
 `control_enabled` in de app aanzet. Het probe-script gebruikt dezelfde
@@ -129,5 +129,5 @@ Noteer per test:
 - registerwaarden 1100/1101/1104/1105/1109/1110;
 - pass/fail en eventuele afwijkingen.
 
-Bewaar het resultaat in `docs/deye/COMMISSIONING-<datum>.md`. Pas daarna mag
-`control_enabled` in de app aan.
+Bewaar het resultaat als probeverslag of voeg de bevindingen toe aan
+[`docs/DEYE.md`](../DEYE.md). Pas daarna mag `control_enabled` in de app aan.

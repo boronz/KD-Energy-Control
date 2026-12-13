@@ -9,7 +9,7 @@ binnen zonder dat je entity-ID's hoeft over te typen.
 1. Maak in Home Assistant een **langlevend toegangstoken** aan
    (Profiel → Beveiliging → Langlevende toegangstokens).
 2. **Instellingen → Apparaten & adapters → Apparaat toevoegen**.
-3. Kies **Warmtepomp → Home Assistant Bridge**.
+3. Kies **Home Assistant Bridge** onder het apparaattype dat je wilt koppelen.
 4. Vul de HA-URL en het token in. Zonder poort probeert de bridge eerst 8123 en
    daarna poort 80; met `http://…` respecteert hij de standaardpoort van dat
    schema. Draait HA op poort 80, dan is `http://10.0.10.10` dus genoeg.
@@ -39,6 +39,9 @@ warmtepomp is 15–30 s prima.
 
 ## Beperkingen
 
+- Deze plugin is vooral compatibiliteit voor bestaande installaties. Nieuwe
+  installaties gebruiken de universele `homeassistant`-adapter of de
+  merkspecifieke Weheat-plugin.
 - Alleen-lezen: de Weheat-integratie in HA stuurt niet, dus het asset krijgt
   geen schrijfcapabilities. De optimizer plant de pomp niet; het verbruik telt
   wel mee in de baseload-forecast en het grootboek.

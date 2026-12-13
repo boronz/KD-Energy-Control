@@ -1,13 +1,15 @@
 # Architectuur
 
-KD Energy Control is één gecontaineriseerde service met vier strikt gescheiden lagen.
-De scheiding is niet cosmetisch: de veiligheidsregeling moet blijven werken als de
-optimizer vastloopt, en de tariefmotor moet los testbaar blijven van netwerk en hardware.
+KD Energy Control is één gecontaineriseerde service met vier strikt gescheiden
+lagen. De scheiding is niet cosmetisch: de veiligheidsregeling moet blijven
+werken als de optimizer vastloopt, en de tariefmotor moet los testbaar blijven
+van netwerk en hardware.
 
-De adaptieve planner, per-woning kalibratie en de optionele forecastlaag zijn
-uitgewerkt in [ADR-002](ADR-002-adaptive-planner.md).
+De planner zelf staat uitgebreider beschreven in [PLANNER.md](PLANNER.md);
+de status en beperkingen in [STATUS.md](STATUS.md). Het ontwerp voor de
+adaptieve planner staat in [ADR-007](adr/ADR-007-adaptive-planner.md).
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ 1. Edge control (adapters + runtime)                                         │
 │    DSMR P1 · RAEDIAN · Modbus TCP · HA REST · SG-Ready · HomeWizard            │
@@ -29,7 +31,7 @@ uitgewerkt in [ADR-002](ADR-002-adaptive-planner.md).
 1. **Adapters** lezen meter, PV, batterij, EV en warmtepomp. Ze normaliseren alles naar
    UTC, watt en kWh en rapporteren capabilities en health.
 2. De **veiligheidslus** leest elke seconde de P1-fasestromen. Bij overschrijding van de
-   hoofdzekering verlaagt zij de EV-laadstroom, schakelt niet-kritieke lasten uit en
+   ingestelde DLB-drempel verlaagt zij de EV-laadstroom, schakelt niet-kritieke lasten uit en
    gebruikt als laatste redmiddel de batterij. Zij wacht nooit op de solver.
 3. De **MPC-lus** verse prijzen en, indien beschikbaar, voorspellingen, bouwt
    `OptimizationInput` en lost het MILP op in een thread. Alleen de eerste
@@ -39,6 +41,10 @@ uitgewerkt in [ADR-002](ADR-002-adaptive-planner.md).
    alloceert naar net/zon/batterij en schrijft kosten, EV-sessies en laadvergoedingscredits.
 5. De **watchdog** controleert of de veiligheidslus recent heeft gedraaid. Zo niet, dan
    gaan laadpaal, batterij en SG-Ready naar veilige standen.
+
+De dead-man bewaakt de **besturingscyclus** (MPC). De watchdog bewaakt de
+**veiligheidslus**. Dat zijn twee verschillende timers met een verschillend
+doel; ze worden hieronder apart beschreven.
 
 ## UTC-first tijd
 
@@ -58,7 +64,7 @@ hebben daarvoor geen speciale DST-takken nodig.
 De motor normaliseert elke marktprijs naar **exclusief btw en exclusief Nederlandse
 heffingen**. Daarna:
 
-```
+```text
 dynamic_import = (market + supplier_markup + purchase_fee + energy_tax_excl) * (1 + vat)
 dynamic_export = max(market + export_fee, minimum_pct * kale_leveringsprijs) - teruglever_kosten
 fixed_import   = geconfigureerd all-in tarief
@@ -97,7 +103,7 @@ Per cyclus wordt één lineair MILP opgelost. De invoer is:
 
 De doelfunctie:
 
-```
+```text
 min  Σ_t Δt · ( import_t · c_in,t
                 − export_t · c_out,t
                 + degradatie · ontladen_t
@@ -121,7 +127,8 @@ Belangrijkste variabelen en randvoorwaarden:
   horizon-einde;
 * EV: 0 of minimaal 6 A × fase × 230 V, maximumstroom, doel-SoC vóór vertrek;
 * warmtepomp: min/max vermogen, minimale aan/uit-tijden, RC-temperatuurband;
-* net: netto import onder de hoofdzekering minus veiligheidsmarge;
+* net: netto import onder de planninglimiet per fase (`grid.plan_limit_a`,
+  standaard `fuse_a − 1 A`);
 * per-fase: bekende enkelfase-batterij/EV/WP-belasting wordt op de juiste fase
   opgeteld; bij een onbekende enkelfase-EV-fase wordt de per-fase optimalisatie
   overgeslagen met een waarschuwing;
@@ -133,9 +140,10 @@ time-out met een haalbare oplossing gebruikt de planner die incumbent en markeer
 het plan met een waarschuwing. Alleen bij infeasibility, een solverfout of een
 time-out zonder haalbare oplossing schakelt de engine naar de deterministische
 heuristiek. Die levert altijd een veilig plan en markeert
-`solver = "heuristic-fallback"`.
+`solver = "heuristic-fallback"`. De heuristiek is bewust eenvoudiger; zie
+[STATUS.md](STATUS.md) voor de verschillen.
 
-### Strategieën
+### Planner-modi
 
 Er zijn drie planner-modi. Alleen de eerste twee komen bij de solver; `off` slaat
 de solve volledig over.
@@ -143,7 +151,7 @@ de solve volledig over.
 | Modus | Aanpassing |
 |---|---|
 | `cost_minimization` | Ongewijzigde netto kosten. |
-| `self_consumption` | Export wordt met ten minste 2 ct/kWh ontmoedigd en de accu exporteert nooit; de lokale CT-loop is de standaard, behalve bij een laadplan of een te kleine prijsmarge. |
+| `self_consumption` | Export wordt met ten minste 2 ct/kWh ontmoedigd en de accu exporteert nooit; de local-CT-loop is de standaard als `battery.local_self_consumption` aan staat. Zonder die optie valt de modus terug op een setpoint met exportboete. |
 | `off` | Geen plan en geen automatische sturing. De veiligheidslus, DLB, dead-man en het grootboek blijven werken en de accu wordt aan de omvormer overgedragen. |
 
 De modus verandert uitsluitend coëfficiënten en hard/zacht-randvoorwaarden; er is
@@ -163,7 +171,7 @@ In `self_consumption` bepaalt niet alleen het plan maar ook de actuele
 importprijs of de accu lokaal mag ontladen. De grens is de goedkoopste
 laadprijs in het plan (anders `max_charge_price_eur_kwh`) gedeeld door het
 round-triprendement, plus degradatie. Ligt de importprijs daaronder, dan houdt
-de accu 0 W vast en levert het net. Een laadplan of een taakdie ontladen
+de accu 0 W vast en levert het net. Een laadplan of een taak die ontladen
 blokkeert, gaat vóór de CT-loop.
 
 Bij `off` wist de runtime het plan, stuurt één eindopdracht per bestuurbare
@@ -172,19 +180,41 @@ opheffen) en plant daarna niets meer. De MPC-lus blijft draaien om prijzen en
 metingen te verversen en de dead-man aan te raken; zonder dat laatste zou de
 watchdog na de time-out alle assets passief zetten.
 
+### Dynamisch batterijdoel en zero-export
+
+`battery.dynamic_target` kiest elke MPC-run een toekomstig venster op basis van
+vermeden kosten. Het doel dekt de verwachte baseload, de warmtepomp (als die
+bestuurbaar is) en optioneel de EV, minus de verwachte PV. Vóór de solve wordt
+gecontroleerd of het doel haalbaar is; zo niet, dan wordt het verlaagd en
+gemeld. Zie [CONFIGURATION.md](CONFIGURATION.md#batterij) voor de velden.
+
+De generieke zero-exportregeling is optioneel (`battery.zero_export_enabled`,
+standaard uit) en regelt standaard op het totale netvermogen. Met
+`battery.zero_export_per_phase` wordt per fase bijgestuurd. De harde
+zekeringgrens blijft altijd leidend.
+
 ## Veiligheid en besturing
 
 De veiligheidslus draait elke seconde en gebruikt uitsluitend de actuele P1-meting en het
 laatste plan:
 
-1. hoogste fasecurrent > hoofdzekering − marge → EV-stroom verlagen; bij een
-   te grote verlaging eerst naar de minimumlaadstroom (6 A) en pas na de
-   grace-tijd naar 0 A;
+1. hoogste fasecurrent boven `safety.dlb_start_a` (standaard 25,5 A bij 3×25 A)
+   → EV-stroom verlagen; bij een te grote verlaging eerst naar de
+   minimumlaadstroom (6 A) en pas na de grace-tijd naar 0 A;
 2. nog te hoog → slimme stekkers/warmtepomp uitschakelen;
 3. nog te hoog → batterij laten ontladen (binnen reserve-SoC);
 4. anders geleidelijk herstellen richting het kwartierplan.
 
-Bij meerdere batterijen is de stap 3 fasebewust: de lus kiest alleen de units op de
+Boven `safety.emergency_cutoff_a` (standaard 27 A) volgt **noodafschakeling**:
+alle aanstuurbare verbruikers gaan naar 0, behalve een accu die ontlaadt. Het
+herstel start onder `emergency_cutoff_a − emergency_release_margin_a`, wacht
+`emergency_release_s` en bouwt daarna gefaseerd op: eerst warmtepomp en
+stekkers, na `recovery_loads_stable_s` de EV op minimum, en na
+`recovery_ev_min_s` de EV-ramp met `recovery_ev_step_a` per
+`recovery_ev_step_s`. De batterij volgt daarna de normale regeling. Een
+verouderde CT-meting schakelt nieuwe ingrepen uit.
+
+Bij meerdere batterijen is de ontlaadstap fasebewust: de lus kiest alleen de units op de
 overbelaste fase, rekent met 230 V per enkelfase-unit en laat units op andere fasen
 ongemoeid. De planner ziet één geaggregeerde batterij (`BatteryState`); een aparte
 setpointverdeler splitst het plan over de units op basis van SOC-ruimte, maximaal
@@ -200,9 +230,10 @@ EV door DLB teruggeschroefd. De veiligheidslus blijft de harde grens.
 dode band, met een minimuminterval en een maximum per uur. Dit beschermt EEPROM/flash van
 omvormers en batterijen. Veiligheidscommando's kunnen de gate met `force` passeren.
 
-De dead-man's switch controleert of de veiligheidslus recent heeft gedraaid. Bij uitval:
+De dead-man's switch controleert of de MPC-besturingscyclus recent heeft gedraaid. Bij uitval:
 EV-laadstroom naar 0 A, batterij passief, SG-Ready stand 2 (Normaal).
-Daarnaast heeft de laadpaal zelf een lokaal veilig terugvalprofiel.
+Daarnaast heeft de laadpaal zelf een lokaal veilig terugvalprofiel. De watchdog
+controleert de veiligheidslus en zet bij uitval dezelfde veilige standen.
 
 ## Per-woning model
 
@@ -222,7 +253,7 @@ planner terugvallen op de bestaande meting of het vaste profiel. Het PV-profiel
 wordt alleen gebruikt als `optimizer.use_learned_pv_profile` aan staat en er
 voldoende dekking is; het is een climatologie, geen weersvoorspelling.
 
-### Forecastlaag
+## Forecastlaag
 
 De optionele forecastlaag staat los van de planner en de veiligheidslus:
 
@@ -234,7 +265,7 @@ De optionele forecastlaag staat los van de planner en de veiligheidslus:
 | Interpolatie | Uurwaarden worden lineair naar kwartieren geïnterpoleerd. |
 | Cache | Laatste succesvolle reeks blijft geldig tot `stale_after_s`; bij een fout gebruikt de planner die reeks met een waarschuwing. |
 | Fallback | Zonder locatie, providerfout of stale cache: actuele meting, geleerd PV-profiel of 0 W. |
-| Kwaliteit | De runtime vergelijkt de voorspelde PV met de actuele PV en bewaart MAE en bias in de forecaststatus. |
+| Kwaliteit | De runtime vergelijkt de voorspelde PV met de actuele PV en bewaart MAE en bias in het geheugen. Deze meting is niet persistent en wordt nog niet in de UI getoond. |
 | Veiligheid | De veiligheidslus leest nooit de forecast; een providerfout kan de runtime niet blokkeren. |
 
 ## Grootboek en allocatie
@@ -294,19 +325,41 @@ def capabilities(asset_id) -> set[Capability]
 kapotte kabel of een offline laadpaal wordt een warning en een `ok=False`-resultaat.
 Events zijn de enige weg waarlangs EV-sessies het grootboek bereiken.
 
+## Control-plane
+
+De control-plane staat tussen planner/veiligheid en de adapters en kent
+prioriteiten, een owner per asset, een commandolevenscyclus en een auditlog.
+Zie [CONTROL_PLANE.md](CONTROL_PLANE.md) voor de actuele werking en de
+belangrijke nuance dat niet elk schrijfpad er al doorheen loopt.
+
 ## Packaging
 
 Dezelfde image draait zelfstandig en als HA App:
 
 * `Dockerfile` — multi-stage, non-root, healthcheck, `/data`-volume.
 * `docker-compose.yml` — lokale installatie met web/API-poort.
-* `ha-app/config.yaml` — App-manifest met Ingress, opties en schema (zonder image).
-* `ha-app/Dockerfile` — bouwt de App lokaal uit `ha-app/src`.
-* `ha-app/src/` — versiegebonden kopie van `hems/`, `web/`, `pyproject.toml` en
-  `uv.lock`, zodat de App-repository self-contained is.
+* `ha-app/config.yaml` — App-manifest met Ingress, opties en een GHCR-image.
+* `ha-app/Dockerfile` — bouwt de App lokaal uit `ha-app/src` wanneer de
+  image-regel ontbreekt.
+* `ha-app/src/` — versiegebonden kopie van `hems/`, `web/`, `pyproject.toml`,
+  `uv.lock` en `README.md`, zodat de App-repository self-contained is.
 * `scripts/sync_ha_app_src.sh` — houdt die kopie gelijk aan de rootbron.
-* `scripts/stage_ha_app.sh` — kopieert de complete App naar `/addons` of `dist/`.
+* `scripts/stage_ha_app.sh` — kopieert de complete App naar `/addons` of
+  `dist/` en verwijdert de `image:`-regel voor een lokale build.
 
 De App draait niet privileged en gebruikt geen host-netwerk. P1-over-IP, RAEDIAN en Modbus
 verlopen via gewone TCP-poorten; USB-serieel vereist in HA OS een expliciete device-mapping
 (buiten deze standaardconfiguratie).
+
+## Beveiliging en netwerk
+
+- De webinterface gebruikt relatieve paden en is onder Ingress bereikbaar.
+- Met `HEMS_AUTH_TOKEN` is lezen open en schrijven beheerder-only; zonder token is
+  de app volledig open. Publiceer de poort niet rechtstreeks op internet.
+- De optionele directe poort (8098) is standaard geblokkeerd buiten
+  Ingress/localhost/Supervisor.
+- `WS /ws/status` heeft nog geen aparte tokencontrole. Behandel de poort als een
+  vertrouwd netwerk en publiceer hem niet rechtstreeks. Een auth-fix is als
+  aparte codewijziging voorbereid.
+- Geheimen staan in `/data/config.json` en worden in de API, diagnostiek en
+  back-ups geredigeerd waar dat kan.

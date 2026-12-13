@@ -71,9 +71,12 @@ docs en changelog bij.
 - Nieuwe apparaten horen in `hems/plugins/<naam>/` met een eigen manifest,
   setup/preview, adapter en tests.
 - De kern kent geen merkspecifieke registers of protocollen.
-- Home Assistant-koppelingen lopen via de universele
-  `homeassistant`-adapter. Oude `ha_bridge`/`weheat`/`ha_entity`-types blijven
-  alleen als compatibiliteit en migratie bestaan.
+- Home Assistant-koppelingen gebruiken één gedeelde HA-URL en token. De
+  generieke route is de universele `homeassistant`-adapter; `weheat` is een
+  merkspecifieke plugin en `ha_entity` is de entiteitpicker, beide op dezelfde
+  gedeelde HA-code.
+  `ha_bridge` blijft als compatibiliteit bestaan. Oude adaptertypen worden bij
+  het laden gemigreerd; voeg geen tweede URL/tokenpaar toe.
 - De planner en veiligheidslaag blijven onafhankelijk van elkaar.
 - Geen tweede bron van waarheid voor dezelfde configuratie; geen dubbele
   URL/tokenvelden toevoegen als de gedeelde HA-verbinding bestaat.
@@ -108,13 +111,14 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.153.0**.
 
 ### Afgerond
 
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
-  exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint) en
+  exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;
+  local CT alleen als `battery.local_self_consumption` aan staat) en
   `off`. De vijf niet-afgemaakte modi (piekbewaking, comfort, back-up, accu
   sparen en max-power arbitrage) zijn verwijderd; zie
   `docs/adr/ADR-005-drie-plannermodi.md`. Oude configuraties migreren bij het
@@ -181,10 +185,10 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   (`optimizer.prefer_full_power`) uit main.
 - **Add-on-images via GHCR** in 1.146.0-beta.28: GitHub Actions bouwt de
   multi-arch App-image (amd64/aarch64) en publiceert die als
-  `ghcr.io/boronz/kd-energy-control-addon:<versie>`. Supervisor pulled de image
+  `ghcr.io/boronz/kd-energy-control-addon:<versie>`. Supervisor haalt de image
   bij updates; lokaal stagen verwijdert de `image:`-regel om lokaal te bouwen.
   Dit voorkomt de Docker-buildcache-groei op de HA-host.
-- **Beveiligings-UI** in 1.146.0-beta.27: Instellingen → Algemeen & net
+- **Beveiligings-UI** in 1.146.0-beta.27: Instellingen → Net & beveiliging
   bevat planlimiet, curve, meterkasttemperatuur, DLB-start, noodafschakeling
   en de herstelinstellingen; het Veiligheidslus-paneel toont DLB-start,
   noodrem en herstelfase. De oude marge-/DLB-velden zijn uit de UI verwijderd.
@@ -193,7 +197,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   ontlading uitgezonderd). Herstel gaat in de volgorde warmtepomp/stekkers →
   EV op minimum met +1 A/5 s → batterij. Tijdens nood/herstel pauzeren de
   normale EV-, plan- en batterijbesturing; verouderde CT-metingen blokkeren
-  nieuwe ingrepen. De oude vaste DLB-velden zijn vervallen.
+  nieuwe ingrepen. De oude vaste DLB-velden zijn uit de UI gehaald, maar
+  blijven in de configuratie als aanvullende regeling actief.
 - **Aansluiting benutten** in 1.146.0-beta.25: de planner plant standaard tot
   `fuse_a - 1 A` per fase (24 A bij 3×25 A) via `grid.plan_limit_a`; de oude
   `safety_margin_a` beïnvloedt de planning niet meer. Nieuwe pure module
@@ -202,17 +207,19 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   (start 25,5 A, noodafschakeling 27 A, gefaseerd herstel met EV-ramp).
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;
-- Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC;
-- Zigbee2MQTT-plugin voor stekkers, schakelaars en meters;
+- Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC
+  (niet op hardware gevalideerd);
+- Zigbee2MQTT-plugin voor stekkers, schakelaars en meters (niet op hardware
+  gevalideerd);
 - MQTT-export met Home Assistant Discovery voor EV-sensoren;
-- meerdere PV-daken zijn verwijderd samen met de volledige forecast;
+- meerdere PV-daken zijn verwijderd; de forecastlaag is later opnieuw opgebouwd;
 - gedeelde Home Assistant-credentials;
 - universele HA-adapter met meerdere assets;
 - automatische migratie van oude HA/Weheat/entity-adapters;
 - extra HA-assets toevoegen aan dezelfde universele adapter;
 - vaste vermogensas ±17 kW en prijsas 0–50 ct (dynamisch hoger indien nodig);
-- forecast volledig uit de codebase verwijderd, inclusief providers, tests en
-  PVLib/scikit-learn-dependencies;
+- forecastlaag opnieuw opgebouwd met Open-Meteo, cache/fallback en
+  kwaliteitsmeting; geen PVLib/scikit-learn-dependency;
 - dynamisch laaddoel opnieuw opgebouwd met harde SOC-conditie,
   haalbaarheidscheck en vensterkeuze op vermeden kosten;
 - `fast` is de modus voor extern beheer: Tibber start/stopt de sessie; HEMS
@@ -222,21 +229,21 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   tarieven of token te wissen;
 - tijdelijke read-only dev-API met OpenAPI-specificatie, standaard uit en alleen
   met `HEMS_DEV_API=1` plus beheerderstoken;
-- ADR-002 adaptieve planner: universele kern, per-woning kalibratie, optionele
+- ADR-007 adaptieve planner: universele kern, per-woning kalibratie, optionele
   forecastlaag met fallback en presets voor kosten/eigen zon/piek/comfort/back-up
   (in 1.152.0 teruggebracht tot kosten, zelfconsumptie en uit);
 - forecastbeleid in `AGENTS.md` herzien: optioneel, nooit in de veiligheidslus,
   altijd met fallback en kwaliteitsmeting;
-- fase 1 van ADR-002: actuele PV/baseload voor het eerste kwartier, gemeten
+- fase 1 van ADR-007: actuele PV/baseload voor het eerste kwartier, gemeten
   14-daags baseloadprofiel met fallback en time-outincumbent in plaats van
   directe heuristiek;
-- fase 2 (deel 1) van ADR-002: terminalewaarde en optionele aparte
+- fase 2 (deel 1) van ADR-007: terminalewaarde en optionele aparte
   laad-/ontlaadrendementen, inclusief backtest en tests;
-- fase 2 (deel 2a) van ADR-002: dynamische exportondergrens en
+- fase 2 (deel 2a) van ADR-007: dynamische exportondergrens en
   belastingcorrectie-guard tegen net→batterij→net;
-- fase 2 (deel 2b) van ADR-002: per-fase zekeringbewaking voor bekende
+- fase 2 (deel 2b) van ADR-007: per-fase zekeringbewaking voor bekende
   enkelfase-apparaten;
-- fase 3 (deel 1) van ADR-002: per-woning baseloadmodel met 192 bins,
+- fase 3 (deel 1) van ADR-007: per-woning baseloadmodel met 192 bins,
   coverage/confidence/MAE, persistente versie en rollback;
 - fase 3 (deel 2, databasis): dev-API-endpoints voor ruwe apparaatmetingen en
   EV-sessies, nodig om batterij, thermiek en EV per woning te kalibreren;
@@ -260,7 +267,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   via `/api/plan/presets` en een vergelijkingstabel (in 1.152.0 vervangen
   door drie modi en de nulmeting-vergelijking);
 - fase 4 (deel 1): optionele Open-Meteo-forecast voor PV en temperatuur,
-  locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias;
+  locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias
+  (kwaliteit in het geheugen, nog niet persistent of in de UI);
 - een onhaalbare harde EV-deadline wordt automatisch zacht met een
   waarschuwing, in plaats van de hele MILP infeasible te maken;
 - minimale EV-SoC per auto: bij aansluiten onder de grens plant de planner
@@ -347,7 +355,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
 - voorlopig één actief EV-laadpunt en één actieve auto; multi-EV is uitgesteld;
 - shadow mode voor de control-plane met vergelijking van gewenste en echte
   commandoresultaten, live gevalideerd op de Deye zonder productie-impact
-  (later uit de runtime verwijderd);
+  (later uit de runtime verwijderd; restanten in de control-plane zijn
+  opruimwerk);
 - EV-laag herschreven naar één state machine:
   - `off` stopt, `pv`/`min_pv` starten op PV of minimum+PV;
   - `smart` start op planner-laadblokken;
@@ -366,13 +375,13 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   kort en hervat daarna automatisch;
 - EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
   eerste CT-meting lokt geen valse DLB-ingreep uit.
-- **Taken** (branch `beta/tasks`, feature flag `features.tasks`, standaard
+- **Taken** (feature flag `features.tasks`, standaard
   uit): gebruikers stellen zelf beleid- en gebeurtenistaken samen uit een
   gesloten kaartcatalogus op een canvas met Ja/Nee/Onbekend-vertakkingen
   zonder code per randgeval;
-  - planner-randvoorwaarden voor EV-accusteun, netladen, maximale laadprijs en
-    een SOC-vloer tot een tijdstip, gerespecteerd door zowel de MILP als de
-    heuristische fallback;
+  - planner-randvoorwaarden voor EV-accusteun, netladen en een SOC-vloer tot
+    een tijdstip, gerespecteerd door zowel de MILP als de heuristische
+    fallback; de maximale laadprijs wordt alleen door de MILP afgedwongen;
   - `ControlSource.TASK` met autoriteit 60 voor eenmalige acties; aangehouden
     acties gaan als override door de bestaande EV-, accu- en warmtepompregelaars;
   - REST-API, Taken-tab met **canvas-editor** (sleepbare kaarten,
@@ -383,7 +392,7 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
     het laden automatisch als lineaire graaf gemigreerd;
   - drie-waarden-logica (onbekend blokkeert), stapelende grenzen,
     prioriteit voor tegenstrijdige standen en een circuit breaker na vijf
-    mislukte opdrachten;
+    mislukte gebeurtenisacties;
   - aparte beta-add-on `kd_energy_control_tasks_beta` en
     `docker-compose.tasks-beta.yml`;
   - de full-power-laadblokken uit main (`optimizer.prefer_full_power` en
@@ -392,8 +401,9 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   - graafvalidatie weigert cycli, dubbele inkomende verbindingen, meerdere
     verbindingen per poort, onbereikbare kaarten en een tweede startpunt bij
     een gebeurtenis;
-  - YAML import/export met validatie, dry-run, toevoegen/vervangen en
-    automatische layout als posities ontbreken;
+  - YAML-export en API-import met validatie, dry-run, toevoegen/vervangen en
+    automatische layout als posities ontbreken; de importdialoog in de UI
+    ontbreekt nog;
   - mobiele canvas-first indeling; het canvas staat bovenaan en de
     taakgegevens scrollen eronder.
   - **Zelfvoorzienend** (vanaf 1.152.0: de modus zelfconsumptie): de planner schrijft per kwartier
@@ -441,25 +451,31 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
   Apparaten als hub met sub-tabs Laadpalen en Warmtepomp (deep links `#laden`
   en `#warmtepomp` blijven werken); Systeem blijft een eigen tab. Het donkere
   thema en de themaknop zijn vervallen. Alle bestaande DOM-id's, routes en
-  API-koppelingen zijn behouden.
-- **Opgeruimd** in 1.146.0-beta.6: dode engine-methodes
-  (`_apply_battery_hold`, `_apply_battery_assist`, `_fuse_limited_*`), de
+  API-koppelingen zijn behouden. De Uitleg-pagina is later vervallen; de
+  actuele navigatie heeft zeven tabs.
+- **Opgeruimd** in 1.146.0-beta.6: enkele dode engine-methodes, de
   genegeerde veiligheidsvelden `dlb_enabled`, `emergency_margin_a` en
   `max_ev_pause_s`, en de vijf verouderde feature flags. Oude configuraties
   worden bij het laden gemigreerd.
+- **Documentatie** in 1.153.0: README, architectuur, configuratie, API,
+  plugins, taken en installatie herschreven; historische plannen en beta-logs
+  verwijderd; `docs/STATUS.md` toegevoegd met onaffe functies en beperkingen.
 
 ### Volgende stappen
 
 - thermische parameters en batterij-eigenschappen kalibreren met echte data;
 - modelregistry en evaluatie verder uitbouwen;
 - echte data via `/api/dev/samples` en `/api/dev/ev-sessions` verzamelen;
-- forecastkwaliteit op lange historie valideren en in shadow mode draaien;
-- hardwarevalidatie van Solis en Zigbee2MQTT door externe testers;
+- forecastkwaliteit persistent maken, in de UI tonen en op lange historie
+  valideren;
+- hardwarevalidatie van Solis, Marstek, Zigbee2MQTT en de MQTT-export;
 - UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
 - OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase;
 - taken op echte hardware en met echte gebruikers valideren;
 - kaartcatalogus uitbreiden (stekkers, notificaties, warmtepomp);
-- samenvoegen/ANY/ALL, meerdere triggers en pushmeldingen toevoegen.
+- samenvoegen/ANY/ALL, meerdere triggers en pushmeldingen toevoegen;
+- WebSocket-authenticatie toevoegen;
+- `docs/STATUS.md` en de documentatie bij elke release actueel houden.
 
 ## 4. Repositorykaart
 
@@ -470,7 +486,7 @@ hems/
   core/
     domain.py     canonieke modellen
     load_profile.py  vast baseloadprofiel
-    optimizer/    MILP, twee modi, heuristic fallback
+    optimizer/    MILP, drie modi, heuristic fallback
     pricing/      tarieven, saldering, providers
     ledger/       grootboek, allocatie, EV-kosten
     limits.py     zekeringgrenzen

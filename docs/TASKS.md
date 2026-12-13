@@ -1,6 +1,6 @@
 # Taken — zelf regels maken
 
-> **Status:** beta op branch `beta/tasks`, achter `features.tasks`.
+> **Status:** beta, achter `features.tasks`.
 > De functie is standaard uit. Zet haar aan via **Taken → Taken aanzetten**
 > of met `POST /api/tasks/enabled`.
 
@@ -21,9 +21,9 @@ Er zijn twee soorten taken:
 | **Gebeurtenis** | Start bij precies één `Als`-kaart. Daarna loopt de graaf één keer; bereikte acties vuren. | "Stuur elke ochtend om 06:30 een melding als de auto nog niet vol is." |
 
 Een beleid heeft geen `Als`-kaart nodig: de engine evalueert het elke ronde
-(standaard elke 5 seconden) vanaf de **Start**-kaart. Daardoor is er geen
-omgekeerde regel nodig om iets weer uit te zetten, en na een herstart blijft er
-geen oude toestand hangen.
+(standaard elke 5 seconden) vanaf de virtuele **Start**-kaart. Daardoor is er
+geen omgekeerde regel nodig om iets weer uit te zetten, en na een herstart
+blijft er geen oude toestand hangen.
 
 ## Een taak maken
 
@@ -131,8 +131,9 @@ de veilige configuratie leidend.
 Als: Elke dag 06:30 → Auto is aangesloten ─Ja→ Auto-SoC < 80% ─Ja→ Planning zegt "niet laden" ─Ja→ Stuur melding
 ```
 
-Meldingen verschijnen in het paneel **Meldingen** op de Taken-pagina en in het
-auditlog. Er wordt (nog) geen pushbericht verstuurd.
+Meldingen zijn beschikbaar via `GET /api/tasks/notifications` en het auditlog.
+Een meldingenpaneel op de Taken-pagina en een pushkanaal ontbreken nog; zie
+[STATUS.md](STATUS.md#taken).
 
 ## Kaarten
 
@@ -207,7 +208,9 @@ begint de teller opnieuw.
   volgorde.
 - **Tegenstrijdige standen gebruiken prioriteit.** "Accu op 0 W" en "accu naar
   1200 W" kunnen niet allebei. De hoogste prioriteit wint; de andere taak
-  krijgt in de uitleg **overruled door …**.
+  krijgt in de uitleg **overruled door …**. Dit geldt ook voor een maximale
+  laadprijs en een SOC-vloer: de hoogste prioriteit bepaalt de waarde, niet
+  automatisch de strengste waarde.
 - **Onbekend doet niets.** Ontbreekt de prijs, SoC of meting, dan wordt de
   voorwaarde *onbekend* en vuurt de taak niet. Er is geen aanname en geen
   terugval op 0.
@@ -222,8 +225,8 @@ Taken zijn een beleidslaag, geen hardwarelaag.
 - Een taak kan de feature flag of `safe_mode` niet uitzetten.
 - Een taak kan geen registers schrijven; alleen de acties uit de catalogus
   zijn toegestaan.
-- Na vijf mislukte opdrachten stopt de runtime die taak en verschijnt een
-  waarschuwing.
+- Na vijf mislukte **gebeurtenisacties** stopt de runtime die taak en verschijnt
+  een waarschuwing. Aangehouden acties tellen op dit moment niet mee.
 - In dry-run worden taken wel geëvalueerd en getoond, maar niet toegepast.
 
 ## Uitleg en testen
@@ -250,10 +253,10 @@ content, geen aparte code.
 
 ## YAML importeren en exporteren
 
-Op de Taken-pagina staan **Importeren** en **Exporteren**. Exporteren downloadt
-alle taken als YAML; importeren kan uit een bestand of uit een geplakt
-tekstblok. Met **Controleren** valideer je eerst zonder op te slaan; daarna
-kies je **Toevoegen** of **Alles vervangen**.
+**Exporteren** op de Taken-pagina downloadt alle taken als YAML. Importeren kan
+via de API (`POST /api/tasks/import`) met `dry_run` en de modi `add` of
+`replace`. De importdialoog in de webinterface ontbreekt nog; gebruik de API of
+de YAML-validatie in de ontwikkelomgeving.
 
 ```yaml
 version: 1
@@ -320,6 +323,9 @@ tasks:
   (`next`, `true`, `false` of `error`). Oude configuraties met `triggers`,
   `conditions` en `actions` worden bij het laden automatisch omgezet naar een
   lineaire graaf.
+- Een taak heeft `description`, `run_without_planner` en `cooldown_s` (0–3600).
+  `run_without_planner` laat een gebeurtenis of aangehouden accu-/
+  warmtepompactie doorwerken als de planner op `uit` staat.
 
 ## API
 
@@ -331,11 +337,14 @@ tasks:
 | POST | `/api/tasks` | taak aanmaken |
 | PUT | `/api/tasks/{id}` | taak wijzigen |
 | DELETE | `/api/tasks/{id}` | taak verwijderen |
+| GET | `/api/tasks/{id}` | taak met laatste trace |
+| GET | `/api/tasks/{id}/trace` | laatste evaluatie |
 | POST | `/api/tasks/validate` | taak valideren |
 | POST | `/api/tasks/test` | taak nu uitleggen zonder op te slaan |
-| GET | `/api/tasks/{id}/trace` | laatste evaluatie |
 | POST | `/api/tasks/enabled` | feature aan/uit |
 | GET/DELETE | `/api/tasks/notifications` | meldingen lezen/wissen |
+| GET | `/api/tasks/export.yaml` | alle taken als YAML |
+| POST | `/api/tasks/import` | YAML importeren (`add`/`replace`, `dry_run`) |
 
 Schrijfacties vereisen beheerdersrechten, net als de rest van de
 configuratie-API.
@@ -355,6 +364,8 @@ configuratie-API.
 - Een gebeurtenis die plaatsvond terwijl de app uit stond, wordt na het
   opstarten niet ingehaald.
 - Plannerkaarten worden op solve-moment toegepast, niet elke 5 seconden.
+- De YAML-importdialoog en het meldingenpaneel in de webinterface ontbreken
+  nog; de API en YAML-export werken wel.
 - Staat de planner op **Uit**, dan doet een taak niets. Zet per taak
   "ook actief als de planner uit staat" aan om dat te doorbreken: de taak wordt
   dan wel geëvalueerd en haar aangehouden accu- en warmtepompacties worden via
@@ -382,7 +393,7 @@ een nieuwe taalconstructie? In de regel: nieuwe kaart.
 
 ## Beta-add-on
 
-Deze branch heeft een eigen add-on, los van productie:
+De taken-beta heeft een eigen add-on, los van productie:
 
 ```bash
 scripts/stage_tasks_beta_addon.sh

@@ -1,10 +1,9 @@
 # ADR-004 — Taken: door de gebruiker programmeerbare regels
 
-- **Status:** Accepted (beta/tasks)
+- **Status:** Accepted (beta)
 - **Datum:** 2026-12-11
-- **Fase:** MVP-2 (graaf-canvas, Yep/Nope/Error)
-- **Versie:** 1.146.0-beta.3
-- **Branch:** `beta/tasks`
+- **Fase:** MVP-2 (graaf-canvas, Ja/Nee/Onbekend)
+- **Versie:** 1.153.0
 - **Feature flag:** `features.tasks` (standaard `false`)
 
 ## Context
@@ -111,9 +110,10 @@ control-plane.
 
 ### 4. Conflictresolutie
 
-- **Grenzen stapelen:** meerdere taken die de EV-stroom, de maximale
-  laadprijs of een verbod zetten, worden gecombineerd. De strengste waarde
-  wint. Zo werkt een guard altijd, ongeacht de volgorde.
+- **Grenzen stapelen:** meerdere taken die de EV-stroom of een verbod zetten,
+  worden gecombineerd; de strengste waarde wint. Voor een maximale laadprijs
+  en een SOC-vloer geldt op dit moment dat de hoogste prioriteit de waarde
+  bepaalt; de lagere taak verschijnt als `overruled` in de trace.
 - **Tegenstrijdige standen** (hold versus setpoint, warmtepomp aan versus uit)
   worden door `priority` beslist; de verliezer staat als `overruled` in de
   trace.
@@ -130,8 +130,9 @@ control-plane.
 - De veiligheidslaag en DLB blijven altijd boven de taken staan.
 - Een taak kan de feature flag, `safe_mode`, zekeringgrenzen, SOC-grenzen of
   het dead-man-mechanisme niet uitschakelen.
-- Na vijf mislukte opdrachten stopt de runtime die taak (circuit breaker) en
-  verschijnt een waarschuwing.
+- Na vijf mislukte **gebeurtenisacties** stopt de runtime die taak (circuit
+  breaker) en verschijnt een waarschuwing. Aangehouden acties tellen nog niet
+  mee.
 - De planner-randvoorwaarden zijn **beperkingen**. Een taak mag netladen of
   batterij-export niet verruimen als de configuratie dat niet toestaat.
 - **Los van de planner.** Een taak heeft `run_without_planner` (standaard
@@ -160,9 +161,11 @@ niet met een nieuwe taalconstructie.
 
 - Opslag in `config.json` onder `tasks.items`, met `interval_s` en
   `max_tasks`. Zo blijven back-up, restore en de HA-add-onopties kloppen.
-- REST: `GET/POST/PUT/DELETE /api/tasks`, `/api/tasks/catalog`,
-  `/api/tasks/templates`, `/api/tasks/validate`, `/api/tasks/test`,
-  `/api/tasks/{id}/trace`, `/api/tasks/enabled`, `/api/tasks/notifications`.
+- REST: `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`,
+  `/api/tasks/catalog`, `/api/tasks/templates`, `/api/tasks/validate`,
+  `/api/tasks/test`, `/api/tasks/{id}/trace`, `/api/tasks/enabled`,
+  `/api/tasks/notifications`, `/api/tasks/export.yaml` en
+  `/api/tasks/import`.
 - UI: een nieuwe tab **Taken** met een canvas-editor met sleepbare kaarten,
   Ja/Nee/Onbekend-poorten, actieketens, pan/zoom, een inspector per kaart,
   testknop, uitleg per knoop en een trace per taak.
@@ -224,7 +227,7 @@ nooit infeasible maakt.
 
 ## Implementatie en acceptatie
 
-Geïmplementeerd op `beta/tasks`:
+Geïmplementeerd:
 
 1. `hems/core/tasks/` — graafmodel, catalogus, context, evaluator, templates.
 2. `hems/runtime/tasks_engine.py` — context, status, circuit breaker.
@@ -251,7 +254,8 @@ Acceptatie:
 
 ## Open punten
 
-- YAML-import/export bovenop het JSON-model.
+- YAML-importdialoog in de webinterface (de API en export bestaan al).
+- Meldingenpaneel in de webinterface (de API bestaat al).
 - Samenvoegen, `ANY`/`ALL`-blokken en slepen van poort naar poort.
 - Extra kaarten voor warmtepomp, stekkers en notificaties buiten de app.
 - Geleerde of voorgestelde taken op basis van historie.

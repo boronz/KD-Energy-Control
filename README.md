@@ -3,17 +3,16 @@
 **Modulair Nederlands Home Energy Management System** — Docker-first en Home
 Assistant App-ready.
 
-KD Energy Control plant en stuurt huishoudelijke energie elke 5–15 minuten opnieuw met
-Model Predictive Control (MPC). De optimizer minimaliseert netto euro's onder
-Nederlandse tarieven: EPEX-kwartierprijzen, energiebelasting, btw,
+KD Energy Control plant en stuurt huishoudelijke energie elke 5–15 minuten
+opnieuw met Model Predictive Control (MPC). De optimizer minimaliseert netto
+euro's onder Nederlandse tarieven: EPEX-kwartierprijzen, energiebelasting, btw,
 terugleververgoeding, terugleverkosten en het einde van de salderingsregeling op
 1 januari 2027. Een aparte veiligheidslus van 1 seconde bewaakt de hoofdzekering,
 onafhankelijk van de solver.
 
-> **Realistische status:** de kern — prijzen, planning, veiligheidslus, grootboek en
-> EV-administratie — is getest. Verschillende hardwarekoppelingen zijn dat niet of
-> niet op elke firmware. De Solis-, Zigbee2MQTT- en MQTT-exportfuncties zijn nieuw en
-> nog niet op echte hardware getest. Lees [Status en beperkingen](#status-en-beperkingen)
+> **Status:** de kern — prijzen, planning, veiligheidslus, grootboek en
+> EV-administratie — is getest. Niet elke hardwarekoppeling is op echte
+> hardware gevalideerd. Lees [Status, beperkingen en open werk](docs/STATUS.md)
 > voordat je dit als productiebesturing inzet.
 
 ![Overzicht van het dashboard](docs/images/overview.png)
@@ -24,39 +23,14 @@ onafhankelijk van de solver.
 |---|---|
 | **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, saldering t/m 2026, terugleververgoeding en terugleverkosten. |
 | **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens en curtailment. Drie planner-modi: kostenminimalisatie, zelfconsumptie en uit. De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
-| **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
+| **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, curve-DLB, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
-| **EV, laadvergoeding & ERE** | Vijf laadmodi (uit, PV, PV+min, Slim, Snel) met één EV-controller: PV-hysterese en optionele fasewissel zoals EVCC (zonder sessiepauze), Slim laat de planner het laadvenster bepalen en Snel maakt maximaal vermogen beschikbaar. RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
-| **PV en voorspelling** | Optionele Open-Meteo forecast voor PV (global tilted irradiance) en temperatuur, met cache en fallback. Zonder forecast: actuele meting en het geleerde profiel. |
+| **EV, laadvergoeding & ERE** | Vijf laadmodi (uit, PV, PV+min, Slim, Snel) met één EV-controller: PV-hysterese en optionele fasewissel zoals EVCC (zonder sessiepauze). Slim laat de planner het laadvenster bepalen en Snel maakt maximaal vermogen beschikbaar. RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
+| **PV en voorspelling** | Optionele Open-Meteo-forecast voor PV (global tilted irradiance) en temperatuur, met cache en fallback. Zonder forecast: actuele meting en het geleerde profiel. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
 | **Hardware** | HomeWizard P1, DSMR P1, RAEDIAN, Alfen, Deye, Solis, Marstek, Weheat, Zigbee2MQTT, generieke Modbus en SG-Ready. |
 | **Plugins** | Apparaatkoppelingen zitten in een eigen pluginmap met manifest en setupwizard. |
 | **Inbedding** | Eén container met webinterface, `docker compose` en dezelfde image als Home Assistant App met Ingress. |
-
-## Belangrijkste wijzigingen in 1.91–1.96
-
-- **Solis-plugin** voor S5/S6 hybride omvormers, 1- en 3-fase, via Modbus TCP of
-  RS485. Remote Dispatch alleen na `34502 = 0xAA55`; legacy RC is experimenteel.
-- **Home Assistant-entiteitpicker** voor slimme stekkers: kies een HA-apparaat en
-  map vermogen, energie en schakelaar.
-- **Gedeelde Home Assistant-verbinding** met één URL en token voor auto-SoC,
-  Weheat en de entiteitpicker.
-- **Geen PV-provideraanroep** meer wanneer er geen PV-dak is geconfigureerd.
-- **Universele Home Assistant-adapter** die één HA-verbinding en meerdere
-  assets met eigen entitymapping kan lezen.
-- **Meerdere HA-apparaten toevoegen** aan dezelfde universele adapter.
-- **Automatische migratie** van oude `ha_bridge`-, `weheat`- en
-  `ha_entity`-adapters naar de universele adapter.
-- **Weheat blijft als merk zichtbaar** in de warmtepompwizard, maar gebruikt
-  achter de schermen de universele HA-adapter.
-- **Zigbee2MQTT-plugin** voor slimme stekkers, schakelaars en energiemeters.
-- **MQTT-export met Home Assistant Discovery** voor EV-laadpalen.
-- **Optionele PV-, weer- en temperatuurvoorspellingen** via Open-Meteo, met fallback.
-- **Salderings- en arbitrage-instellingen** in het normale tariefscherm.
-- **Sessiedetail** met samenvatting, grafiek, fase-tabel en ingeklapte ruwe metingen.
-- De voorspelling-tab configureert Open-Meteo, PV-systeem en locatie; de planner gebruikt de forecast alleen als die beschikbaar en vers is.
-
-Zie [CHANGELOG.md](CHANGELOG.md) voor de volledige historie.
 
 ## Snel starten met Docker
 
@@ -69,24 +43,26 @@ docker compose up -d --build
 
 Open <http://localhost:8099>. De app start zonder apparaten: eerst doorloop je de
 prijsbron-wizard, daarna voeg je bijvoorbeeld een HomeWizard P1-meter toe via
-**Instellingen → Algemeen → Netmeter toevoegen** (of **Slimme stekker**).
+**Instellingen → Apparaten & adapters → Apparaat toevoegen**.
 
 ```bash
 docker compose logs -f hems
 docker compose down
 ```
 
-Gegevens staan in `./data` (`config.json`, `hems.db`, `logs/`, `exports/`). Maak hier
-een back-up van. De simulator is alleen bedoeld voor ontwikkeling en tests.
+Gegevens staan in `./data` (`config.json`, `hems.db`, `logs/`, `exports/`). Maak
+hier een back-up van. De simulator is alleen bedoeld voor ontwikkeling en tests.
 
 ## Home Assistant App
 
-De repository is een **self-contained Home Assistant App-repository**. De App-image
-wordt door GitHub Actions multi-arch (amd64/aarch64) gebouwd en naar GitHub
-Container Registry gepubliceerd; Home Assistant pulled de kant-en-klare image bij
-een update in plaats van lokaal te bouwen. Dat maakt updates snel en voorkomt dat
-de Docker-buildcache op de HA-machine volloopt. Lokaal bouwen kan nog via
-`scripts/stage_ha_app.sh` (dat de `image:`-regel voor de lokale build verwijdert).
+De repository is een **self-contained Home Assistant App-repository**. De
+App-image wordt door GitHub Actions multi-arch (amd64/aarch64) gebouwd en naar
+GitHub Container Registry gepubliceerd als
+`ghcr.io/boronz/kd-energy-control-addon:<versie>`. Home Assistant haalt de
+kant-en-klare image bij een update op in plaats van lokaal te bouwen. Dat maakt
+updates snel en voorkomt dat de Docker-buildcache op de HA-machine volloopt.
+Lokaal bouwen kan nog via `scripts/stage_ha_app.sh`; dat script verwijdert de
+`image:`-regel zodat Supervisor de Dockerfile gebruikt.
 
 ### Installeren
 
@@ -100,36 +76,31 @@ Een update duurt normaal 1–2 minuten (image pullen in plaats van lokaal bouwen
 
 ### Update niet zichtbaar?
 
-De App-image wordt door GitHub Actions gebouwd en naar GHCR gepubliceerd. Supervisor
-ververst zijn repository-cache niet altijd direct. Als een nieuwe versie niet in de
-Add-on Store verschijnt:
+De App-image wordt door GitHub Actions gebouwd en naar GHCR gepubliceerd.
+Supervisor ververst zijn repository-cache niet altijd direct. Als een nieuwe
+versie niet in de Add-on Store verschijnt:
 
 1. Add-on Store → **⋮ → Check for updates** (of via SSH: `ha store reload`);
-2. Nog steeds niet? `ha supervisor restart` ververst de repository- en App-metadata.
-   De draaiende Apps blijven daarbij gewoon draaien.
-
-Een update bouwt de App niet meer lokaal: Supervisor pullt
-`ghcr.io/boronz/kd-energy-control-addon:<versie>`. Daardoor groeit de
-Docker-buildcache op de HA-machine niet meer.
+2. Nog steeds niet? `ha supervisor restart` ververst de repository- en
+   App-metadata. De draaiende Apps blijven daarbij gewoon draaien.
 
 ### App-opties
+
+De Supervisor-opties worden bij elke start toegepast. Zodra
+`/data/config.json` bestaat, is de webinterface leidend voor de inhoudelijke
+configuratie; de opties hieronder blijven wel werken voor logging, beveiliging
+en de directe poort.
 
 | Optie | Betekenis |
 |---|---|
 | `log_level` | Logniveau (`debug`, `info`, `warning`, `error`). |
 | `safe_mode` | Blokkeert schrijfacties naar apparaten. |
 | `admin_password` | Optionele beheerderscode bovenop Ingress. |
+| `dev_api` | Schakelt de tijdelijke read-only dev-API in; vereist `admin_password`. |
+| `direct_api` | Publiceert de directe API-poort 8098; standaard geblokkeerd. |
 
-De App-opties worden alleen bij de eerste installatie toegepast. Daarna is
-`/data/config.json` leidend. Wijzigingen aan apparaten, tarieven en strategie doe je
-via de webinterface.
-
-### Updaten en verwijderen
-
-Na een nieuwe commit op `main`: **Add-on Store → ⋮ → Check for updates → Bijwerken**.
-`/data` blijft bewaard. Een adapter of apparaat verwijderen kan via
-**Instellingen → Apparaten & adapters**; adapters worden waar mogelijk direct live
-herladen.
+Zie [INSTALL_HA_APP.md](docs/INSTALL_HA_APP.md) voor installatie, poorten en
+probleemoplossing.
 
 ## Architectuur in één oogopslag
 
@@ -144,7 +115,7 @@ herladen.
 │                                                                               │
 │  plugins/                runtime/              core/                          │
 │  P1 / DSMR ──────────►   1s veiligheidslus ──► prijzen (2026/2027, DST)       │
-│  RAEDIAN / Alfen ────►   MPC-lus ────────────► actuele meting / 0 W PV       │
+│  RAEDIAN / Alfen ────►   MPC-lus ────────────► actuele meting / forecast      │
 │  Deye / Solis ───────►   dead-man/watchdog ──► optimizer (CVXPY/HiGHS)        │
 │  Zigbee2MQTT ────────►   command gate ───────► grootboek (SQLite/Postgres)    │
 │  HA-bridge ──────────►   MQTT-export ────────► EV/MID/ERE + CSV/PDF           │
@@ -153,34 +124,35 @@ herladen.
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Diepere uitwerking: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). De
-ontwerprichting voor de adaptieve planner staat in
-[`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
+Diepere uitwerking: [ARCHITECTURE.md](docs/ARCHITECTURE.md) en
+[PLANNER.md](docs/PLANNER.md). Het ontwerp voor de adaptieve planner staat in
+[ADR-007](docs/adr/ADR-007-adaptive-planner.md).
 
 ## Hardware en integraties
 
 | Apparaat | Protocol | Status en bijzonderheden |
 |---|---|---|
-| Slimme meter | HomeWizard P1 API v1/v2, DSMR 5.0 P1 serieel of TCP | Read-only; levert fasecurrenten voor de 1s-veiligheidslus. |
-| EV-laadpaal | RAEDIAN, Alfen | Via hun eigen koppeling; vijf laadmodi met planner-gestuurd Slim. OCPP is voorlopig uit de codebase verwijderd. |
-| Deye hybride | Solarman V5 of Modbus TCP | 3-fase LV/HV; Remote Mode met whitelist en watchdog. |
-| Solis hybride | Modbus TCP of RS485 (9600 8N1) | S5/S6, 1- en 3-fase. Remote Dispatch alleen bij `34502 = 0xAA55`; nog niet op echte hardware getest. |
-| Marstek | Open API (UDP) of Modbus TCP/RTU | Bestaande koppeling; controleer firmware en registers per model. |
-| Warmtepomp | Weheat via HA, SG-Ready of Modbus | Weheat wordt via de HA-bridge gelezen; sturen alleen via SG-Ready/Modbus. |
-| Zigbee2MQTT | MQTT | Slimme stekkers, schakelaars en meters. Handmatige friendly name; nog niet op echte apparaten getest. |
-| Home Assistant entiteit | REST | Kies een HA-apparaat en map zelf vermogen, energie en schakelaar. Nieuwe plugin; nog niet op echte apparaten getest. |
-| Overige Modbus | Modbus TCP/RTU | Generieke adapter; registers moeten per apparaat worden ingevuld. |
-| Home Assistant | REST/WebSocket en MQTT | Bridge leest HA-integraties; MQTT-export publiceert EV-sensoren. |
+| Slimme meter | HomeWizard P1 API v1/v2, DSMR 5.0 P1 serieel of TCP | **Werkend.** Read-only; levert fasecurrenten voor de 1s-veiligheidslus. |
+| EV-laadpaal | RAEDIAN, Alfen | RAEDIAN is live getest; Alfen is beperkt gevalideerd. Vijf laadmodi met planner-gestuurd Slim. OCPP is niet aanwezig. |
+| Deye hybride | Solarman V5 of Modbus TCP | **Werkend, live getest.** 3-fase LV/HV; Remote Mode met whitelist en watchdog. |
+| Solis hybride | Modbus TCP of RS485 (9600 8N1) | **Niet op hardware gevalideerd.** S5/S6, 1- en 3-fase. Remote Dispatch alleen bij `34502 = 0xAA55`; legacy RC is experimenteel. |
+| Marstek | Open API (UDP) of Modbus TCP/RTU | **Niet op hardware gevalideerd.** Open API en Modbus zijn gesimuleerd getest. |
+| Warmtepomp | Weheat via HA, SG-Ready of Modbus | **Werkend/beperkt.** Weheat is alleen-lezen; sturen alleen via SG-Ready of Modbus. SG-Ready heeft geen hardwarefeedback. |
+| Zigbee2MQTT | MQTT | **Niet op hardware gevalideerd.** Slimme stekkers, schakelaars en meters; handmatige friendly name. |
+| Home Assistant entiteit | REST | **Niet op hardware gevalideerd.** Kies een HA-apparaat en map zelf vermogen, energie en schakelaar. |
+| Overige Modbus | Modbus TCP/RTU | **Werkend.** Generieke adapter; registers moeten per apparaat worden ingevuld. |
+| Home Assistant | REST/WebSocket en MQTT | **Werkend.** Bridge leest HA-integraties; MQTT-export publiceert EV-sensoren. |
 
 De Solis- en Zigbee2MQTT-plugins hebben een eigen setupwizard. Zie
-[`docs/SOLIS.md`](docs/SOLIS.md), [`docs/ZIGBEE2MQTT.md`](docs/ZIGBEE2MQTT.md) en
-[`docs/PLUGINS.md`](docs/PLUGINS.md).
+[SOLIS.md](docs/SOLIS.md), [ZIGBEE2MQTT.md](docs/ZIGBEE2MQTT.md),
+[DEYE.md](docs/DEYE.md), [MARSTEK.md](docs/MARSTEK.md) en
+[PLUGINS.md](docs/PLUGINS.md).
 
 ## Home Assistant en MQTT
 
 ### Gedeelde Home Assistant-verbinding
 
-Onder **Instellingen → Home Assistant** staat één gedeelde HA-URL, token en
+Onder **Instellingen → Koppelingen** staat één gedeelde HA-URL, token en
 TLS-instelling. Die wordt gebruikt voor:
 
 - de auto-SoC;
@@ -193,10 +165,9 @@ Assistant-integratie. Zonder HA-URL en token kan een Weheat-warmtepomp niet
 worden toegevoegd; gebruik dan een SG-Ready- of Modbus-koppeling als het model
 dat ondersteunt.
 
-Bestaande adapters bewaren nog hun eigen kopie van de credentials. De gedeelde
-waarden worden bij het laden uit die adapters gemigreerd en bij nieuwe
-koppelingen vooringevuld. Volledige omzetting naar één universele HA-adapter
-is nog niet uitgevoerd.
+Bestaande `ha_bridge`-, `weheat`- en `ha_entity`-adapters worden bij het laden
+gemigreerd naar de gedeelde HA-verbinding. Nieuwe installaties gebruiken de
+universele `homeassistant`-adapter of de merkspecifieke Weheat-plugin.
 
 ### Van HEMS naar Home Assistant
 
@@ -211,21 +182,20 @@ entiteiten automatisch aan. Beschikbaar zijn onder meer:
 - beschikbaarheid.
 
 De totale energieteller is bruikbaar in het Home Assistant Energy Dashboard.
-Configuratie: **Instellingen → Home Assistant**. Zie
-[`docs/HA_MQTT.md`](docs/HA_MQTT.md).
+Configuratie: **Instellingen → Koppelingen**. Zie
+[HA_MQTT.md](docs/HA_MQTT.md).
 
 ### Home Assistant-entiteitpicker
 
 Voor apparaten die al in Home Assistant zichtbaar zijn — bijvoorbeeld via
 Zigbee2MQTT — kies je **Home Assistant entiteit** in plaats van de directe
 MQTT-plugin. De wizard haalt de apparaten op en laat je de vermogens-,
-energie- en schakelaarentiteit kiezen. Zie
-[`docs/HA_ENTITY.md`](docs/HA_ENTITY.md).
+energie- en schakelaarentiteit kiezen. Zie [HA_ENTITY.md](docs/HA_ENTITY.md).
 
 ### Van Zigbee2MQTT naar de HEMS
 
-Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Algemeen → Slimme
-stekker → Zigbee2MQTT**. De plugin leest standaard:
+Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Apparaten & adapters →
+Apparaat toevoegen → Slimme stekker → Zigbee2MQTT**. De plugin leest standaard:
 
 ```text
 zigbee2mqtt/<friendly_name>
@@ -240,7 +210,7 @@ Zigbee-apparaten herhaal je de brokergegevens per apparaat.
 
 De HA-bridge leest integraties via de REST- en WebSocket-API en mapt automatisch
 Weheat-entiteiten. Dit is geen generieke motor om willekeurige HA-entiteiten te
-besturen; daarvoor moet de mapping worden uitgebreid.
+besturen; daarvoor gebruik je de entiteitpicker of de universele HA-adapter.
 
 ## Tarieven en saldering
 
@@ -279,9 +249,11 @@ respectievelijk 100 kwartieren opleveren.
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
 | Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Apparaatconfiguratie staat onder de betreffende tab of Apparaten & adapters; een HA/Weheat-warmtepomp verschijnt onder Warmtepomp. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
-De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar Instellingen. De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
-met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is
-geen themakeuze meer: de donkere variant is vervallen.
+De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en
+Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar
+Instellingen. De interface is een licht designsysteem (warm neutraal, groen
+accent, 4px-raster) met een vaste topbar en per scherm een hoofdkolom met een
+rail van 360px. Er is geen themakeuze meer: de donkere variant is vervallen.
 
 De interface gebruikt relatieve paden en werkt onder HA Ingress. Er zijn geen
 externe CDN's of buildstappen nodig.
@@ -292,28 +264,30 @@ Op de tab **Taken** stel je zelf regels samen zonder code, op een visueel
 canvas met kaarten en vertakkingen. Je sleept kaarten, verbindt ze en kiest per
 voorwaarde **Ja**, **Nee** of **Onbekend**. Een **beleid** geldt zolang de route klopt; een
 **gebeurtenis** start bij één `Als`-kaart en vuurt één keer. De kaartcatalogus
-komt uit de capabilities van de plugins, dus een nieuwe plugin krijgt
-automatisch de bijbehorende kaarten. Taken zijn als YAML te importeren en te
-exporteren, zodat je ze kunt delen of versiebeheren.
+is een gesloten set; de capabilities van de plugins bepalen welke kaarten
+beschikbaar zijn. Taken zijn als YAML te importeren en te exporteren, zodat je ze
+kunt delen of versiebeheren. De importdialoog in de webinterface ontbreekt nog;
+importeren kan via de API.
 
 Voorbeeld: *zolang de auto op snel laden staat en de stroom duur is, mag de
 accu de auto niet ondersteunen*. Dat is een planner-randvoorwaarde, geen
 setpoint: de MILP houdt er bij de volgende solve rekening mee.
 
 De functie staat achter `features.tasks` en is standaard uit. Zie
-[`docs/TASKS.md`](docs/TASKS.md) voor de kaarten, voorbeelden, veiligheid en
-het toevoegen van een nieuwe kaart. Het ontwerp staat in
-[`docs/adr/ADR-004-tasks.md`](docs/adr/ADR-004-tasks.md).
+[TASKS.md](docs/TASKS.md) voor de kaarten, voorbeelden, veiligheid en het
+toevoegen van een nieuwe kaart. Het ontwerp staat in
+[ADR-004](docs/adr/ADR-004-tasks.md).
 
 ## API
 
-Belangrijkste endpoints (volledig overzicht in [`docs/API.md`](docs/API.md)):
+Belangrijkste endpoints (volledig overzicht in [API.md](docs/API.md)):
 
 ```text
 GET  /api/health                  GET  /api/status
 GET  /api/config                  PUT  /api/config
 GET  /api/prices                  GET  /api/plan
 POST /api/plan/run                GET  /api/devices
+GET  /api/forecast                GET  /api/model-health
 GET  /api/ledger/summary          GET  /api/ledger/overview
 GET  /api/ev/sessions             GET  /api/ev/declaration
 GET  /api/ev/declaration.csv      GET  /api/ev/declaration.pdf
@@ -323,6 +297,11 @@ GET  /api/tasks                   POST /api/tasks
 GET  /api/tasks/catalog           POST /api/tasks/test
 WS   /ws/status
 ```
+
+De API is zonder token open (lezen en schrijven); met `HEMS_AUTH_TOKEN` is lezen
+in principe voor iedereen (beheerder-endpoints uitgezonderd) en schrijven alleen
+voor de beheerder. Zie
+[API.md](docs/API.md) voor authenticatie, foutcodes en de WebSocket.
 
 ## EV, laadvergoeding en ERE
 
@@ -368,9 +347,8 @@ HEMS_DATA_DIR=./data/dev uv run hems
 ```
 
 De specificatie staat op `/api/dev/openapi.json`; zie
-[`docs/DEV_API.md`](docs/DEV_API.md) voor endpoints, beveiliging en het
-verwijderen bij een release. Het ontwerp voor de adaptieve planner staat in
-[`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
+[DEV_API.md](docs/DEV_API.md) voor endpoints, beveiliging en het
+verwijderen bij een release.
 
 De testsuite dekt onder meer:
 
@@ -380,65 +358,31 @@ De testsuite dekt onder meer:
 - DSMR-parsing/CRC en write-throttling;
 - grootboekintegratie, EV-kostprijs, laadvergoeding, ERE en PDF/CSV-export;
 - Solis-registerdecodering en Remote-Dispatch-encoding;
-- MQTT-discovery en Zigbee2MQTT-payloads;
-- API-endpoints en statische bestanden.
-
-De optionele forecastlaag gebruikt Open-Meteo (geen API-key) voor temperatuur
-en global tilted irradiance. De planner gebruikt de forecast alleen als die
-beschikbaar en vers is; anders valt hij terug op de actuele meting en het
-geleerde profiel. Het ontwerp staat in
-[`docs/ADR-002-adaptive-planner.md`](docs/ADR-002-adaptive-planner.md).
+- MQTT-discovery, Zigbee2MQTT-payloads en forecast-foutpaden;
+- taken, control-plane, veiligheidslus en API-endpoints.
 
 ## Status en beperkingen
 
 Dit is een werkende basis, **geen volledig gevalideerd consumentenproduct**. De
 belangrijkste beperkingen:
 
-### Nog niet op echte hardware getest
-
-- **Solis S5/S6**: registerprofiel, Remote Dispatch, failsafe en readback zijn nog
-  niet op een echte omvormer bevestigd.
-- **Zigbee2MQTT**: nog niet met echte stekkers, schakelaars of meters getest.
-- **MQTT-export**: nog niet tegen een live Home Assistant-broker getest.
-- **Solis legacy RC**: alleen voor oude S5-firmware, experimenteel en niet aanbevolen
-  voor continue sturing.
-
-### Bewust beperkt
-
-- De MQTT-export publiceert **alleen EV-sensoren**, niet alle apparaten of kosten.
-- Zigbee2MQTT voegt **één apparaat per adapter** toe en heeft **geen automatische
-  apparaatdiscovery**; je vult de friendly name handmatig in.
-- Zigbee2MQTT ondersteunt alleen de standaard state/power/energy-velden of handmatig
-  ingestelde veldnamen. Scenes, groepen en apparaatspecifieke functies ontbreken.
-- De bestaande HA-bridge mapt alleen Weheat automatisch. Voor stekkers gebruik je
-  de aparte Home Assistant-entiteitpicker met handmatige veldkeuze.
+- **Solis, Marstek, Zigbee2MQTT en de MQTT-export** zijn nog niet op echte
+  hardware gevalideerd.
 - **De forecastlaag is optioneel en nog niet op lange historie gevalideerd.**
-  Open-Meteo levert uurwaarden; de planner interpoleert die naar kwartieren.
-  Zonder locatie, providerfout of stale cache valt de planner terug op de
-  actuele meting en het geleerde PV-/baseloadprofiel.
-- De PV-forecast gebruikt een eenvoudig GTI-model met systeemverlies en
-  temperatuurcorrectie; het is geen gevalideerde zonne-energiemodel op
-  paneelniveau.
-- De warmtepomp modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
-- De salderingsjaarcap wordt niet per kwartier afgekapt. Bij een bijna volle
-  salderingsruimte of netto export kan de planning optimistischer zijn dan de
-  werkelijkheid.
-- OCPP is voorlopig uit de codebase verwijderd; later komt een correcte
-  2.0.1-implementatie terug. Er is wel een admin/viewer-rol via token of beheerderscode.
-- De generieke Modbus-adapter kan zonder registers starten maar levert dan geen data;
-  registers raden is bewust niet toegestaan.
-- Een externe EV die niet als actief autoprofiel bekend is, kan niet betrouwbaar aan
-  een voertuig of SoC worden gekoppeld.
+  Kwaliteit wordt wel gemeten, maar niet bewaard of in de UI getoond.
+- **De heuristische fallback** is veilig, maar mist per-fase bewaking,
+  maximale laadprijs, dynamisch doel en terminalewaarde.
+- **Eén actief EV-laadpunt en één actieve auto.** Multi-EV is uitgesteld.
+- **OCPP is niet aanwezig.** RAEDIAN en Alfen zijn de EV-route.
+- **De MQTT-export publiceert alleen EV-sensoren.**
+- **De warmtepompmodellering dekt ruimteverwarming;** tapwater wordt niet
+  onderbroken.
+- **De salderingsjaarcap wordt per kwartier benaderd.** Bij een bijna volle
+  salderingsruimte kan de planning optimistischer zijn dan de werkelijkheid.
 
-### Operationeel
-
-- De app is geen vervanging voor de fabrieksveiligheid van omvormer, laadpaal of
-  batterij. Gebruik safe mode en test setpoints eerst kleinschalig.
-- Maak back-ups van `data/` en controleer na een update of adapters en
-  MQTT-verbindingen weer online zijn.
-
-Zie [`docs/OPERATIONS.md`](docs/OPERATIONS.md) voor back-up, logging, herstart en
-probleemoplossing.
+Zie [STATUS.md](docs/STATUS.md) voor de volledige matrix, inclusief de functies
+die nog niet af zijn en de instellingen die alleen via `config.json` of de API
+bereikbaar zijn.
 
 ## Changelog
 

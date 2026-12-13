@@ -28,8 +28,9 @@ Zonder token start de dev-API niet; de app logt een waarschuwing. Dit voorkomt
 dat de API per ongeluk open op een netwerk staat.
 
 In de Home Assistant App zet je hiervoor de optie **dev_api** aan en stel je
-**admin_password** in; de App geeft die waarden door aan `HEMS_DEV_API` en
-`HEMS_AUTH_TOKEN`.
+**admin_password** in. De App leest die waarden bij de start uit
+`/data/options.json` en past ze direct op de runtime-instellingen toe; het zijn
+geen aparte environmentvariabelen die je zelf hoeft te zetten.
 
 ```bash
 HEMS_DEV_API=1 \
@@ -132,8 +133,8 @@ Zolang de flag uit staat, is de router niet bereikbaar en is de OpenAPI-URL
 
 - De API is bedoeld voor lokaal gebruik of een beveiligde tunnel, niet voor
   publicatie op internet.
-- De planning kan groot zijn (192 kwartieren); gebruik `include_plan=false` als
-  alleen de samenvatting nodig is.
+- De planning kan groot zijn (tientallen tot honderden kwartieren); gebruik
+  `include_plan=false` als alleen de samenvatting nodig is.
 - De data is een momentopname; voor historie gebruik je `/api/dev/ledger`.
 - De dev-API omzeilt de normale UI-authenticatie niet: het is dezelfde
   beheerderstoken.

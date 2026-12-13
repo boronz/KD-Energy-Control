@@ -5,6 +5,12 @@ geen fabrikanten of protocollen; hij ziet alleen `AdapterSnapshot`, `MeterReadin
 `AssetState` en `CommandResult`. Een plugin is de enige laag die een apparaat
 detecteert, leest en — waar van toepassing — bestuurt.
 
+Dit document beschrijft het contract, de pluginlijst en de status per koppeling.
+De configuratievelden staan in [CONFIGURATION.md](CONFIGURATION.md); de merkspecifieke
+details in [DEYE.md](DEYE.md), [MARSTEK.md](MARSTEK.md), [SOLIS.md](SOLIS.md),
+[ZIGBEE2MQTT.md](ZIGBEE2MQTT.md), [HA_MQTT.md](HA_MQTT.md) en
+[HA_ENTITY.md](HA_ENTITY.md).
+
 ## Waarom plugins
 
 - **Toevoegen** = een map onder `hems/plugins/<id>/` met een `plugin.py` en
@@ -16,6 +22,26 @@ detecteert, leest en — waar van toepassing — bestuurt.
 - **UI** = de plugin levert een manifest met naam, leverancier, versie,
   apparaattypen, capabilities, discovery en een optieschema.
 
+## Pluginlijst
+
+| Plugin | Type | Status | Besturing |
+|---|---|---|---|
+| `homeassistant` | Universele HA-adapter | **Werkend** | Afhankelijk van de asset; meerdere assets per adapter. |
+| `weheat` | Warmtepomp via HA | **Werkend, alleen lezen** | Geen. |
+| `ha_entity` | HA-entiteitpicker | **Niet op hardware gevalideerd** | Schakelen via HA-services. |
+| `ha_bridge` | Generieke HA-bridge | **Compatibiliteit** | Alleen lezen; migratie naar `homeassistant`. |
+| `homewizard_p1` | Slimme meter | **Werkend** | Read-only. |
+| `dsmr_p1` | Slimme meter | **Werkend** | Read-only. |
+| `raedian` | EV-laadpaal | **Werkend, live getest** | Stroom, start/stop en 1/3-fase. |
+| `alfen` | EV-laadpaal | **Beperkt gevalideerd** | Stroom en 1/3-fase. |
+| `deye` | Hybride omvormer | **Werkend, live getest** | Remote Mode met readback en watchdog. |
+| `solis` | Hybride omvormer | **Niet op hardware gevalideerd** | Remote Dispatch; legacy RC experimenteel. |
+| `marstek` | Accu | **Niet op hardware gevalideerd** | Open API en Modbus. |
+| `zigbee2mqtt` | Stekker/schakelaar/meter | **Niet op hardware gevalideerd** | Aan/uit. |
+| `modbus` | Generieke Modbus | **Werkend** | Configureerbare registers. |
+| `sg_ready` | Warmtepomp | **Werkend, zwakke koppeling** | Alleen `SG_READY`; geen temperatuurmeting. |
+| `simulator` | Test | **Alleen voor tests** | Alle acties. |
+
 ## Contract
 
 ```text
@@ -24,33 +50,21 @@ hems/plugins/
 ├── registry.py          automatische discovery van pluginmappen
 ├── discovery.py         DiscoveryManager voor alle plugins
 ├── legacy.py            dunne wrapper voor bestaande adapters
-├── ha_bridge/           generieke HA-bridge (registry + mapping)
-│   ├── plugin.py
-│   ├── discovery.py     registry (WebSocket) + staten (REST)
-│   └── mapping.py       entiteiten -> warmtepompvelden
+├── homeassistant/       universele HA-adapter met meerdere assets
 ├── weheat/              merk Weheat via de HA-integratie
-│   └── plugin.py
+├── ha_entity/           entiteitpicker voor stekkers
+├── ha_bridge/           generieke HA-bridge (compatibiliteit)
 ├── homewizard_p1/       volledige plugin (discovery, pairing, adapter)
-│   ├── plugin.py
-│   ├── discovery.py
-│   ├── adapter.py
-│   ├── client.py
-│   ├── models.py
-│   └── homewizard-ca.pem
-├── simulator/plugin.py
-├── dsmr_p1/plugin.py
-├── modbus/plugin.py
-├── ha_bridge/plugin.py
-├── marstek/           Marstek Venus via Open API en Modbus
-│   ├── plugin.py
-│   ├── adapter.py
-│   ├── openapi.py
-│   ├── modbus.py
-│   ├── control.py
-│   ├── models.py
-│   ├── profiles.py
-│   └── README.md
-└── sg_ready/plugin.py
+├── dsmr_p1/             DSMR P1
+├── raedian/             RAEDIAN NEO/NEX
+├── alfen/               Alfen Eve
+├── deye/                Deye 3-fase LV/HV
+├── solis/               Solis S5/S6
+├── marstek/             Marstek Venus
+├── zigbee2mqtt/         Zigbee2MQTT
+├── modbus/              generieke Modbus
+├── sg_ready/            SG-Ready
+└── simulator/           test only
 ```
 
 Een plugin implementeert:
@@ -63,9 +77,10 @@ Een plugin implementeert:
 | `build_adapter(...)` | Maakt de canonieke `Adapter` voor de configuratie. |
 | `default_assets(...)` | Optioneel: voorstel voor een `AssetConfig`. |
 | `options_for(...)` | Discovery-resultaat omzetten naar adapteropties. |
+| `preview(...)` | Eenmalig uitlezen in de setupwizard. |
 
 Bestaande adapters zijn als dunne `LegacyAdapterPlugin`-wrappers opgenomen. Hun
-protocolcode staat nog in `hems/adapters/`; de registratie loopt volledig via de
+protocolcode staat nog in `hems/adapters/`; de registratie loopt via de
 pluginlaag. Nieuwe plugins horen zelfstandig in hun eigen map te staan.
 
 ## Discovery
@@ -84,14 +99,12 @@ POST /api/discovery/add       {"plugin_id":"homewizard_p1", ..., "token":"..."}
 
 Discovery voegt **nooit** automatisch een meter toe. De gebruiker bevestigt de
 kaart in de UI. Zo kan een bestaande DSMR-meter niet stilzwijgend worden
-vervangen. In de testconfiguratie blijft de simulator voor PV/accu/EV beschikbaar;
-de productieconfiguratie bevat geen simulator.
+vervangen. De simulator is alleen voor tests en verschijnt niet in de
+productie-discovery.
 
 Een adapter bewerken kan met **Bewerken** op de adapterkaart; de wizard wordt
 vooraf ingevuld. Wijzigingen worden live herladen. Verwijderen kan met
-**Verwijderen**. De API-endpoints zijn
-`DELETE /api/adapters/{id}` en `DELETE /api/assets/{id}`. Na verwijderen is een
-herstart nodig.
+**Verwijderen**; de bijbehorende assets worden opgeruimd.
 
 ### Netwerk in Docker en Home Assistant
 
@@ -103,6 +116,28 @@ Daarom biedt de UI drie routes:
 2. **Handmatig IP** — altijd beschikbaar; gebruik het IP uit de router.
 3. **Subnet-scan** — expliciet, maximaal een `/24`, alleen voor apparaten met een
    HomeWizard P1-certificaat op poort 443.
+
+## Home Assistant-koppelingen
+
+Er zijn vier HA-varianten. Ze delen dezelfde discovery- en adaptercode, maar hebben
+een verschillend doel:
+
+| Plugin | Gebruik |
+|---|---|
+| `homeassistant` | Universele adapter voor één of meer HA-assets. Nieuwe installaties gebruiken deze voor algemene apparaten. |
+| `weheat` | Merkspecifieke wizard voor Weheat; alleen-lezen warmtepomp. |
+| `ha_entity` | Entiteitpicker voor een bestaande HA-stekker of -meter. |
+| `ha_bridge` | Compatibiliteit voor oude installaties; wordt bij het laden waar mogelijk gemigreerd. |
+
+De gedeelde HA-URL en token staan onder **Instellingen → Koppelingen**. Oude
+adapters met een eigen URL/token worden bij het laden naar de gedeelde
+verbinding gemigreerd. Nieuwe adapters horen geen tweede URL/tokenveld toe te
+voegen.
+
+Weheat heeft geen eigen selfservice-API en werkt alleen via de HA-integratie.
+De plugin filtert op het integratiedomein `weheat`, mapt de entiteiten op
+`translation_key` en doet niets als de integratie ontbreekt. Zie
+[hems/plugins/weheat/README.md](../hems/plugins/weheat/README.md).
 
 ## RAEDIAN NEO/NEX
 
@@ -117,7 +152,7 @@ Bij een 1-fase aansluiting bepaalt de plugin tijdens het laden automatisch op
 welke fase (L1/L2/L3) de stroom loopt. Die fase wordt aan de planner doorgegeven
 voor de per-fase zekeringbewaking; handmatig instellen via `ev.phase` blijft
 mogelijk en heeft voorrang. Zie
-[`hems/plugins/raedian/README.md`](../hems/plugins/raedian/README.md).
+[hems/plugins/raedian/README.md](../hems/plugins/raedian/README.md).
 
 ## Alfen Eve
 
@@ -127,248 +162,89 @@ System** zijn gekozen. Een Eve Double heeft twee Modbus-unit-ID's: 1 en 2.
 
 De plugin leest status, vermogen, energie, stromen en spanningen en kan
 laadstroom en 1P/3P-fasekeuze schrijven. Er is een heartbeat van 25 seconden,
-zoals Alfen vereist. Zie `hems/plugins/alfen/`.
+zoals Alfen vereist. Alfen is in deze repository niet op hardware gevalideerd;
+controleer de firmware en het ALB-profiel vóór productiegebruik.
 
-## Weheat (via Home Assistant)
-
-Weheat geeft geen selfservice-API-clients uit; de officiële route is de Home
-Assistant-integratie. De plugin verschijnt in de wizard als merk **Weheat**
-onder **Warmtepomp**, slaat de modelstap over en vraagt alleen de HA-URL en een
-langlevend token.
-
-- **Filter op integratie.** De wizard toont uitsluitend apparaten met
-  integratiedomein `weheat` uit de entity-registry. Andere integraties komen
-  niet in de lijst.
-- **Automatische mapping.** Eerst op de stabiele `translation_key`
-  (`power_input`, `cop`, `water_outlet_temperature`, ...), daarna op entity-ID
-  of naam. Hernoemen in HA breekt de koppeling niet.
-- **Alleen-lezen.** Het asset krijgt geen `SET_ON_OFF`; de optimizer plant de
-  pomp niet en de dead-man stuurt niets. Het verbruik gaat wel naar het
-  grootboek en de baseload-forecast.
-- **Efficiënt.** Bij veel entiteiten haalt de bridge alle staten in één
-  `GET /api/states` op.
-
-De techniek (WebSocket-registry, REST-staten, mapping) staat gedeeld in
-`hems/plugins/ha_bridge/`; de generieke HA-bridge blijft bestaan voor andere
-integraties, maar valt niet meer onder Warmtepomp.
-
-Opties: `url`, `token`, `entities` (automatisch gevuld), `min_interval_s` en
-`poll_interval_s`. Zie [`hems/plugins/weheat/README.md`](../hems/plugins/weheat/README.md).
-
-## Deye hybride omvormers
+## Deye
 
 Eén plugin voor de 3-fase LV- en HV-families. De plugin leest bij het starten de
-identiteit uit de registers 000-059 (device type, protocolversie, serienummer,
-firmware, rated power, MPPT/fases, batterij-ingangen en generatie) en kiest
-daarna het juiste familieprofiel. Daardoor is er geen aparte plugin of YAML per
-model nodig.
+identiteit uit de registers 000–059 en kiest daarna het juiste familieprofiel.
+Remote Mode is opt-in en gebruikt registers 1100–1110 met een watchdog en
+readback. Zie [DEYE.md](DEYE.md) voor de actuele grenzen, de whitelist en de
+diagnostiek.
 
-Sommige RS485-naar-TCP-gateways wisselen de bytes van elk 16-bit register. Dan
-leest device type `0x0005` in plaats van `0x0500`. De plugin detecteert dat,
-corrigeert alle registers en werkt daarna normaal. Wijkt alleen het device type
-af, dan herstelt de plugin alleen de familie en laat de rest ongemoeid.
+## Solis
 
-| Transport | Gebruik |
-|---|---|
-| `modbus_tcp` | RS485-naar-TCP-gateway, poort 502. Aanbevolen productieroute. |
-| `solarman_v5` | Solarman Wi-Fi/LAN-dongle, poort 8899. |
+De Solis-plugin leest S5- en S6-hybride omvormers via Modbus TCP of RS485.
+Remote Dispatch wordt alleen geactiveerd als de omvormer `34502 = 0xAA55`
+beantwoordt. Zonder die bevestiging blijft de plugin read-only. Legacy RC is
+experimenteel en niet aanbevolen voor continue sturing. Zie [SOLIS.md](SOLIS.md).
 
-De plugin leest PV, net, load, batterij, SOC, spanning, stroom, temperaturen,
-werkmodus en de remote-control-registers. De Deye-CT kan optioneel als
-netmeter worden gebruikt; standaard blijft de P1 de netmeter. De CT-optie mag
-alleen aan als de CT direct na de hoofdzekering op L1/L2/L3 zit.
+## Marstek
 
-### Setupwizard
+De Marstek-plugin ondersteunt de Venus-familie via Open API (UDP) en Modbus
+TCP/RTU. Eén adapter beheert één fysieke unit; de kern bundelt meerdere units tot
+één batterijgroep. Zie [MARSTEK.md](MARSTEK.md) voor de actuele status,
+`grid_control` en de hardwarevalidatie.
 
-De wizard vraagt om:
+## Zigbee2MQTT
 
-- host, transport en poort;
-- de Solarman-loggerserie (alleen bij Solarman V5);
-- batterijcapaciteit, max. laad-/ontlaadvermogen en min./max./reserve-SOC;
-- of de Deye-CT als netmeter wordt gebruikt;
-- of batterijbesturing via Remote Mode aan staat (standaard uit).
+De plugin leest en schakelt Zigbee2MQTT-apparaten via MQTT. Eén adapter beheert
+één apparaat met een handmatige friendly name. De standaardvelden zijn `state`,
+`power`, `energy`, `voltage` en `current`; afwijkende veldnamen zijn instelbaar.
+Zie [ZIGBEE2MQTT.md](ZIGBEE2MQTT.md).
 
-### Besturing
+## HomeWizard P1
 
-Batterijbesturing is opt-in en gebruikt Remote Mode (1100-1110), niet de
-TOU-registers. De plugin schrijft uitsluitend 1100, 1101, 1104, 1105 en 1109
-en zet de watchdog vóór het activeren. `Allow_Remote` (register 228, bits
-14-15) wordt als diagnostische waarde gelezen, maar is geen harde blokkade: de
-plugin probeert `1100` altijd en bewaakt met de effectiviteitsmonitor of de
-batterij het setpoint volgt. `1100` blijft de daadwerkelijke
-Remote-Mode-activatie; `228` is alleen de toestemmingsbit.
+De plugin ondersteunt de lokale HomeWizard-API v1 (HTTP, geen token) en v2
+(HTTPS + token). v1 is bedoeld voor testen; v2 is de aanbevolen route met
+certificaatvalidatie. De adapter is read-only en levert fasecurrenten voor de
+veiligheidslus. Zie
+[hems/plugins/homewizard_p1/README.md](../hems/plugins/homewizard_p1/README.md).
 
-De standaardwerkmodus is zero export. De plugin laat 141/142/145/146 ongemoeid
-en gebruikt standaard een gesloten laadlimiter op het gemeten netvermogen om
-netladen te voorkomen. Netladen is opt-in: zet in de batterijconfiguratie
-zowel `allow_grid_charge` als `grid_charge_tax_ack` aan. De optimizer plant dan
-netladen en de controller schakelt voor die laadopdracht de zero-export-
-laadlimiter uit. De omvormer moet zelf netladen toestaan (register 130) en een
-voldoende netlaadstroom (128) hebben; de plugin schrijft die registers niet.
-Bij een storing of procescrash valt de omvormer via de watchdog terug op zijn
-lokale regeling.
+## DSMR P1
 
-### WiFi-logger
+De DSMR-adapter leest een P1-poort via TCP of serieel (DSMR 5.0). Hij is
+read-only en levert meterstanden, fasecurrenten en spanning. P1-over-IP is
+aanbevolen in een container; USB-serieel vereist een device-mapping.
 
-Voor de bekabelde Modbus TCP-route moet de WiFi-dongle verwijderd worden; de
-dongle en de gateway kunnen anders om dezelfde RS485-bus of cloud concurreren.
-Bij Solarman V5 is de dongle juist de transportlaag; zet dan de Solarman-cloud
-uit, want de logger accepteert meestal maar één master.
+## Generieke Modbus
 
-### Diagnostiek
+De generieke Modbus-adapter leest en schrijft registers volgens een eigen
+`read_points`/`write_points`-configuratie. Zonder registers start de adapter wel,
+maar levert geen waarden. Registers raden is bewust niet toegestaan. Gebruik
+deze plugin alleen als het protocol en de registerkaart bekend zijn.
 
-De adapterkaart toont het gedecodeerde profiel, de identiteit, de ruwe waarden
-en de control-status. Met **Ruwe data** en
-`POST /api/diagnostics/{adapter_id}/registers` kunnen registerblokken worden
-uitgelezen. Er is geen schrijf-API voor ruwe registers.
+## SG-Ready
 
-In **Ruwe data** staan voor Deye drie testknoppen:
+SG-Ready vertaalt stand 1–4 naar twee potentiaalvrije relais. De plugin
+adverteert `SET_ON_OFF` en `READ_TEMPERATURE`, maar de adapter ondersteunt alleen
+`SG_READY` en levert geen temperatuurmeting. `read()` is een lokale echo van de
+laatst gezette stand, geen hardwarefeedback. Dit is een zwakke koppeling;
+verifieer de waarheidstabel met de warmtepomphandleiding.
 
-- **Test hold**, **Test laden** en **Test ontladen** — losse tests met
-  automatische release. Ze vereisen dat batterijbesturing uit staat en tonen
-  het resultaat als JSON, inclusief `grid_charge_enable`, `pv_power_w` en
-  `grid_charge_current`.
+## Simulator
 
-`Allow_Remote` (228) staat alleen nog als diagnostische waarde in de ruwe
-data. Er is geen harde blokkade en geen knop meer voor; de plugin probeert
-1100 altijd. Voor andere firmware kan 228 via de probe
-(`--set-allow-remote`) of de API nog steeds gezet worden.
-
-## Marstek Venus-accu's
-
-De Marstek-plugin ondersteunt de Venus-familie via twee lokale routes:
-
-| Route | Transport | Gebruik |
-|---|---|---|
-| Open API | JSON over UDP, poort 30000 | Aanbevolen; werkt op WiFi en LAN, apparaatzijdige lease |
-| Modbus TCP | Poort 502 op de RJ45-poort | Bekabeld; één verbinding, circa 150 ms tussen requests |
-| Modbus RTU | RS-485, 115200 8N1 | Gen2-units zonder RJ45 of een bekabelde bus |
-
-De plugin leest SOC, vermogen, capaciteit, temperatuur en energietellers en kan
-de accu via `Passive`/forced mode aansturen. De standaardregeling is de HEMS-P1:
-de interne Marstek-CT is optioneel en alleen bedoeld als terugval, omdat de
-CT-loop in de praktijk niet altijd betrouwbaar is.
-
-### Meerdere units en fasen
-
-Eén adapter beheert één fysieke unit. Voeg elke unit apart toe en geef per unit
-de fase op (L1/L2/L3). De kern bundelt alle batterij-assets tot één
-batterijgroep: capaciteit en vermogen worden gesommeerd, de SOC wordt gewogen.
-De setpointverdeler respecteert SOC-ruimte, vermogensgrenzen en het faseplafond.
-De veiligheidslus grijpt per unit en per fase in.
-
-### Besturing
-
-- `SET_POWER` > 0 = laden, < 0 = ontladen, 0 = release.
-- Open API: `ES.SetMode` → `Passive` met `passive_cfg.power` en `cd_time`.
-- Modbus: 42000 = `0x55AA`, 42010 = 1/2/0, 42020/42021 = vermogen.
-- De plugin schrijft geen persistente instellingen (WiFi, DOD, LED,
-  vermogensversie).
-- Bij wegvallen van de HEMS: `idle` (0 W), `auto_ct` (Auto/CT) of
-  `last_setpoint` (alleen Modbus).
-
-### Configuratie
-
-De wizard vraagt om host/poort of seriële poort, fase, batterijspecificaties
-en de netregeling (`hems`, `marstek_ct` of `hybrid`). Zie
-[`hems/plugins/marstek/README.md`](../hems/plugins/marstek/README.md) en
-[`docs/PLAN-MARSTEK.md`](PLAN-MARSTEK.md) voor de hardwarevalidatie en de
-resterende modelbreedte.
-
-## HomeWizard P1-plugin
-
-De plugin ondersteunt beide lokale HomeWizard-API's:
-
-| API | Transport | Authenticatie | Gebruik |
-|---|---|---|---|
-| v1 | HTTP | geen token; Lokale API aanzetten in de HomeWizard-app | Eenvoudig testen op het lokale netwerk |
-| v2 | HTTPS | Bearer-token via de fysieke knop | Aanbevolen, met CA-validatie |
-
-De discovery toont beide; als v1 beschikbaar is, kun je die direct toevoegen.
-Voor v2 is een eenmalige koppeling nodig.
-
-### v1 koppelen
-
-1. Open de HomeWizard-app → **Instellingen → Meters → je P1-meter → Lokale API**.
-2. Zet **Lokale API** aan.
-3. Open **Instellingen → Apparaten & adapters → Apparaat toevoegen** en scan.
-4. Kies de kaart met **API 1** en klik **Voeg toe als slimme meter**.
-5. De adapter start direct; een herstart is niet nodig.
-
-Als de v1-kaart niet verschijnt (bijvoorbeeld door een VLAN of mDNS-filter),
-vul je bij **Apparaat toevoegen** het IP-adres in, kies je **v1** en klik je op
-**Koppel / voeg toe**. Je krijgt dan een v1-kaart die je kunt toevoegen.
-
-v1 is HTTP zonder token en alleen bedoeld voor je vertrouwde lokale netwerk.
-Gebruik op termijn v2.
-
-### v2 koppelen
-
-1. Zorg dat de P1-meter en deze container in hetzelfde netwerk zitten.
-2. Open **Instellingen → Apparaten & adapters → Apparaat toevoegen**.
-3. Scan of vul het IP-adres in en klik **Koppel P1-meter**.
-4. Druk één keer op de fysieke knop van de P1-meter.
-5. Klik opnieuw op **Koppel P1-meter**. De token wordt opgeslagen in de
-   adapterconfiguratie (lokaal, niet naar buiten gestuurd).
-6. Klik **Voeg toe als slimme meter**; de adapter start direct.
-
-Bij v2 leest de plugin eerst de CN/SAN uit het certificaat en gebruikt de exacte
-HomeWizard-hostnaam (`appliance/.../<serial>`) voor de daaropvolgende
-gevalideerde verbinding. Zo maakt het niet uit of de API `HWE-P1` of `p1dongle`
-zegt, of HomeWizard de productnaam in een firmware-update wijzigt. De CA-keten
-wordt altijd gevalideerd en de gevonden naam moet bij de geconfigureerde serial
-horen.
-
-Ook bij een handmatig IP is de v2-koppeling certificaat-gevalideerd: de eerste
-verbinding leest alleen de certificaatnaam zonder token, daarna wordt de
-tokenaanvraag met de HomeWizard-CA en de exacte hostnaam uitgevoerd.
-
-v1 gebruikt geen TLS en geen token. De data blijft lokaal, maar gebruik v1 alleen
-op een vertrouwd netwerk.
-
-### Gegevens
-
-De plugin leest:
-
-- actief vermogen en fasevermogens (W)
-- import-/exportstand en tariefstanden (kWh)
-- fasecurrenten en -spanningen
-- gasteller indien de slimme meter gas levert
-- tariff, DSMR-versie, metermodel en serienummer
-
-De adapter is **read-only**. Een `ControlCommand` wordt expliciet geweigerd.
-Een meting ouder dan vijf seconden maakt de adapter offline en levert géén
-`MeterReading` meer; de veiligheidslaag valt dan terug op de dead-man's switch.
-De pollinterval is standaard 1 seconde en nooit korter dan 0,5 seconde, conform
-de HomeWizard-richtlijn.
-
-### Problemen oplossen
-
-| Symptoom | Controle |
-|---|---|
-| Geen mDNS-resultaat | Handmatig IP gebruiken; multicast kan door Docker/HA geblokkeerd zijn. |
-| `Koppelen mislukt` / 403 | Knop op de P1-meter indrukken en binnen 30 seconden opnieuw proberen. |
-| Token geweigerd | Token verwijderen in de HomeWizard-app en opnieuw koppelen. |
-| Certificaatfout | Klok/CA controleren; gebruik eventueel tijdelijk `verify_tls` uit in de adapteropties. |
-| Geen data | Poort 443 vanaf de container testen; lokale API v2 moet actief zijn. |
+De simulator is alleen voor automated tests en lokale ontwikkeling. Hij is niet
+actief in een productieconfiguratie en niet zichtbaar in de discovery-UI. De
+configuratie wordt bij het laden opgeruimd.
 
 ## Device-setupwizard
 
-**Instellingen → Apparaten & adapters → Apparaat toevoegen** is een progresieve
+**Instellingen → Apparaten & adapters → Apparaat toevoegen** is een progressieve
 wizard:
 
-1. apparaattype
-2. merk/plugin
-3. model/profiel
+1. apparaattype;
+2. merk/plugin;
+3. model/profiel;
 4. verbinding: Modbus TCP/RTU, seriële poort, HomeWizard v1/v2 of
-   Home Assistant (URL + token, daarna integratie kiezen)
-5. controleren en toevoegen, inclusief de **naam per apparaat**
+   Home Assistant (URL + token, daarna integratie kiezen);
+5. controleren en toevoegen, inclusief de **naam per apparaat**.
 
 De wizard gebruikt dezelfde pluginmetadata als de discovery. In de stap
 **Controleren** staat per asset dat wordt aangemaakt een naamveld; dezelfde
-velden staan in het bewerken-menu (**Bewerken → Controleren**). De naam komt
-terug in het overzicht, het grootboek en de systeemstatus. Na opslaan wordt de
-adapter live geladen; een herstart is niet nodig.
+velden staan in het bewerken-menu (**Bewerken → Controleren**). Na opslaan wordt
+de adapter live geladen; een herstart is niet nodig.
 
 ## Diagnostiek
 
@@ -379,12 +255,12 @@ redigeert tokens en wachtwoorden.
 
 ## Nieuwe plugin toevoegen
 
-1. Maak `hems/plugins/<naam>/` (een map met een leidend streepje, zoals
-   `_common`, is gedeelde code en wordt niet als plugin geladen).
+1. Maak `hems/plugins/<naam>/`.
 2. Voeg `plugin.py` toe met `PLUGIN = MijnPlugin()`.
 3. Implementeer minimaal `manifest` en `build_adapter`.
-4. Voeg optioneel `discover`, `pair` en `default_assets` toe.
+4. Voeg optioneel `discover`, `pair`, `default_assets` en `preview` toe.
 5. Voeg tests toe voor parser, mapping, fouten en levenscyclus.
+6. Documenteer status, capabilities, grenzen en bekende beperkingen in deze map.
 
 ### Plugin met eigen setupvelden
 
@@ -403,30 +279,9 @@ roept `preview(options)` aan; de plugin mag daarin zelf discovery doen:
 ```
 
 De API staat dan een lege host toe; `setup/complete` bewaart de gekozen
-`device_id` en de door `preview` teruggegeven `options` (zoals een
-entiteitsmapping). Geheimen horen niet in `config.json` als ze daar niet nodig
-zijn; de HA-bridge bewaart het token wel, omdat de adapter het bij elke poll
-nodig heeft (diagnostiek redigeert het).
-
-### Checklist: warmtepomp via een nieuwe integratie
-
-1. Gebruik bij voorkeur de HA-bridge; die kent de registry en het gedeelde
-   vocabulaire al.
-2. Alleen bij een eigen protocol: map `hems/plugins/<merk>/` met `plugin.py`,
-   `client.py`, `models.py`, `adapter.py`.
-3. Manifest: `kind=heat_pump`, alleen meet-capabilities tenzij het merk schrijven
-   ondersteunt.
-4. Map de velden op het vocabulaire (`indoor_temp_c`, `outdoor_temp_c`,
-   `buffer_temp_c`, `dhw_temp_c`, setpoints, `cop`, `power_out_w`).
-5. `apply()` blijft de veilige afwijzing zolang de bron alleen leest.
-
-De registry vindt de map automatisch. Verwijder de map om de ondersteuning te
-verwijderen; bestaande configuraties met dat type worden dan bij het bouwen
-overgeslagen met een logregel.
-
-## Solis
-
-Zie [SOLIS.md](SOLIS.md) voor de S5/S6-plugin, Remote Dispatch en de testprocedure.
+`device_id` en de door `preview` teruggegeven `options`. Geheimen horen niet in
+`config.json` als ze daar niet nodig zijn; de HA-bridge bewaart het token wel,
+omdat de adapter het bij elke poll nodig heeft (diagnostiek redigeert het).
 
 ## Actiecontracten publiceren
 
@@ -456,10 +311,22 @@ De control-plane valideert een intent vóór dispatch tegen het devicecontract:
 - de mode moet in `modes` voorkomen;
 - een apparaat zonder contract is read-only voor de control-plane.
 
-De conformance-test `tests/test_plugin_conformance.py` controleert dat:
+De conformance-test `tests/test_plugin_conformance.py` controleert dat iedere
+gedeclareerde actie een capability heeft, dat `SET_POWER` expliciete modes heeft
+en dat plugin-id's uniek zijn.
 
-- iedere gedeclareerde actie een bijbehorende capability heeft;
-- `SET_POWER` altijd expliciete modes heeft;
-- plugin-id's uniek zijn.
+**Belangrijk:** `readback=True` is op dit moment metadata, geen afgedwongen
+gedrag. Alleen Deye en Solis lezen na een commando echt terug. Alfen, RAEDIAN,
+de generieke Modbus-adapter en Marstek werken vooral met hun eigen cache. Zie
+[STATUS.md](STATUS.md#readback).
 
-Voeg bij een nieuwe plugin altijd een contract en conformance-test toe.
+## Status en beperkingen
+
+De volledige matrix staat in [STATUS.md](STATUS.md). De belangrijkste punten:
+
+- Solis, Marstek, Zigbee2MQTT en de MQTT-export zijn niet op echte hardware
+  gevalideerd.
+- SG-Ready heeft geen hardwarefeedback.
+- De warmtepomp is alleen bestuurbaar met `SET_ON_OFF` of `SG_READY`.
+- Er is één actief EV-laadpunt en één actieve auto.
+- OCPP is niet aanwezig.

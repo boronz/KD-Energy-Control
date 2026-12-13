@@ -5,6 +5,12 @@ Modbus TCP of RS485. Remote Dispatch wordt alleen geactiveerd als de omvormer
 register `34502` met `0xAA55` beantwoordt. Zonder die bevestiging blijft de
 plugin read-only.
 
+> **Status:** **niet op echte hardware gevalideerd.** De moderne Remote
+> Dispatch is geïmplementeerd en met registertests gedekt. Legacy RC is
+> **experimenteel**, schrijft naar oudere registers en is niet aanbevolen voor
+> continue sturing. De firmware-eis hieronder is een advies, geen harde check in
+> de plugin.
+
 ## Aansluiten
 
 ### WiFi/LAN-stick
@@ -64,6 +70,9 @@ Deel bij een test graag:
 
 ## Beperkingen
 
-De registerkaart is gebaseerd op de officiële Solis-documentatie en bekende
-S5/S6-profielen. Firmware kan afwijken. De plugin doet daarom altijd een
-supportcheck en readback; zonder bevestiging wordt niet geschreven.
+- De registerkaart is gebaseerd op de officiële Solis-documentatie en bekende
+  S5/S6-profielen. Firmware kan afwijken.
+- De plugin doet altijd een supportcheck en readback; zonder bevestiging wordt
+  niet geschreven.
+- Legacy RC is experimenteel en niet RAM-only gegarandeerd.
+- Nog geen hardwarevalidatie in deze repository.

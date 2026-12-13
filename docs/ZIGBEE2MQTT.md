@@ -3,28 +3,35 @@
 De plugin ondersteunt slimme stekkers, schakelaars en energiemeters die via
 Zigbee2MQTT op MQTT staan.
 
+> **Status:** **niet op echte hardware gevalideerd.** De payloads, rollen en
+> schakelactie zijn met gesimuleerde MQTT-berichten getest.
+
 ## Toevoegen
 
-1. Instellingen → Algemeen → **Slimme stekker**.
-2. Kies **Zigbee2MQTT**.
-3. Vul de MQTT-broker in:
+1. Instellingen → **Apparaten & adapters** → **Apparaat toevoegen**.
+2. Kies **Slimme stekker**.
+3. Kies **Zigbee2MQTT**.
+4. Vul de MQTT-broker in:
    - host `core-mosquitto` bij de Home Assistant Mosquitto-add-on;
    - poort `1883`;
    - gebruikersnaam/wachtwoord;
    - TLS alleen als de broker dat vereist.
-4. Vul de **friendly name** in, precies zoals boven het apparaat in
+5. Vul de **friendly name** in, precies zoals boven het apparaat in
    Zigbee2MQTT staat.
-5. Kies de rol:
+6. Kies de rol:
    - **Slimme stekker** — meten en schakelen;
    - **Schakelaar** — schakelen;
    - **Energiemeter** — alleen meten.
-6. Test de verbinding en sla op.
+7. Test de verbinding en sla op.
 
 Het state-topic is standaard:
 
 ```text
 zigbee2mqtt/<friendly_name>
 ```
+
+De brokergegevens worden per adapter opgeslagen. Bij veel Zigbee-apparaten
+herhaal je ze per apparaat; er is geen gedeelde MQTT-verbinding voor deze plugin.
 
 ## Velden
 
@@ -38,7 +45,9 @@ Standaard worden deze JSON-velden gebruikt:
 | `voltage` | volt |
 | `current` | ampère |
 
-Wijkt je apparaat af, dan kun je de veldnamen in de wizard aanpassen.
+De veldnamen voor state, vermogen en energie zijn in de wizard aanpasbaar.
+`voltage`, `current` en `linkquality` worden gelezen als ze in de payload staan,
+maar zijn geen aparte configuratievelden.
 
 ## Bediening
 
@@ -61,3 +70,10 @@ bevestiging binnen 5 seconden wordt de actie als mislukt gemeld.
 Een slimme stekker of energiemeter wordt als `smart_plug`-asset in het
 grootboek opgenomen. De gemeten kWh en het vermogen worden per kwartier
 verwerkt, zodat de kosten met de geldende tarieven kunnen worden berekend.
+
+## Beperkingen
+
+- Eén adapter beheert één apparaat; er is geen automatische apparaatdiscovery.
+- Alleen de standaardvelden of handmatig ingestelde veldnamen; scenes, groepen
+  en apparaatspecifieke functies ontbreken.
+- Niet op echte hardware gevalideerd.

@@ -3,6 +3,48 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.153.0] — 2026-12-13
+
+### Documentatie
+
+- **Documentatieset gecontroleerd en herschreven.** README, architectuur,
+  configuratie, API, plugins, taken, bedrijfsvoering en de Home Assistant-/
+  hardwarepagina's beschrijven nu de werkelijke code en de actuele gebruikers-
+  interface.
+- **`docs/STATUS.md` toegevoegd** met de canonieke status, bewuste beperkingen,
+  experimentele koppelingen en de functies die nog niet af zijn.
+- **API-referentie aangevuld** met alle ontbrekende routes, de juiste
+  auth- en foutcodes, API v1, de Deye-testacties en de WebSocket-beperking.
+- **Installatie- en configuratiedocumentatie gecorrigeerd:** GHCR-image in
+  plaats van een lokale build, de vijf echte App-opties, de actuele
+  instellingenstructuur, live adapterreload en de nog actieve DLB-velden.
+- **Architectuur en planner verduidelijkt:** DLB-drempels, dead-man versus
+  watchdog, `grid.plan_limit_a`, de voorwaarde voor local CT, de
+  heuristische fallback en de forecaststatus.
+- **Plugin- en hardwarestatus geüniformeerd.** Deye en Marstek hebben een eigen
+  actuele pagina; Solis, Zigbee2MQTT, MQTT-export en de HA-entiteitpicker zijn
+  expliciet als niet-gevalideerd gelabeld.
+- **Taken-documentatie bijgewerkt:** `run_without_planner`, `cooldown_s`, de
+  ontbrekende importdialoog, het ontbrekende meldingenpaneel en de reikwijdte
+  van de circuit breaker.
+- **AGENTS.md bijgewerkt:** de HA-adapterregel en de repositorykaart zijn in
+  lijn gebracht met de pluginarchitectuur; de planstatus staat op 1.153.0.
+
+### Verwijderd
+
+- Historische en dubbele documenten die als actueel werden gepresenteerd:
+  de control-plane-roadmap, de losse beta-/branch-/rolloutverslagen, de oude
+  Deye- en Marstek-implementatieplannen en de losse control-plane-fasedocumenten.
+- De verouderde architectuurafbeelding en niet-gebruikte screenshots.
+- De dubbele nummering van de product-ADR's; deze staan nu als ADR-006 en
+  ADR-007 in `docs/adr/`.
+
+### Gewijzigd
+
+- Versie opgehoogd naar **1.153.0**.
+- Geen functionele codewijzigingen; de WebSocket-authenticatie is als
+  bekend aandachtspunt gedocumenteerd en vraagt een aparte codefix.
+
 ## [1.152.0] — 2026-12-13
 
 ### Toegevoegd
@@ -1653,7 +1695,7 @@ Volgende stap: de DLB op de curve laten werken (start 25,5 A, noodafschakeling
 - **ADR-002 Adaptieve planner**: ontwerp voor een universele planner met
   per-woning kalibratie, een optionele forecastlaag met fallback, presets voor
   kosten/eigen zon/zelfvoorzienend/piek/comfort/back-up en een gefaseerde
-  implementatie. Zie `docs/ADR-002-adaptive-planner.md`.
+  implementatie. Zie `docs/adr/ADR-007-adaptive-planner.md`.
 - **Forecastbeleid** in `AGENTS.md`: voorspellingen zijn een optionele laag,
   mogen de runtime nooit blokkeren en moeten altijd een fallback hebben.
 

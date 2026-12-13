@@ -1,8 +1,9 @@
 # ADR-001 — Centrale control authority en prioriteiten
 
-- **Status:** Accepted (beta; flag verwijderd in 1.146.0-beta.6)
+- **Status:** Accepted; geïmplementeerd. De feature flag is in 1.146.0-beta.6 verwijderd.
 - **Datum:** 2026-12-10
 - **Fase:** 2
+- **Versie:** 1.153.0
 
 ## Context
 
@@ -60,7 +61,8 @@ noodstop
 
 1. Intentmodel en authority resolver toevoegen.
 2. Bestaande `_apply_slot`, safetycommands en dead-man migreren.
-3. Feature flag `features.control_plane` default `false`.
+3. Feature flag `features.control_plane` default `false` (later verwijderd; de
+   laag staat nu altijd aan).
 4. Conflicttests toevoegen voor de scenarios uit de roadmap.
 5. Directe writes verwijderen zodra de nieuwe route is gevalideerd.
 

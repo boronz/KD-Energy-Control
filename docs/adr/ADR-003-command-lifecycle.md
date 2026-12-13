@@ -1,8 +1,9 @@
 # ADR-003 — Commandolevenscyclus en feedback
 
-- **Status:** Accepted (beta)
+- **Status:** Accepted; geïmplementeerd. Het observe-venster en de toleranties zijn nog hardcoded.
 - **Datum:** 2026-12-10
 - **Fase:** 2
+- **Versie:** 1.153.0
 
 ## Context
 
@@ -57,6 +58,7 @@ Eigenschappen:
 
 1. `Command`/`CommandState`-model toevoegen.
 2. per-asset lock en state machine implementeren.
-3. feedbackvenster en timeout configureren.
+3. feedbackvenster en timeout configureren (nog niet geïmplementeerd; het
+   observe-venster en de toleranties zijn nu hardcoded).
 4. bestaande commandologging migreren.
 5. UI-incidenten en status koppelen.
