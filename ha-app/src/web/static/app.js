@@ -18,7 +18,11 @@ const state = {
   batteryHistory: [],
   costs: null,
   costEnergy: null,
-  costEnergySelection: new Set(),
+  costEnergyChartData: [],
+  costEnergyHidden: new Set(),
+  costBookings: null,
+  costEvIncome: null,
+  costEreAttempted: false,
   costMode: "month",
   costAnchor: new Date(),
   costMetric: "total_eur",
@@ -31,6 +35,8 @@ const state = {
   tab: "overzicht",
   deviceView: "laden",
   settingsSection: "algemeen",
+  settingsDirty: false,
+  settingsDirtySections: new Set(),
   alertDismissed: false,
   pollTimer: null,
   lastRefresh: 0,
@@ -164,6 +170,7 @@ function applyRole() {
   $("#adminLoginBtn")?.classList.toggle("hidden", admin);
   $("#adminLogoutBtn")?.classList.toggle("hidden", !admin);
   $$(".nav-btn[data-tab='instellingen']").forEach((button) => button.classList.toggle("hidden", !admin));
+  updateNavGroups();
   if (!admin && state.tab === "instellingen") {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
@@ -183,7 +190,7 @@ function applyRole() {
 
 function route() {
   const hash = (location.hash || "#overzicht").replace("#", "");
-  const allowed = ["overzicht", "uitleg", "planning", "kosten", "apparaten", "laden", "warmtepomp", "taken", "systeem", "instellingen"];
+  const allowed = ["overzicht", "planning", "kosten", "apparaten", "laden", "warmtepomp", "taken", "systeem", "instellingen"];
   const requested = allowed.includes(hash) ? hash : "overzicht";
   if (requested === "laden" || requested === "warmtepomp") state.deviceView = requested;
   let tab = requested === "laden" || requested === "warmtepomp" ? "apparaten" : requested;
@@ -192,8 +199,22 @@ function route() {
     if (location.hash === "#warmtepomp") location.hash = "apparaten";
   }
   if (tab === "instellingen" && state.role !== "admin") tab = "overzicht";
+  if (state.tab === "instellingen" && tab !== "instellingen" && state.settingsDirty) {
+    const leave = window.confirm("Er zijn niet-opgeslagen instellingen. Wil je ze laten vallen?");
+    if (!leave) {
+      location.hash = "instellingen";
+      return;
+    }
+    resetSettingsDirty();
+  }
   state.tab = tab;
-  $$(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === state.tab));
+  $$(".nav-btn").forEach((btn) => {
+    const active = btn.dataset.tab === state.tab;
+    btn.classList.toggle("active", active);
+    btn.toggleAttribute("aria-current", active ? "page" : false);
+  });
+  updateNavGroups();
+  closeNavGroups();
   $$(".tab-page").forEach((page) => page.classList.toggle("active", page.id === `tab-${state.tab}`));
   renderDeviceView();
   if (state.tab === "kosten") loadCosts();
@@ -214,9 +235,41 @@ function renderDeviceView() {
   $$("#tab-apparaten .subnav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.deviceView === view));
 }
 
+function closeNavGroups() {
+  $$(".nav-group").forEach((group) => {
+    group.classList.remove("open");
+    group.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded", "false");
+  });
+}
+
+function updateNavGroups() {
+  $$(".nav-group").forEach((group) => {
+    const active = [...group.querySelectorAll(".nav-btn")].some((btn) => btn.dataset.tab === state.tab);
+    group.classList.toggle("active", active);
+    group.querySelector(".nav-group-toggle")?.classList.toggle("active", active);
+  });
+}
+
 function initNav() {
   $$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.tab; }));
   $$(".subnav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.deviceView; }));
+  $$(".nav-group-toggle").forEach((toggle) => {
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const group = toggle.closest(".nav-group");
+      const open = !group.classList.contains("open");
+      closeNavGroups();
+      group.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".nav-group")) closeNavGroups();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeNavGroups();
+  });
+  $$(".nav-group .nav-btn").forEach((btn) => btn.addEventListener("click", closeNavGroups));
   window.addEventListener("hashchange", route);
   $("#refreshBtn").addEventListener("click", () => refreshAll(true));
   $("#systemRefreshBtn")?.addEventListener("click", loadSystem);
@@ -789,14 +842,14 @@ function renderOverviewPresets() {
   const results = state.presetResults || [];
   if (!results.length) {
     list.innerHTML = `<p class="muted">Nog niet vergeleken.</p>`;
-    $("#presetNote").textContent = "Vergelijk de actieve strategie met de vaste presets over de laatste dag.";
+    $("#presetNote").textContent = "Vergelijk de actieve modus met geen slimme sturing over de laatste dag.";
     return;
   }
   list.innerHTML = presetRowsHtml(results);
   const sorted = [...results].sort((a, b) => Number(a.optimized_cost_eur) - Number(b.optimized_cost_eur));
   if (sorted.length > 1) {
     const best = sorted[0];
-    $("#presetNote").textContent = `Goedkoopst: ${best.label} · ${euro(Number(sorted[sorted.length - 1].optimized_cost_eur) - Number(best.optimized_cost_eur))} verschil met de duurste preset.`;
+    $("#presetNote").textContent = `Goedkoopst: ${best.label} · ${euro(Number(sorted[sorted.length - 1].optimized_cost_eur) - Number(best.optimized_cost_eur))} verschil met de duurste variant.`;
   } else {
     $("#presetNote").textContent = "Maandlasten op basis van dezelfde historie.";
   }
@@ -1037,9 +1090,14 @@ function renderPlanChartMeta(stepMs = 3_600_000) {
     sub.textContent = `${hours} uur · per kwartier · schaal ±${num(planPowerLimitKw(), 0)} kW`;
   }
   const solver = $("#planSolverMeta");
-  if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
+  const strategy = state.status?.strategy || state.config?.optimizer?.strategy;
+  if (solver) {
+    solver.textContent = strategy === "off"
+      ? "Planner uit"
+      : `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
+  }
   const cost = $("#planForecastCost");
-  if (cost) cost.textContent = `verwacht ${euro(planCostEur())}`;
+  if (cost) cost.textContent = strategy === "off" ? "geen planning" : `verwacht ${euro(planCostEur())}`;
 }
 
 function renderPlanBars() {
@@ -1269,14 +1327,18 @@ function renderPlanRules() {
 function presetRowsHtml(results) {
   const active = state.status?.strategy || state.config?.optimizer?.strategy;
   const sorted = [...results].sort((left, right) => Number(left.optimized_cost_eur) - Number(right.optimized_cost_eur));
-  const chosen = sorted.find((row) => row.strategy === active);
+  const chosen = sorted.find((row) => row.key === active);
   const others = sorted.filter((row) => row !== chosen).slice(0, 2);
-  const rows = [chosen, ...others].filter(Boolean);
+  // Zonder actieve modus (planner uit) valt er niets te markeren; toon dan
+  // alle regels, inclusief de nulmeting, zodat de vergelijking zichtbaar blijft.
+  const rows = chosen ? [chosen, ...others] : sorted;
   const max = Math.max(...rows.map((row) => Number(row.optimized_cost_eur || 0)), 0.01);
   return rows.map((row) => {
     const width = Math.max(6, Math.min(100, (Number(row.optimized_cost_eur || 0) / max) * 100));
-    const isActive = row.strategy === active;
-    return `<div class="preset-row${isActive ? " active" : ""}"><span class="label">${esc(row.label)}${isActive ? " · actief" : ""}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
+    const isActive = row.key === active;
+    const baseline = row.key === "no_smart_control";
+    const suffix = isActive ? " · actief" : baseline ? " · nulmeting" : "";
+    return `<div class="preset-row${isActive ? " active" : ""}${baseline ? " baseline" : ""}"><span class="label">${esc(row.label)}${suffix}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
   }).join("");
 }
 
@@ -1284,7 +1346,8 @@ function renderPlanPresets() {
   const host = $("#presetComparison");
   if (!host) return;
   const meta = $("#planPresetMeta");
-  if (meta) meta.textContent = `plan · ${euro(planCostEur())}`;
+  const strategy = state.status?.strategy || state.config?.optimizer?.strategy;
+  if (meta) meta.textContent = strategy === "off" ? "planner uit" : `plan · ${euro(planCostEur())}`;
   const results = state.presetResults || [];
   if (!results.length) {
     host.innerHTML = `<p class="muted">Nog geen vergelijking.</p>`;
@@ -1869,89 +1932,69 @@ function renderHeatPump() {
 }
 
 function drawHeatPumpChart() {
-  const canvas = $("#hpChart");
-  const setup = setupCanvas(canvas);
-  if (!setup) return;
-  const { ctx, width, height } = setup;
+  const host = $("#hpBars");
+  if (!host) return;
   const allSeries = state.heatpump?.series || { ts: [], power_w: [], cop: [] };
-  if (!allSeries.ts || !allSeries.ts.length) {
-    drawEmpty(ctx, width, height, "Nog geen metingen");
-    const emptySub = $("#hpChartSub");
-    if (emptySub) emptySub.textContent = "Laatste 24 uur";
+  const ts = allSeries.ts || [];
+  if (!ts.length) {
+    host.innerHTML = "";
+    $("#hpLines").innerHTML = "";
+    $("#hpPowerAxis").innerHTML = "";
+    $("#hpCopAxis").innerHTML = "";
+    $("#hpBarsAxis").innerHTML = "";
+    $("#hpChartSub").textContent = "Nog geen metingen in de laatste 24 uur.";
     return;
   }
-  canvas.dataset.points = String(allSeries.ts.length);
-  installChartZoom(canvas, "hpChart", drawHeatPumpChart);
-  const window = chartWindow("hpChart", allSeries.ts.length);
-  const series = {
-    ts: allSeries.ts.slice(window.start, window.end),
-    power_w: allSeries.power_w.slice(window.start, window.end),
-    cop: allSeries.cop.slice(window.start, window.end),
-  };
-  const pad = { left: 46, right: 40, top: 16, bottom: 24 };
-  const powerKw = series.power_w.map((value) => Number(value || 0) / 1000);
-  const pmax = Math.max(0.5, ...powerKw);
-  const cops = series.cop.map((value) => (value === null || value === undefined ? null : Number(value)));
-  const knownCops = cops.filter((value) => value !== null && Number.isFinite(value));
-  const cmax = Math.max(2, ...knownCops);
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const x = (index) => pad.left + (plotW * index) / (powerKw.length - 1 || 1);
-  const yPower = (value) => pad.top + plotH * (1 - clamp(value, 0, pmax) / pmax);
-  const yCop = (value) => pad.top + plotH * (1 - clamp(value, 0, cmax) / cmax);
-
-  ctx.clearRect(0, 0, width, height);
-  drawGrid(ctx, width, height, pad, 0, pmax, 4);
-
-  ctx.beginPath();
-  powerKw.forEach((value, index) => {
-    const px = x(index);
-    const py = yPower(value);
-    if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  const data = ts.map((value, index) => {
+    const electric = Number(allSeries.power_w?.[index] || 0) / 1000;
+    const copValue = allSeries.cop?.[index];
+    const cop = copValue === null || copValue === undefined ? null : Number(copValue);
+    const heat = cop !== null && cop > 0 ? electric * cop : 0;
+    return { start: value, electric, heat, cop };
   });
-  ctx.strokeStyle = cssVar("--blue");
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.lineTo(x(powerKw.length - 1), yPower(0));
-  ctx.lineTo(x(0), yPower(0));
-  ctx.closePath();
-  ctx.fillStyle = cssVar("--blue");
-  ctx.globalAlpha = 0.12;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  ctx.beginPath();
-  let started = false;
-  cops.forEach((value, index) => {
-    if (value === null || !Number.isFinite(value)) { started = false; return; }
-    const px = x(index);
-    const py = yCop(value);
-    if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
-  });
-  ctx.strokeStyle = cssVar("--amber");
-  ctx.lineWidth = 1.8;
-  ctx.setLineDash([4, 4]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = cssVar("--muted-2");
-  ctx.font = "10px " + cssVar("--font");
-  ctx.textAlign = "left";
-  ctx.fillText("kW", 8, pad.top + 6);
-  ctx.textAlign = "right";
-  ctx.fillText("COP", width - 6, pad.top + 6);
-  ctx.fillText(cmax.toFixed(1), width - 6, yCop(cmax) + 3);
-  ctx.fillText("0", width - 6, height - pad.bottom);
-  ctx.textAlign = "center";
-  const step = Math.max(1, Math.ceil(series.ts.length / 6));
-  series.ts.forEach((ts, index) => {
-    if (index % step) return;
-    ctx.fillText(timeLabel(ts), x(index), height - 8);
-  });
-
-  const sub = $("#hpChartSub");
-  if (sub) {
-    sub.textContent = `${series.ts.length} metingen · ${timeLabel(series.ts[0])}–${timeLabel(series.ts[series.ts.length - 1])}`;
+  state.hpChartData = data;
+  const maxSide = Math.max(0.1, ...data.map((item) => Math.max(item.electric, item.heat))) * 1.08;
+  host.style.setProperty("--baseline", "50%");
+  host.style.gap = data.length > 48 ? "1px" : "3px";
+  const seg = (value, cls, label) => value <= 0.0001 ? "" : `<span class="seg ${cls}" style="height:${Math.min(100, (value / maxSide) * 100)}%" title="${esc(label)}"></span>`;
+  host.innerHTML = data.map((item) => {
+    const label = timeLabel(new Date(item.start));
+    return `<div class="plan-group"><div class="plan-neg">${seg(item.electric, "electric", `${label} · elektrisch ${num(item.electric, 2)} kW`)}</div><div class="plan-pos">${seg(item.heat, "heat", `${label} · warmte ${num(item.heat, 2)} kW`)}</div></div>`;
+  }).join("");
+  const copValues = data.map((item) => item.cop).filter((value) => value !== null && Number.isFinite(value));
+  const copMax = Math.max(2, ...copValues);
+  if (copValues.length > 1) {
+    const points = data.map((item, index) => item.cop === null ? null : `${(((index + 0.5) / data.length) * 100).toFixed(2)},${(95 - (Math.max(0, item.cop) / copMax) * 90).toFixed(2)}`).filter(Boolean).join(" ");
+    $("#hpLines").innerHTML = `<polyline class="plan-line cop" points="${points}"></polyline>`;
+    $("#hpCopAxis").innerHTML = `<span>COP ${num(copMax, 1)}</span><span>0</span>`;
+  } else {
+    $("#hpLines").innerHTML = "";
+    $("#hpCopAxis").innerHTML = "";
+  }
+  $("#hpPowerAxis").innerHTML = `<span>+${num(maxSide, 1)} kW</span><span>0</span><span>−${num(maxSide, 1)} kW</span>`;
+  const axis = $("#hpBarsAxis");
+  const every = Math.max(1, Math.ceil(data.length / 8));
+  axis.innerHTML = data.map((item, index) => index % every ? "<span></span>" : `<span>${esc(timeLabel(new Date(item.start)))}</span>`).join("");
+  const first = new Date(data[0].start), last = new Date(data[data.length - 1].start);
+  $("#hpChartSub").textContent = `${data.length} ${data.length === 1 ? "meting" : "metingen"} · ${timeLabel(first)}–${timeLabel(last)}`;
+  if (!host.dataset.hpBound) {
+    host.dataset.hpBound = "1";
+    host.addEventListener("mousemove", (event) => {
+      const points = state.hpChartData || [];
+      const tooltip = $("#hpTooltip");
+      if (!points.length || !tooltip) return;
+      const rect = host.getBoundingClientRect();
+      const fraction = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const item = points[Math.floor(fraction * points.length)];
+      if (!item) return;
+      tooltip.innerHTML = `<strong>${timeLabel(new Date(item.start))}</strong><br>` +
+        `warmte ${num(item.heat, 2)} kW · elektrisch ${num(item.electric, 2)} kW<br>` +
+        `COP ${item.cop === null ? "—" : num(item.cop, 2)}`;
+      tooltip.style.left = `${clamp(event.clientX - rect.left, 80, rect.width - 80)}px`;
+      tooltip.style.top = `${clamp(event.clientY - rect.top - 74, 4, rect.height - 84)}px`;
+      tooltip.classList.remove("hidden");
+    });
+    host.addEventListener("mouseleave", () => $("#hpTooltip")?.classList.add("hidden"));
   }
 }
 
@@ -2850,6 +2893,13 @@ async function changeStrategy(strategy) {
     state.status.strategy = strategy;
     if (state.config) state.config.optimizer.strategy = strategy;
     updateStrategyUI();
+    if (strategy === "off") {
+      // De planner levert geen plan meer; een oud plan mag niet blijven staan.
+      state.plan = null;
+      toast("Planner staat uit. De veiligheidslus blijft actief.", "ok");
+      await refreshAll();
+      return;
+    }
     toast("Strategie gewijzigd. Nieuwe planning wordt berekend…", "ok");
     // De strategiewijziging alleen opslaan is niet genoeg: het bestaande
     // plan blijft anders van de oude strategie. Forceer daarom een nieuwe
@@ -3013,7 +3063,7 @@ async function loadCosts() {
   try {
     state.costs = await api(`ledger/overview?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}&group=${costGroup()}&compare=${compare}`);
     renderCosts();
-    await loadCostEnergySeries(start, end);
+    await Promise.all([loadCostEnergySeries(start, end), loadCostBookings(start, end), loadCostEvIncome(start, end)]);
   } catch (error) {
     toast(error.message, "err");
   }
@@ -3026,155 +3076,368 @@ async function loadCostEnergySeries(start, end) {
     console.warn("Energieverloop laden mislukt", error);
     state.costEnergy = null;
   }
-  renderCostEnergyDevices();
   drawCostEnergyChart();
-}
-
-const COST_DEVICE_COLORS = ["--blue", "--amber", "--accent", "--solar", "--purple", "--danger"];
-
-function costDeviceColor(index) {
-  return cssVar(COST_DEVICE_COLORS[index % COST_DEVICE_COLORS.length]);
-}
-
-function renderCostEnergyDevices() {
-  const wrap = $("#costEnergyDevices");
-  if (!wrap) return;
-  const devices = state.costEnergy?.devices || [];
-  if (!devices.length) {
-    wrap.innerHTML = "";
-    return;
-  }
-  wrap.innerHTML = '<span class="device-chip-label">Apparaten</span>' + devices.map((device, index) => {
-    const active = state.costEnergySelection.has(device.asset_id);
-    return `<button type="button" class="device-chip${active ? " active" : ""}" data-cost-device="${esc(device.asset_id)}" style="--device-color:${costDeviceColor(index)}" aria-pressed="${active}">` +
-      `<span class="device-chip-dot"></span>${esc(device.name)}</button>`;
-  }).join("");
-  wrap.querySelectorAll("[data-cost-device]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.costDevice;
-      if (state.costEnergySelection.has(id)) state.costEnergySelection.delete(id);
-      else state.costEnergySelection.add(id);
-      renderCostEnergyDevices();
-      drawCostEnergyChart();
-    });
-  });
 }
 
 function costEnergyTickLabel(value, bucketS) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
   if (bucketS >= 86400) return new Intl.DateTimeFormat("nl-NL", { day: "2-digit", month: "short" }).format(date);
-  if (bucketS >= 3600) {
-    return new Intl.DateTimeFormat("nl-NL", { day: "2-digit", month: "short", hour: "2-digit" }).format(date);
-  }
+  if (bucketS >= 21600) return new Intl.DateTimeFormat("nl-NL", { day: "2-digit", month: "short", hour: "2-digit" }).format(date);
+  if (bucketS >= 3600) return `${new Intl.DateTimeFormat("nl-NL", { hour: "2-digit" }).format(date)}u`;
   return timeLabel(value);
 }
 
-function drawCostEnergyChart() {
-  const canvas = $("#costEnergyChart");
-  const setup = setupCanvas(canvas);
-  if (!setup) return;
-  const { ctx, width, height } = setup;
-  const allSeries = state.costEnergy?.series || [];
-  canvas.dataset.points = String(allSeries.length);
-  installChartZoom(canvas, "costEnergyChart", drawCostEnergyChart);
-  const series = chartSlice("costEnergyChart", allSeries);
-  if (!series.length) {
-    drawEmpty(ctx, width, height, "Nog geen energie-intervallen in deze periode");
-    if ($("#costEnergySub")) $("#costEnergySub").textContent = "Geen energie-intervallen in deze periode.";
+function costEnergyBucketLabel(bucketS) {
+  if (bucketS >= 86400) return "per dag";
+  if (bucketS >= 21600) return "per 6 uur";
+  if (bucketS >= 3600) return "per uur";
+  return "per kwartier";
+}
+
+function renderCostEnergyChart() {
+  const host = $("#costEnergyBars");
+  if (!host) return;
+  const all = state.costEnergy?.series || [];
+  const bucketS = Number(state.costEnergy?.bucket_s || 900);
+  if (!all.length) {
+    host.innerHTML = "";
+    $("#costEnergyPowerAxis").innerHTML = "";
+    $("#costEnergyPriceAxis").innerHTML = "";
+    $("#costEnergyLines").innerHTML = "";
+    $("#costEnergyBarsAxis").innerHTML = "";
+    $("#costEnergySub").textContent = "Nog geen energie-intervallen in deze periode.";
     return;
   }
-  const bucketS = Number(state.costEnergy?.bucket_s || 900);
-  const net = series.map((item) => Number(item.grid_w || 0) / 1000);
-  const battery = series.map((item) => Number(item.battery_w || 0) / 1000);
-  const ev = series.map((item) => Number(item.ev_w || 0) / 1000);
-  const pv = series.map((item) => Number(item.solar_w || 0) / 1000);
-  const soc = series.map((item) => (item.soc_pct === null || item.soc_pct === undefined ? NaN : Number(item.soc_pct)));
-  const price = series.map((item) => Number(item.price_import_eur_kwh || 0) * 100);
-  const allDevices = state.costEnergy?.devices || [];
-  const selectedDevices = allDevices
-    .map((device, index) => ({ device, index }))
-    .filter(({ device }) => state.costEnergySelection.has(device.asset_id));
-  const deviceSeries = selectedDevices.map(({ device, index }) => ({
-    device,
-    index,
-    values: chartSlice("costEnergyChart", device.series || []).map((item) => Number(item.power_w || 0) / 1000),
-  }));
-  const pad = { left: 46, right: 52, top: 18, bottom: 28 };
-  const bounds = planPowerBounds([net, battery, ev, pv, ...deviceSeries.map((entry) => entry.values)]);
-  const min = bounds.min, max = bounds.max, range = max - min || 1;
-  const priceBounds = planPriceBounds(price);
-  const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
-  const y = (value) => pad.top + plotH * (1 - (value - min) / range);
-  const ySoc = (value) => pad.top + plotH * (1 - value / 100);
-  const yPrice = (value) => pad.top + plotH * (1 - (value - priceBounds.min) / (priceBounds.max - priceBounds.min || 1));
-  drawGrid(ctx, width, height, pad, min, max, 4);
-  ctx.strokeStyle = cssVar("--line-strong");
-  ctx.beginPath(); ctx.moveTo(pad.left, y(0)); ctx.lineTo(width - pad.right, y(0)); ctx.stroke();
-  const firstMs = new Date(series[0].start).getTime();
-  const lastMs = new Date(series[series.length - 1].start).getTime() + bucketS * 1000;
-  if (Date.now() > firstMs && Date.now() < lastMs) {
-    const nowX = pad.left + plotW * (Date.now() - firstMs) / Math.max(1, lastMs - firstMs);
-    ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = cssVar("--danger"); ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(nowX, pad.top); ctx.lineTo(nowX, pad.top + plotH); ctx.stroke(); ctx.restore();
-  }
-  const drawLine = (values, color, scale = y, widthPx = 1.9, dash = []) => {
-    ctx.beginPath();
-    let started = false;
-    values.forEach((value, index) => {
-      if (!Number.isFinite(value)) { started = false; return; }
-      const x = pad.left + (plotW * index) / (values.length - 1 || 1);
-      const yy = scale(value);
-      if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
-    });
-    ctx.save(); ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.globalAlpha = dash.length ? 0.85 : 1; ctx.stroke(); ctx.restore();
-  };
-  drawLine(soc, cssVar("--purple"), ySoc, 1.4);
-  drawLine(pv, cssVar("--solar"), y, 1.8);
-  drawLine(battery, cssVar("--amber"), y, 1.9);
-  drawLine(ev, cssVar("--accent"), y, 2);
-  drawLine(net, cssVar("--blue"), y, 2.3);
-  deviceSeries.forEach((entry) => drawLine(entry.values, costDeviceColor(entry.index), y, 1.7, [5, 2]));
-  drawLine(price, cssVar("--muted-2"), yPrice, 1.1, [4, 3]);
-  ctx.fillStyle = cssVar("--muted-2"); ctx.font = "10px " + cssVar("--font"); ctx.textAlign = "center";
-  const step = Math.max(1, Math.ceil(series.length / 9));
-  series.forEach((item, index) => {
-    if (index % step !== 0 && index !== series.length - 1) return;
-    ctx.fillText(costEnergyTickLabel(item.start, bucketS), pad.left + (plotW * index) / (series.length - 1 || 1), height - 8);
+  const kwh = (value) => Number(value || 0) * bucketS / 3600 / 1000;
+  const data = all.map((item) => {
+    const gridImport = kwh(item.grid_import_w);
+    const gridExport = kwh(item.grid_export_w);
+    const solar = kwh(item.solar_w);
+    const batteryCharge = kwh(item.battery_charge_w);
+    const batteryDischarge = kwh(item.battery_discharge_w);
+    const ev = kwh(item.ev_w);
+    const hp = kwh(item.heat_pump_w);
+    const house = Math.max(0, gridImport + solar + batteryDischarge - gridExport - ev - hp - batteryCharge);
+    return {
+      start: item.start,
+      end: new Date(new Date(item.start).getTime() + bucketS * 1000).toISOString(),
+      gridImport, gridExport, solar, batteryCharge, batteryDischarge, ev, hp, house,
+      price: Number(item.price_import_eur_kwh || 0),
+      soc: item.soc_pct === null || item.soc_pct === undefined ? null : Number(item.soc_pct),
+    };
   });
-  ctx.textAlign = "right";
-  ctx.fillStyle = cssVar("--muted-2");
-  ctx.fillText(`${Math.round(priceBounds.max)} ct`, width - 5, pad.top + 4);
-  ctx.fillText(`${Math.round(priceBounds.min)} ct`, width - 5, pad.top + plotH);
-  const bucketLabel = bucketS >= 86400 ? "per dag" : bucketS >= 21600 ? "per 6 uur" : bucketS >= 3600 ? "per uur" : "per kwartier";
-  const deviceNote = deviceSeries.length ? ` · ${deviceSeries.length} apparaat/apparaten` : "";
-  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${bucketLabel} · net, batterij, EV, zon, prijs en SoC${deviceNote}`;
-  if (!canvas.dataset.costEnergyBound) {
-    canvas.dataset.costEnergyBound = "1";
-    canvas.addEventListener("mousemove", (event) => {
-      const currentSlots = chartSlice("costEnergyChart", state.costEnergy?.series || []);
-      if (!currentSlots.length) return;
-      const rect = canvas.getBoundingClientRect();
-      const index = clamp(Math.floor((event.clientX - rect.left - pad.left) / plotW * currentSlots.length), 0, currentSlots.length - 1);
-      const item = currentSlots[index];
+  state.costEnergyChartData = data;
+  const hidden = state.costEnergyHidden || new Set();
+  const destinations = data.map((item) => item.house + item.ev + item.hp + item.batteryCharge + item.gridExport);
+  const sources = data.map((item) => item.gridImport + item.solar + item.batteryDischarge);
+  const maxSide = Math.max(0.01, ...sources, ...destinations) * 1.04;
+  host.style.setProperty("--baseline", "50%");
+  host.style.gap = data.length > 48 ? "1px" : "4px";
+  const seg = (key, value, cls, label) => {
+    if (hidden.has(key) || value <= 0.001) return "";
+    return `<span class="seg ${cls}" style="height:${Math.min(100, (value / maxSide) * 100)}%" title="${esc(label)}"></span>`;
+  };
+  host.innerHTML = data.map((item) => {
+    const label = `${costEnergyTickLabel(item.start, bucketS)}`;
+    const positive = [
+      seg("house", item.house, "house", `${label} · huis ${num(item.house, 1)} kWh`),
+      seg("ev", item.ev, "ev", `${label} · EV ${num(item.ev, 1)} kWh`),
+      seg("hp", item.hp, "hp", `${label} · warmtepomp ${num(item.hp, 1)} kWh`),
+      seg("battery_charge", item.batteryCharge, "battery-charge", `${label} · accu laadt ${num(item.batteryCharge, 1)} kWh`),
+      seg("export", item.gridExport, "export", `${label} · teruglevering ${num(item.gridExport, 1)} kWh`),
+    ].join("");
+    const negative = [
+      seg("grid_import", item.gridImport, "grid", `${label} · net import ${num(item.gridImport, 1)} kWh`),
+      seg("solar", item.solar, "solar", `${label} · zon ${num(item.solar, 1)} kWh`),
+      seg("battery_discharge", item.batteryDischarge, "battery-discharge", `${label} · accu ontlaadt ${num(item.batteryDischarge, 1)} kWh`),
+    ].join("");
+    return `<div class="plan-group"><div class="plan-neg">${negative}</div><div class="plan-pos">${positive}</div></div>`;
+  }).join("");
+  const bg = $("#costEnergyPriceBg");
+  if (bg) bg.style.background = `linear-gradient(180deg, ${cssVar("--price-very-expensive")} 0%, ${cssVar("--price-expensive")} 25%, ${cssVar("--price-normal")} 50%, ${cssVar("--price-cheap")} 75%, ${cssVar("--price-very-cheap")} 100%)`;
+  const svg = $("#costEnergyLines");
+  const parts = [];
+  const x = (index) => ((index + 0.5) / data.length) * 100;
+  const prices = data.map((item) => item.price).filter((value) => value > 0);
+  if (!hidden.has("price") && prices.length > 1) {
+    const min = Math.min(...prices), max = Math.max(...prices), span = Math.max(1e-6, max - min);
+    const points = data.map((item, index) => item.price > 0 ? `${x(index).toFixed(2)},${(95 - ((item.price - min) / span) * 90).toFixed(2)}` : null).filter(Boolean).join(" ");
+    parts.push(`<polyline class="plan-line price" points="${points}"></polyline>`);
+    const axis = $("#costEnergyPriceAxis");
+    if (axis) axis.innerHTML = `<span>${num(max * 100, 0)} ct</span><span>${num(min * 100, 0)} ct</span>`;
+  } else {
+    const axis = $("#costEnergyPriceAxis"); if (axis) axis.innerHTML = "";
+  }
+  const socs = data.map((item) => item.soc).filter((value) => value !== null);
+  if (!hidden.has("soc") && socs.length > 1) {
+    const points = data.map((item, index) => item.soc === null ? null : `${x(index).toFixed(2)},${(100 - item.soc).toFixed(2)}`).filter(Boolean).join(" ");
+    parts.push(`<polyline class="plan-line soc" points="${points}"></polyline>`);
+  }
+  if (svg) svg.innerHTML = parts.join("");
+  const powerAxis = $("#costEnergyPowerAxis");
+  if (powerAxis) powerAxis.innerHTML = `<span>+${num(maxSide, 1)} kWh</span><span>0</span><span>−${num(maxSide, 1)} kWh</span>`;
+  const axis = $("#costEnergyBarsAxis");
+  if (axis) {
+    const every = Math.max(1, Math.ceil(data.length / 8));
+    axis.innerHTML = data.map((item, index) => index % every ? "<span></span>" : `<span>${esc(costEnergyTickLabel(item.start, bucketS))}</span>`).join("");
+  }
+  $("#costEnergySub").textContent = `${costPeriodLabel()} · ${costEnergyBucketLabel(bucketS)} · bestemming boven, bron onder`;
+  $$("#costEnergyLegend [data-cost-series]").forEach((button) => {
+    const off = hidden.has(button.dataset.costSeries);
+    button.classList.toggle("off", off);
+    button.setAttribute("aria-pressed", String(!off));
+  });
+  if (!host.dataset.costEnergyBound) {
+    host.dataset.costEnergyBound = "1";
+    host.addEventListener("mousemove", (event) => {
+      const points = state.costEnergyChartData || [];
       const tooltip = $("#costEnergyTooltip");
-      if (!item || !tooltip) return;
-      const socLabel = item.soc_pct === null || item.soc_pct === undefined ? "—" : `${num(item.soc_pct, 0)}%`;
-      const deviceRows = deviceSeries.map((entry) => {
-        const value = entry.values[index];
-        return `<span style="color:${costDeviceColor(entry.index)}">${esc(entry.device.name)}</span> ${num(value, 2)} kW`;
-      }).join("<br>");
-      tooltip.innerHTML = `<strong>${costEnergyTickLabel(item.start, bucketS)}</strong><br>` +
-        `net ${num(Number(item.grid_w || 0) / 1000, 2)} kW · batterij ${num(Number(item.battery_w || 0) / 1000, 2)} kW<br>` +
-        `EV ${num(Number(item.ev_w || 0) / 1000, 2)} kW · zon ${num(Number(item.solar_w || 0) / 1000, 2)} kW<br>` +
-        `prijs ${num(Number(item.price_import_eur_kwh || 0) * 100, 1)} ct · SoC ${socLabel}` +
-        (deviceRows ? `<br>${deviceRows}` : "");
-      tooltip.style.left = `${clamp(event.clientX - rect.left + 12, 8, rect.width - 230)}px`;
-      tooltip.style.top = `${clamp(event.clientY - rect.top - 74, 4, rect.height - 92)}px`;
+      if (!points.length || !tooltip) return;
+      const rect = host.getBoundingClientRect();
+      const fraction = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const item = points[Math.floor(fraction * points.length)];
+      if (!item) return;
+      tooltip.innerHTML = `<strong>${costEnergyTickLabel(item.start, Number(state.costEnergy?.bucket_s || 900))}</strong><br>` +
+        `bestemming: huis ${num(item.house, 2)} · EV ${num(item.ev, 2)} · warmtepomp ${num(item.hp, 2)}<br>` +
+        `accu laden ${num(item.batteryCharge, 2)} · teruglevering ${num(item.gridExport, 2)} kWh<br>` +
+        `bron: net ${num(item.gridImport, 2)} · zon ${num(item.solar, 2)} · accu ${num(item.batteryDischarge, 2)} kWh<br>` +
+        `prijs ${num(item.price * 100, 1)} ct` + (item.soc === null ? "" : ` · SoC ${num(item.soc, 0)}%`);
+      tooltip.style.left = `${clamp(event.clientX - rect.left, 80, rect.width - 80)}px`;
+      tooltip.style.top = `${clamp(event.clientY - rect.top - 96, 4, rect.height - 106)}px`;
       tooltip.classList.remove("hidden");
     });
-    canvas.addEventListener("mouseleave", () => $("#costEnergyTooltip")?.classList.add("hidden"));
+    host.addEventListener("mouseleave", () => $("#costEnergyTooltip")?.classList.add("hidden"));
   }
+}
+
+function drawCostEnergyChart() {
+  renderCostEnergyChart();
+}
+
+function costBookingSource(allocation) {
+  const grid = Number(allocation.grid_kwh || 0);
+  const solar = Number(allocation.solar_kwh || 0);
+  const battery = Number(allocation.battery_kwh || 0);
+  if (solar >= grid && solar >= battery && solar > 0) return "Eigen zon";
+  if (battery >= grid && battery > 0) return "Accu";
+  return "Net";
+}
+
+function costBookingRows() {
+  const names = new Map((state.config?.assets || []).map((asset) => [asset.id, asset.name]));
+  const rows = [];
+  if (state.costBookings?.allocations) {
+    const intervals = new Map((state.costBookings.intervals || []).map((item) => [item.interval_start, item]));
+    for (const allocation of state.costBookings.allocations) {
+      const interval = intervals.get(allocation.interval_start);
+      if (!interval) continue;
+      const source = costBookingSource(allocation);
+      rows.push({
+        time: allocation.interval_start,
+        description: `${names.get(allocation.asset_id) || allocation.asset_id} · ${source.toLowerCase()}`,
+        counterparty: source,
+        direction: "in",
+        energy: Number(allocation.total_kwh || 0),
+        cost: Number(allocation.cost_eur || 0),
+        assetId: allocation.asset_id,
+        status: "Verwerkt",
+      });
+    }
+    for (const interval of state.costBookings.intervals || []) {
+      const exported = Number(interval.export_kwh || 0);
+      if (exported <= 0.001) continue;
+      rows.push({
+        time: interval.interval_start,
+        description: "Teruglevering aan net",
+        counterparty: "Netbeheerder",
+        direction: "out",
+        energy: exported,
+        cost: Number(interval.export_eur || 0),
+        assetId: "",
+        status: "Opbrengst",
+        revenue: true,
+      });
+    }
+    const income = state.costEvIncome || {};
+    for (const session of income.sessions || []) {
+      const compensation = Number(session.compensation_eur || 0);
+      if (compensation > 0.001) {
+        rows.push({
+          time: session.started_at,
+          description: `Laadvergoeding · ${session.vehicle || "EV"}`,
+          counterparty: "E-Flux",
+          direction: "in",
+          energy: Number(session.energy_kwh || 0),
+          cost: compensation,
+          assetId: "",
+          status: "Vergoeding",
+          revenue: true,
+        });
+      }
+    }
+    if (Number(income.ere || 0) > 0.001) {
+      const times = (income.sessions || []).map((session) => session.ended_at || session.started_at).filter(Boolean).sort();
+      rows.push({
+        time: times[times.length - 1] || new Date().toISOString(),
+        description: "ERE-certificaten (geschat)",
+        counterparty: "Joulo",
+        direction: "in",
+        energy: 0,
+        cost: Number(income.ere),
+        assetId: "",
+        status: "Schatting",
+        revenue: true,
+      });
+    }
+  } else if (state.costs?.series) {
+    for (const item of state.costs.series) {
+      rows.push({
+        time: item.start,
+        description: `Periodeoverzicht · ${item.label}`,
+        counterparty: "Net",
+        direction: Number(item.net_eur || 0) >= 0 ? "in" : "out",
+        energy: Number(item.import_kwh || 0) + Number(item.export_kwh || 0),
+        cost: Number(item.total_eur || 0),
+        assetId: "",
+        status: "Samengevat",
+      });
+    }
+  }
+  return rows.sort((a, b) => new Date(b.time) - new Date(a.time) || Math.abs(b.cost) - Math.abs(a.cost));
+}
+
+function renderCostBookings() {
+  const body = $("#costBookingsTable tbody");
+  if (!body) return;
+  const all = costBookingRows();
+  const assetFilter = $("#costBookingAsset")?.value || "";
+  const search = ($("#costBookingSearch")?.value || "").toLowerCase().trim();
+  const filtered = all.filter((row) => (!assetFilter || row.assetId === assetFilter) && (!search || `${row.description} ${row.counterparty}`.toLowerCase().includes(search)));
+  const shown = filtered.slice(0, 15);
+  body.innerHTML = shown.length ? shown.map((row) => {
+    const direction = row.direction === "out" ? "out" : "in";
+    const cost = row.revenue ? `+${euro(row.cost)}` : euro(row.cost);
+    const rowDate = new Date(row.time);
+    const timeText = state.costMode === "day" ? timeLabel(rowDate) : `${new Intl.DateTimeFormat("nl-NL", { day: "2-digit", month: "short" }).format(rowDate)} ${timeLabel(rowDate)}`;
+    return `<tr><td>${timeText}</td><td><strong>${esc(row.description)}</strong></td><td>${esc(row.counterparty)}</td><td><span class="ledger-dir ${direction}">${direction === "in" ? "in" : "uit"}</span></td><td class="num">${num(row.energy, 2)} kWh</td><td class="num ${row.revenue ? "pos" : ""}">${cost}</td><td><span class="status-pill ${row.status === "Opbrengst" ? "ok" : ""}">${esc(row.status)}</span></td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="empty">Geen boekingen gevonden voor deze filters.</td></tr>`;
+  $("#costBookingsCount").textContent = `${filtered.length} ${filtered.length === 1 ? "boeking" : "boekingen"}`;
+  $("#costBookingsMeta").textContent = filtered.length > shown.length ? `Laatste ${shown.length} van ${filtered.length}` : `${filtered.length} resultaten`;
+  $("#costBookingsNote").textContent = filtered.length > shown.length
+    ? `Laatste ${shown.length} van ${filtered.length} boekingen in deze periode. Gebruik de filters of Export CSV voor het volledige overzicht.`
+    : "Boekingen worden per kwartier verwerkt. De toerekening per apparaat kan afwijken van de meterrekening.";
+  const select = $("#costBookingAsset");
+  if (select && select.options.length <= 1) {
+    const assets = [...new Map(all.filter((row) => row.assetId).map((row) => [row.assetId, row.description.split(" · ")[0]])).entries()];
+    select.innerHTML = '<option value="">Alle apparaten</option>' + assets.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("");
+  }
+}
+
+function renderCostSummaryAndChecks() {
+  const data = state.costs;
+  if (!data) return;
+  const totals = data.totals || {};
+  const evIncome = state.costEvIncome || {};
+  const compensation = Number(evIncome.compensation || 0);
+  const ereIncome = Number(evIncome.ere || 0);
+  const evTotal = compensation + ereIncome;
+  const netAfterEv = Number(totals.total_eur || 0) - evTotal;
+  const summary = $("#costSummaryBody");
+  if (summary) {
+    summary.innerHTML = `
+      <div class="cost-summary-row"><span>Afname net</span><strong>${num(totals.import_kwh, 1)} kWh</strong><small>${euro(totals.import_eur)}</small></div>
+      <div class="cost-summary-row"><span>Teruglevering</span><strong>${num(totals.export_kwh, 1)} kWh</strong><small class="pos">−${euro(totals.export_eur)}</small></div>
+      <div class="cost-summary-row"><span>Vaste kosten</span><strong>${euro(totals.standing_eur)}</strong><small>netbeheer</small></div>
+      <div class="cost-summary-row"><span>EV-laadvergoeding</span><strong class="pos">${compensation > 0 ? `−${euro(compensation)}` : "—"}</strong><small>${num(evIncome.energy_kwh, 1)} kWh</small></div>
+      <div class="cost-summary-row"><span>ERE (geschat)</span><strong class="${ereIncome > 0 ? "pos" : ""}">${ereIncome > 0 ? `−${euro(ereIncome)}` : "—"}</strong><small>jaarverrekening</small></div>
+      <div class="cost-summary-total"><span>Netto na EV</span><strong>${euro(netAfterEv)}</strong></div>
+      <p class="form-note">Meterkosten minus EV-opbrengst. ERE is een schatting op basis van het Joulo-jaartotaal en wordt jaarlijks verrekend.</p>`;
+  }
+  const totalEl = $("#costKpiTotal");
+  if (totalEl) totalEl.textContent = euro(netAfterEv);
+  const totalSub = $("#costKpiTotalSub");
+  if (totalSub) totalSub.textContent = `meter ${euro(totals.total_eur)}${evTotal > 0 ? ` · EV ${euro(evTotal)}` : ""}`;
+  $("#costSummaryPeriod").textContent = `${costPeriodLabel()} · ${data.data_quality?.intervals || 0} kwartieren`;
+  const quality = data.data_quality || {};
+  const allocated = (totals.per_asset || []).reduce((sum, item) => sum + Number(item.cost_eur || 0), 0);
+  const diff = allocated - Number(totals.energy_eur || 0);
+  const checks = $("#costChecks");
+  if (checks) {
+    checks.innerHTML = [
+      `<div class="cost-check-row"><span>Kwartieren</span><strong>${quality.intervals || 0} / ${quality.expected_intervals ?? "—"}</strong></div>`,
+      `<div class="cost-check-row"><span>Datakwaliteit</span><strong class="${quality.complete ? "pos" : "neg"}">${quality.complete ? "Compleet" : "Onvolledig"}</strong></div>`,
+      `<div class="cost-check-row"><span>Toerekening vs meter</span><strong class="${Math.abs(diff) < 0.05 ? "pos" : ""}">${euro(diff)}</strong></div>`,
+      `<div class="cost-check-row"><span>Boekingen</span><strong>${(state.costBookings?.allocations || []).length || "—"}</strong></div>`,
+      `<div class="cost-check-row"><span>EV-sessies</span><strong>${evIncome.count || 0}</strong></div>`,
+    ].join("");
+  }
+  const insights = data.insights || {};
+  $("#costInsights").innerHTML = [
+    insights.most_expensive ? `<div><span>Duurste periode</span><strong>${esc(insights.most_expensive.label)} · ${euro(insights.most_expensive.total_eur)}</strong></div>` : "",
+    insights.cheapest ? `<div><span>Goedkoopste periode</span><strong>${esc(insights.cheapest.label)} · ${euro(insights.cheapest.total_eur)}</strong></div>` : "",
+    insights.biggest_asset ? `<div><span>Grootste kostenpost</span><strong>${esc(insights.biggest_asset.name)} · ${euro(insights.biggest_asset.cost_eur)}</strong></div>` : "",
+  ].filter(Boolean).join("");
+}
+
+async function loadCostEvIncome(start, end) {
+  try {
+    if (!state.ereSummary && !state.costEreAttempted && state.config?.ere?.api_token_set) {
+      state.costEreAttempted = true;
+      await loadEreSummary();
+    }
+    const data = await api("ev/sessions?limit=200");
+    const sessions = (data.sessions || []).filter((session) => {
+      if (session.status === "active" || Number(session.energy_kwh || 0) <= 0.001) return false;
+      const moment = new Date(session.started_at).getTime();
+      return Number.isFinite(moment) && moment >= start.getTime() && moment < end.getTime();
+    });
+    let compensation = 0;
+    let energy = 0;
+    let ere = 0;
+    for (const session of sessions) {
+      compensation += Number(session.compensation_eur || 0);
+      energy += Number(session.energy_kwh || 0);
+      const estimate = ereEstimate(session);
+      if (estimate) ere += Number(estimate.eur || 0);
+    }
+    state.costEvIncome = { sessions, compensation, energy_kwh: energy, ere, count: sessions.length };
+  } catch (error) {
+    console.warn("EV-verrekening laden mislukt", error);
+    state.costEvIncome = { sessions: [], compensation: 0, energy_kwh: 0, ere: 0, count: 0 };
+  }
+  renderCostSummaryAndChecks();
+  renderCostBookings();
+  renderCostAssets();
+}
+
+async function loadCostBookings(start, end) {
+  const days = (end - start) / 86400000;
+  try {
+    state.costBookings = days <= 40
+      ? await api(`ledger/intervals?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`)
+      : null;
+  } catch (error) {
+    console.warn("Boekingen laden mislukt", error);
+    state.costBookings = null;
+  }
+  renderCostBookings();
+  renderCostSummaryAndChecks();
+}
+
+function exportCostCsv() {
+  const rows = costBookingRows();
+  const header = ["Tijd", "Omschrijving", "Tegenpartij", "Richting", "Energie_kWh", "Kosten_EUR", "Status"];
+  const lines = [header.join(";")].concat(rows.map((row) => [
+    row.time, row.description, row.counterparty, row.direction === "out" ? "uit" : "in",
+    Number(row.energy || 0).toFixed(3).replace(".", ","), Number(row.cost || 0).toFixed(3).replace(".", ","), row.status,
+  ].map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")));
+  const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `kd-grootboek-${costPeriodLabel().replaceAll(/[^a-zA-Z0-9]+/g, "-")}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 function renderCosts() {
@@ -3206,31 +3469,28 @@ function renderCosts() {
     : `Let op: ${quality.intervals} van ${quality.expected_intervals} kwartieren aanwezig; bedragen kunnen onvolledig zijn.`;
   renderCostAssets();
   renderCostTable();
+  renderCostSummaryAndChecks();
+  renderCostBookings();
   drawCostOverview();
 }
 
 function renderCostAssets() {
   const totals = state.costs?.totals || {};
   const assets = totals.per_asset || [];
+  const items = [
+    { name: "Netimport", cost: Number(totals.import_eur || 0), kwh: Number(totals.import_kwh || 0), cls: "blue" },
+    { name: "Teruglevering", cost: -Number(totals.export_eur || 0), kwh: -Number(totals.export_kwh || 0), cls: "purple" },
+    ...assets.map((item) => ({ name: item.name, cost: Number(item.cost_eur || 0), kwh: Number(item.kwh || 0), cls: "green" })),
+    ...(Number(state.costEvIncome?.compensation || 0) ? [{ name: "EV-laadvergoeding", cost: -Number(state.costEvIncome.compensation), kwh: Number(state.costEvIncome.energy_kwh || 0), cls: "green" }] : []),
+    ...(Number(state.costEvIncome?.ere || 0) ? [{ name: "ERE (geschat)", cost: -Number(state.costEvIncome.ere), kwh: 0, cls: "green" }] : []),
+    ...(Number(totals.standing_eur || 0) ? [{ name: "Vaste kosten", cost: Number(totals.standing_eur || 0), kwh: 0, cls: "amber" }] : []),
+  ].filter((item) => Math.abs(item.cost) > 0.001 || Math.abs(item.kwh) > 0.001);
+  const max = Math.max(0.01, ...items.map((item) => Math.abs(item.cost)));
   const box = $("#costAssetBars");
-  const max = Math.max(1, ...assets.map((item) => Math.abs(Number(item.cost_eur || 0))));
-  const rows = assets.map((item) => {
-    const value = Number(item.cost_eur || 0);
-    return `<div class="cost-bar-row"><span>${esc(item.name)}</span><div class="cost-bar-track"><i style="width:${Math.min(100, Math.abs(value) / max * 100)}%"></i></div><strong>${euro(value)}</strong><small>${num(item.kwh, 1)} kWh</small></div>`;
-  });
-  if (Number(totals.standing_eur || 0)) {
-    rows.push(`<div class="cost-bar-row"><span>Vaste kosten</span><div class="cost-bar-track"><i style="width:${Math.min(100, Math.abs(Number(totals.standing_eur)) / max * 100)}%"></i></div><strong>${euro(totals.standing_eur)}</strong><small>netbeheer</small></div>`);
-  }
-  box.innerHTML = rows.length ? rows.join("") : `<p class="muted">Nog geen toerekening.</p>`;
-  const insights = state.costs?.insights || {};
-  const expensive = insights.most_expensive;
-  const cheapest = insights.cheapest;
-  const biggest = insights.biggest_asset;
-  $("#costInsights").innerHTML = [
-    expensive ? `<div><span>Duurste periode</span><strong>${esc(expensive.label)} · ${euro(expensive.total_eur)}</strong></div>` : "",
-    cheapest ? `<div><span>Goedkoopste periode</span><strong>${esc(cheapest.label)} · ${euro(cheapest.total_eur)}</strong></div>` : "",
-    biggest ? `<div><span>Grootste kostenpost</span><strong>${esc(biggest.name)} · ${euro(biggest.cost_eur)}</strong></div>` : "",
-  ].filter(Boolean).join("");
+  if (!box) return;
+  box.innerHTML = items.length
+    ? items.map((item) => `<div class="cost-bar-row cost-category-row"><span>${esc(item.name)}</span><div class="cost-bar-track"><i class="${item.cls}" style="width:${Math.min(100, Math.abs(item.cost) / max * 100)}%"></i></div><strong>${item.cost < 0 ? "+" : ""}${euro(Math.abs(item.cost))}</strong><small>${num(item.kwh, 1)} kWh</small></div>`).join("")
+    : `<p class="muted">Nog geen toerekening.</p>`;
 }
 
 function renderCostTable() {
@@ -3330,6 +3590,17 @@ function initCosts() {
     if (row) costDrill(Number(row.dataset.costIndex));
   });
   $("#costDetailClose")?.addEventListener("click", () => $("#costDetailPanel").classList.add("hidden"));
+  $("#costBookingAsset")?.addEventListener("change", renderCostBookings);
+  $("#costBookingSearch")?.addEventListener("input", renderCostBookings);
+  $("#costExportCsv")?.addEventListener("click", exportCostCsv);
+  $$("#costEnergyLegend [data-cost-series]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.costSeries;
+      if (state.costEnergyHidden.has(key)) state.costEnergyHidden.delete(key);
+      else state.costEnergyHidden.add(key);
+      renderCostEnergyChart();
+    });
+  });
   $("#backtestBtn")?.addEventListener("click", runBacktest);
 }
 
@@ -3920,7 +4191,65 @@ function renderSettings() {
   renderAdapterForms();
   renderWizard();
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
-  showSettingsSection(saved);
+  showSettingsSection(settingsSectionAlias(saved));
+}
+
+const SETTINGS_SECTION_ALIASES = {
+  prioriteiten: "optimizer",
+  voorspelling: "optimizer",
+  pv: "apparaten",
+  adapters: "apparaten",
+};
+
+function settingsSectionAlias(section) {
+  return SETTINGS_SECTION_ALIASES[section] || section;
+}
+
+function setSettingsSaveState(text) {
+  ["#settingsDirtyStatus", "#settingsHeadStatus", "#configSaveState"].forEach((selector) => {
+    const el = $(selector);
+    if (el) el.textContent = text;
+  });
+}
+
+function refreshSettingsDirtyUI() {
+  const dirty = state.settingsDirty;
+  const label = dirty ? "Niet-opgeslagen wijzigingen" : "Alle wijzigingen opgeslagen";
+  setSettingsSaveState(label);
+  $("#settingsSaveBar")?.classList.toggle("dirty", dirty);
+  $("#settingsUndoBtn")?.toggleAttribute("disabled", !dirty);
+  const save = $("#saveConfigBtn");
+  if (save) save.dataset.dirty = dirty ? "true" : "false";
+  $$("#settingsNav button").forEach((button) => {
+    button.classList.toggle("dirty", state.settingsDirtySections.has(button.dataset.settings));
+  });
+}
+
+function markSettingsDirty(event) {
+  if (event?.target?.closest?.("#configForm")) {
+    const section = event.target.closest(".settings-section")?.dataset.section;
+    state.settingsDirty = true;
+    if (section) state.settingsDirtySections.add(section);
+    refreshSettingsDirtyUI();
+  }
+}
+
+function resetSettingsDirty() {
+  state.settingsDirty = false;
+  state.settingsDirtySections.clear();
+  refreshSettingsDirtyUI();
+}
+
+async function undoSettingsChanges() {
+  if (!state.settingsDirty) return;
+  try {
+    await loadConfig();
+    renderSettings();
+    resetSettingsDirty();
+    toast("Wijzigingen ongedaan gemaakt.", "ok");
+  } catch (error) {
+    toast(`Ongedaan maken mislukt: ${error.message}`, "err");
+  }
 }
 async function loadMqttStatus() {
   try {
@@ -3958,12 +4287,13 @@ async function testMqtt() {
 }
 
 function showSettingsSection(section) {
+  section = settingsSectionAlias(section);
   state.settingsSection = section;
   localStorage.setItem("hems-settings-section", section);
   $$("#configForm .settings-section").forEach((node) => node.classList.toggle("active", node.dataset.section === section));
   $$("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.settings === section));
   if (section === "mqtt") loadMqttStatus();
-  if (section === "adapters") { loadDiscovery(); loadDeviceSetup(); }
+  if (section === "apparaten") { loadDiscovery(); loadDeviceSetup(); }
   if (section === "declaratie") {
     showEreStep(state.ereStep || "connect");
     showCompensationStep(state.compensationStep || "model");
@@ -4021,15 +4351,36 @@ const ADAPTER_FIELDS = {
   ],
 };
 const ADAPTER_SECTION_TYPES = {
-  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity", "homeassistant"],
+  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "homeassistant", "ha_entity", "ha_bridge"],
   batterij: ["deye", "solis"],
   ev: ["raedian", "alfen"],
   warmtepomp: ["weheat", "sg_ready"],
   pv: ["modbus"],
 };
 
+const ASSET_KIND_LABELS = {
+  grid_meter: "Netmeter",
+  pv_inverter: "PV-omvormer",
+  battery: "Batterij",
+  ev_charger: "Laadpaal",
+  heat_pump: "Warmtepomp",
+  smart_plug: "Slimme stekker",
+  hybrid_inverter: "Hybride omvormer",
+};
+
 function deviceSectionForType(type) {
-  return Object.entries(ADAPTER_SECTION_TYPES).find(([, types]) => types.includes(type))?.[0] || "adapters";
+  return Object.entries(ADAPTER_SECTION_TYPES).find(([, types]) => types.includes(type))?.[0] || "algemeen";
+}
+
+function deviceSectionForAdapter(adapter) {
+  const assets = (state.config?.assets || []).filter((asset) => asset.adapter === adapter.id);
+  const kinds = new Set(assets.map((asset) => asset.kind));
+  if (kinds.has("heat_pump")) return "warmtepomp";
+  if (kinds.has("ev_charger")) return "ev";
+  if (kinds.has("battery") || kinds.has("hybrid_inverter")) return "batterij";
+  if (kinds.has("pv_inverter")) return "pv";
+  if (!assets.length) return deviceSectionForType(adapter.type);
+  return "algemeen";
 }
 
 function moveDeviceWizard(sectionId) {
@@ -4042,33 +4393,46 @@ function moveDeviceWizard(sectionId) {
 function renderDeviceSections() {
   if (!state.config) return;
   const adapters = state.config.adapters || [];
+  const grouped = {};
+  adapters.forEach((adapter) => {
+    const section = deviceSectionForAdapter(adapter);
+    (grouped[section] ||= []).push(adapter);
+  });
   Object.keys(ADAPTER_SECTION_TYPES).forEach((sectionId) => {
     const box = $(`#deviceCards-${sectionId}`);
     if (!box) return;
-    const types = ADAPTER_SECTION_TYPES[sectionId] || [];
-    const items = adapters.filter((adapter) => types.includes(adapter.type));
+    const items = grouped[sectionId] || [];
     box.innerHTML = items.length
       ? items.map((adapter) => {
           const assets = (state.config.assets || []).filter((asset) => asset.adapter === adapter.id);
+          const kinds = new Set(assets.map((asset) => asset.kind));
+          const assetText = assets.length
+            ? assets.map((asset) => `${esc(asset.name)} (${esc(ASSET_KIND_LABELS[asset.kind] || asset.kind)})`).join(" · ")
+            : "geen apparaten";
+          const liveHash = kinds.has("heat_pump") ? "warmtepomp" : kinds.has("ev_charger") ? "laden" : "";
           return `<div class="device-card">
-            <div><strong>${esc(adapter.id)}</strong><span>${esc(adapter.type)} · ${adapter.enabled ? "actief" : "uit"}</span><span>${assets.length} apparaat/apparaten</span></div>
+            <div><strong>${esc(adapter.id)}</strong><span>${esc(adapter.type)} · ${adapter.enabled ? "actief" : "uit"}</span><span>${assetText} · ${assets.length === 1 ? "1 apparaat" : `${assets.length} apparaten`}</span></div>
             <div class="device-card-actions">
               <button class="secondary-btn" type="button" data-edit-adapter="${esc(adapter.id)}">Wijzig setup</button>
               <button class="secondary-btn" type="button" data-diagnostics="${esc(adapter.id)}">Diagnose</button>
+              ${liveHash ? `<button class="secondary-btn" type="button" data-open-live="${liveHash}">Bekijk live</button>` : ""}
               <button class="danger-btn" type="button" data-delete-adapter="${esc(adapter.id)}">Verwijderen</button>
             </div>
           </div>`;
         }).join("")
-      : `<p class="muted">Nog geen apparaat in deze categorie.</p>`;
+      : `<p class="muted">${sectionId === "algemeen" ? "Nog geen algemene apparaten." : "Nog geen apparaat in deze categorie."}</p>`;
   });
-  $$("#deviceCards-algemeen [data-edit-adapter], #deviceCards-batterij [data-edit-adapter], #deviceCards-ev [data-edit-adapter], #deviceCards-warmtepomp [data-edit-adapter], #deviceCards-pv [data-edit-adapter]").forEach((button) => {
+  $$("#configForm .device-card-list [data-edit-adapter]").forEach((button) => {
     button.addEventListener("click", () => openDeviceEdit(button.dataset.editAdapter));
   });
-  $$("#deviceCards-algemeen [data-diagnostics], #deviceCards-batterij [data-diagnostics], #deviceCards-ev [data-diagnostics], #deviceCards-warmtepomp [data-diagnostics], #deviceCards-pv [data-diagnostics]").forEach((button) => {
+  $$("#configForm .device-card-list [data-diagnostics]").forEach((button) => {
     button.addEventListener("click", () => openDiagnostics(button.dataset.diagnostics));
   });
-  $$("#deviceCards-algemeen [data-delete-adapter], #deviceCards-batterij [data-delete-adapter], #deviceCards-ev [data-delete-adapter], #deviceCards-warmtepomp [data-delete-adapter], #deviceCards-pv [data-delete-adapter]").forEach((button) => {
+  $$("#configForm .device-card-list [data-delete-adapter]").forEach((button) => {
     button.addEventListener("click", () => deleteAdapter(button.dataset.deleteAdapter));
+  });
+  $$("#configForm .device-card-list [data-open-live]").forEach((button) => {
+    button.addEventListener("click", () => { location.hash = button.dataset.openLive; });
   });
 }
 
@@ -4132,7 +4496,8 @@ async function openAdvancedAdapters() {
   state.setup.categoryLocked = false;
   state.setup.step = "category";
   moveDeviceWizard("adapters");
-  showSettingsSection("adapters");
+  showSettingsSection("apparaten");
+  document.querySelector("#deviceWizard")?.classList.remove("hidden");
   await loadDeviceSetup();
 }
 
@@ -4438,7 +4803,7 @@ async function saveConfig(event, options = {}) {
   const wizardButton = $("#setupSave");
   if (button) button.disabled = true;
   if (wizardButton) wizardButton.disabled = true;
-  $("#configSaveState").textContent = "Bezig met opslaan…";
+  setSettingsSaveState("Bezig met opslaan…");
   try {
     const config = collectConfig();
     const complete = Boolean(options.completeSetup || (!state.config.setup_completed && state.wizardStep === "review"));
@@ -4457,13 +4822,14 @@ async function saveConfig(event, options = {}) {
     state.wizardSource = result.config.tariffs?.price_source || "epexprijzen";
     state.wizardProvider = result.config.tariffs?.epexprijzen_provider || "energyzero";
     state.wizardInterval = result.config.tariffs?.contract_type === "dynamic_hour" ? "60m" : "15m";
-    $("#configSaveState").textContent = result.restart_required ? "Opgeslagen. Herstart de app om adapterwijzigingen te laden." : "Opgeslagen.";
+    setSettingsSaveState(result.restart_required ? "Opgeslagen. Herstart de app om adapterwijzigingen te laden." : "Opgeslagen.");
     toast(complete ? "Setup voltooid. De eerste planning wordt gemaakt." : "Configuratie opgeslagen.", "ok");
     if (result.restart_required) {
       state.alertDismissed = false;
       $("#alertText").textContent = "Adapterconfiguratie is gewijzigd. Herstart de app (Docker of Home Assistant App) om de nieuwe koppelingen te activeren.";
       $("#alertBanner").classList.remove("hidden");
     }
+    resetSettingsDirty();
     renderSettings();
     if (complete) {
       setTimeout(async () => {
@@ -4472,7 +4838,7 @@ async function saveConfig(event, options = {}) {
     }
     return true;
   } catch (error) {
-    $("#configSaveState").textContent = "Opslaan mislukt.";
+    setSettingsSaveState("Opslaan mislukt.");
     toast(error.message, "err", 6000);
     return false;
   } finally {
@@ -5295,7 +5661,7 @@ async function openDeviceEdit(adapterId) {
     state.setup.model = model;
     state.setup.category = plugin.categories?.[0] || "hybrid_inverter";
     state.setup.categoryLocked = true;
-    moveDeviceWizard(deviceSectionForType(adapter.type));
+    moveDeviceWizard(deviceSectionForAdapter(adapter));
     state.setup.transport = transport;
     state.setup.pumps = [];
     state.setup.preview = null;
@@ -6205,6 +6571,14 @@ function initSettings() {
   $("#configForm").addEventListener("submit", saveConfig);
   $("#configForm [data-config=\"battery.dynamic_target\"]")?.addEventListener("change", updateBatteryTargetVisibility);
   $("#saveConfigBtn").addEventListener("click", saveConfig);
+  $("#settingsUndoBtn")?.addEventListener("click", undoSettingsChanges);
+  $("#configForm").addEventListener("input", markSettingsDirty);
+  $("#configForm").addEventListener("change", markSettingsDirty);
+  window.addEventListener("beforeunload", (event) => {
+    if (!state.settingsDirty) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
   $("#mqttTestBtn")?.addEventListener("click", testMqtt);
   $$("#configForm [data-add-device]").forEach((button) => button.addEventListener("click", () => openDeviceSetup(button.dataset.addDevice, button.dataset.deviceSection)));
   $("#openAdvancedAdapters")?.addEventListener("click", openAdvancedAdapters);
@@ -6705,7 +7079,7 @@ function openTaskEditor(taskId, isNew) {
     state.tasks.editorNew = false;
   } else {
     state.tasks.draft = {
-      id: "", name: "", description: "", kind: "policy", enabled: true, priority: 50,
+      id: "", name: "", description: "", kind: "policy", enabled: true, run_without_planner: false, priority: 50,
       nodes: [], edges: [], cooldown_s: 0,
     };
     state.tasks.editorNew = true;
@@ -6749,7 +7123,13 @@ function renderTaskEditor() {
   }
   if (simBtn) simBtn.disabled = false;
   if (titleEl) titleEl.textContent = draft.name || (state.tasks.editorNew ? "Nieuwe regel" : "Naamloze regel");
-  if (savedEl) savedEl.textContent = `${draft.enabled ? "aan" : "gepauzeerd"} · ${draft.nodes.length} knopen`;
+  if (savedEl) {
+    const plannerOff = (state.status?.strategy || state.config?.optimizer?.strategy) === "off";
+    const gate = plannerOff
+      ? (draft.run_without_planner ? "planner uit · werkt wel" : "planner uit · inactief")
+      : (draft.enabled ? "aan" : "gepauzeerd");
+    savedEl.textContent = `${gate} · ${draft.nodes.length} knopen`;
+  }
   host.innerHTML = `
     <div class="task-editor">
       <div class="task-canvas-toolbar">
@@ -6998,13 +7378,16 @@ function renderTaskSettings(host, draft) {
           <input type="number" min="0" max="3600" step="5" data-task-field="cooldown" value="${num(draft.cooldown_s, 0)}">
         </label>` : ""}
         <label class="task-check"><input type="checkbox" data-task-field="enabled" ${draft.enabled ? "checked" : ""}> taak is actief</label>
+        <label class="task-check"><input type="checkbox" data-task-field="run_without_planner" ${draft.run_without_planner ? "checked" : ""}> ook actief als de planner uit staat</label>
       </div>
       <div class="inspector-actions">
         ${state.tasks.editorNew ? "" : `<button class="danger-btn compact" type="button" data-task-action="delete">Verwijderen</button>`}
       </div>
       <p class="form-note">${isEvent
         ? "Een gebeurtenis start bij de Als-kaart en vuurt één keer."
-        : "Een beleid wordt elke ronde opnieuw gevolgd."}</p>
+        : "Een beleid wordt elke ronde opnieuw gevolgd."} ${draft.run_without_planner
+        ? "Deze taak stuurt ook als de planner op Uit staat."
+        : "Staat de planner op Uit, dan doet deze taak niets."}</p>
     </div>`;
 }
 
@@ -7563,6 +7946,7 @@ function onEditorChange(event) {
     if (field === "priority") draft.priority = clamp(taskNumber(target.value, 50), 0, 100);
     else if (field === "cooldown") draft.cooldown_s = clamp(taskNumber(target.value, 0), 0, 3600);
     else if (field === "enabled") draft.enabled = target.checked;
+    else if (field === "run_without_planner") draft.run_without_planner = target.checked;
     return;
   }
   const cardId = target.dataset.cardId;
@@ -7621,6 +8005,7 @@ function taskPayload(task) {
     description: task.description || "",
     kind: task.kind,
     enabled: Boolean(task.enabled),
+    run_without_planner: Boolean(task.run_without_planner),
     priority: taskNumber(task.priority, 50),
     nodes: (task.nodes || []).map((node) => ({
       id: node.id,

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from hems.api.app import create_app
 from hems.config import DEFAULT_CONFIG, VERSION, Settings
-from hems.core.domain import AssetKind, AssetState
+from hems.core.domain import AssetKind, AssetState, StrategyName
 from hems.core.home_model import HomeModel, HomeModelStore
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC
@@ -61,7 +61,7 @@ def test_config_roundtrip_and_meta(tmp_path) -> None:
         assert data["config"]["grid"]["fuse_a"] == 25.0
         config = data["config"]
         config["grid"]["fuse_a"] = 35
-        config["optimizer"]["strategy"] = "max_self_consumption"
+        config["optimizer"]["strategy"] = "self_consumption"
         config["optimizer"]["dry_run"] = False
         response = client.put("/api/config", json=config)
         assert response.status_code == 200
@@ -149,17 +149,39 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
         response = client.get("/api/plan/presets?days=1")
         assert response.status_code == 200
         payload = response.json()
-        assert len(payload["results"]) == 8
-        assert {item["strategy"] for item in payload["results"]} == {
+        assert [item["key"] for item in payload["results"]] == [
             "cost_minimization",
-            "max_self_consumption",
-            "self_sufficiency",
-            "peak_guard",
-            "comfort",
-            "backup",
-            "battery_health",
-            "max_power_arbitrage",
-        }
+            "self_consumption",
+            "no_smart_control",
+        ]
+        assert [item["label"] for item in payload["results"]] == [
+            "Kostenminimalisatie",
+            "Zelfconsumptie",
+            "Geen slimme sturing",
+        ]
+
+
+def test_strategy_endpoint_supports_off_and_returns_no_plan(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        response = client.put("/api/strategy", json={"strategy": "off"})
+        assert response.status_code == 200
+        assert runtime.config.optimizer.strategy is StrategyName.OFF
+
+        plan = client.get("/api/plan").json()
+        assert plan["plan"] is None
+        assert plan["optimizer"]["solver"] == "off"
+        assert plan["optimizer"]["strategy"] == "off"
+
+        run = client.post("/api/plan/run").json()
+        assert run["ok"] is False
+        assert run["message"] == "Planner staat uit."
+
+        status = client.get("/api/status").json()
+        assert status["strategy"] == "off"
+
+        # Een verwijderde strategie is geen geldige waarde meer.
+        assert client.put("/api/strategy", json={"strategy": "comfort"}).status_code == 422
 
 
 def test_forecast_status_without_forecast(tmp_path) -> None:

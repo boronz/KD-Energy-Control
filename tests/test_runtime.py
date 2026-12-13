@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from hems.config import APP_DEFAULT_CONFIG, DEFAULT_CONFIG, Settings
+from hems.config import APP_DEFAULT_CONFIG, DEFAULT_CONFIG, AdapterConfig, Settings
 from hems.core.domain import (
     AssetConfig,
     AssetKind,
@@ -1551,14 +1551,14 @@ async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> 
     assert runtime._ev_battery_guard_active is False
 
 
-def _self_sufficiency_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
+def _self_consumption_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
     settings = Settings(
         data_dir=tmp_path,
-        database_url=f"sqlite:///{tmp_path / 'self-sufficiency.db'}",
+        database_url=f"sqlite:///{tmp_path / 'self-consumption.db'}",
     )
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.optimizer.strategy = StrategyName.SELF_SUFFICIENCY
+    config.optimizer.strategy = StrategyName.SELF_CONSUMPTION
     config.battery.enabled = True
     config.battery.local_self_consumption = True
     config.battery.max_charge_price_eur_kwh = max_charge_price
@@ -1586,8 +1586,8 @@ def _self_sufficiency_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
 
 
 @pytest.mark.asyncio
-async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+async def test_self_consumption_executes_local_ct_mode(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
@@ -1598,8 +1598,8 @@ async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) ->
         battery_reason="lokaal eigen verbruik",
     )
     plan = Plan(
-        plan_id="self-sufficiency-ct",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        plan_id="self-consumption-ct",
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1612,8 +1612,8 @@ async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) ->
 
 
 @pytest.mark.asyncio
-async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+async def test_self_consumption_executes_a_planned_charge_as_setpoint(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
@@ -1625,8 +1625,8 @@ async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, 
         battery_reason="laadplan",
     )
     plan = Plan(
-        plan_id="self-sufficiency-charge",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        plan_id="self-consumption-charge",
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1638,8 +1638,8 @@ async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, 
 
 
 @pytest.mark.asyncio
-async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+async def test_self_consumption_executes_a_planned_hold(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
@@ -1650,8 +1650,8 @@ async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -
         battery_reason="prijs 10.0 ct < 23.1 ct",
     )
     plan = Plan(
-        plan_id="self-sufficiency-hold",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        plan_id="self-consumption-hold",
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1663,8 +1663,8 @@ async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -
 
 
 @pytest.mark.asyncio
-async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+async def test_self_consumption_holds_at_the_battery_reserve(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     runtime.house = runtime.house.model_copy(
         update={"battery": BatteryState(online=True, soc_pct=9.0, power_w=0.0)}
     )
@@ -1678,8 +1678,8 @@ async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypat
         battery_reason="lokaal eigen verbruik",
     )
     plan = Plan(
-        plan_id="self-sufficiency-reserve",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        plan_id="self-consumption-reserve",
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1692,10 +1692,10 @@ async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_self_sufficiency_local_ct_yields_to_an_ev_task(tmp_path, monkeypatch) -> None:
+async def test_self_consumption_local_ct_yields_to_an_ev_task(tmp_path, monkeypatch) -> None:
     from hems.core.tasks.evaluator import PlannerIntents, TaskStep
 
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     runtime.tasks.step = TaskStep(planner=PlannerIntents(ev_battery_support=False))
     runtime.house = runtime.house.model_copy(
         update={
@@ -1718,8 +1718,8 @@ async def test_self_sufficiency_local_ct_yields_to_an_ev_task(tmp_path, monkeypa
         battery_reason="lokaal eigen verbruik",
     )
     plan = Plan(
-        plan_id="self-sufficiency-ev-task",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        plan_id="self-consumption-ev-task",
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1728,3 +1728,159 @@ async def test_self_sufficiency_local_ct_yields_to_an_ev_task(tmp_path, monkeypa
     battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
     assert battery.mode == "hold"
     assert "taak" in battery.reason.lower()
+
+
+def _planner_off_runtime(tmp_path, monkeypatch, *, adapter_type: str = "deye"):
+    settings = Settings(
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'planner-off.db'}",
+    )
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.optimizer.strategy = StrategyName.OFF
+    config.setup_completed = True
+    config.battery.enabled = True
+    config.adapters = [AdapterConfig(id="accu-adapter", type=adapter_type, enabled=True)]
+    config.assets = [
+        AssetConfig(
+            id=config.battery.asset_id,
+            name="Accu",
+            kind=AssetKind.BATTERY,
+            adapter="accu-adapter",
+            capabilities=[Capability.SET_POWER],
+        )
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=55.0, power_w=0.0)}
+    )
+    commands: list[ControlCommand] = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    # De adapters zijn in deze test niet gestart en melden daarom geen
+    # capabilities; de eindopdrachten moeten wel door de supportcheck komen.
+    monkeypatch.setattr(
+        runtime,
+        "_asset_capabilities",
+        lambda asset_id: {Capability.SET_POWER, Capability.CURTAIL, Capability.SG_READY},
+    )
+    return runtime, commands, config
+
+
+@pytest.mark.asyncio
+async def test_planner_off_hands_the_battery_to_the_inverter(tmp_path, monkeypatch) -> None:
+    runtime, commands, config = _planner_off_runtime(tmp_path, monkeypatch)
+
+    await runtime._enter_planner_off()
+
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.action is CommandAction.SET_POWER
+    assert battery.mode == "self_consumption"
+    assert battery.value == pytest.approx(0.0)
+    assert "omvormer" in battery.reason
+
+
+@pytest.mark.asyncio
+async def test_planner_off_falls_back_to_hold_without_local_ct(tmp_path, monkeypatch) -> None:
+    # Marstek kent geen self_consumption-modus in het devicecontract.
+    runtime, commands, config = _planner_off_runtime(tmp_path, monkeypatch, adapter_type="marstek")
+
+    await runtime._enter_planner_off()
+
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "hold"
+    assert battery.value == pytest.approx(0.0)
+
+
+@pytest.mark.asyncio
+async def test_planner_off_falls_back_to_hold_when_the_release_fails(
+    tmp_path, monkeypatch
+) -> None:
+    runtime, commands, config = _planner_off_runtime(tmp_path, monkeypatch)
+
+    async def failing_apply(command):
+        if command.mode == "self_consumption":
+            return CommandResult(
+                asset_id=command.asset_id,
+                command_id="test",
+                ok=False,
+                message="Remote Mode niet bereikbaar",
+            )
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", failing_apply)
+
+    await runtime._enter_planner_off()
+
+    holds = [
+        command
+        for command in commands
+        if command.asset_id == config.battery.asset_id and command.mode == "hold"
+    ]
+    assert holds
+    assert holds[0].value == pytest.approx(0.0)
+    assert any("0 W" in warning for warning in runtime.warnings)
+
+
+@pytest.mark.asyncio
+async def test_planner_off_clears_the_plan_and_hides_it(tmp_path, monkeypatch) -> None:
+    runtime, _, _ = _planner_off_runtime(tmp_path, monkeypatch)
+    now = datetime.now(UTC)
+    runtime.plan = Plan(
+        plan_id="oud",
+        strategy=StrategyName.COST_MINIMIZATION,
+        horizon_start=now,
+        horizon_end=now + timedelta(minutes=15),
+        slots=[
+            PlanSlot(
+                start=now,
+                end=now + timedelta(minutes=15),
+                battery_charge_w=2000.0,
+            )
+        ],
+    )
+
+    await runtime._enter_planner_off()
+
+    assert runtime.plan is None
+    assert runtime.latest_plan() is None
+    assert runtime.optimizer_status.solver == "off"
+    assert runtime.optimizer_status.strategy is StrategyName.OFF
+    assert runtime.status().strategy is StrategyName.OFF
+
+
+@pytest.mark.asyncio
+async def test_run_optimizer_keeps_the_deadman_alive_when_off(tmp_path, monkeypatch) -> None:
+    runtime, _, _ = _planner_off_runtime(tmp_path, monkeypatch)
+    stale = datetime.now(UTC) - timedelta(seconds=runtime.deadman.timeout_s + 60)
+    runtime.deadman.touch(stale)
+
+    plan = await runtime.run_optimizer()
+
+    assert plan is None
+    triggered, status = runtime.deadman.check()
+    assert triggered is False
+    assert status.ok is True
+
+
+@pytest.mark.asyncio
+async def test_switching_to_off_through_the_config_applies_the_transition(
+    tmp_path, monkeypatch
+) -> None:
+    runtime, commands, config = _planner_off_runtime(tmp_path, monkeypatch)
+    active = config.model_copy(deep=True)
+    active.optimizer.strategy = StrategyName.COST_MINIMIZATION
+    runtime.config = active
+    switching = active.model_copy(deep=True)
+    switching.optimizer.strategy = StrategyName.OFF
+
+    await runtime.apply_config(switching)
+
+    battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
+    assert battery.mode == "self_consumption"
+    assert runtime.plan is None

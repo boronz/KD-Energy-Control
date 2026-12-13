@@ -36,7 +36,7 @@ def test_tax_tables_and_capacity_tariffs() -> None:
 def test_ha_options_override_and_disable_simulator(tmp_path: Path) -> None:
     options = {
         "demo": False,
-        "strategy": "peak_guard",
+        "strategy": "comfort",
         "tax_year": 2027,
         "grid_operator": "enexis",
         "fuse_a": 35,
@@ -206,6 +206,71 @@ def test_load_config_removes_disabled_placeholders(tmp_path: Path) -> None:
     config = load_config(path)
     assert config.adapters == []
     assert config.assets == []
+
+
+def test_removed_planner_strategy_falls_back_to_cost() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "comfort"
+    config = config_from_dict(data)
+    assert config.optimizer.strategy.value == "cost_minimization"
+
+
+def test_removed_planner_strategy_is_logged(caplog) -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "comfort"
+    with caplog.at_level("INFO", logger="hems.config"):
+        config_from_dict(data)
+    assert any(
+        "comfort" in record.getMessage() and "cost_minimization" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_old_self_consumption_modes_merge_into_self_consumption() -> None:
+    for legacy in ("max_self_consumption", "self_sufficiency"):
+        data = DEFAULT_CONFIG.model_dump(mode="json")
+        data["optimizer"]["strategy"] = legacy
+        config = config_from_dict(data)
+        assert config.optimizer.strategy.value == "self_consumption", legacy
+
+
+def test_unknown_planner_strategy_falls_back_to_cost() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "iets-anders"
+    config = config_from_dict(data)
+    assert config.optimizer.strategy.value == "cost_minimization"
+
+
+def test_supported_planner_strategies_are_kept() -> None:
+    for value in ("cost_minimization", "self_consumption", "off"):
+        data = DEFAULT_CONFIG.model_dump(mode="json")
+        data["optimizer"]["strategy"] = value
+        config = config_from_dict(data)
+        assert config.optimizer.strategy.value == value
+
+
+def test_load_config_migrates_legacy_strategy(tmp_path: Path) -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "battery_health"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    config = load_config(path)
+    assert config.optimizer.strategy.value == "cost_minimization"
+
+
+def test_load_config_accepts_a_utf8_bom(tmp_path: Path) -> None:
+    """Een Windows-editor zet soms een BOM; de configuratie mag niet verdwijnen."""
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["site"]["name"] = "BOM-woning"
+    data["optimizer"]["strategy"] = "comfort"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8-sig")
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf")
+
+    config = load_config(path)
+
+    assert config.site.name == "BOM-woning"
+    assert config.optimizer.strategy.value == "cost_minimization"
 
 
 

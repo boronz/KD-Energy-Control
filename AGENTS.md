@@ -108,10 +108,22 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.152.0-beta.1**.
 
 ### Afgerond
 
+- **Drie planner-modi** in 1.152.0-beta.1: `cost_minimization`,
+  `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
+  exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint) en
+  `off`. De vijf niet-afgemaakte modi (piekbewaking, comfort, back-up, accu
+  sparen en max-power arbitrage) zijn verwijderd; zie
+  `docs/adr/ADR-005-drie-plannermodi.md`. Oude configuraties migreren bij het
+  laden. `off` wist het plan, stuurt één eindopdracht per asset (accu naar de
+  omvormer of 0 W, EV stoppen, SG-Ready normaal, curtailment opheffen), houdt
+  de dead-man in leven en laat veiligheidslus, DLB en grootboek ongemoeid. De
+  vergelijking toont beide modi plus een solver-vrije nulmeting "geen slimme
+  sturing". Taken doen niets zolang de planner uit staat, tenzij
+  `run_without_planner` per taak aanstaat.
 - **EV-aansturing** in 1.146.0-beta.20: één controller in
   `hems/runtime/ev/` (types, pure policy, actuator, controller) met vijf modi
   (uit, PV, PV+min, Slim, Snel). PV gebruikt EVCC-achtige hysterese (60 s aan,
@@ -139,6 +151,31 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **UI-overhaul** op `beta/ui-overhaul` (1.151.0-beta.1): de Uitleg-pagina is
+  verwijderd; Instellingen is heringedeeld in gegroepeerde tabs met
+  kaartlayout, ingeklapte "Gevorderd"-secties, een sticky opslaanbalk,
+  dirty-indicator per tab, undo en een waarschuwing bij het verlaten met
+  niet-opgeslagen wijzigingen. `grid.connection` en `optimizer.dry_run` zijn
+  uit de UI gehaald. De pagina Apparaten blijft voor uitlezen en besturen;
+  configureren gebeurt in Instellingen. De hoofdnavigatie is gegroepeerd in
+  dropdowns (Energie, Beheer) met een aparte instellingen-snelkoppeling, zodat
+  alle pagina's ook op mobiel bereikbaar blijven.
+- **Grootboek** in 1.151.0-beta.2: boekingen per kwartier met filters, een
+  samenvatting per periode, categorieverdeling, controlekaart, CSV-export en
+  een energieverloop in de stijl van de plan-grafiek (gestapelde bronnen en
+  verbruik, prijs- en SoC-lijn). In 1.151.0-beta.3 is de richting gecorrigeerd
+  (bestemming boven, bron onder) en zijn legenda- en balkkleuren gelijkgetrokken.
+- **Laadpaal en warmtepomp** in 1.151.0-beta.3: hero-kaarten met live status,
+  laadmodi, sessies en E-Flux/ERE in de rail; warmtepomp met plan-stijl
+  grafiek (warmte boven, elektriciteit onder, COP-lijn), temperaturen en
+  ingeklapte techniek.
+- **Grootboek EV-verrekening** in 1.151.0-beta.4: E-Flux-laadvergoeding en
+  ERE-schatting worden van de meterkosten afgetrokken en getoond in KPI,
+  samenvatting en categorieverdeling.
+- **Apparaatconfiguratie** in 1.151.0-beta.5: adapters worden ingedeeld op
+  basis van hun assets; een Weheat/HA-warmtepomp staat onder Instellingen →
+  Warmtepomp met assetinfo en "Bekijk live", algemene apparaten staan onder
+  Apparaten & adapters in plaats van Algemeen.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.
@@ -186,7 +223,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
 - tijdelijke read-only dev-API met OpenAPI-specificatie, standaard uit en alleen
   met `HEMS_DEV_API=1` plus beheerderstoken;
 - ADR-002 adaptieve planner: universele kern, per-woning kalibratie, optionele
-  forecastlaag met fallback en presets voor kosten/eigen zon/piek/comfort/back-up;
+  forecastlaag met fallback en presets voor kosten/eigen zon/piek/comfort/back-up
+  (in 1.152.0 teruggebracht tot kosten, zelfconsumptie en uit);
 - forecastbeleid in `AGENTS.md` herzien: optioneel, nooit in de veiligheidslus,
   altijd met fallback en kwaliteitsmeting;
 - fase 1 van ADR-002: actuele PV/baseload voor het eerste kwartier, gemeten
@@ -219,7 +257,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
   plannergezondheidspaneel met modelstatus, confidence, MAE, plancoverage en
   kostenverschil;
 - spoor A (presets): zeven presets, presetkeuze in de UI, presetvergelijking
-  via `/api/plan/presets` en een vergelijkingstabel;
+  via `/api/plan/presets` en een vergelijkingstabel (in 1.152.0 vervangen
+  door drie modi en de nulmeting-vergelijking);
 - fase 4 (deel 1): optionele Open-Meteo-forecast voor PV en temperatuur,
   locatie via Home Assistant, cache/fallback, forecaststatus en PV-MAE/bias;
 - een onhaalbare harde EV-deadline wordt automatisch zacht met een
@@ -249,7 +288,7 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
 - lokale CT-modus wordt niet meer gekozen wanneer de planner een batterij-
   ontlading plant;
 - dagplannings-UI met “Nu”-kaart, 00:00–24:00-tijdlijn, dag-KPI’s,
-  waarom-uitleg, compacte strategiekeuze en ingeklapte analysedelen;
+  waarom-uitleg, compacte moduskeuze en ingeklapte analysedelen;
 - kwartiertabel highlight het huidige kwartier en centreert dit bij openen;
 - historische batterij-SoC in de daggrafiek en kwartiertabel via
   `/api/battery/history`;
@@ -260,13 +299,14 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
 - geforceerde planhertoepassing na DLB voorkomt een blijvend safety-setpoint;
 - lokale self-consumption bij expliciete plannerkeuze of
   `max_self_consumption`; in zelfvoorzienend is het de standaard; een Hold
-  blijft Hold;
+  blijft Hold (in 1.152.0 samengevoegd tot de modus zelfconsumptie);
 - warmtepomp-nullwaarden crashen de veiligheids- en grootboeklus niet meer;
   dead-man wordt niet meer onbedoeld geactiveerd door een ontbrekende meting;
 - DLB wacht na een EV-commando op meetfeedback en voorkomt stapelen op oude
   CT-data;
 - max-power arbitrage als experimentele achtste strategie met volledige
-  laad-/ontlaadblokken en automatische presetvergelijking;
+  laad-/ontlaadblokken en automatische presetvergelijking (verwijderd in
+  1.152.0);
 - DLB-bevestigingstijd, noodgrens en maximale wachttijd zijn instelbaar;
   verouderde CT-data schakelt de wachttijd uit;
 - kwartierprijzengrafiek met vijf prijsniveaus, niveaubanden, nu-marker en
@@ -356,7 +396,7 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
     automatische layout als posities ontbreken;
   - mobiele canvas-first indeling; het canvas staat bovenaan en de
     taakgegevens scrollen eronder.
-  - **Zelfvoorzienend**: de planner schrijft per kwartier
+  - **Zelfvoorzienend** (vanaf 1.152.0: de modus zelfconsumptie): de planner schrijft per kwartier
     `battery_mode`/`battery_reason` (`self_consumption`, `hold` of
     `setpoint`). De lokale CT-loop is de standaard (als
     `local_self_consumption` aan staat), behalve bij een laadplan of een
@@ -367,8 +407,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
     bij het bereiken van de accu-reserve gaat de accu ook naar 0 W.
 - **Plan** in 1.146.0-beta.12: 24-uurs balkgrafiek, per-asset-tabel met
   aandeel/kosten/reden, uitvoering van de laatste vier kwartieren (plan versus
-  werkelijk) en een rail met volgende solve, planregels, presets en
-  waarschuwing. Nieuw: `GET /api/plan/execution` vergelijkt kwartieren met het
+  werkelijk) en een rail met volgende solve, planregels, de vergelijking met
+  geen slimme sturing en waarschuwingen. Nieuw: `GET /api/plan/execution` vergelijkt kwartieren met het
   plan dat toen van kracht was. In 1.146.0-beta.13 is de grafiek een
   gestapelde balkgrafiek per apparaat met schakelbare reeksen en een
   meeschalende nullijn; in 1.146.0-beta.14 zoomt de grafiek met prijs- en
@@ -387,7 +427,8 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
   door een compacte strip.
 - **Overzicht** in 1.146.0-beta.10: NU-kaart met actie, vijf metingen en
   fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast
-  elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking,
+  elkaar; rail met veiligheidslus, waarom-dit-kwartier, vergelijking met geen
+  slimme sturing,
   taken en waarschuwingen. `/api/ledger/day` levert per asset ook de herkomst
   (net/zon/accu) in kWh.
 - **Grootboekfix** in 1.146.0-beta.10: één vermogenssample van een EV,
@@ -429,7 +470,7 @@ hems/
   core/
     domain.py     canonieke modellen
     load_profile.py  vast baseloadprofiel
-    optimizer/    MILP, strategieën, heuristic fallback
+    optimizer/    MILP, twee modi, heuristic fallback
     pricing/      tarieven, saldering, providers
     ledger/       grootboek, allocatie, EV-kosten
     limits.py     zekeringgrenzen

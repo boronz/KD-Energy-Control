@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from ..adapters.base import AdapterEvent
 from ..config import VERSION, HemsConfig, Settings
 from ..core.control_plane import ControlPlane
+from ..core.device_registry import battery_control_modes
 from ..core.domain import (
     AssetKind,
     AssetState,
@@ -43,6 +44,7 @@ from ..core.domain import (
     PriceSeries,
     PriceSlot,
     RuntimeStatus,
+    StrategyName,
     ThermalState,
     TimeSlot,
 )
@@ -190,6 +192,10 @@ class HemsRuntime:
             await self.vehicle_soc.refresh(self.config, self.config.ev.active_profile, force=True)
         await self.refresh_house(force=True)
         await self._wait_for_devices()
+        if self.config.optimizer.strategy is StrategyName.OFF:
+            # Een setpoint uit een vorige run mag na een herstart niet blijven
+            # hangen: draag de accu één keer over aan de omvormer.
+            await self._enter_planner_off()
         self._tasks = [
             asyncio.create_task(self._safety_loop(), name="hems-safety"),
             asyncio.create_task(self._mpc_loop(), name="hems-mpc"),
@@ -854,6 +860,21 @@ class HemsRuntime:
 
     async def run_optimizer(self) -> Plan | None:
         now = datetime.now(UTC)
+        if self.config.optimizer.strategy is StrategyName.OFF:
+            self.plan = None
+            self.optimizer_status = OptimizerStatus(
+                last_run=now,
+                next_run=None,
+                solver="off",
+                feasible=True,
+                strategy=StrategyName.OFF,
+                error="",
+                dry_run=self.config.optimizer.dry_run,
+            )
+            # De dead-man bewaakt de besturingscyclus; ook zonder planner moet
+            # die blijven lopen, anders grijpt de watchdog onterecht in.
+            self.deadman.touch(now)
+            return None
         if not self.config.setup_completed:
             self.optimizer_status = OptimizerStatus(
                 last_run=now,
@@ -986,6 +1007,167 @@ class HemsRuntime:
             if warning not in self.warnings:
                 self.warnings.append(warning)
         return plan
+
+    def _planner_off_battery_mode(self) -> tuple[Literal["setpoint", "self_consumption", "hold"], str]:
+        """Bepaal hoe de accu wordt overgedragen als de planner uit staat.
+
+        De voorkeur is de lokale CT-loop van de omvormer: dan blijft eigen
+        verbruik doorgaan zonder dat de HEMS plant. Kent de adapter die modus
+        niet, dan valt de accu terug op een expliciete hold van 0 W.
+        """
+        asset = self.config.asset(self.config.battery.asset_id)
+        adapter_type = ""
+        if asset is not None:
+            adapter = next(
+                (item for item in self.config.adapters if item.id == asset.adapter),
+                None,
+            )
+            adapter_type = adapter.type if adapter is not None else ""
+        if "self_consumption" in battery_control_modes(adapter_type):
+            return "self_consumption", "Planner uit: accu overgedragen aan de omvormer"
+        return "hold", "Planner uit: accu passief (adapter kent geen lokale CT)"
+
+    async def _enter_planner_off(self) -> None:
+        """Zet de planner uit en geef elke bestuurbare asset één eindopdracht.
+
+        Er blijft geen plan of setpoint achter: de accu gaat naar de omvormer,
+        een lopende slimme EV-sessie stopt, SG-Ready gaat naar normaal en een
+        eventuele curtailment wordt opgeheven. De veiligheidslus en de
+        dead-man blijven gewoon draaien.
+        """
+        now = datetime.now(UTC)
+        self.plan = None
+        self._last_dispatch_quarter = None
+        self.optimizer_status = OptimizerStatus(
+            last_run=now,
+            next_run=None,
+            solver="off",
+            feasible=True,
+            strategy=StrategyName.OFF,
+            error="",
+            dry_run=self.config.optimizer.dry_run,
+        )
+        commands: list[ControlCommand] = []
+        if self.config.battery.enabled and self.house.battery is not None:
+            mode, reason = self._planner_off_battery_mode()
+            commands.append(
+                ControlCommand(
+                    asset_id=self.config.battery.asset_id,
+                    action=CommandAction.SET_POWER,
+                    value=0.0,
+                    mode=mode,
+                    source=ControlSource.OPTIMIZER,
+                    reason=reason,
+                    created_at=now,
+                )
+            )
+        hp_caps = self._asset_capabilities(self.config.heat_pump.asset_id)
+        if self.config.heat_pump.enabled and (
+            Capability.SG_READY in hp_caps or Capability.SET_ON_OFF in hp_caps
+        ):
+            commands.append(
+                ControlCommand(
+                    asset_id=self.config.heat_pump.asset_id,
+                    action=CommandAction.SG_READY,
+                    value=2.0,
+                    source=ControlSource.OPTIMIZER,
+                    reason="Planner uit: SG-Ready normaal",
+                    created_at=now,
+                )
+            )
+        pv_asset = next(
+            (asset for asset in self.config.assets if asset.kind is AssetKind.PV_INVERTER),
+            None,
+        )
+        if pv_asset is not None and Capability.CURTAIL in self._asset_capabilities(pv_asset.id):
+            commands.append(
+                ControlCommand(
+                    asset_id=pv_asset.id,
+                    action=CommandAction.CURTAIL,
+                    value=0.0,
+                    source=ControlSource.OPTIMIZER,
+                    reason="Planner uit: curtailment opheffen",
+                    created_at=now,
+                )
+            )
+        for command in commands:
+            if not self._command_supported(command):
+                continue
+            try:
+                result = await self._apply_control(command)
+                self.store.log_command(command, result)
+            except Exception as exc:
+                logger.warning("Eindopdracht bij planner uit mislukt", exc_info=True)
+                self.warnings.append(f"Eindopdracht bij planner uit mislukt: {exc}")
+                continue
+            if result.ok:
+                continue
+            self.warnings.append(
+                f"Eindopdracht bij planner uit op {command.asset_id}: {result.message}"
+            )
+            if (
+                command.asset_id == self.config.battery.asset_id
+                and command.mode == "self_consumption"
+            ):
+                # Mislukt de overdracht aan de omvormer, dan mag het oude
+                # setpoint niet blijven staan: val terug op een expliciete 0 W.
+                await self._fallback_battery_hold(now)
+        if (
+            self.config.ev.enabled
+            and self.config.ev.mode == "smart"
+            and self._ev_session_active()
+        ):
+            with contextlib.suppress(Exception):
+                await self.write_ev_current(0.0, "Planner uit: EV-sessie gestopt")
+        self.deadman.touch(now)
+
+    async def _fallback_battery_hold(self, now: datetime) -> None:
+        """Zet de accu op 0 W als overdragen aan de omvormer niet lukt."""
+        command = ControlCommand(
+            asset_id=self.config.battery.asset_id,
+            action=CommandAction.SET_POWER,
+            value=0.0,
+            mode="hold",
+            source=ControlSource.OPTIMIZER,
+            reason="Planner uit: overdracht mislukt, accu passief",
+            created_at=now,
+        )
+        if not self._command_supported(command):
+            return
+        try:
+            result = await self._apply_control(command)
+            self.store.log_command(command, result)
+        except Exception as exc:
+            logger.warning("Terugval naar 0 W mislukt", exc_info=True)
+            self.warnings.append(f"Terugval naar 0 W mislukt: {exc}")
+            return
+        if result.ok:
+            self.warnings.append(
+                "Accu-overdracht mislukt; de accu staat nu expliciet op 0 W."
+            )
+        else:
+            self.warnings.append(
+                f"Terugval naar 0 W mislukt: {result.message}. Controleer de accu."
+            )
+
+    async def _apply_planner_mode_change(self, previous: StrategyName) -> None:
+        """Voer de overgang tussen planner-modi uit.
+
+        De planner uitzetten mag geen oud plan of blijvend setpoint achterlaten;
+        hem weer aanzetten moet direct een nieuw plan opleveren in plaats van
+        te wachten op de volgende MPC-ronde.
+        """
+        current = self.config.optimizer.strategy
+        if current is previous:
+            return
+        if current is StrategyName.OFF:
+            await self._enter_planner_off()
+            return
+        self._last_dispatch_quarter = None
+        task = asyncio.create_task(self.run_optimizer())
+        task.add_done_callback(
+            lambda done: done.exception() if not done.cancelled() else None
+        )
 
     @staticmethod
     def _solve(data: OptimizationInput) -> Plan:
@@ -1366,7 +1548,7 @@ class HemsRuntime:
                 explicit_self_consumption = (
                     slot.reason == "self_consumption"
                     or (
-                        self.config.optimizer.strategy.value == "max_self_consumption"
+                        self.config.optimizer.strategy is StrategyName.SELF_CONSUMPTION
                         and slot.reason == "idle"
                     )
                 )
@@ -2093,9 +2275,86 @@ class HemsRuntime:
                 slot = self._slot_at(self.plan, now)
                 if slot is not None and slot.end - now > timedelta(seconds=2):
                     await self._apply_slot(self.plan, slot, force=True)
+        if self.config.optimizer.strategy is StrategyName.OFF:
+            await self._apply_task_overrides_without_plan()
         if tick.planner_changed:
             with contextlib.suppress(Exception):
                 self.store.audit("tasks", "planner", self.tasks.status()["planner"])
+
+    async def _apply_task_overrides_without_plan(self) -> None:
+        """Pas aangehouden taakacties toe terwijl de planner uit staat.
+
+        Alleen taken met ``run_without_planner`` leveren hier overrides op; die
+        wens is expliciet. De veiligheidslus, de DLB en het noodpad houden
+        voorrang en de commando's lopen via dezelfde gate en control-plane als
+        de normale sturing.
+        """
+        if self.safety_status.emergency_active:
+            return
+        overrides = self.tasks.overrides
+        if not overrides.active:
+            return
+        now = datetime.now(UTC)
+        valid_until = now + timedelta(seconds=max(60.0, 3.0 * self.tasks.interval_s))
+        commands: list[ControlCommand] = []
+        battery = self.house.battery
+        if (
+            self.config.battery.enabled
+            and battery is not None
+            and battery.online
+            and (overrides.battery_mode is not None or overrides.battery_block_discharge)
+        ):
+            value, mode, reason = self._task_battery(0.0, "hold", "Taak (planner uit)")
+            commands.append(
+                ControlCommand(
+                    asset_id=self.config.battery.asset_id,
+                    action=CommandAction.SET_POWER,
+                    value=value,
+                    mode=mode,
+                    source=ControlSource.TASK,
+                    reason=reason,
+                    created_at=now,
+                    valid_until=valid_until,
+                )
+            )
+        hp_caps = self._asset_capabilities(self.config.heat_pump.asset_id)
+        if (
+            self.config.heat_pump.enabled
+            and overrides.hp_on is not None
+            and Capability.SET_ON_OFF in hp_caps
+        ):
+            commands.append(
+                ControlCommand(
+                    asset_id=self.config.heat_pump.asset_id,
+                    action=CommandAction.SET_ON_OFF,
+                    value=1.0 if overrides.hp_on else 0.0,
+                    source=ControlSource.TASK,
+                    reason="Taak (planner uit): warmtepompstand",
+                    created_at=now,
+                    valid_until=valid_until,
+                )
+            )
+        for command in commands:
+            if not self._command_supported(command):
+                continue
+            if not self.gate.allow(
+                command.asset_id,
+                command.action.value,
+                float(command.value or 0.0),
+                now,
+            ):
+                continue
+            try:
+                result = await self._apply_control(command)
+                self.store.log_command(command, result)
+            except Exception as exc:
+                logger.warning("Taakcommando zonder plan mislukt", exc_info=True)
+                self.warnings.append(f"Taakcommando zonder plan mislukt: {exc}")
+                continue
+            if not result.ok:
+                self.warnings.append(
+                    f"Taakcommando {command.action.value} op {command.asset_id}: {result.message}"
+                )
 
     async def _apply_task_event(self, event: TaskEvent) -> None:
         card = event.card
@@ -2427,6 +2686,8 @@ class HemsRuntime:
         )
 
     def latest_plan(self) -> Plan | None:
+        if self.config.optimizer.strategy is StrategyName.OFF:
+            return None
         if self.plan is not None:
             return self.plan
         return self.store.latest_plan()
@@ -2500,25 +2761,29 @@ class HemsRuntime:
 
     async def apply_config(self, config: HemsConfig) -> bool:
         """Pas configuratie live toe en herlaad adapters zonder app-herstart."""
+        previous_strategy = self.config.optimizer.strategy
         needs_reload = self.update_config(config)
         await self._sync_mqtt()
-        if not needs_reload:
-            return False
-        try:
-            await self._safe_defaults_for_restart()
-        except Exception as exc:
-            self.warnings.append(f"Veilige stand voor adapterherlaad mislukt: {exc}")
-        async with self._read_lock:
-            errors = await self.adapters.reload(config)
-        self._ev_controller.reset()
-        self.warnings.extend(errors)
-        self.restart_required = False
-        self.deadman.touch()
-        self._last_house_read = 0.0
-        try:
-            await self.refresh_house(force=True)
-        except Exception as exc:
-            self.warnings.append(f"Huistoestand na adapterherlaad mislukt: {exc}")
+        if needs_reload:
+            try:
+                await self._safe_defaults_for_restart()
+            except Exception as exc:
+                self.warnings.append(f"Veilige stand voor adapterherlaad mislukt: {exc}")
+            async with self._read_lock:
+                errors = await self.adapters.reload(config)
+            self._ev_controller.reset()
+            self.warnings.extend(errors)
+            self.restart_required = False
+            self.deadman.touch()
+            self._last_house_read = 0.0
+            try:
+                await self.refresh_house(force=True)
+            except Exception as exc:
+                self.warnings.append(f"Huistoestand na adapterherlaad mislukt: {exc}")
+        # De strategie kan via PUT /api/strategy én via PUT /api/config zijn
+        # gewijzigd; beide wegen komen hier langs, zodat de overgang altijd
+        # plaatsvindt.
+        await self._apply_planner_mode_change(previous_strategy)
         return False
 
 

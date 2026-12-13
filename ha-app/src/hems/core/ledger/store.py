@@ -35,6 +35,7 @@ from ..domain import (
     PriceSlot,
     PriceSource,
     SessionStatus,
+    StrategyName,
 )
 from ..timeutil import DEFAULT_TZ, UTC, ensure_utc, iso_z, parse_datetime
 
@@ -576,10 +577,23 @@ class LedgerStore:
             )
             for item in slot_rows
         ]
+        # Plannen van vóór 1.152.0 kunnen een strategie bevatten die niet meer
+        # bestaat (piekbewaking, comfort, back-up, ...). Die historie moet
+        # leesbaar blijven; de evaluatie en de Plan-pagina mogen daar niet op
+        # stuklopen.
+        try:
+            strategy = StrategyName(row["strategy"])
+        except ValueError:
+            logger.debug(
+                "Opgeslagen plan %s heeft vervallen strategie %r; kostenminimalisatie gebruikt.",
+                row["plan_id"],
+                row["strategy"],
+            )
+            strategy = StrategyName.COST_MINIMIZATION
         return Plan(
             plan_id=row["plan_id"],
             created_at=_required_dt(row["created_at"]),
-            strategy=row["strategy"],
+            strategy=strategy,
             horizon_start=_required_dt(row["horizon_start"]),
             horizon_end=_required_dt(row["horizon_end"]),
             slots=slots,

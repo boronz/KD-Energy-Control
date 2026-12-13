@@ -3,6 +3,144 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.152.0-beta.1] — 2026-12-13
+
+### Toegevoegd
+
+- **Modus Uit**: de planner kan volledig uit. Er wordt geen plan berekend en
+  niets automatisch gestuurd; de veiligheidslus, DLB, dead-man en het grootboek
+  blijven werken. Bij de overgang krijgt de accu één eindopdracht (local CT bij
+  Deye/Solis, anders een hold van 0 W), stopt een lopende slimme EV-sessie, gaat
+  SG-Ready naar normaal en wordt curtailment opgeheven. Ook bij een koude start
+  met Uit gebeurt dat, zodat een oud setpoint niet blijft hangen.
+- **`run_without_planner` per taak**: standaard doen taken niets zolang de
+  planner uit staat. Met deze schakelaar in de taak-inspector blijven
+  gebeurtenissen en aangehouden accu- en warmtepompacties werken, via een
+  planloos pad met dezelfde commandogate, control-plane-prioriteit en audit.
+- De vergelijking toont naast beide planner-modi een solver-vrije nulmeting
+  **Geen slimme sturing**: een local-CT-simulatie op dezelfde historie, zodat
+  zichtbaar is wat plannen oplevert.
+
+### Gewijzigd
+
+- **Zelfconsumptie** vervangt "Eigen zon" en "Zelfvoorzienend": exportboete van
+  ten minste 2 ct/kWh, nooit accu-export en per kwartier local-CT/hold/setpoint
+  uit `battery_policy`. De kunstmatige importboete van 1 EUR/kWh is vervallen,
+  zodat de echte kwartierprijzen weer leidend zijn.
+- De strategiekeuze in de UI en Instellingen heeft nog drie opties en dezelfde
+  labels; de plan-kop toont "Planner uit" in plaats van een solverregel.
+- `POST /api/plan/run` geeft met de planner uit `ok: false` en
+  `message: "Planner staat uit."`; `/api/plan` levert `plan: null`.
+- `GET /api/plan/presets` levert drie regels met `key`/`label` in plaats van de
+  acht strategieën met `strategy`.
+- `StrategyProfile` is versmald tot de knoppen die de twee resterende modi
+  gebruiken; `import_price_factor`, `export_price_factor`, `economy_weight`,
+  `thermal_hard`, `terminal_soc_mode`, `reserve_floor_pct`,
+  `degradation_multiplier` en `max_power_blocks` zijn verwijderd.
+
+### Verwijderd
+
+- De vijf niet-afgemaakte planner-modi `peak_guard`, `comfort`, `backup`,
+  `battery_health` en `max_power_arbitrage`, inclusief hun profielen, de
+  bijbehorende takken in de MILP en heuristiek en hun tests. Zie
+  `docs/adr/ADR-005-drie-plannermodi.md` voor wat later terugkomt en onder welke
+  voorwaarden.
+
+### Opgelost
+
+- Een bestaande `config.json` met een verwijderde strategie laat de app niet
+  meer stuklopen: bij het laden wordt de waarde gemapt (`max_self_consumption`
+  en `self_sufficiency` naar `self_consumption`, de rest naar
+  `cost_minimization`) en één keer gelogd.
+- Een strategiewissel via Instellingen (`PUT /api/config`) voert dezelfde
+  overgang uit als de keuze op de planpagina (`PUT /api/strategy`).
+- De dead-man blijft in leven als de planner uit staat; anders zou de watchdog
+  na de time-out onterecht alle assets passief zetten.
+
+## [1.151.0-beta.5] — 2026-12-13
+
+### Gewijzigd
+
+- **Apparaatconfiguratie verplaatst**: algemene apparaten (P1-meter, slimme
+  stekkers, overige adapters) staan nu onder **Instellingen → Apparaten &
+  adapters** in plaats van onder Algemeen.
+- **Warmtepomp via Home Assistant** verschijnt nu in **Instellingen →
+  Warmtepomp**, inclusief de gekoppelde assetnaam en een knop **Bekijk live**
+  naar de warmtepompweergave. Adapters worden ingedeeld op basis van hun
+  werkelijke assets (warmtepomp, laadpaal, batterij, PV), niet meer op basis
+  van het adaptertype.
+
+## [1.151.0-beta.4] — 2026-12-13
+
+### Toegevoegd
+
+- **Grootboek verrekent de opbrengst van de laadpaal**: E-Flux-laadvergoeding
+  en een schatting van ERE worden in de samenvatting, het netto KPI en de
+  categorieverdeling meegenomen. De netto regel toont de meterkosten minus
+  EV-opbrengst.
+
+## [1.151.0-beta.3] — 2026-12-13
+
+### Gewijzigd
+
+- **Laadpaal- en warmtepomp-pagina's opnieuw vormgegeven** in dezelfde stijl
+  als Instellingen en Grootboek: hero-kaarten met live status, duidelijke
+  laadmodi, samenvattingen in de rail en technische details ingeklapt.
+- Warmtepompgrafiek in plan-stijl: warmte boven, elektriciteit onder en een
+  COP-lijn, met tooltip.
+- Sessieoverzicht en sessiedetail van de laadpaal krijgen dezelfde kaart- en
+  tabelopmaak.
+- **Grootboek verrekent EV-opbrengst**: laadvergoeding (E-Flux) en een schatting
+  van ERE worden in de samenvatting, het netto KPI en de categorieverdeling
+  meegenomen; de netto regel toont de meterkosten minus EV-opbrengst.
+
+### Opgelost
+
+- Grootboek-energiegrafiek: verbruik/bestemming staat nu boven en bronnen
+  (net, zon, accu) onder, zodat een warmtepomp niet als teruglevering lijkt.
+  De legenda-kleuren komen exact overeen met de balkkleuren.
+
+## [1.151.0-beta.2] — 2026-12-13
+
+### Gewijzigd
+
+- **Grootboek opnieuw vormgegeven**: een boekingenlijst per kwartier met tijd,
+  omschrijving, tegenpartij, richting, energie, kosten en status, met filters
+  op apparaat en zoekveld. De periodekeuze blijft gelijk.
+- Nieuwe samenvattingskaart per periode met afname, teruglevering, vaste kosten
+  en netto; een categorieverdeling en een controlekaart met datakwaliteit en
+  toerekening versus meter.
+- **Energieverloop in de stijl van de plan-grafiek**: gestapelde balken met
+  bronnen boven (net, zon, accu) en verbruik/teruglevering onder (huis, EV,
+  warmtepomp, accu laden, teruglevering), prijsachtergrond, prijs- en
+  SoC-lijn, legenda-toggles en tooltip.
+- Export CSV van de boekingen.
+
+## [1.151.0-beta.1] — 2026-12-13
+
+### Gewijzigd
+
+- **Instellingen opnieuw ingedeeld en vormgegeven**: elf tabs in drie
+  groepen, kaarten met duidelijke labels, ingeklapte "Gevorderd"-secties,
+  sticky opslaanbalk, dirty-indicator per tab, undo en een waarschuwing bij
+  het verlaten met niet-opgeslagen wijzigingen. De indeling is responsief voor
+  mobiel gebruik.
+- **Hoofdnavigatie gegroepeerd**: Overzicht, Energie (Plan/Grootboek),
+  Apparaten en Beheer (Taken/Systeem/Instellingen) met dropdowns. Instellingen
+  is daarnaast altijd bereikbaar via een tandwielknop naast Vernieuwen; op
+  mobiel blijven alle groepen in één rij zichtbaar.
+- Uitleg-pagina verwijderd; de uitleg staat nu in de relevante schermen en
+  documentatie.
+- `grid.connection` en `optimizer.dry_run` zijn uit de UI verwijderd;
+  `grid.connection` wordt afgeleid uit fasen en zekering, dry-run blijft alleen
+  voor ontwikkelaars beschikbaar.
+
+### Opgelost
+
+- De Instellingen-pagina houdt de configuratie en de Apparaten-pagina
+  (uitlezen/besturen) gescheiden; de gegroepeerde menubalk voorkomt dat
+  pagina's buiten beeld raken op smalle schermen.
+
 ## [1.150.0] — 2026-12-13
 
 ### Toegevoegd

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kd-energy-control"
-version = "1.150.0"
+version = "1.152.0-beta.1"
 description = "KD Energy Control - modulair Nederlands Home Energy Management System (MPC/MILP)"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
@@ -62,7 +62,7 @@ filterwarnings = [
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = [".venv", "data", "ha-app/src", "_Removed"]
+extend-exclude = [".venv", "data", "ha-app/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC", "C4", "SIM", "RUF"]
@@ -75,7 +75,7 @@ ignore_missing_imports = true
 check_untyped_defs = true
 disallow_any_generics = false
 follow_imports = "silent"
-exclude = ["tests", "ha-app", "_Removed"]
+exclude = ["tests", "ha-app"]
 
 [tool.coverage.run]
 source = ["hems"]

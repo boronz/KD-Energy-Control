@@ -8,6 +8,7 @@ en is via de webinterface en de Home Assistant App-opties aanpasbaar.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -31,7 +32,9 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.150.0"
+VERSION = "1.152.0-beta.1"
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -1357,8 +1360,50 @@ def _migrate_ere_compensation(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "compensation": compensation}
 
 
+#: Strategieën uit eerdere releases die naar de samengevoegde modus gaan.
+#: Alle andere vervallen modi vallen terug op kostenminimalisatie.
+_LEGACY_STRATEGIES: dict[str, StrategyName] = {
+    "max_self_consumption": StrategyName.SELF_CONSUMPTION,
+    "self_sufficiency": StrategyName.SELF_CONSUMPTION,
+}
+
+
+def _migrate_optimizer_strategy(data: dict[str, Any]) -> dict[str, Any]:
+    """Map verwijderde planner-modi naar de drie ondersteunde modi.
+
+    In 1.152.0 zijn vijf experimentele modi vervallen en zijn "Eigen zon" en
+    "Zelfvoorzienend" samengevoegd tot "Zelfconsumptie". Een bestaande
+    ``config.json`` mag daar niet op stuklopen: de oude waarde wordt vervangen
+    en één keer gelogd. Zonder deze migratie zou het laden van de configuratie
+    met een ``ValidationError`` stoppen.
+    """
+    optimizer = data.get("optimizer")
+    if not isinstance(optimizer, dict):
+        return data
+    raw = optimizer.get("strategy")
+    if not isinstance(raw, str):
+        return data
+    value = raw.strip().lower()
+    try:
+        StrategyName(value)
+    except ValueError:
+        pass
+    else:
+        if value == raw:
+            return data
+        return {**data, "optimizer": {**optimizer, "strategy": value}}
+    replacement = _LEGACY_STRATEGIES.get(value, StrategyName.COST_MINIMIZATION)
+    logger.info(
+        "Plannerstrategie %r bestaat niet meer; %s wordt gebruikt.",
+        raw,
+        replacement.value,
+    )
+    return {**data, "optimizer": {**optimizer, "strategy": replacement.value}}
+
+
 def config_from_dict(data: dict[str, Any]) -> HemsConfig:
     data = _migrate_ere_compensation(data)
+    data = _migrate_optimizer_strategy(data)
     base = APP_DEFAULT_CONFIG.model_dump(mode="json")
     merged = _deep_merge(base, data)
 
@@ -1480,8 +1525,15 @@ def load_config(path: Path | None = None) -> HemsConfig:
     if not config_path.exists():
         return APP_DEFAULT_CONFIG.model_copy(deep=True)
     try:
-        raw = json.loads(config_path.read_text(encoding="utf-8"))
+        # ``utf-8-sig`` leest ook bestanden met een BOM. Editors op Windows
+        # (Kladblok, PowerShell) zetten die er soms voor; zonder dit werd zo'n
+        # configuratie stil vervangen door de standaardwaarden.
+        raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError):
+        logger.warning(
+            "Configuratie %s is niet leesbaar als JSON; standaardwaarden gebruikt.",
+            config_path,
+        )
         return APP_DEFAULT_CONFIG.model_copy(deep=True)
     return normalize_homewizard_config(
         strip_simulated_devices(strip_removed_ocpp(config_from_dict(raw)))

@@ -23,7 +23,7 @@ onafhankelijk van de solver.
 | Laag | Wat het doet |
 |---|---|
 | **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, saldering t/m 2026, terugleververgoeding en terugleverkosten. |
-| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens, curtailment en acht presets (kosten, eigen zon, zelfvoorzienend, piek, comfort, back-up, accu sparen, max-power arbitrage). De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
+| **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens en curtailment. Drie planner-modi: kostenminimalisatie, zelfconsumptie en uit. De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
 | **EV, laadvergoeding & ERE** | Vijf laadmodi (uit, PV, PV+min, Slim, Snel) met één EV-controller: PV-hysterese en optionele fasewissel zoals EVCC (zonder sessiepauze), Slim laat de planner het laadvenster bepalen en Snel maakt maximaal vermogen beschikbaar. RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
@@ -69,7 +69,7 @@ docker compose up -d --build
 
 Open <http://localhost:8099>. De app start zonder apparaten: eerst doorloop je de
 prijsbron-wizard, daarna voeg je bijvoorbeeld een HomeWizard P1-meter toe via
-**Instellingen → Apparaten & adapters → Apparaat toevoegen**.
+**Instellingen → Algemeen → Netmeter toevoegen** (of **Slimme stekker**).
 
 ```bash
 docker compose logs -f hems
@@ -224,7 +224,7 @@ energie- en schakelaarentiteit kiezen. Zie
 
 ### Van Zigbee2MQTT naar de HEMS
 
-Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Algemeen & net → Slimme
+Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Algemeen → Slimme
 stekker → Zigbee2MQTT**. De plugin leest standaard:
 
 ```text
@@ -271,16 +271,15 @@ respectievelijk 100 kwartieren opleveren.
 
 | Tab | Inhoud |
 |---|---|
-| Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, presetvergelijking, taken en waarschuwingen. |
-| Plan | Kwartierplan komende 24 uur als gestapelde balkgrafiek per apparaat (met schakelbare reeksen, zoom voor detail, vaste zekering-schaal, prijsniveau-gradient, prijs- en SoC-lijnen en een hover-tooltip), solver en verwachte kosten in de kop, per-asset-tabel met aandeel, kosten en reden, uitvoering van de laatste vier kwartieren (plan versus werkelijk), kwartierdetails en een analyseblok. De rail toont de volgende solve, actieve planregels, presetvergelijking en waarschuwingen. |
-| Grootboek | Netto kosten, import/export, eigen zon, per-apparaatallocatie, energieverloop, benchmark en tariefopbouw. |
-| Uitleg | Hoe de kwartierplanning, de veiligheidslus, de prioriteiten, het grootboek en de laadmodi werken. |
+| Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, vergelijking met geen slimme sturing, taken en waarschuwingen. |
+| Plan | Kwartierplan komende 24 uur als gestapelde balkgrafiek per apparaat (met schakelbare reeksen, zoom voor detail, vaste zekering-schaal, prijsniveau-gradient, prijs- en SoC-lijnen en een hover-tooltip), solver en verwachte kosten in de kop, per-asset-tabel met aandeel, kosten en reden, uitvoering van de laatste vier kwartieren (plan versus werkelijk), kwartierdetails en een analyseblok. De rail toont de volgende solve, actieve planregels, de vergelijking met geen slimme sturing en waarschuwingen. |
+| Grootboek | Boekingen per kwartier met tijd, omschrijving, tegenpartij, richting, energie en kosten; samenvatting per periode inclusief EV-laadvergoeding en ERE; verdeling per categorie; plan-stijl energieverloop (bestemming boven, bron onder) met prijs- en SoC-lijn; kostenverloop, periodeoverzicht, benchmark en tariefopbouw. |
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
-| Apparaten | Laadpalen (laadmodi, sessies, sessiedetail met grafiek, E-Flux en ERE) en Warmtepomp (vermogen, COP, temperaturen) als sub-tabs. |
+| Apparaten | Laadpaal: hero met live status en vijf laadmodi, sessie- en vergoedingscijfers, sessies en detail, E-Flux/ERE in de rail. Warmtepomp: live bedrijf, vermogen/COP, plan-stijl grafiek met warmte boven en elektriciteit onder, temperaturen en techniek. |
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
-| Instellingen | Algemeen, prioriteiten, tarief, batterij, EV, auto's, warmtepomp, optimizer, voorspelling, PV, Home Assistant en declaraties. |
+| Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Apparaatconfiguratie staat onder de betreffende tab of Apparaten & adapters; een HA/Weheat-warmtepomp verschijnt onder Warmtepomp. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
-De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
+De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar Instellingen. De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
 met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is
 geen themakeuze meer: de donkere variant is vervallen.
 
@@ -377,7 +376,7 @@ De testsuite dekt onder meer:
 
 - 92/96/100-kwartierdagen en de salderingsgrens;
 - 2026/2027-belastingberekening en terugleveringsondergrens;
-- MILP-accu-arbitrage, EV-minimumstroom, piekbewaking en fallback;
+- MILP-accu-arbitrage, EV-minimumstroom, zelfconsumptie en fallback;
 - DSMR-parsing/CRC en write-throttling;
 - grootboekintegratie, EV-kostprijs, laadvergoeding, ERE en PDF/CSV-export;
 - Solis-registerdecodering en Remote-Dispatch-encoding;

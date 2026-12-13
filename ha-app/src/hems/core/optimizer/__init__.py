@@ -12,10 +12,8 @@ from hems.core.optimizer.engine import OptimizerEngine, optimize, optimize_async
 from hems.core.optimizer.heuristic import heuristic_plan
 from hems.core.optimizer.milp import MilpFailure, solve_milp
 from hems.core.optimizer.strategies import (
-    COMFORT,
     COST_MINIMIZATION,
-    MAX_SELF_CONSUMPTION,
-    PEAK_GUARD,
+    SELF_CONSUMPTION,
     STRATEGIES,
     DispatchResult,
     Strategy,
@@ -24,10 +22,8 @@ from hems.core.optimizer.strategies import (
 )
 
 __all__ = [
-    "COMFORT",
     "COST_MINIMIZATION",
-    "MAX_SELF_CONSUMPTION",
-    "PEAK_GUARD",
+    "SELF_CONSUMPTION",
     "STRATEGIES",
     "DispatchResult",
     "MilpFailure",

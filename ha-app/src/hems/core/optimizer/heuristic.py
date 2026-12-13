@@ -408,15 +408,7 @@ def heuristic_plan(
         soc_min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
         soc_max_pct = _clamp(float(params.battery_max_soc_pct), soc_min_pct, 100.0)
         reserve_pct = _clamp(float(params.battery_reserve_soc_pct), soc_min_pct, soc_max_pct)
-        terminal_pct = reserve_pct
-        if profile.terminal_soc_mode == "start":
-            terminal_pct = max(terminal_pct, _clamp(start_pct, soc_min_pct, soc_max_pct))
-        floor_pct = _clamp(terminal_pct, soc_min_pct, soc_max_pct)
-        if profile.reserve_floor_pct is not None:
-            floor_pct = max(
-                floor_pct,
-                min(_clamp(float(profile.reserve_floor_pct), soc_min_pct, soc_max_pct), start_pct),
-            )
+        floor_pct = _clamp(reserve_pct, soc_min_pct, soc_max_pct)
         soc_min_kwh = floor_pct / 100.0 * capacity
         soc_max_kwh = soc_max_pct / 100.0 * capacity
         floor_kwh = floor_pct / 100.0 * capacity
@@ -543,10 +535,7 @@ def heuristic_plan(
 
         export = surplus
         if export > EPS:
-            effective_export_price = (
-                export_price[index] * profile.export_price_factor
-                - profile.export_penalty_eur_kwh
-            )
+            effective_export_price = export_price[index] - profile.export_penalty_eur_kwh
             if not params.allow_export:
                 if not params.allow_curtailment:
                     notes.append(

@@ -80,7 +80,8 @@ Deze onderdelen zijn een goede fundering en blijven behouden:
 - ✅ scheiding tussen planner en veiligheidslaag;
 - ✅ grootboek, kosten, EV-sessies en allocaties;
 - ✅ veiligheidslus, DLB, dead-man en watchdog;
-- ✅ meerdere strategieën en backtest/presetvergelijking;
+- ✅ twee planner-modi (kosten, zelfconsumptie), een uit-stand en de
+  vergelijking met geen slimme sturing;
 - ✅ HA Ingress, add-on en Docker;
 - ✅ uitgebreide testsuite en documentatie.
 
@@ -116,8 +117,8 @@ control-plane niet**.
                 │ intents                      │ metingen
 ┌───────────────▼──────────────┐   ┌───────────▼──────────────┐
 │       PLANNING SERVICES      │   │      DATA QUALITY        │
-│  kosten · eigen zon · piek   │   │ source time · age · seq  │
-│  comfort · backup · multi    │   │ stale/unknown · quality  │
+│  kosten · zelfconsumptie     │   │ source time · age · seq  │
+│  uit · multi                 │   │ stale/unknown · quality  │
 └───────────────┬──────────────┘   └───────────┬──────────────┘
                 │                              │
 ┌───────────────▼──────────────────────────────▼──────────────┐
@@ -315,7 +316,7 @@ adapterwrite meer buiten de control-plane.
 | CP-401 | Rolgebaseerde planningsdoelen | 🟡 registryrollen aanwezig; optimizerdoelen volgen |
 | CP-402 | Planvalidatie tegen device-contracten | ✅ `plan_validation.py` + runtime-integratie |
 | CP-403 | Optionele forecastlaag en onzekerheid | ⏳ |
-| CP-404 | Strategieën als losse plugins | 🔬 ontwerp nodig; huidige strategieën blijven in de kern |
+| CP-404 | Strategieën als losse plugins | 🔬 ontwerp nodig; de twee modi blijven in de kern, een uitgewerkte preset komt pas terug volgens ADR-005 |
 | CP-405 | Simulatie van een complexe woning | ✅ contracttest met 2 batterijen, 2 EV’s, 2 PV en warmtepomp |
 
 **Acceptatie:** een gesimuleerde woning met twee batterijen, twee auto's, twee
@@ -374,7 +375,7 @@ gesimuleerde woning, daarna gecontroleerde activering in de echte woning.
 | EV-sessies | ✅ |
 | Deye/Solis/Marstek/RAEDIAN/HA-adapters | ✅ |
 | DLB, dead-man en watchdog | ✅ |
-| Meerdere strategieën en backtest | ✅ |
+| Twee planner-modi, uit-stand en nulmeting-vergelijking | ✅ |
 | Webinterface en HA-add-on | ✅ |
 | Tests en documentatie | ✅ |
 

@@ -314,7 +314,7 @@ per fase: de veiligheidslus en de setpointverdeler rekenen met
 elke fase apart op nul wilt regelen.
 
 `local_self_consumption` laat de omvormer het restvermogen regelen. In de
-strategie `self_sufficiency` is de lokale CT-loop de **standaard** voor ieder
+modus `self_consumption` is de lokale CT-loop de **standaard** voor ieder
 kwartier. De planner schrijft de gekozen uitvoermodus per kwartier in
 `battery_mode` (`self_consumption`, `hold` of `setpoint`); de runtime voert
 die mode uit en verzint hem niet meer zelf. In het plan zie je daardoor
@@ -323,7 +323,10 @@ zero-export/self-consumptionregeling het werkelijke huisverbruik volgt in
 plaats van een voorspeld wattage. Voorwaarde is dat de omvormer lokaal op zero
 export/self-consumption staat en dat `local_self_consumption` aan staat.
 
-In `self_sufficiency` zijn er drie uitzonderingen:
+Zonder `local_self_consumption` valt de modus terug op kosten minimaliseren met
+een exportboete; dat staat ook als waarschuwing in de UI.
+
+In `self_consumption` zijn er drie uitzonderingen:
 
 1. **Laadplan.** Plant de planner een acculaadvermogen van meer dan 1 W (of
    `reason=grid_charge`), dan stuurt de HEMS een expliciet laadsetpoint in
@@ -346,11 +349,16 @@ Tijdens een EV-sessie geldt dezelfde local-CT-regel: de accu volgt het
 huisverbruik, tenzij de planner een laadplan heeft, de prijsdrempel niet
 gehaald wordt of een taak accu-ondersteuning voor de auto blokkeert.
 
-Voor de overige strategieën blijft het oude gedrag gelden: de CT-loop alleen in
-kwartieren waarin de planner expliciet self-consumption kiest, of bij
-`max_self_consumption` in een rustig kwartier. Een gewone planner-Hold
-(`reason=idle`) blijft een expliciete 0 W-Hold. De planner blijft de laad- en
-exportvensters bepalen.
+Voor `cost_minimization` blijft het oude gedrag gelden: de CT-loop alleen in
+kwartieren waarin de planner expliciet self-consumption kiest. Een gewone
+planner-Hold (`reason=idle`) blijft een expliciete 0 W-Hold. De planner blijft
+de laad- en exportvensters bepalen.
+
+Met de planner op `off` plant de HEMS niets. De accu wordt één keer aan de
+omvormer overgedragen (`battery_mode=self_consumption`; kent de adapter die
+modus niet, dan een expliciete hold van 0 W), een lopende slimme EV-sessie
+stopt, SG-Ready gaat naar normaal en curtailment wordt opgeheven. De
+veiligheidslus blijft onverkort actief.
 
 `dynamic_target` kiest elke MPC-run een toekomstig venster van
 `target_window_h` uur (standaard 4) op basis van **vermeden kosten**:

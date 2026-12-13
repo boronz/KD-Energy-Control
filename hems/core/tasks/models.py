@@ -182,6 +182,9 @@ class Task(DomainModel):
     description: str = ""
     kind: TaskKind = TaskKind.POLICY
     enabled: bool = True
+    #: Ook uitvoeren als de planner op "uit" staat. Standaard uit: zonder
+    #: planning doet een taak niets, tenzij de gebruiker dat expliciet kiest.
+    run_without_planner: bool = False
     #: Hogere prioriteit wint bij tegenstrijdige standen. Grenzen stapelen.
     priority: int = 50
     nodes: list[TaskNode] = Field(default_factory=list)

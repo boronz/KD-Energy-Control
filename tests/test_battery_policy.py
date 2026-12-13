@@ -47,7 +47,7 @@ def _data(
             efficiency=0.95,
         ),
         params=OptimizationParams(
-            strategy=StrategyName.SELF_SUFFICIENCY,
+            strategy=StrategyName.SELF_CONSUMPTION,
             battery_enabled=True,
             battery_local_ct=local_ct,
             battery_reserve_soc_pct=reserve_pct,
@@ -60,7 +60,7 @@ def _data(
 def _plan(slots: list[PlanSlot]) -> Plan:
     return Plan(
         plan_id="policy-test",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=slots[0].start,
         horizon_end=slots[-1].end,
         slots=slots,

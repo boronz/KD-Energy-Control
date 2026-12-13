@@ -9,11 +9,14 @@ import pytest
 from hems.config import DEFAULT_CONFIG, Settings
 from hems.core.domain import (
     BatteryState,
+    Capability,
+    CommandResult,
     ControlSource,
     EvState,
     HouseState,
     PriceSeries,
     PriceSlot,
+    StrategyName,
 )
 from hems.core.ledger import LedgerStore
 from hems.core.tasks import PlannerIntents, Task, TaskCard, TaskEvent, TaskKind, TaskOverrides
@@ -74,6 +77,75 @@ def test_tasks_disabled_by_default(tmp_path) -> None:
     assert runtime.tasks.status()["enabled"] is False
     assert runtime.tasks.status()["count"] == 1
     assert runtime.tasks.status()["valid_count"] == 1
+
+
+def test_tasks_stay_idle_when_the_planner_is_off(tmp_path) -> None:
+    runtime = make_runtime(tmp_path, items=[task_geen_accu()])
+    runtime.config.optimizer.strategy = StrategyName.OFF
+    runtime.house = HouseState(
+        now=NOW,
+        ev=EvState(connected=True, charging=True, soc_pct=40.0),
+        battery=BatteryState(soc_pct=60.0),
+    )
+    set_expensive_prices(runtime)
+
+    tick = runtime.tasks.tick(NOW)
+
+    assert tick.step.planner.ev_battery_support is None
+    assert not any(trace.task_id == "geen_accu" for trace in tick.step.traces)
+
+
+def test_task_with_opt_in_runs_when_the_planner_is_off(tmp_path) -> None:
+    task = task_geen_accu().model_copy(update={"run_without_planner": True})
+    runtime = make_runtime(tmp_path, items=[task])
+    runtime.config.optimizer.strategy = StrategyName.OFF
+    runtime.house = HouseState(
+        now=NOW,
+        ev=EvState(connected=True, charging=True, soc_pct=40.0),
+        battery=BatteryState(soc_pct=60.0),
+    )
+    set_expensive_prices(runtime)
+
+    tick = runtime.tasks.tick(NOW)
+
+    assert tick.step.planner.ev_battery_support is False
+    assert any(trace.task_id == "geen_accu" and trace.matched for trace in tick.step.traces)
+
+
+@pytest.mark.asyncio
+async def test_task_override_is_applied_without_a_plan(tmp_path, monkeypatch) -> None:
+    runtime = make_runtime(tmp_path)
+    runtime.config.optimizer.strategy = StrategyName.OFF
+    runtime.config.battery.enabled = True
+    runtime.house = HouseState(
+        now=NOW,
+        battery=BatteryState(online=True, soc_pct=60.0, power_w=0.0),
+    )
+    runtime.tasks.step.overrides = TaskOverrides(battery_mode="hold")
+    runtime.tasks.step.overrides.sources["battery_mode"] = ["Testtaak"]
+    commands = []
+
+    async def fake_apply(command):
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    monkeypatch.setattr(
+        runtime,
+        "_asset_capabilities",
+        lambda asset_id: {Capability.SET_POWER, Capability.SET_ON_OFF},
+    )
+
+    await runtime._apply_task_overrides_without_plan()
+
+    battery = next(
+        command
+        for command in commands
+        if command.asset_id == runtime.config.battery.asset_id
+    )
+    assert battery.mode == "hold"
+    assert battery.source is ControlSource.TASK
+    assert "planner uit" in battery.reason.lower()
 
 
 def test_tick_builds_policy_and_planner_intents(tmp_path) -> None:

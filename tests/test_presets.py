@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 
 from hems.config import DEFAULT_CONFIG
-from hems.core.backtest import compare_presets
+from hems.core.backtest import NO_SMART_CONTROL, compare_presets, run_no_smart_control
 from hems.core.domain import (
     BatteryState,
     OptimizationInput,
@@ -16,7 +17,7 @@ from hems.core.domain import (
 )
 from hems.core.ledger import LedgerStore
 from hems.core.optimizer import optimize
-from hems.core.optimizer.strategies import get_strategy
+from hems.core.optimizer.strategies import STRATEGIES, get_strategy
 from hems.core.timeutil import UTC
 from hems.storage.database import Database
 
@@ -58,79 +59,114 @@ def _case(*, strategy: StrategyName, start_soc: float = 80.0) -> OptimizationInp
     )
 
 
-def test_all_presets_have_a_profile() -> None:
+def _store_with_intervals(tmp_path, rows: list[dict[str, Any]]) -> tuple[LedgerStore, datetime]:
+    store = LedgerStore(Database(f"sqlite:///{tmp_path / 'presets.db'}"))
+    start = datetime(2026, 6, 15, tzinfo=UTC)
+    for index, row in enumerate(rows):
+        slot_start = start + timedelta(minutes=15 * index)
+        base = {
+            "interval_start": slot_start,
+            "interval_end": slot_start + timedelta(minutes=15),
+            "grid_import_kwh": 0.0,
+            "grid_export_kwh": 0.0,
+            "solar_kwh": 0.0,
+            "battery_charge_kwh": 0.0,
+            "battery_discharge_kwh": 0.0,
+            "ev_kwh": 0.0,
+            "heat_pump_kwh": 0.0,
+            "baseload_kwh": 0.0,
+            "import_price_eur_kwh": 0.2,
+            "export_price_eur_kwh": 0.05,
+            "cost_eur": 0.0,
+        }
+        base.update(row)
+        store.save_energy_interval(base, [])
+    return store, start
+
+
+def test_every_planner_mode_has_a_profile() -> None:
     for name in StrategyName:
-        profile = get_strategy(name).profile(OptimizationParams())
-        assert profile.name == name
+        strategy = get_strategy(name)
+        if name is StrategyName.OFF:
+            assert strategy is None
+            continue
+        assert strategy is not None
+        assert strategy.profile(OptimizationParams()).name == name
 
 
-def test_backup_profile_keeps_reserve_and_blocks_export() -> None:
-    profile = get_strategy(StrategyName.BACKUP).profile(OptimizationParams())
+def test_strategies_mapping_has_no_off_entry() -> None:
+    assert set(STRATEGIES) == {StrategyName.COST_MINIMIZATION, StrategyName.SELF_CONSUMPTION}
 
-    assert profile.terminal_soc_mode == "start"
-    assert profile.reserve_floor_pct == 50.0
+
+def test_off_never_reaches_the_solver() -> None:
+    plan = optimize(_case(strategy=StrategyName.OFF))
+
+    assert plan.slots == []
+    assert plan.feasible is False
+    assert plan.strategy is StrategyName.OFF
+    assert any("Planner staat uit" in warning for warning in plan.warnings)
+
+
+def test_self_consumption_penalizes_export_and_blocks_battery_export() -> None:
+    profile = get_strategy(StrategyName.SELF_CONSUMPTION).profile(OptimizationParams())
+
+    assert profile.export_penalty_eur_kwh == pytest.approx(0.02)
     assert profile.battery_no_export is True
 
 
-def test_battery_health_uses_higher_degradation() -> None:
-    profile = get_strategy(StrategyName.BATTERY_HEALTH).profile(OptimizationParams())
+def test_self_consumption_uses_a_higher_configured_penalty() -> None:
+    params = OptimizationParams(self_consumption_weight_eur_kwh=0.10)
+    profile = get_strategy(StrategyName.SELF_CONSUMPTION).profile(params)
 
-    assert profile.degradation_multiplier == pytest.approx(5.0)
-
-
-def test_self_sufficiency_penalizes_import() -> None:
-    profile = get_strategy(StrategyName.SELF_SUFFICIENCY).profile(OptimizationParams())
-
-    assert profile.import_penalty_eur_kwh == pytest.approx(1.0)
+    assert profile.export_penalty_eur_kwh == pytest.approx(0.10)
 
 
-def test_backup_keeps_more_energy_than_cost() -> None:
-    cost_plan = optimize(_case(strategy=StrategyName.COST_MINIMIZATION))
-    backup_plan = optimize(_case(strategy=StrategyName.BACKUP))
+def test_cost_mode_has_no_export_penalty() -> None:
+    profile = get_strategy(StrategyName.COST_MINIMIZATION).profile(OptimizationParams())
 
-    cost_end = cost_plan.slots[-1].soc_pct
-    backup_end = backup_plan.slots[-1].soc_pct
-    assert cost_end is not None
-    assert backup_end is not None
-    assert backup_end > cost_end
+    assert profile.export_penalty_eur_kwh == pytest.approx(0.0)
+    assert profile.battery_no_export is False
 
 
-def test_battery_health_reduces_discharge() -> None:
-    cost_plan = optimize(_case(strategy=StrategyName.COST_MINIMIZATION))
-    health_plan = optimize(_case(strategy=StrategyName.BATTERY_HEALTH))
-
-    cost_discharge = sum(slot.battery_discharge_w for slot in cost_plan.slots)
-    health_discharge = sum(slot.battery_discharge_w for slot in health_plan.slots)
-    assert health_discharge <= cost_discharge
-
-
-def test_preset_comparison_uses_the_same_history(tmp_path) -> None:
-    store = LedgerStore(Database(f"sqlite:///{tmp_path / 'presets.db'}"))
-    start = datetime(2026, 6, 15, tzinfo=UTC)
-    for index in range(8):
-        slot_start = start + timedelta(minutes=15 * index)
-        store.save_energy_interval(
-            {
-                "interval_start": slot_start,
-                "interval_end": slot_start + timedelta(minutes=15),
-                "grid_import_kwh": 0.25,
-                "grid_export_kwh": 0.0,
-                "solar_kwh": 0.0,
-                "battery_charge_kwh": 0.0,
-                "battery_discharge_kwh": 0.0,
-                "ev_kwh": 0.0,
-                "heat_pump_kwh": 0.0,
-                "baseload_kwh": 0.25,
-                "import_price_eur_kwh": 0.2,
-                "export_price_eur_kwh": 0.05,
-                "cost_eur": 0.05,
-            },
-            [],
-        )
+def test_preset_comparison_compares_three_rows(tmp_path) -> None:
+    store, start = _store_with_intervals(
+        tmp_path,
+        [{"baseload_kwh": 0.25, "grid_import_kwh": 0.25, "cost_eur": 0.05} for _ in range(8)],
+    )
     config = DEFAULT_CONFIG.model_copy(deep=True)
 
     results = compare_presets(store, config, start, start + timedelta(hours=2))
 
-    assert len(results) == len(StrategyName)
-    assert {name for name, _ in results} == set(StrategyName)
+    keys = [key for key, _ in results]
+    assert keys == ["cost_minimization", "self_consumption", NO_SMART_CONTROL]
     assert all(result.actual_cost_eur == results[0][1].actual_cost_eur for _, result in results)
+
+
+def test_no_smart_control_lets_the_battery_absorb_surplus(tmp_path) -> None:
+    # Kwartier 1: 2 kWh PV, geen vraag; kwartier 2: 1 kWh vraag, geen PV.
+    store, start = _store_with_intervals(
+        tmp_path,
+        [
+            {"solar_kwh": 2.0, "grid_export_kwh": 2.0, "cost_eur": -0.1},
+            {"baseload_kwh": 1.0, "grid_import_kwh": 1.0, "cost_eur": 0.2},
+        ],
+    )
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.capacity_kwh = 10.0
+    config.battery.max_charge_w = 5000.0
+    config.battery.max_discharge_w = 5000.0
+    config.battery.efficiency = 1.0
+    config.battery.charge_efficiency = 1.0
+    config.battery.discharge_efficiency = 1.0
+    config.battery.min_soc_pct = 10.0
+    config.battery.reserve_soc_pct = 10.0
+    config.battery.max_soc_pct = 100.0
+
+    result = run_no_smart_control(store, config, start, start + timedelta(minutes=30))
+
+    # De accu laadt 1,25 kWh (5 kW gedurende een kwartier) en dekt daarna de
+    # vraag, dus alleen het restant van het overschot gaat naar het net.
+    assert result.optimized_import_kwh == pytest.approx(0.0)
+    assert result.optimized_export_kwh == pytest.approx(0.75)
+    assert result.optimized_cost_eur == pytest.approx(-0.75 * 0.05)
+    assert result.solver == NO_SMART_CONTROL

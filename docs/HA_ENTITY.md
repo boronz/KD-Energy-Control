@@ -6,7 +6,7 @@ services.
 
 ## Toevoegen
 
-1. Instellingen → Algemeen & net → **Slimme stekker**.
+1. Instellingen → Algemeen → **Slimme stekker**.
 2. Kies **Home Assistant entiteit**.
 3. Vul de Home Assistant-URL en een langlevend token in.
 4. Klik **Apparaten ophalen** en kies het apparaat, bijvoorbeeld een
