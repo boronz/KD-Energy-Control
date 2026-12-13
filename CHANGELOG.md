@@ -3,6 +3,45 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.150.0] — 2026-12-13
+
+### Toegevoegd
+
+- **EV-aansturing volledig herschreven** naar één controller met vijf modi
+  (Uit, PV, PV+min, Slim, Snel), EVCC-achtige PV-hysterese, slimme
+  planner-laadblokken en optionele gefaseerde fasewissel.
+- **Beveiliging op curvebasis**: instelbare B/C/D/gG-karakteristiek,
+  meterkasttemperatuur, planlimiet, DLB-drempel, noodafschakeling en
+  herstelinstellingen, met thermisch geheugen.
+- **Gefaseerd herstel** na noodafschakeling: eerst warmtepomp en slimme
+  stekkers, dan EV op minimumstroom met ramp, daarna de batterij.
+- **Full-power-laadblokken** (`optimizer.prefer_full_power`) voor EV en
+  netgeladen batterij, uit main behouden.
+- **Prebuilt HA App-images**: GitHub Actions bouwt multi-arch images op GHCR;
+  Supervisor pullt bij updates in plaats van lokaal te bouwen.
+
+### Gewijzigd
+
+- Planner plant standaard tot 24 A per fase (3×25 A); de oude
+  `safety_margin_a` beïnvloedt de planning niet meer.
+- EV-fasewisselen staat standaard uit (`ev.switch_phases`); aanzetten kan via
+  de laadpagina.
+- De status pollt elke seconde; live-updates overschrijven geen invoervelden.
+- De DLB gebruikt curve en thermisch budget in plaats van één vaste drempel.
+
+### Opgelost
+
+- Slim laden startte niet als de laadpaal op autorisatie wachtte.
+- Moduswissels konden de laadsessie onnodig onderbreken door fasewissels.
+- De Docker-buildcache op de HA-machine kon de schijf vullen.
+
+### Compatibiliteit
+
+- Bestaande configuraties en databases blijven bruikbaar; nieuwe velden
+  krijgen defaults.
+- Vervallen velden (waaronder de oude DLB-instellingen en `horizon_h`) worden
+  genegeerd; de full-power-velden worden ondersteund.
+
 ## [1.146.0-beta.28] — 2026-12-13
 
 ### Gewijzigd
@@ -539,6 +578,16 @@ Volgende stap: de DLB op de curve laten werken (start 25,5 A, noodafschakeling
   tijdens de looptijd gestopt met een waarschuwing.
 - Een beleid vervalt automatisch; er blijft geen taaktoestand achter na een
   herstart.
+
+## [1.145.8] — 2026-12-11
+
+### Toegevoegd
+
+- Nieuwe optimizeroptie `prefer_full_power`: EV en netgeladen batterij worden
+  bij voorkeur in volledige vermogensblokken in de goedkoopste kwartieren
+  geladen. Deelbelasting wordt met `full_power_penalty_eur_kwh` ontmoedigd;
+  harde zekering-, SOC- en minimumstroomgrenzen blijven leidend.
+- Instelbaar in de UI onder Planning.
 
 ## [1.145.7] — 2026-12-11
 

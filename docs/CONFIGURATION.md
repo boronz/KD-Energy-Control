@@ -5,10 +5,11 @@ webinterface onder **Instellingen** te wijzigen. De configuratie wordt bij elke 
 gevalideerd met Pydantic. Adapter- of assetwijzigingen vragen een herstart; tarief-,
 strategie- en optimizerwijzigingen werken direct.
 
-Een back-up van een andere branch kan velden bevatten die hier niet bestaan
-(bijvoorbeeld `optimizer.prefer_full_power` van de full-power-branch). Die
-worden bij het laden genegeerd; de rest van de configuratie blijft werken. Bij
-opslaan verdwijnen ze uit het bestand.
+Vervallen velden worden bij het laden genegeerd, zodat een oudere configuratie
+of een back-up van een andere branch de start niet blokkeert. De
+full-power-velden `optimizer.prefer_full_power` en
+`optimizer.full_power_penalty_eur_kwh` horen bij deze release en worden
+gewoon ondersteund.
 
 Omgevingsvariabelen (prefix `HEMS_`):
 

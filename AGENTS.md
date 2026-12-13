@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.28**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.150.0**.
 
 ### Afgerond
 
@@ -139,6 +139,9 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.28**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
+  live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
+  (`optimizer.prefer_full_power`) uit main.
 - **Add-on-images via GHCR** in 1.146.0-beta.28: GitHub Actions bouwt de
   multi-arch App-image (amd64/aarch64) en publiceert die als
   `ghcr.io/boronz/kd-energy-control-addon:<versie>`. Supervisor pulled de image
@@ -343,9 +346,9 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.28**.
     mislukte opdrachten;
   - aparte beta-add-on `kd_energy_control_tasks_beta` en
     `docker-compose.tasks-beta.yml`;
-  - een back-up van de `feat/full-power-blocks`-branch wordt bij het laden
-    gemigreerd: `optimizer.prefer_full_power` en
-    `optimizer.full_power_penalty_eur_kwh` blokkeren de start niet meer;
+  - de full-power-laadblokken uit main (`optimizer.prefer_full_power` en
+    `optimizer.full_power_penalty_eur_kwh`) zijn behouden en werken samen met
+    de nieuwe planner;
   - graafvalidatie weigert cycli, dubbele inkomende verbindingen, meerdere
     verbindingen per poort, onbereikbare kaarten en een tweede startpunt bij
     een gebeurtenis;
