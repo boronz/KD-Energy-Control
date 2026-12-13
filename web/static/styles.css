@@ -981,16 +981,7 @@ input[type="file"] { font-size: 12px; }
 .toast.ok { background: var(--accent-strong); }
 .toast.err, .toast.neg { background: var(--danger); }
 
-/* 20. Uitleg en footer ---------------------------------------------------- */
-.explain-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.explain-card { position: relative; padding-top: 18px; }
-.explain-index { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--brand-dark); font-size: 11px; font-weight: 700; margin-bottom: 8px; }
-.explain-card h2 { font-size: 14px; font-weight: 600; color: var(--text-strong); margin-bottom: 6px; }
-.explain-card p { font-size: 12px; color: var(--muted); line-height: 1.6; }
-.explain-meta { margin-top: 10px; font-size: 11px !important; color: var(--muted-2) !important; }
-.explain-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 16px; }
-.explain-foot h2 { font-size: 15px; font-weight: 600; color: var(--text-strong); }
-.explain-foot p { font-size: 12px; color: var(--muted); margin-top: 4px; max-width: 70ch; }
+/* 20. Footer ------------------------------------------------------------- */
 .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0 4px; margin-top: 28px; border-top: 1px solid var(--line); color: var(--muted-2); font-size: 11px; }
 
 /* 21. Animaties ----------------------------------------------------------- */
@@ -1001,7 +992,6 @@ input[type="file"] { font-size: 12px; }
 /* 22. Responsief ---------------------------------------------------------- */
 @media (max-width: 1280px) {
   .energy-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .explain-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 1180px) {
   .page-grid { grid-template-columns: minmax(0, 1fr); }
@@ -1051,7 +1041,6 @@ input[type="file"] { font-size: 12px; }
   .task-form-grid { grid-template-columns: 1fr; }
   .task-modal { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
   .task-import-text { min-height: 160px; }
-  .explain-foot { flex-direction: column; align-items: flex-start; }
   .footer { flex-direction: column; align-items: flex-start; gap: 4px; }
   .modal-backdrop { padding: 2vh 10px; }
   .data-table { font-size: 11px; }

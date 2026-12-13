@@ -183,7 +183,7 @@ function applyRole() {
 
 function route() {
   const hash = (location.hash || "#overzicht").replace("#", "");
-  const allowed = ["overzicht", "uitleg", "planning", "kosten", "apparaten", "laden", "warmtepomp", "taken", "systeem", "instellingen"];
+  const allowed = ["overzicht", "planning", "kosten", "apparaten", "laden", "warmtepomp", "taken", "systeem", "instellingen"];
   const requested = allowed.includes(hash) ? hash : "overzicht";
   if (requested === "laden" || requested === "warmtepomp") state.deviceView = requested;
   let tab = requested === "laden" || requested === "warmtepomp" ? "apparaten" : requested;

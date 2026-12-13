@@ -24,7 +24,6 @@
       <button class="nav-btn active" data-tab="overzicht" type="button">Overzicht</button>
       <button class="nav-btn" data-tab="planning" type="button">Plan</button>
       <button class="nav-btn" data-tab="kosten" type="button">Grootboek</button>
-      <button class="nav-btn" data-tab="uitleg" type="button">Uitleg</button>
       <button class="nav-btn" data-tab="taken" type="button">Taken</button>
       <button class="nav-btn" data-tab="apparaten" type="button">Apparaten</button>
       <button class="nav-btn" data-tab="systeem" type="button">Systeem</button>
@@ -173,72 +172,6 @@
       </div>
     </section>
 
-
-    <!-- ================= UITLEG ================= -->
-    <section class="tab-page" id="tab-uitleg">
-      <div class="page-head">
-        <div>
-          <p class="eyebrow">Uitleg</p>
-          <h1>Zo werkt de sturing</h1>
-          <p class="lede">Van kwartierplan tot veiligheidslus: wat er gebeurt, in welke volgorde, en waar je het terugziet.</p>
-        </div>
-        <div class="head-actions">
-          <a class="secondary-btn" href="#planning">Naar het plan</a>
-        </div>
-      </div>
-
-      <div class="explain-grid">
-        <article class="panel explain-card">
-          <span class="explain-index">1</span>
-          <h2>Elk kwartier een nieuw plan</h2>
-          <p>De optimizer (MILP) kijkt vooruit over de hele horizon en kiest per kwartier wat het goedkoopst is: laden, ontladen, niets doen of vooruitlopen op een piek. Bij een storing valt hij terug op een eenvoudige heuristiek, zodat er altijd een plan is.</p>
-          <p class="explain-meta">Terug te zien in <a class="text-link" href="#planning">Plan</a> en in de kwartiertabel.</p>
-        </article>
-
-        <article class="panel explain-card">
-          <span class="explain-index">2</span>
-          <h2>De veiligheidslus staat boven alles</h2>
-          <p>Elke seconde leest de lus de fase-stromen en de zekeringgrens. Dreigt een fase te vol te lopen, dan regelt de DLB eerst de auto terug en pas daarna de accu. Een commando van de planner of van jou wordt geblokkeerd als het buiten de grens valt.</p>
-          <p class="explain-meta">Status staat in de rail van <a class="text-link" href="#overzicht">Overzicht</a> en op <a class="text-link" href="#systeem">Systeem</a>.</p>
-        </article>
-
-        <article class="panel explain-card">
-          <span class="explain-index">3</span>
-          <h2>Wie is de baas over een apparaat?</h2>
-          <p>Per apparaat is er één eigenaar tegelijk. De prioriteit loopt van P0 (veiligheid) via P1 en P2 naar P3 (planner). Een taak zit daartussen: die mag tijdelijk overrulen, maar nooit de veiligheidsgrens.</p>
-          <p class="explain-meta">Zie de control-plane op <a class="text-link" href="#planning">Plan</a>.</p>
-        </article>
-
-        <article class="panel explain-card">
-          <span class="explain-index">4</span>
-          <h2>Het grootboek telt alles mee</h2>
-          <p>Elke kWh wordt toegerekend aan een apparaat: net, zon, accu, auto of warmtepomp. Zo zie je niet alleen wat een kwartier kost, maar ook waaróm. De saldering en de fiscale regels worden per jaar toegepast.</p>
-          <p class="explain-meta">Open <a class="text-link" href="#kosten">Grootboek</a> voor perioden, tarieven en de benchmark.</p>
-        </article>
-
-        <article class="panel explain-card">
-          <span class="explain-index">5</span>
-          <h2>Laden in de modus die je kiest</h2>
-          <p>In <strong>PV</strong> laadt de auto op overschot, in <strong>PV + min</strong> op het minimum plus overschot, in <strong>Slim</strong> op de goedkope blokken van de planner. In <strong>Snel</strong> bepaalt de auto of Tibber het starten en stoppen; HEMS bewaakt alleen de stroom en de zekering.</p>
-          <p class="explain-meta">Zie <a class="text-link" href="#apparaten">Apparaten</a>.</p>
-        </article>
-
-        <article class="panel explain-card">
-          <span class="explain-index">6</span>
-          <h2>Waar komen de cijfers vandaan?</h2>
-          <p>Metingen komen binnen via de adapters (P1-meter, omvormer, accu, laadpaal, warmtepomp). Bij elke meting hoort een bron- en ontvangsttijd; is data te oud, dan gebruikt de planner de laatst bekende waarde en verschijnt er een waarschuwing.</p>
-          <p class="explain-meta">Meetkwaliteit staat op <a class="text-link" href="#systeem">Systeem</a>.</p>
-        </article>
-      </div>
-
-      <article class="panel explain-foot">
-        <div>
-          <h2>Instellingen en apparaten</h2>
-          <p>Apparaten, tarieven en apparaatkeuzes horen bij de installatie. Die wijzig je in <a class="text-link" href="#instellingen">Instellingen</a>; de status en back-ups vind je op <a class="text-link" href="#systeem">Systeem</a>.</p>
-        </div>
-        <a class="primary-btn" href="#instellingen">Naar instellingen</a>
-      </article>
-    </section>
 
     <!-- ================= APPARATEN ================= -->
     <section class="tab-page" id="tab-apparaten">
