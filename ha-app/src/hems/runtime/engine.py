@@ -1096,13 +1096,22 @@ class HemsRuntime:
             try:
                 result = await self._apply_control(command)
                 self.store.log_command(command, result)
-                if not result.ok:
-                    self.warnings.append(
-                        f"Eindopdracht bij planner uit op {command.asset_id}: {result.message}"
-                    )
             except Exception as exc:
                 logger.warning("Eindopdracht bij planner uit mislukt", exc_info=True)
                 self.warnings.append(f"Eindopdracht bij planner uit mislukt: {exc}")
+                continue
+            if result.ok:
+                continue
+            self.warnings.append(
+                f"Eindopdracht bij planner uit op {command.asset_id}: {result.message}"
+            )
+            if (
+                command.asset_id == self.config.battery.asset_id
+                and command.mode == "self_consumption"
+            ):
+                # Mislukt de overdracht aan de omvormer, dan mag het oude
+                # setpoint niet blijven staan: val terug op een expliciete 0 W.
+                await self._fallback_battery_hold(now)
         if (
             self.config.ev.enabled
             and self.config.ev.mode == "smart"
@@ -1111,6 +1120,35 @@ class HemsRuntime:
             with contextlib.suppress(Exception):
                 await self.write_ev_current(0.0, "Planner uit: EV-sessie gestopt")
         self.deadman.touch(now)
+
+    async def _fallback_battery_hold(self, now: datetime) -> None:
+        """Zet de accu op 0 W als overdragen aan de omvormer niet lukt."""
+        command = ControlCommand(
+            asset_id=self.config.battery.asset_id,
+            action=CommandAction.SET_POWER,
+            value=0.0,
+            mode="hold",
+            source=ControlSource.OPTIMIZER,
+            reason="Planner uit: overdracht mislukt, accu passief",
+            created_at=now,
+        )
+        if not self._command_supported(command):
+            return
+        try:
+            result = await self._apply_control(command)
+            self.store.log_command(command, result)
+        except Exception as exc:
+            logger.warning("Terugval naar 0 W mislukt", exc_info=True)
+            self.warnings.append(f"Terugval naar 0 W mislukt: {exc}")
+            return
+        if result.ok:
+            self.warnings.append(
+                "Accu-overdracht mislukt; de accu staat nu expliciet op 0 W."
+            )
+        else:
+            self.warnings.append(
+                f"Terugval naar 0 W mislukt: {result.message}. Controleer de accu."
+            )
 
     async def _apply_planner_mode_change(self, previous: StrategyName) -> None:
         """Voer de overgang tussen planner-modi uit.

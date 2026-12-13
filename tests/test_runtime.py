@@ -1797,6 +1797,37 @@ async def test_planner_off_falls_back_to_hold_without_local_ct(tmp_path, monkeyp
 
 
 @pytest.mark.asyncio
+async def test_planner_off_falls_back_to_hold_when_the_release_fails(
+    tmp_path, monkeypatch
+) -> None:
+    runtime, commands, config = _planner_off_runtime(tmp_path, monkeypatch)
+
+    async def failing_apply(command):
+        if command.mode == "self_consumption":
+            return CommandResult(
+                asset_id=command.asset_id,
+                command_id="test",
+                ok=False,
+                message="Remote Mode niet bereikbaar",
+            )
+        commands.append(command)
+        return CommandResult(asset_id=command.asset_id, command_id="test", ok=True, message="ok")
+
+    monkeypatch.setattr(runtime, "_apply_control", failing_apply)
+
+    await runtime._enter_planner_off()
+
+    holds = [
+        command
+        for command in commands
+        if command.asset_id == config.battery.asset_id and command.mode == "hold"
+    ]
+    assert holds
+    assert holds[0].value == pytest.approx(0.0)
+    assert any("0 W" in warning for warning in runtime.warnings)
+
+
+@pytest.mark.asyncio
 async def test_planner_off_clears_the_plan_and_hides_it(tmp_path, monkeypatch) -> None:
     runtime, _, _ = _planner_off_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
