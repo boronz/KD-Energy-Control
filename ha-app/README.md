@@ -1,6 +1,6 @@
 # KD Energy Control — Home Assistant App
 
-> **1.151.0-beta.3** — deze bèta bevat de vernieuwde gegroepeerde
+> **1.151.0-beta.4** — deze bèta bevat de vernieuwde gegroepeerde
 > hoofdnavigatie, de opnieuw ingedeelde Instellingen-pagina, het Grootboek met
 > boekingen en plan-stijl energiegrafiek, de vernieuwde laadpaal- en
 > warmtepomp-pagina's en de verwijderde Uitleg-pagina. Zie de hoofd-`CHANGELOG.md` voor details.

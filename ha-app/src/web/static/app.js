@@ -21,6 +21,8 @@ const state = {
   costEnergyChartData: [],
   costEnergyHidden: new Set(),
   costBookings: null,
+  costEvIncome: null,
+  costEreAttempted: false,
   costMode: "month",
   costAnchor: new Date(),
   costMetric: "total_eur",
@@ -3044,7 +3046,7 @@ async function loadCosts() {
   try {
     state.costs = await api(`ledger/overview?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}&group=${costGroup()}&compare=${compare}`);
     renderCosts();
-    await Promise.all([loadCostEnergySeries(start, end), loadCostBookings(start, end)]);
+    await Promise.all([loadCostEnergySeries(start, end), loadCostBookings(start, end), loadCostEvIncome(start, end)]);
   } catch (error) {
     toast(error.message, "err");
   }
@@ -3240,6 +3242,37 @@ function costBookingRows() {
         revenue: true,
       });
     }
+    const income = state.costEvIncome || {};
+    for (const session of income.sessions || []) {
+      const compensation = Number(session.compensation_eur || 0);
+      if (compensation > 0.001) {
+        rows.push({
+          time: session.started_at,
+          description: `Laadvergoeding · ${session.vehicle || "EV"}`,
+          counterparty: "E-Flux",
+          direction: "in",
+          energy: Number(session.energy_kwh || 0),
+          cost: compensation,
+          assetId: "",
+          status: "Vergoeding",
+          revenue: true,
+        });
+      }
+    }
+    if (Number(income.ere || 0) > 0.001) {
+      const times = (income.sessions || []).map((session) => session.ended_at || session.started_at).filter(Boolean).sort();
+      rows.push({
+        time: times[times.length - 1] || new Date().toISOString(),
+        description: "ERE-certificaten (geschat)",
+        counterparty: "Joulo",
+        direction: "in",
+        energy: 0,
+        cost: Number(income.ere),
+        assetId: "",
+        status: "Schatting",
+        revenue: true,
+      });
+    }
   } else if (state.costs?.series) {
     for (const item of state.costs.series) {
       rows.push({
@@ -3288,15 +3321,26 @@ function renderCostSummaryAndChecks() {
   const data = state.costs;
   if (!data) return;
   const totals = data.totals || {};
+  const evIncome = state.costEvIncome || {};
+  const compensation = Number(evIncome.compensation || 0);
+  const ereIncome = Number(evIncome.ere || 0);
+  const evTotal = compensation + ereIncome;
+  const netAfterEv = Number(totals.total_eur || 0) - evTotal;
   const summary = $("#costSummaryBody");
   if (summary) {
     summary.innerHTML = `
       <div class="cost-summary-row"><span>Afname net</span><strong>${num(totals.import_kwh, 1)} kWh</strong><small>${euro(totals.import_eur)}</small></div>
       <div class="cost-summary-row"><span>Teruglevering</span><strong>${num(totals.export_kwh, 1)} kWh</strong><small class="pos">−${euro(totals.export_eur)}</small></div>
       <div class="cost-summary-row"><span>Vaste kosten</span><strong>${euro(totals.standing_eur)}</strong><small>netbeheer</small></div>
-      <div class="cost-summary-total"><span>Netto</span><strong>${euro(totals.total_eur)}</strong></div>
-      <p class="form-note">Inclusief btw en teruglevering. Toerekening per apparaat kan afwijken van de meterrekening.</p>`;
+      <div class="cost-summary-row"><span>EV-laadvergoeding</span><strong class="pos">${compensation > 0 ? `−${euro(compensation)}` : "—"}</strong><small>${num(evIncome.energy_kwh, 1)} kWh</small></div>
+      <div class="cost-summary-row"><span>ERE (geschat)</span><strong class="${ereIncome > 0 ? "pos" : ""}">${ereIncome > 0 ? `−${euro(ereIncome)}` : "—"}</strong><small>jaarverrekening</small></div>
+      <div class="cost-summary-total"><span>Netto na EV</span><strong>${euro(netAfterEv)}</strong></div>
+      <p class="form-note">Meterkosten minus EV-opbrengst. ERE is een schatting op basis van het Joulo-jaartotaal en wordt jaarlijks verrekend.</p>`;
   }
+  const totalEl = $("#costKpiTotal");
+  if (totalEl) totalEl.textContent = euro(netAfterEv);
+  const totalSub = $("#costKpiTotalSub");
+  if (totalSub) totalSub.textContent = `meter ${euro(totals.total_eur)}${evTotal > 0 ? ` · EV ${euro(evTotal)}` : ""}`;
   $("#costSummaryPeriod").textContent = `${costPeriodLabel()} · ${data.data_quality?.intervals || 0} kwartieren`;
   const quality = data.data_quality || {};
   const allocated = (totals.per_asset || []).reduce((sum, item) => sum + Number(item.cost_eur || 0), 0);
@@ -3308,6 +3352,7 @@ function renderCostSummaryAndChecks() {
       `<div class="cost-check-row"><span>Datakwaliteit</span><strong class="${quality.complete ? "pos" : "neg"}">${quality.complete ? "Compleet" : "Onvolledig"}</strong></div>`,
       `<div class="cost-check-row"><span>Toerekening vs meter</span><strong class="${Math.abs(diff) < 0.05 ? "pos" : ""}">${euro(diff)}</strong></div>`,
       `<div class="cost-check-row"><span>Boekingen</span><strong>${(state.costBookings?.allocations || []).length || "—"}</strong></div>`,
+      `<div class="cost-check-row"><span>EV-sessies</span><strong>${evIncome.count || 0}</strong></div>`,
     ].join("");
   }
   const insights = data.insights || {};
@@ -3316,6 +3361,37 @@ function renderCostSummaryAndChecks() {
     insights.cheapest ? `<div><span>Goedkoopste periode</span><strong>${esc(insights.cheapest.label)} · ${euro(insights.cheapest.total_eur)}</strong></div>` : "",
     insights.biggest_asset ? `<div><span>Grootste kostenpost</span><strong>${esc(insights.biggest_asset.name)} · ${euro(insights.biggest_asset.cost_eur)}</strong></div>` : "",
   ].filter(Boolean).join("");
+}
+
+async function loadCostEvIncome(start, end) {
+  try {
+    if (!state.ereSummary && !state.costEreAttempted && state.config?.ere?.api_token_set) {
+      state.costEreAttempted = true;
+      await loadEreSummary();
+    }
+    const data = await api("ev/sessions?limit=200");
+    const sessions = (data.sessions || []).filter((session) => {
+      if (session.status === "active" || Number(session.energy_kwh || 0) <= 0.001) return false;
+      const moment = new Date(session.started_at).getTime();
+      return Number.isFinite(moment) && moment >= start.getTime() && moment < end.getTime();
+    });
+    let compensation = 0;
+    let energy = 0;
+    let ere = 0;
+    for (const session of sessions) {
+      compensation += Number(session.compensation_eur || 0);
+      energy += Number(session.energy_kwh || 0);
+      const estimate = ereEstimate(session);
+      if (estimate) ere += Number(estimate.eur || 0);
+    }
+    state.costEvIncome = { sessions, compensation, energy_kwh: energy, ere, count: sessions.length };
+  } catch (error) {
+    console.warn("EV-verrekening laden mislukt", error);
+    state.costEvIncome = { sessions: [], compensation: 0, energy_kwh: 0, ere: 0, count: 0 };
+  }
+  renderCostSummaryAndChecks();
+  renderCostBookings();
+  renderCostAssets();
 }
 
 async function loadCostBookings(start, end) {
@@ -3388,6 +3464,8 @@ function renderCostAssets() {
     { name: "Netimport", cost: Number(totals.import_eur || 0), kwh: Number(totals.import_kwh || 0), cls: "blue" },
     { name: "Teruglevering", cost: -Number(totals.export_eur || 0), kwh: -Number(totals.export_kwh || 0), cls: "purple" },
     ...assets.map((item) => ({ name: item.name, cost: Number(item.cost_eur || 0), kwh: Number(item.kwh || 0), cls: "green" })),
+    ...(Number(state.costEvIncome?.compensation || 0) ? [{ name: "EV-laadvergoeding", cost: -Number(state.costEvIncome.compensation), kwh: Number(state.costEvIncome.energy_kwh || 0), cls: "green" }] : []),
+    ...(Number(state.costEvIncome?.ere || 0) ? [{ name: "ERE (geschat)", cost: -Number(state.costEvIncome.ere), kwh: 0, cls: "green" }] : []),
     ...(Number(totals.standing_eur || 0) ? [{ name: "Vaste kosten", cost: Number(totals.standing_eur || 0), kwh: 0, cls: "amber" }] : []),
   ].filter((item) => Math.abs(item.cost) > 0.001 || Math.abs(item.kwh) > 0.001);
   const max = Math.max(0.01, ...items.map((item) => Math.abs(item.cost)));

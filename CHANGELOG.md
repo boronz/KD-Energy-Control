@@ -3,6 +3,15 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.151.0-beta.4] — 2026-12-13
+
+### Toegevoegd
+
+- **Grootboek verrekent de opbrengst van de laadpaal**: E-Flux-laadvergoeding
+  en een schatting van ERE worden in de samenvatting, het netto KPI en de
+  categorieverdeling meegenomen. De netto regel toont de meterkosten minus
+  EV-opbrengst.
+
 ## [1.151.0-beta.3] — 2026-12-13
 
 ### Gewijzigd
@@ -14,6 +23,9 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
   COP-lijn, met tooltip.
 - Sessieoverzicht en sessiedetail van de laadpaal krijgen dezelfde kaart- en
   tabelopmaak.
+- **Grootboek verrekent EV-opbrengst**: laadvergoeding (E-Flux) en een schatting
+  van ERE worden in de samenvatting, het netto KPI en de categorieverdeling
+  meegenomen; de netto regel toont de meterkosten minus EV-opbrengst.
 
 ### Opgelost
 

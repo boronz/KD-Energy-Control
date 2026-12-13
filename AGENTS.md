@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.3**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.4**.
 
 ### Afgerond
 
@@ -157,6 +157,9 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.3**.
   laadmodi, sessies en E-Flux/ERE in de rail; warmtepomp met plan-stijl
   grafiek (warmte boven, elektriciteit onder, COP-lijn), temperaturen en
   ingeklapte techniek.
+- **Grootboek EV-verrekening** in 1.151.0-beta.4: E-Flux-laadvergoeding en
+  ERE-schatting worden van de meterkosten afgetrokken en getoond in KPI,
+  samenvatting en categorieverdeling.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.
