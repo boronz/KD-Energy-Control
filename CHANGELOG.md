@@ -3,6 +3,30 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.25] — 2026-12-13
+
+### Gewijzigd
+
+- **Planner plant nu standaard tot 24 A per fase** (`grid.plan_limit_a`,
+  standaard `fuse_a - 1 A`) in plaats van tot `fuse_a - safety_margin_a`. De
+  1 A buffer is bedoeld voor onvoorspelbare loads (quooker, wasmachine, oven).
+  Bij 3×25 A plant de MPC dus tot 16,56 kW en 5,52 kW per fase.
+- Nieuwe pure module `hems/core/protection.py` met de tijd-stroomcurves
+  **B/C/D/gG** en thermische derating op basis van de meterkasttemperatuur
+  (standaard **25 °C**). De curves zijn conservatieve IEC-benaderingen; de
+  planner gebruikt de planlimiet, de DLB gaat dezelfde curves in de volgende
+  stap gebruiken.
+- Configuratie uitgebreid met `grid.plan_limit_a`, `grid.protection_curve` en
+  `grid.ambient_c`; de oude `safety_margin_a` beïnvloedt de planning niet meer
+  (blijft voor compatibiliteit en de huidige veiligheidslaag).
+- Runtime-guards voor batterijlaadruimte en EV-terugschroeiing rekenen met
+  dezelfde planlimiet, zodat plan en uitvoering consistent zijn.
+- Tests toegevoegd voor de planlimiet, de curve-/deratingberekeningen en de
+  koppeling naar de optimizer-parameters.
+
+Volgende stap: de DLB op de curve laten werken (start 25,5 A, noodafschakeling
+27 A, gefaseerd herstel met EV-ramp).
+
 ## [1.146.0-beta.24] — 2026-12-13
 
 ### Opgelost

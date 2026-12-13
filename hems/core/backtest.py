@@ -22,6 +22,7 @@ from .domain import (
     TimeSlot,
 )
 from .ledger.store import LedgerStore
+from .limits import planning_limit_a
 from .optimizer import optimize
 from .pricing.engine import TariffEngine
 from .timeutil import ensure_utc, floor_to
@@ -67,6 +68,7 @@ def run_backtest(store: LedgerStore, config: HemsConfig, start: datetime, end: d
         grid_fuse_a=config.grid.fuse_a,
         grid_phases=config.grid.phases,
         grid_voltage_v=config.grid.voltage_v,
+        grid_safety_margin_a=max(0.0, float(config.grid.fuse_a) - planning_limit_a(config)),
         battery_terminal_value_eur_kwh=config.battery.terminal_value_eur_kwh,
         time_limit_s=max(10.0, config.optimizer.time_limit_s),
         use_milp=config.optimizer.use_milp,

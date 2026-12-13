@@ -31,7 +31,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.146.0-beta.24"
+VERSION = "1.146.0-beta.25"
 
 
 # ---------------------------------------------------------------------------
@@ -277,7 +277,15 @@ class GridConfig(BaseModel):
     phases: int = 3
     fuse_a: float = 25.0
     voltage_v: float = 230.0
+    #: Verouderde marge; wordt niet meer door de planner gebruikt. De
+    #: veiligheidslaag gebruikt hem tot de curve-DLB is ingevoerd.
     safety_margin_a: float = 1.0
+    #: Planningslimiet per fase. ``None`` = fuse_a - 1 A veiligheidsbuffer.
+    plan_limit_a: float | None = None
+    #: Karakteristiek van de hoofdbeveiliging (B/C/D-automaat of gG-zekering).
+    protection_curve: Literal["B", "C", "D", "gG"] = "B"
+    #: Omgevingstemperatuur van de meterkast voor de thermische derating.
+    ambient_c: float = 25.0
     max_import_w: float | None = None
     max_export_w: float | None = None
     heavy_connection: bool = False
@@ -295,6 +303,19 @@ class GridConfig(BaseModel):
         if not 5 <= value <= 200:
             raise ValueError("hoofdzekering moet tussen 5 en 200 A liggen")
         return value
+
+    @field_validator("ambient_c")
+    @classmethod
+    def _ambient(cls, value: float) -> float:
+        if not 0 <= value <= 60:
+            raise ValueError("omgevingstemperatuur moet tussen 0 en 60 °C liggen")
+        return value
+
+    @model_validator(mode="after")
+    def _plan_limit(self) -> GridConfig:
+        if self.plan_limit_a is not None and not 1.0 <= self.plan_limit_a <= self.fuse_a:
+            raise ValueError("plan_limit_a moet tussen 1 en fuse_a liggen")
+        return self
 
 
 class TariffConfig(BaseModel):

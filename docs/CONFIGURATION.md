@@ -385,6 +385,9 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `control_interval_s` | Regellus voor de EV-controller (2–60 s, standaard 5). |
 | `enable_delay_s` | PV: hoe lang het overschot boven de minimumstroom moet blijven voordat de sessie start (standaard 60 s). |
 | `disable_delay_s` | PV: hoe lang het overschot onder de minimumstroom mag zakken voordat de sessie stopt (standaard 180 s). |
+| `plan_limit_a` | Planningslimiet per fase (standaard `null` = `fuse_a - 1 A`; bij 3×25 A dus 24 A). De planner plant hier niet boven; de 1 A buffer is voor onvoorspelbare loads zoals quooker en wasmachine. |
+| `protection_curve` | Karakteristiek van de hoofdbeveiliging: `B` (standaard), `C`, `D` of `gG`. B/C/D zijn installatieautomaten (IEC 60898-1), gG is een hoofdzekering (IEC 60269). De curve wordt gebruikt voor de thermische beveiliging en de DLB. |
+| `ambient_c` | Omgevingstemperatuur van de meterkast voor de thermische derating (standaard 25 °C; referentie van de curve is 30 °C). |
 | `switch_phases` | Automatisch 1/3-fase wisselen in `pv` en `min_pv` (standaard `false`, aan te zetten met het selectievakje op de laadpagina). In `smart` en `fast` staat de fase vast op de configuratie. |
 | `soc_refresh_s` | Verversinterval voor de HA-SoC (standaard 300 s). |
 | `soc_max_age_s` | Maximale leeftijd voordat de SoC als verouderd geldt (standaard 1800 s). |

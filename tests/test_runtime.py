@@ -265,6 +265,20 @@ async def test_optimizer_is_blocked_until_setup_completed(tmp_path) -> None:
     assert runtime.status().setup_required is True
 
 
+def test_optimizer_params_use_plan_limit(tmp_path) -> None:
+    from hems.core.limits import planning_limit_a, planning_limit_w
+
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'plan.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    runtime = HemsRuntime(settings, config, store)
+    params = runtime._optimizer_params(None)
+    assert planning_limit_a(config) == 24.0
+    assert planning_limit_w(config) == 24.0 * 3 * 230.0
+    assert params.grid_safety_margin_a == pytest.approx(1.0)
+
+
 def test_effective_grid_limit_uses_provider_fuse() -> None:
     from hems.core.limits import effective_grid_limit_a
     from hems.runtime.safety import SafetyController

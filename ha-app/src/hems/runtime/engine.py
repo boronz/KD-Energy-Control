@@ -50,7 +50,7 @@ from ..core.forecast import ForecastSeries, ForecastService
 from ..core.home_model import HomeModel, HomeModelStore, train_home_model
 from ..core.intents import Intent
 from ..core.ledger import LedgerRecorder, LedgerStore
-from ..core.limits import effective_grid_limit_a
+from ..core.limits import effective_grid_limit_a, planning_limit_a
 from ..core.load_profile import default_profile_w
 from ..core.measurements import meter_health
 from ..core.plan_validation import validate_plan
@@ -1107,7 +1107,7 @@ class HemsRuntime:
             grid_fuse_a=cfg.grid.fuse_a,
             grid_phases=cfg.grid.phases,
             grid_voltage_v=cfg.grid.voltage_v,
-            grid_safety_margin_a=cfg.grid.safety_margin_a,
+            grid_safety_margin_a=max(0.0, float(cfg.grid.fuse_a) - planning_limit_a(cfg)),
             max_grid_import_w=cfg.grid.max_import_w,
             max_grid_export_w=cfg.grid.max_export_w,
             allow_export=True,
@@ -1204,7 +1204,7 @@ class HemsRuntime:
             return ev_current, battery_charge
         phases = max(1, int(self.config.grid.phases))
         voltage = max(1.0, float(self.config.grid.voltage_v))
-        limit_w = effective_grid_limit_a(self.config) * phases * voltage
+        limit_w = planning_limit_a(self.config) * phases * voltage
         base_w = (
             max(0.0, float(slot.baseload_w))
             + max(0.0, float(slot.hp_power_w))
@@ -1240,7 +1240,7 @@ class HemsRuntime:
         if any(value is None for value in currents):
             return None
         voltage = max(1.0, float(self.config.grid.voltage_v))
-        limit = max(0.0, effective_grid_limit_a(self.config) - 0.2)
+        limit = max(0.0, planning_limit_a(self.config) - 0.2)
         phases = self._battery_phase_count()
         if phases == 1:
             index = 0
@@ -1635,7 +1635,7 @@ class HemsRuntime:
             return
         phases = max(1, int(self.config.grid.phases))
         voltage = max(1.0, float(self.config.grid.voltage_v))
-        limit_w = effective_grid_limit_a(self.config) * phases * voltage
+        limit_w = planning_limit_a(self.config) * phases * voltage
         hp_w = self.house.thermal.power_w if self.house.thermal else 0.0
         other_w = self.house.baseload_w + max(0.0, battery_w) + max(0.0, hp_w) - self.house.pv_power_w
         available_w = max(0.0, limit_w - max(0.0, other_w))

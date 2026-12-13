@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.24**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.25**.
 
 ### Afgerond
 
@@ -139,6 +139,12 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.24**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **Aansluiting benutten** in 1.146.0-beta.25: de planner plant standaard tot
+  `fuse_a - 1 A` per fase (24 A bij 3×25 A) via `grid.plan_limit_a`; de oude
+  `safety_margin_a` beïnvloedt de planning niet meer. Nieuwe pure module
+  `hems/core/protection.py` met B/C/D/gG-curves en thermische derating op
+  meterkasttemperatuur (standaard 25 °C). Volgende stap: DLB op de curve
+  (start 25,5 A, noodafschakeling 27 A, gefaseerd herstel met EV-ramp).
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;
 - Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC;
