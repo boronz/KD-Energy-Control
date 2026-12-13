@@ -81,8 +81,12 @@ een back-up van. De simulator is alleen bedoeld voor ontwikkeling en tests.
 
 ## Home Assistant App
 
-De repository is een **self-contained Home Assistant App-repository**. Home Assistant
-bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
+De repository is een **self-contained Home Assistant App-repository**. De App-image
+wordt door GitHub Actions multi-arch (amd64/aarch64) gebouwd en naar GitHub
+Container Registry gepubliceerd; Home Assistant pulled de kant-en-klare image bij
+een update in plaats van lokaal te bouwen. Dat maakt updates snel en voorkomt dat
+de Docker-buildcache op de HA-machine volloopt. Lokaal bouwen kan nog via
+`scripts/stage_ha_app.sh` (dat de `image:`-regel voor de lokale build verwijdert).
 
 ### Installeren
 
@@ -92,7 +96,7 @@ bouwt de App lokaal uit `ha-app/src`; er is geen registry-image nodig.
 4. Zoek **KD Energy Control** en kies **Installeren**.
 5. Start de App en open hem via het zijpaneel (Ingress).
 
-De eerste build duurt doorgaans 5–15 minuten vanwege CVXPY en SciPy.
+Een update duurt normaal 1–2 minuten (image pullen in plaats van lokaal bouwen).
 
 ### App-opties
 

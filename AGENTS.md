@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.27**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.28**.
 
 ### Afgerond
 
@@ -139,6 +139,11 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.27**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **Add-on-images via GHCR** in 1.146.0-beta.28: GitHub Actions bouwt de
+  multi-arch App-image (amd64/aarch64) en publiceert die als
+  `ghcr.io/boronz/kd-energy-control-addon:<versie>`. Supervisor pulled de image
+  bij updates; lokaal stagen verwijdert de `image:`-regel om lokaal te bouwen.
+  Dit voorkomt de Docker-buildcache-groei op de HA-host.
 - **Beveiligings-UI** in 1.146.0-beta.27: Instellingen → Algemeen & net
   bevat planlimiet, curve, meterkasttemperatuur, DLB-start, noodafschakeling
   en de herstelinstellingen; het Veiligheidslus-paneel toont DLB-start,

@@ -1,8 +1,9 @@
 name: KD Energy Control
-version: "1.146.0-beta.27"
+version: "1.146.0-beta.28"
 slug: kd_energy_control
 description: Modulair Nederlands Home Energy Management System met MPC/MILP, kwartierprijzen, batterij- en EV-sturing, grootboek en EV-declaratie.
 url: https://github.com/boronz/KD-Energy-Control
+image: "ghcr.io/boronz/kd-energy-control-addon"
 arch:
   - amd64
   - aarch64

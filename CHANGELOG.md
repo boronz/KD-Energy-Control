@@ -3,6 +3,22 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.28] — 2026-12-13
+
+### Gewijzigd
+
+- **De Home Assistant App wordt nu als kant-en-klare multi-arch image
+  gepubliceerd** (`ghcr.io/boronz/kd-energy-control-addon`, tag = App-versie).
+  GitHub Actions bouwt amd64 en aarch64 bij elke push naar `main` of
+  `beta/tasks`; Supervisor pulled de image bij een update in plaats van lokaal
+  te bouwen. Updates zijn daardoor veel sneller en er groeit geen
+  Docker-buildcache meer op de HA-machine.
+- Lokaal stagen blijft mogelijk: `scripts/stage_ha_app.sh` verwijdert de
+  `image:`-regel, zodat Supervisor voor lokale ontwikkeling uit de Dockerfile
+  bouwt.
+- `ha-app/README.md` en de hoofd-README beschrijven de nieuwe installatie- en
+  updatestroom.
+
 ## [1.146.0-beta.27] — 2026-12-13
 
 ### Gewijzigd
