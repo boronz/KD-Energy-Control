@@ -1555,3 +1555,5 @@ input[type="file"] { font-size: 12px; }
 .legend-dot.heat { background: #d9a514; }
 .legend-dot.electric { background: #7ba7c4; }
 .legend-dot.cop { background: var(--purple); }
+.device-card > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.device-card > div:first-child span { display: block; }

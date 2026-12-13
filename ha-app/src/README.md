@@ -277,7 +277,7 @@ respectievelijk 100 kwartieren opleveren.
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
 | Apparaten | Laadpaal: hero met live status en vijf laadmodi, sessie- en vergoedingscijfers, sessies en detail, E-Flux/ERE in de rail. Warmtepomp: live bedrijf, vermogen/COP, plan-stijl grafiek met warmte boven en elektriciteit onder, temperaturen en techniek. |
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
-| Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
+| Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Apparaatconfiguratie staat onder de betreffende tab of Apparaten & adapters; een HA/Weheat-warmtepomp verschijnt onder Warmtepomp. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
 De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar Instellingen. De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
 met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is

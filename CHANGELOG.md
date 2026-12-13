@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.151.0-beta.5] — 2026-12-13
+
+### Gewijzigd
+
+- **Apparaatconfiguratie verplaatst**: algemene apparaten (P1-meter, slimme
+  stekkers, overige adapters) staan nu onder **Instellingen → Apparaten &
+  adapters** in plaats van onder Algemeen.
+- **Warmtepomp via Home Assistant** verschijnt nu in **Instellingen →
+  Warmtepomp**, inclusief de gekoppelde assetnaam en een knop **Bekijk live**
+  naar de warmtepompweergave. Adapters worden ingedeeld op basis van hun
+  werkelijke assets (warmtepomp, laadpaal, batterij, PV), niet meer op basis
+  van het adaptertype.
+
 ## [1.151.0-beta.4] — 2026-12-13
 
 ### Toegevoegd

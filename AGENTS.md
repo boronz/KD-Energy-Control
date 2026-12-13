@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.4**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.5**.
 
 ### Afgerond
 
@@ -160,6 +160,10 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.4**.
 - **Grootboek EV-verrekening** in 1.151.0-beta.4: E-Flux-laadvergoeding en
   ERE-schatting worden van de meterkosten afgetrokken en getoond in KPI,
   samenvatting en categorieverdeling.
+- **Apparaatconfiguratie** in 1.151.0-beta.5: adapters worden ingedeeld op
+  basis van hun assets; een Weheat/HA-warmtepomp staat onder Instellingen →
+  Warmtepomp met assetinfo en "Bekijk live", algemene apparaten staan onder
+  Apparaten & adapters in plaats van Algemeen.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.

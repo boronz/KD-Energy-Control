@@ -4334,15 +4334,36 @@ const ADAPTER_FIELDS = {
   ],
 };
 const ADAPTER_SECTION_TYPES = {
-  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "ha_entity", "homeassistant"],
+  algemeen: ["homewizard_p1", "dsmr_p1", "zigbee2mqtt", "homeassistant", "ha_entity", "ha_bridge"],
   batterij: ["deye", "solis"],
   ev: ["raedian", "alfen"],
   warmtepomp: ["weheat", "sg_ready"],
   pv: ["modbus"],
 };
 
+const ASSET_KIND_LABELS = {
+  grid_meter: "Netmeter",
+  pv_inverter: "PV-omvormer",
+  battery: "Batterij",
+  ev_charger: "Laadpaal",
+  heat_pump: "Warmtepomp",
+  smart_plug: "Slimme stekker",
+  hybrid_inverter: "Hybride omvormer",
+};
+
 function deviceSectionForType(type) {
-  return Object.entries(ADAPTER_SECTION_TYPES).find(([, types]) => types.includes(type))?.[0] || "adapters";
+  return Object.entries(ADAPTER_SECTION_TYPES).find(([, types]) => types.includes(type))?.[0] || "algemeen";
+}
+
+function deviceSectionForAdapter(adapter) {
+  const assets = (state.config?.assets || []).filter((asset) => asset.adapter === adapter.id);
+  const kinds = new Set(assets.map((asset) => asset.kind));
+  if (kinds.has("heat_pump")) return "warmtepomp";
+  if (kinds.has("ev_charger")) return "ev";
+  if (kinds.has("battery") || kinds.has("hybrid_inverter")) return "batterij";
+  if (kinds.has("pv_inverter")) return "pv";
+  if (!assets.length) return deviceSectionForType(adapter.type);
+  return "algemeen";
 }
 
 function moveDeviceWizard(sectionId) {
@@ -4355,33 +4376,46 @@ function moveDeviceWizard(sectionId) {
 function renderDeviceSections() {
   if (!state.config) return;
   const adapters = state.config.adapters || [];
+  const grouped = {};
+  adapters.forEach((adapter) => {
+    const section = deviceSectionForAdapter(adapter);
+    (grouped[section] ||= []).push(adapter);
+  });
   Object.keys(ADAPTER_SECTION_TYPES).forEach((sectionId) => {
     const box = $(`#deviceCards-${sectionId}`);
     if (!box) return;
-    const types = ADAPTER_SECTION_TYPES[sectionId] || [];
-    const items = adapters.filter((adapter) => types.includes(adapter.type));
+    const items = grouped[sectionId] || [];
     box.innerHTML = items.length
       ? items.map((adapter) => {
           const assets = (state.config.assets || []).filter((asset) => asset.adapter === adapter.id);
+          const kinds = new Set(assets.map((asset) => asset.kind));
+          const assetText = assets.length
+            ? assets.map((asset) => `${esc(asset.name)} (${esc(ASSET_KIND_LABELS[asset.kind] || asset.kind)})`).join(" · ")
+            : "geen apparaten";
+          const liveHash = kinds.has("heat_pump") ? "warmtepomp" : kinds.has("ev_charger") ? "laden" : "";
           return `<div class="device-card">
-            <div><strong>${esc(adapter.id)}</strong><span>${esc(adapter.type)} · ${adapter.enabled ? "actief" : "uit"}</span><span>${assets.length} apparaat/apparaten</span></div>
+            <div><strong>${esc(adapter.id)}</strong><span>${esc(adapter.type)} · ${adapter.enabled ? "actief" : "uit"}</span><span>${assetText} · ${assets.length === 1 ? "1 apparaat" : `${assets.length} apparaten`}</span></div>
             <div class="device-card-actions">
               <button class="secondary-btn" type="button" data-edit-adapter="${esc(adapter.id)}">Wijzig setup</button>
               <button class="secondary-btn" type="button" data-diagnostics="${esc(adapter.id)}">Diagnose</button>
+              ${liveHash ? `<button class="secondary-btn" type="button" data-open-live="${liveHash}">Bekijk live</button>` : ""}
               <button class="danger-btn" type="button" data-delete-adapter="${esc(adapter.id)}">Verwijderen</button>
             </div>
           </div>`;
         }).join("")
-      : `<p class="muted">Nog geen apparaat in deze categorie.</p>`;
+      : `<p class="muted">${sectionId === "algemeen" ? "Nog geen algemene apparaten." : "Nog geen apparaat in deze categorie."}</p>`;
   });
-  $$("#deviceCards-algemeen [data-edit-adapter], #deviceCards-batterij [data-edit-adapter], #deviceCards-ev [data-edit-adapter], #deviceCards-warmtepomp [data-edit-adapter], #deviceCards-pv [data-edit-adapter]").forEach((button) => {
+  $$("#configForm .device-card-list [data-edit-adapter]").forEach((button) => {
     button.addEventListener("click", () => openDeviceEdit(button.dataset.editAdapter));
   });
-  $$("#deviceCards-algemeen [data-diagnostics], #deviceCards-batterij [data-diagnostics], #deviceCards-ev [data-diagnostics], #deviceCards-warmtepomp [data-diagnostics], #deviceCards-pv [data-diagnostics]").forEach((button) => {
+  $$("#configForm .device-card-list [data-diagnostics]").forEach((button) => {
     button.addEventListener("click", () => openDiagnostics(button.dataset.diagnostics));
   });
-  $$("#deviceCards-algemeen [data-delete-adapter], #deviceCards-batterij [data-delete-adapter], #deviceCards-ev [data-delete-adapter], #deviceCards-warmtepomp [data-delete-adapter], #deviceCards-pv [data-delete-adapter]").forEach((button) => {
+  $$("#configForm .device-card-list [data-delete-adapter]").forEach((button) => {
     button.addEventListener("click", () => deleteAdapter(button.dataset.deleteAdapter));
+  });
+  $$("#configForm .device-card-list [data-open-live]").forEach((button) => {
+    button.addEventListener("click", () => { location.hash = button.dataset.openLive; });
   });
 }
 
@@ -5610,7 +5644,7 @@ async function openDeviceEdit(adapterId) {
     state.setup.model = model;
     state.setup.category = plugin.categories?.[0] || "hybrid_inverter";
     state.setup.categoryLocked = true;
-    moveDeviceWizard(deviceSectionForType(adapter.type));
+    moveDeviceWizard(deviceSectionForAdapter(adapter));
     state.setup.transport = transport;
     state.setup.pumps = [];
     state.setup.preview = null;
