@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.151.0-beta.5">
-  <script src="static/api-client.js?v=1.151.0-beta.5" defer></script>
-  <script src="static/app.js?v=1.151.0-beta.5" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.154.0">
+  <script src="static/api-client.js?v=1.154.0" defer></script>
+  <script src="static/app.js?v=1.154.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -857,7 +857,7 @@
     <!-- ================= INSTELLINGEN ================= -->
     <section class="tab-page" id="tab-instellingen">
       <div class="page-head">
-        <div><p class="eyebrow">Configuratie</p><h1>Instellingen</h1><p class="lede">Alles wat de sturing doet is hier in te stellen. Wijzigingen worden lokaal opgeslagen; adapterwijzigingen vragen een herstart.</p></div>
+        <div><p class="eyebrow">Configuratie</p><h1>Instellingen</h1><p class="lede">Alles wat de sturing doet is hier in te stellen. Apparaten koppel je in hun eigen tab; wijzigingen worden lokaal opgeslagen en adapters starten direct.</p></div>
       </div>
       <div class="settings-layout">
                         <nav class="settings-nav" id="settingsNav">
@@ -870,14 +870,13 @@
           <button data-settings="ev">Laadpaal</button>
           <button data-settings="auto">Auto's</button>
           <button data-settings="warmtepomp">Warmtepomp</button>
-          <button data-settings="apparaten">Apparaten &amp; adapters</button>
           <span class="settings-nav-group">Sturing en koppelingen</span>
           <button data-settings="optimizer">Planning</button>
           <button data-settings="mqtt">Koppelingen</button>
           <button data-settings="declaratie">Laadvergoeding &amp; ERE</button>
         </nav>
         <form class="settings-form" id="configForm" novalidate>
-<section class="settings-section active" data-section="algemeen"><div class="panel-head"><div><p class="eyebrow">Installatie</p><h2>Woning</h2><p class="settings-lede">Naam en locatie van de woning. Apparaten koppel je onder Apparaten &amp; adapters of in de betreffende apparaattab.</p></div></div>
+<section class="settings-section active" data-section="algemeen"><div class="panel-head"><div><p class="eyebrow">Installatie</p><h2>Woning</h2><p class="settings-lede">Naam en locatie van de woning. Apparaten koppel je in de betreffende tab: Net &amp; beveiliging, Batterij, Laadpaal, Auto's, Warmtepomp of Koppelingen.</p></div></div>
             
 
             <div class="settings-group">
@@ -889,7 +888,14 @@
               </div>
               <p class="form-note">Leeg laten? De locatie wordt automatisch uit Home Assistant gehaald als daar een locatie is ingesteld.</p>
             </div></section>
-<section class="settings-section" data-section="net"><div class="panel-head"><div><p class="eyebrow">Aansluiting</p><h2>Net en beveiliging</h2><p class="settings-lede">Hoofdzekering, planlimiet, beveiligingscurve en DLB-drempels.</p></div></div><div class="settings-group"><div class="settings-group">
+<section class="settings-section" data-section="net"><div class="panel-head"><div><p class="eyebrow">Aansluiting</p><h2>Net en beveiliging</h2><p class="settings-lede">Koppel de netmeter en stel hoofdzekering, planlimiet, beveiligingscurve en DLB-drempels in.</p></div></div>
+            <div class="panel-head device-section-head">
+              <div><h3>Netmeter</h3><p>HomeWizard P1, DSMR P1 of een andere meter.</p></div>
+              <button class="secondary-btn" type="button" data-add-device="grid_meter" data-device-section="net">Netmeter toevoegen</button>
+            </div>
+            <div id="deviceCards-net" class="device-current-list"></div>
+            <div data-device-wizard-slot="net" class="device-wizard-slot"></div>
+            <div class="settings-group"><div class="settings-group">
               <div class="settings-group-head"><div><h3>Netaansluiting</h3><p>Netbeheerder, fasen en hoofdzekering bepalen de veiligheidsgrens.</p></div></div>
               <div class="form-grid">
                 <label><span>Netbeheerder</span><select data-config="grid.operator"><option value="liander">Liander</option><option value="enexis">Enexis</option><option value="stedin">Stedin</option><option value="custom">Anders</option></select></label>
@@ -1009,15 +1015,22 @@
           </section>
 <section class="settings-section" data-section="batterij">
             <div class="panel-head">
-              <div><p class="eyebrow">Energieopslag</p><h2>Thuisbatterij</h2><p class="settings-lede">Koppel de omvormer en bepaal hoe de accu laadt, ontlaadt en teruglevert.</p></div>
+              <div><p class="eyebrow">Energieopslag</p><h2>Batterij en omvormer</h2><p class="settings-lede">Koppel de hybride omvormer of accu en bepaal hoe de accu laadt, ontlaadt en teruglevert.</p></div>
             </div>
 
             <div class="panel-head device-section-head">
               <div><h3>Apparaten</h3><p>Thuisbatterij of hybride omvormer met accu.</p></div>
               <button class="secondary-btn" type="button" data-add-device="battery,hybrid_inverter" data-device-section="batterij">Accu/omvormer toevoegen</button>
             </div>
-            <div id="deviceCards-batterij" class="device-card-list"></div>
+            <div id="deviceCards-batterij" class="device-current-list"></div>
             <div data-device-wizard-slot="batterij" class="device-wizard-slot"></div>
+
+            <div class="panel-head device-section-head">
+              <div><h3>PV zonder accu</h3><p>Alleen een PV-omvormer, zonder batterij.</p></div>
+              <button class="secondary-btn" type="button" data-add-device="pv_inverter" data-device-section="pv">PV-omvormer toevoegen</button>
+            </div>
+            <div id="deviceCards-pv" class="device-current-list"></div>
+            <div data-device-wizard-slot="pv" class="device-wizard-slot"></div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Batterijgedrag</h3><p>Capaciteit, vermogen en veilige SOC-grenzen.</p></div></div>
@@ -1070,7 +1083,7 @@
               <div><h3>Apparaten</h3><p>Voeg de laadpaal toe of wijzig de koppeling.</p></div>
               <button class="secondary-btn" type="button" data-add-device="ev_charger" data-device-section="ev">Laadpaal toevoegen</button>
             </div>
-            <div id="deviceCards-ev" class="device-card-list"></div>
+            <div id="deviceCards-ev" class="device-current-list"></div>
             <div data-device-wizard-slot="ev" class="device-wizard-slot"></div>
 
             <div class="settings-group">
@@ -1157,7 +1170,7 @@
               <div><h3>Apparaten</h3><p>Warmtepomp of SG-Ready-koppeling.</p></div>
               <button class="secondary-btn" type="button" data-add-device="heat_pump" data-device-section="warmtepomp">Warmtepomp toevoegen</button>
             </div>
-            <div id="deviceCards-warmtepomp" class="device-card-list"></div>
+            <div id="deviceCards-warmtepomp" class="device-current-list"></div>
             <div data-device-wizard-slot="warmtepomp" class="device-wizard-slot"></div>
           </section>
 <section class="settings-section" data-section="optimizer"><div class="panel-head"><div><p class="eyebrow">Planning</p><h2>Strategie en prioriteiten</h2><p class="settings-lede">Bepaal hoe de planner afweegt, wie voorrang krijgt en of voorspellingen worden gebruikt.</p></div></div><div class="settings-group">
@@ -1216,27 +1229,7 @@
                 <label class="check-line"><input type="checkbox" data-config="forecast.use_temperature"><span>Temperatuurforecast gebruiken</span></label>
               </div>
             </div></details></section>
-<section class="settings-section" data-section="apparaten"><div class="panel-head"><div><p class="eyebrow">Configuratie</p><h2>Apparaten en adapters</h2><p class="settings-lede">Koppel hier P1-meters, slimme stekkers, PV-omvormers en overige adapters. Live-uitlezing en besturing staan op de pagina Apparaten.</p></div></div>
-            <div class="panel-head device-section-head">
-              <div><h3>Netmeter en slimme stekkers</h3><p>P1-/netmeter, slimme stekkers en overige algemene apparaten.</p></div>
-              <div class="head-actions"><button class="secondary-btn" type="button" data-add-device="grid_meter" data-device-section="algemeen">Netmeter toevoegen</button><button class="secondary-btn" type="button" data-add-device="smart_plug" data-device-section="algemeen">Slimme stekker</button></div>
-            </div>
-            <div id="deviceCards-algemeen" class="device-card-list"></div>
-            <div data-device-wizard-slot="algemeen" class="device-wizard-slot"></div>
-            <div class="panel-head"><div><p class="eyebrow">Opwek</p><h2>PV zonder accu</h2><p class="settings-lede">Gebruik deze tab alleen voor een PV-omvormer zonder batterij. Heeft de omvormer wel een accu, voeg hem dan toe onder <strong>Batterij</strong>.</p></div></div>
-            <div class="panel-head device-section-head">
-              <div><h3>Apparaten</h3><p>PV-omvormer zonder batterij.</p></div>
-              <button class="secondary-btn" type="button" data-add-device="pv_inverter" data-device-section="pv">PV-omvormer toevoegen</button>
-            </div>
-            <div id="deviceCards-pv" class="device-card-list"></div>
-            <div data-device-wizard-slot="pv" class="device-wizard-slot"></div>
-          
-<details class="advanced-config"><summary>Gevorderd: handmatige adapters en diagnostiek</summary>
-<button class="secondary-btn" type="button" id="openAdvancedAdapters">Adapter toevoegen</button>
-            <h2>Apparaten en adapters</h2>
-            <p class="form-note">Kies een apparaattype, merk en model. De configuratie wordt daarna voor je ingevuld en direct gestart.</p>
-
-            <div data-device-wizard-slot="adapters" class="device-wizard-slot"></div>
+<div id="deviceWizardHome" class="hidden">
             <div class="wizard device-wizard" id="deviceWizard">
               <div class="setup-head">
                 <div>
@@ -1292,35 +1285,16 @@
               </div>
             </div>
 
-            <div id="deviceEmptyState" class="empty-state hidden">
-              <strong>Nog geen apparaten</strong>
-              <span>De app heeft nu alleen een prijsdashboard. Voeg je apparaat toe via de wizard hierboven.</span>
-            </div>
-
-            <div id="adapterForms" class="adapter-forms"></div>
-
-            <details class="advanced-config">
-              <summary>Netwerkapparaten en geavanceerde adapters</summary>
-            <div class="discovery-panel">
-              <div class="panel-head">
-                <div><h3>Apparaat toevoegen</h3><p>Detecteer een HomeWizard P1-meter op het netwerk of koppel hem op IP-adres.</p></div>
-                <button class="secondary-btn" type="button" id="discoveryScanBtn">Scan netwerk</button>
-              </div>
-              <div class="discovery-manual">
-                <label><span>Handmatig IP-adres</span><input type="text" id="discoveryHost" placeholder="192.168.1.50"></label>
-                <label><span>API-versie</span><select id="discoveryApiVersion"><option value="2">v2 · HTTPS + token</option><option value="1">v1 · lokaal, geen token</option></select></label>
-                <button class="secondary-btn" type="button" id="discoveryPairBtn">Koppel / voeg toe</button>
-                <label><span>Subnet scannen (optioneel)</span><input type="text" id="discoverySubnet" placeholder="192.168.1.0/24"></label>
-              </div>
-              <div id="discoveryResults" class="discovery-results">
-                <p class="muted">Nog niet gescand. Gebruik “Scan netwerk” of vul een IP-adres in.</p>
-              </div>
-            </div>
-
-            </details>
-          </details></section>
+          </div>
 <section class="settings-section" data-section="mqtt">
-            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>Verbinding en MQTT-export</h2><p class="settings-lede">Publiceer EV- en energiesensoren naar Home Assistant. Home Assistant maakt de entiteiten automatisch aan.</p></div></div>
+            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>Koppelingen en slimme apparaten</h2><p class="settings-lede">Koppel slimme stekkers, de gedeelde Home Assistant-verbinding en de MQTT-export.</p></div></div>
+
+            <div class="panel-head device-section-head">
+              <div><h3>Slimme stekkers</h3><p>Zigbee2MQTT, Home Assistant-entiteit of een andere schakelbare bron.</p></div>
+              <button class="secondary-btn" type="button" data-add-device="smart_plug" data-device-section="koppelingen">Slimme stekker toevoegen</button>
+            </div>
+            <div id="deviceCards-koppelingen" class="device-current-list"></div>
+            <div data-device-wizard-slot="koppelingen" class="device-wizard-slot"></div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Home Assistant-verbinding</h3><p>Één gedeelde URL en token voor de auto-SoC, Weheat, de entiteitpicker en MQTT-export.</p></div></div>
@@ -1361,6 +1335,35 @@
               <div class="head-actions"><button class="secondary-btn" type="button" id="mqttTestBtn">Verbinding testen</button><span class="status-pill" id="mqttTestStatus">—</span></div>
               <p class="form-note" id="mqttLiveStatus">—</p>
             </div>
+
+            <details class="advanced-config">
+              <summary>Gevorderd: alle adapters, discovery en diagnostiek</summary>
+              <div class="panel-head">
+                <div><h3>Alle adapters</h3><p>Beheer hier de volledige adapterlijst, netwerkdetectie en ruwe diagnostiek. Voor dagelijks gebruik koppel je apparaten in hun eigen tab.</p></div>
+                <button class="secondary-btn" type="button" id="openAdvancedAdapters">Adapter toevoegen</button>
+              </div>
+              <div data-device-wizard-slot="adapters" class="device-wizard-slot"></div>
+              <div id="deviceEmptyState" class="empty-state hidden">
+                <strong>Nog geen apparaten</strong>
+                <span>Gebruik Apparaat toevoegen of kies de betreffende apparaattab in Instellingen.</span>
+              </div>
+              <div id="adapterForms" class="adapter-forms"></div>
+              <div class="discovery-panel">
+                <div class="panel-head">
+                  <div><h3>Netwerkdetectie</h3><p>Detecteer een HomeWizard P1-meter op het netwerk of koppel hem op IP-adres.</p></div>
+                  <button class="secondary-btn" type="button" id="discoveryScanBtn">Scan netwerk</button>
+                </div>
+                <div class="discovery-manual">
+                  <label><span>Handmatig IP-adres</span><input type="text" id="discoveryHost" placeholder="192.168.1.50"></label>
+                  <label><span>API-versie</span><select id="discoveryApiVersion"><option value="2">v2 · HTTPS + token</option><option value="1">v1 · lokaal, geen token</option></select></label>
+                  <button class="secondary-btn" type="button" id="discoveryPairBtn">Koppel / voeg toe</button>
+                  <label><span>Subnet scannen (optioneel)</span><input type="text" id="discoverySubnet" placeholder="192.168.1.0/24"></label>
+                </div>
+                <div id="discoveryResults" class="discovery-results">
+                  <p class="muted">Nog niet gescand. Gebruik “Scan netwerk” of vul een IP-adres in.</p>
+                </div>
+              </div>
+            </details>
           </section>
 <section class="settings-section" data-section="declaratie">
             <div class="panel-head">

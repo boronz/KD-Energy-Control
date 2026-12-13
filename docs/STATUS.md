@@ -1,6 +1,6 @@
 # Status, beperkingen en open werk
 
-**Versie:** 1.153.0 · **Datum:** 2026-12-13
+**Versie:** 1.154.0 · **Datum:** 2026-12-13
 
 Dit is de canonieke statuspagina van KD Energy Control. Hij beschrijft wat werkt,
 wat bewust beperkt is en welke functies nog niet af zijn. De pagina is bewust
@@ -167,7 +167,7 @@ Deze instellingen werken, maar zijn niet in de webinterface opgenomen:
 
 ## Bekende technische aandachtspunten
 
-Deze punten zijn bewust **niet** in deze documentatieronde opgelost; ze horen bij
+Deze punten zijn bewust **niet** in deze release opgelost; ze horen bij
 een code- of UI-wijziging.
 
 1. **WebSocket-authenticatie.** `WS /ws/status` heeft geen aparte tokencontrole
@@ -175,11 +175,7 @@ een code- of UI-wijziging.
    op internet. Een auth-fix of het uitschakelen van de socket bij
    `direct_api=false` is als aparte codefix voorgesteld; die is nog niet
    uitgevoerd.
-2. **UI-tekst over herstart.** De Instellingenpagina zegt dat
-   adapterwijzigingen een herstart vragen; de runtime herlaadt adapters live.
-3. **Cache-buster.** `web/index.html` verwijst nog naar
-   `?v=1.151.0-beta.5`; na een update kan een browser een oude bundle vasthouden.
-4. **Dode code.** Enkele oude helpers en DOM-id's zijn niet meer aangesloten.
+2. **Dode code.** Enkele oude helpers en DOM-id's zijn niet meer aangesloten.
    Opruimen is apart werk en geen documentatiefout.
 
 ## Volgende stappen

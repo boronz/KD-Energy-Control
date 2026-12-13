@@ -106,8 +106,8 @@ Bij wegvallen van de HEMS-besturing:
 
 1. Zet in de Marstek-app **Open API** aan (of kies Modbus TCP/RTU).
 2. Geef de unit een vast IP-adres in de router.
-3. Voeg in KD Energy Control via **Apparaten & adapters → Apparaat toevoegen**
-   een Marstek-unit toe.
+3. Voeg in KD Energy Control via **Instellingen → Batterij →
+   Accu/omvormer toevoegen** een Marstek-unit toe.
 4. Kies de fase, de batterijspecificaties en de netregeling.
 5. Herhaal dit voor elke unit.
 6. Controleer in **Ruwe data** of SOC, vermogen en temperatuur kloppen.

@@ -111,10 +111,15 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.153.0**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.154.0**.
 
 ### Afgerond
 
+- **Apparaatconfiguratie in Instellingen** in 1.154.0: de aparte tab
+  Apparaten & adapters is vervallen. Netmeter, accu/omvormer, PV, laadpaal,
+  warmtepomp en slimme stekkers hebben een eigen ingang en een
+  **Huidige setup**-kaart met **Wijzig setup**; algemene adapters en discovery
+  staan onder Koppelingen → Gevorderd.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;
@@ -178,8 +183,9 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.153.0**.
   samenvatting en categorieverdeling.
 - **Apparaatconfiguratie** in 1.151.0-beta.5: adapters worden ingedeeld op
   basis van hun assets; een Weheat/HA-warmtepomp staat onder Instellingen →
-  Warmtepomp met assetinfo en "Bekijk live", algemene apparaten staan onder
-  Apparaten & adapters in plaats van Algemeen.
+  Warmtepomp met assetinfo en "Bekijk live". In 1.154.0 is de aparte
+  Apparaten & adapters-tab vervallen: elk apparaat staat in zijn eigen tab en
+  geavanceerde adapters staan onder Koppelingen.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.

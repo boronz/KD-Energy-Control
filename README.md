@@ -43,7 +43,7 @@ docker compose up -d --build
 
 Open <http://localhost:8099>. De app start zonder apparaten: eerst doorloop je de
 prijsbron-wizard, daarna voeg je bijvoorbeeld een HomeWizard P1-meter toe via
-**Instellingen → Apparaten & adapters → Apparaat toevoegen**.
+**Instellingen → Net & beveiliging → Netmeter toevoegen**.
 
 ```bash
 docker compose logs -f hems
@@ -194,8 +194,8 @@ energie- en schakelaarentiteit kiezen. Zie [HA_ENTITY.md](docs/HA_ENTITY.md).
 
 ### Van Zigbee2MQTT naar de HEMS
 
-Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Apparaten & adapters →
-Apparaat toevoegen → Slimme stekker → Zigbee2MQTT**. De plugin leest standaard:
+Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Koppelingen → Slimme
+stekker toevoegen → Zigbee2MQTT**. De plugin leest standaard:
 
 ```text
 zigbee2mqtt/<friendly_name>
@@ -247,7 +247,7 @@ respectievelijk 100 kwartieren opleveren.
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
 | Apparaten | Laadpaal: hero met live status en vijf laadmodi, sessie- en vergoedingscijfers, sessies en detail, E-Flux/ERE in de rail. Warmtepomp: live bedrijf, vermogen/COP, plan-stijl grafiek met warmte boven en elektriciteit onder, temperaturen en techniek. |
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
-| Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Apparaatconfiguratie staat onder de betreffende tab of Apparaten & adapters; een HA/Weheat-warmtepomp verschijnt onder Warmtepomp. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
+| Instellingen | Tien tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Koppelingen en Laadvergoeding & ERE. Elk apparaat koppel je in zijn eigen tab: netmeter onder Net & beveiliging, accu/omvormer onder Batterij, laadpaal onder Laadpaal, auto onder Auto's, warmtepomp onder Warmtepomp en slimme stekkers onder Koppelingen. Een geconfigureerd apparaat verschijnt als **Huidige setup** met **Wijzig setup**. Gevorderde adapters en discovery staan ingeklapt onder Koppelingen. Wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
 De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en
 Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar

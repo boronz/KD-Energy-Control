@@ -10,18 +10,17 @@ HA-services.
 
 ## Toevoegen
 
-1. Instellingen → **Apparaten & adapters** → **Apparaat toevoegen**.
-2. Kies **Slimme stekker**.
-3. Kies **Home Assistant entiteit**.
-4. Gebruik de gedeelde HA-URL en het token onder **Koppelingen**, of vul ze in
+1. Instellingen → **Koppelingen** → **Slimme stekker toevoegen**.
+2. Kies **Home Assistant entiteit**.
+3. Gebruik de gedeelde HA-URL en het token onder **Koppelingen**, of vul ze in
    de wizard in.
-5. Klik **Apparaten ophalen** en kies het apparaat, bijvoorbeeld een
+4. Klik **Apparaten ophalen** en kies het apparaat, bijvoorbeeld een
    Zigbee2MQTT-stekker.
-6. Kies:
+5. Kies:
    - de vermogensmeting (W);
    - de energiemeting (kWh), indien aanwezig;
    - de schakelaar, indien aanwezig.
-7. Sla op.
+6. Sla op.
 
 ## Werking
 

@@ -3,6 +3,35 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.154.0] — 2026-12-13
+
+### Toegevoegd
+
+- **Huidige setup-kaarten voor apparaten.** Een geconfigureerde netmeter, accu,
+  hybride omvormer, PV-omvormer, laadpaal, warmtepomp of slimme stekker toont
+  in zijn eigen Instellingen-tab een compacte kaart met **Wijzig setup**,
+  **Diagnose** en **Verwijderen**.
+- **Apparaten toevoegen vanuit hun eigen tab:** Netmeter onder Net &
+  beveiliging, accu/omvormer onder Batterij, PV onder Batterij, laadpaal onder
+  Laadpaal, warmtepomp onder Warmtepomp en slimme stekkers onder Koppelingen.
+  De wizard opent direct in die tab.
+- **Auto's gebruiken dezelfde setup-kaart** met de actieve auto, het
+  laadschema en **Wijzig setup**.
+
+### Gewijzigd
+
+- **De Instellingen-tab Apparaten & adapters is vervallen.** Elk apparaat
+  configureer je in de bijbehorende tab. Algemene adapters, discovery en
+  diagnostiek staan ingeklapt onder **Koppelingen → Gevorderd**.
+- De Instellingen-pagina telt nu tien tabs in plaats van elf.
+- De losse apparaatkaarten met technische adaptergegevens zijn vervangen door
+  dezelfde setup-kaartstijl als Energie & tarieven.
+
+### Documentatie
+
+- README, PLUGINS, INSTALL_HA_APP, HA_ENTITY, ZIGBEE2MQTT en de plugin-README's
+  verwijzen naar de nieuwe tabstructuur.
+
 ## [1.153.0] — 2026-12-13
 
 ### Documentatie

@@ -65,7 +65,7 @@ De App opent na de eerste start automatisch de **prijsbron-wizard** onder
 3. kies 15 minuten of 1 uur;
 4. controleer de vooraf ingevulde tariefvelden en sla op.
 
-Daarna ga je naar **Instellingen → Apparaten & adapters** om een slimme meter te
+Daarna ga je naar **Instellingen → Net & beveiliging** om een slimme meter te
 koppelen. HomeWizard P1 wordt via mDNS gevonden; in een bridged App werkt
 multicast soms niet, gebruik dan het handmatige IP-adres of een `/24`-subnet-scan.
 De meter vraagt eenmalig om op de fysieke knop te drukken voor de API v2-token.

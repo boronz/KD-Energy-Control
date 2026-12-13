@@ -86,8 +86,8 @@ pluginlaag. Nieuwe plugins horen zelfstandig in hun eigen map te staan.
 ## Discovery
 
 De runtime start bij het opstarten een achtergrondscan en herhaalt die elke vijf
-minuten. De webinterface kan handmatig scannen via **Apparaten & adapters →
-Apparaat toevoegen**.
+minuten. De webinterface kan handmatig scannen via **Koppelingen → Gevorderd:
+alle adapters, discovery en diagnostiek → Scan netwerk**.
 
 ```http
 GET  /api/plugins
@@ -231,8 +231,18 @@ configuratie wordt bij het laden opgeruimd.
 
 ## Device-setupwizard
 
-**Instellingen → Apparaten & adapters → Apparaat toevoegen** is een progressieve
-wizard:
+Elke apparaatcategorie heeft een eigen ingang in Instellingen:
+
+- **Net & beveiliging → Netmeter toevoegen**;
+- **Batterij → Accu/omvormer toevoegen**;
+- **Batterij → PV-omvormer toevoegen**;
+- **Laadpaal → Laadpaal toevoegen**;
+- **Auto's → Auto toevoegen**;
+- **Warmtepomp → Warmtepomp toevoegen**;
+- **Koppelingen → Slimme stekker toevoegen**;
+- **Koppelingen → Gevorderd → Adapter toevoegen** voor alle adapters.
+
+De wizard is progressief:
 
 1. apparaattype;
 2. merk/plugin;

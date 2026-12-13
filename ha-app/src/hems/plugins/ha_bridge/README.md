@@ -8,8 +8,9 @@ binnen zonder dat je entity-ID's hoeft over te typen.
 
 1. Maak in Home Assistant een **langlevend toegangstoken** aan
    (Profiel → Beveiliging → Langlevende toegangstokens).
-2. **Instellingen → Apparaten & adapters → Apparaat toevoegen**.
-3. Kies **Home Assistant Bridge** onder het apparaattype dat je wilt koppelen.
+2. **Instellingen → Warmtepomp → Warmtepomp toevoegen** (of **Koppelingen →
+   Gevorderd → Adapter toevoegen** voor een ander apparaattype).
+3. Kies **Home Assistant Bridge**.
 4. Vul de HA-URL en het token in. Zonder poort probeert de bridge eerst 8123 en
    daarna poort 80; met `http://…` respecteert hij de standaardpoort van dat
    schema. Draait HA op poort 80, dan is `http://10.0.10.10` dus genoeg.

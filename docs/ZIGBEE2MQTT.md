@@ -8,21 +8,20 @@ Zigbee2MQTT op MQTT staan.
 
 ## Toevoegen
 
-1. Instellingen → **Apparaten & adapters** → **Apparaat toevoegen**.
-2. Kies **Slimme stekker**.
-3. Kies **Zigbee2MQTT**.
-4. Vul de MQTT-broker in:
+1. Instellingen → **Koppelingen** → **Slimme stekker toevoegen**.
+2. Kies **Zigbee2MQTT**.
+3. Vul de MQTT-broker in:
    - host `core-mosquitto` bij de Home Assistant Mosquitto-add-on;
    - poort `1883`;
    - gebruikersnaam/wachtwoord;
    - TLS alleen als de broker dat vereist.
-5. Vul de **friendly name** in, precies zoals boven het apparaat in
+4. Vul de **friendly name** in, precies zoals boven het apparaat in
    Zigbee2MQTT staat.
-6. Kies de rol:
+5. Kies de rol:
    - **Slimme stekker** — meten en schakelen;
    - **Schakelaar** — schakelen;
    - **Energiemeter** — alleen meten.
-7. Test de verbinding en sla op.
+6. Test de verbinding en sla op.
 
 Het state-topic is standaard:
 

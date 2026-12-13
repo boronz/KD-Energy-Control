@@ -9,8 +9,8 @@ officiële **Home Assistant-integratie** en verschijnt in de wizard als merk
 1. Zorg dat de Weheat-integratie in Home Assistant is ingesteld en entiteiten
    levert.
 2. Maak in Home Assistant een langlevend toegangstoken aan.
-3. **Instellingen → Apparaten & adapters → Apparaat toevoegen**.
-4. Kies **Warmtepomp → Weheat**. De modelstap wordt overgeslagen.
+3. **Instellingen → Warmtepomp → Warmtepomp toevoegen**.
+4. Kies **Weheat**. De modelstap wordt overgeslagen.
 5. Vul de HA-URL en het token in en klik **Weheat-apparaten ophalen**.
 6. Je ziet alleen apparaten uit de Weheat-integratie; kies je pomp.
 7. Controleer de herkende velden en sla op.
