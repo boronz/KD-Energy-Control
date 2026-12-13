@@ -400,9 +400,14 @@ De oude velden `battery_capacity_kwh`, `target_soc_pct`, `departure_time`,
 | `fast` | HEMS maakt altijd de maximale laadstroom beschikbaar. De auto of een externe partij (bijv. Tibber) bepaalt start en stop; HEMS start of stopt de sessie niet. |
 
 De controller kent vijf genormaliseerde ladersignalen: `disconnected`,
-`auth_required`, `ready`, `charging` en `fault`. In `auth_required` schrijft
-HEMS geen laadstroom, behalve in `fast`: daar blijft de maximale stroom
-beschikbaar zodat de auto na autorisatie direct kan laden.
+`auth_required`, `ready`, `charging` en `fault`. In `auth_required` blijft de
+modus leidend: `fast` biedt altijd de maximale stroom aan, `smart` biedt de
+geplande stroom aan zodra er een laadblok is, `pv` biedt stroom aan bij
+voldoende overschot en `min_pv` biedt altijd de minimumstroom aan. Dat is
+belangrijk omdat een laadpaal na een 0 A-stop (bijvoorbeeld `smart` buiten een
+laadblok) terug kan vallen naar "wacht op autorisatie"; zonder stroomaanbod
+zou de sessie dan nooit meer starten. De statusregel toont in dat geval
+`…; wacht op auto`.
 
 De EV-stroom heeft **één schrijver**: de controller in
 `hems/runtime/ev/`. De policy is puur (geen I/O) en de actuator regelt de ramp

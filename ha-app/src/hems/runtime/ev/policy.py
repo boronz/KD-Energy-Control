@@ -85,15 +85,18 @@ class EvPolicy:
 
         if mode is not EvMode.FAST and self._target_reached(snapshot):
             return self._decision(0.0, None, EvReason.TARGET_REACHED, snapshot)
-        if snapshot.state is ChargerState.AUTH_REQUIRED:
-            if mode is EvMode.FAST:
-                return self._decision(
-                    round(maximum, 1),
-                    self._fixed_phase(config, current_phases),
-                    EvReason.FAST_WAIT,
-                    snapshot,
-                )
-            return self._decision(None, None, EvReason.AUTH_REQUIRED, snapshot)
+        if snapshot.state is ChargerState.AUTH_REQUIRED and mode is EvMode.FAST:
+            return self._decision(
+                round(maximum, 1),
+                self._fixed_phase(config, current_phases),
+                EvReason.FAST_WAIT,
+                snapshot,
+            )
+        # In de overige modi blijft de modus leidend: als smart/PV/PV+min wil
+        # laden, moet HEMS stroom blijven aanbieden ook als de lader nog op
+        # autorisatie wacht. De RAEDIAN start een nieuwe transactie pas als er
+        # een niet-nul stroomlimiet wordt geschreven; niets schrijven laat de
+        # lader in "wacht op autorisatie" hangen (dodelijke stilstand).
         if maximum + 1e-6 < minimum:
             return self._decision(0.0, None, EvReason.FUSE, snapshot)
 

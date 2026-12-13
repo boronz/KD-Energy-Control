@@ -9,7 +9,7 @@ from ...config import HemsConfig
 from ...core.domain import HouseState, PlanSlot, SafetyStatus
 from .actuator import EvActuator
 from .policy import EvPolicy
-from .types import EvDecision, EvHardware, EvReason, EvSnapshot
+from .types import ChargerState, EvDecision, EvHardware, EvReason, EvSnapshot
 
 
 class EvController:
@@ -79,7 +79,16 @@ class EvController:
 
     @staticmethod
     def _status_reason(decision: EvDecision) -> str:
-        return str(decision.reason)
+        reason = str(decision.reason)
+        if (
+            decision.state is ChargerState.AUTH_REQUIRED
+            and decision.current_a is not None
+            and float(decision.current_a) > 0.0
+            and "wacht op auto" not in reason
+        ):
+            # We bieden stroom aan, maar de lader/auto moet nog starten.
+            return f"{reason}; wacht op auto"
+        return reason
 
     def _apply_task_overrides(
         self,

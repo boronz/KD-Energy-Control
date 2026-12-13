@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.23**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.24**.
 
 ### Afgerond
 
@@ -134,6 +134,11 @@ Laatst bijgewerkt: **2026-12-12**, versie **1.146.0-beta.23**.
   waarschuwingslijst worden niet onnodig herbouwd. Live data gaat nog
   via polling; de renderer is losgekoppeld van formulierwaarden zodat SSE later
   alleen de transportlaag hoeft te vervangen.
+- **EV-autorisatiefix** in 1.146.0-beta.24: na een 0 A-stop kan de RAEDIAN
+  terugvallen naar "wacht op autorisatie". De policy blokkeerde in niet-`fast`-
+  modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
+  Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
+  (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
 - kernplanner, veiligheidslus, grootboek en EV-administratie;
 - Deye Remote Mode;
 - Solis S5/S6-plugin met moderne Remote Dispatch en experimentele legacy RC;

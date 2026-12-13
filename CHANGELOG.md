@@ -3,6 +3,24 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.24] — 2026-12-13
+
+### Opgelost
+
+- **Slim laden startte niet als de laadpaal op autorisatie wachtte.** De
+  RAEDIAN valt na een 0 A-stop (bijvoorbeeld `smart` buiten een laadblok) terug
+  naar de status `plugged_in_pending_auth`. De EV-policy stuurde in alle
+  niet-`fast`-modi géén stroom in die toestand, waardoor de laadpaal nachtenlang
+  in "wacht op autorisatie" bleef staan terwijl het plan wél laadblokken had
+  (in de nacht van 12 op 13 december: status 1 van 19:21 tot 05:08, geen enkel
+  EV-commando, terwijl elk plan 35 kWh inplande).
+- Vanaf nu blijft de **modus leidend**: `smart` biedt de geplande stroom aan
+  zodra er een laadblok is, `pv` bij voldoende overschot en `min_pv` altijd de
+  minimumstroom — ook als de lader nog op autorisatie wacht. `fast` deed dit al.
+  De statusregel toont dan `…; wacht op auto`.
+- Regressietests toegevoegd voor de policy (auth + plan/min_pv/PV) en de
+  controller (stroomaanbod bij een wachtende laadpaal).
+
 ## [1.146.0-beta.23] — 2026-12-12
 
 ### Gewijzigd

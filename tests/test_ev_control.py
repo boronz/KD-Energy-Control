@@ -161,11 +161,25 @@ def test_disconnected_sends_no_command() -> None:
     assert decision.reason is EvReason.DISCONNECTED
 
 
-def test_auth_required_blocks_pv_but_not_fast() -> None:
+def test_auth_required_does_not_block_charging_modes() -> None:
     snapshot = _snapshot(state=ChargerState.AUTH_REQUIRED)
-    pv_decision = _decide(EvPolicy(), _config("pv"), snapshot, _house(pv=5000.0))
-    assert pv_decision.current_a is None
-    assert pv_decision.reason is EvReason.AUTH_REQUIRED
+
+    # PV zonder overschot blijft wachten, maar blokkeert niet.
+    pv_wait = _decide(EvPolicy(), _config("pv"), snapshot, _house(pv=0.0))
+    assert pv_wait.current_a == 0.0
+    assert pv_wait.reason is EvReason.PV_WAIT
+
+    # PV+min biedt altijd minimumstroom aan; de lader kan daarmee starten.
+    min_pv = _decide(EvPolicy(), _config("min_pv"), snapshot, _house(pv=0.0))
+    assert min_pv.current_a == 6.0
+    assert min_pv.reason is EvReason.PV_MIN
+
+    # Slim biedt stroom aan zodra het plan een laadblok heeft.
+    smart = _decide(
+        EvPolicy(), _config("smart"), snapshot, _house(), plan_slot=_slot(16.0)
+    )
+    assert smart.current_a == 16.0
+    assert smart.reason is EvReason.SMART_CHARGE
 
     fast_decision = _decide(EvPolicy(), _config("fast"), snapshot, _house())
     assert fast_decision.current_a == 16.0
@@ -463,6 +477,40 @@ async def test_actuator_does_not_loop_on_unsupported_phase_switch() -> None:
         now=now + 1,
     )
     assert hardware.phases == [1]
+
+
+@pytest.mark.asyncio
+async def test_controller_offers_current_when_charger_waits_for_authorization() -> None:
+    hardware = FakeHardware()
+    controller = EvController(hardware)
+    config = _config("smart")
+    house = _house(
+        ev=EvState(
+            asset_id="ev",
+            connected=True,
+            current_a=0.0,
+            extra={
+                "connected": True,
+                "status_label": "plugged_in_pending_auth",
+                "status_code": 1,
+            },
+        )
+    )
+    now = datetime.now(UTC)
+    await controller.tick(
+        config=config, house=house, plan_slot=_slot(16.0), safety=SafetyStatus(), now=now
+    )
+    assert hardware.currents == [6.0]
+    assert "wacht op auto" in controller.status_reason
+
+    await controller.tick(
+        config=config,
+        house=house,
+        plan_slot=_slot(16.0),
+        safety=SafetyStatus(),
+        now=now + timedelta(seconds=5),
+    )
+    assert hardware.currents == [6.0, 16.0]
 
 
 # ---------------------------------------------------------------------------
