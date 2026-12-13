@@ -108,11 +108,11 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.152.0-beta.1**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.152.0**.
 
 ### Afgerond
 
-- **Drie planner-modi** in 1.152.0-beta.1: `cost_minimization`,
+- **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint) en
   `off`. De vijf niet-afgemaakte modi (piekbewaking, comfort, back-up, accu

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (beta)
 - **Datum:** 2026-12-13
-- **Versie:** 1.152.0-beta.1
+- **Versie:** 1.152.0
 - **Vervangt:** de presetroute in
   [ADR-002](../ADR-002-adaptive-planner.md#presets-en-doelconflicten) voor zover
   die als geïmplementeerd gold.

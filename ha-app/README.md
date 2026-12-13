@@ -1,8 +1,8 @@
 # KD Energy Control — Home Assistant App
 
-> **1.152.0-beta.1** — deze bèta brengt de planner terug tot drie modi:
+> **1.152.0** — deze release brengt de planner terug tot drie modi:
 > **Kostenminimalisatie**, **Zelfconsumptie** (samenvoeging van "Eigen zon" en
-> "Zelfvoorzienend") en de nieuwe stand **Uit**. De vijf niet-afgemaakte modi
+> "Zelfvoorzienend") en de stand **Uit**. De vijf niet-afgemaakte modi
 > (piekbewaking, comfort, back-up, accu sparen en max-power arbitrage) zijn
 > verwijderd. Bestaande configuraties migreren automatisch; de vergelijking
 > toont beide modi plus "geen slimme sturing". Zie de hoofd-`CHANGELOG.md` voor

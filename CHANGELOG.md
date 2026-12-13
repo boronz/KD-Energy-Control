@@ -3,6 +3,56 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.152.0] — 2026-12-13
+
+### Toegevoegd
+
+- **Drie planner-modi** in plaats van acht presets: kostenminimalisatie,
+  zelfconsumptie en de nieuwe stand **uit**. Zie
+  `docs/adr/ADR-005-drie-plannermodi.md`.
+- **Modus Uit**: geen plan en geen automatische sturing. De accu wordt aan de
+  omvormer overgedragen (local CT, of 0 W als de adapter die modus niet kent),
+  een slimme EV-sessie stopt, SG-Ready gaat naar normaal en curtailment wordt
+  opgeheven. Veiligheidslus, DLB, dead-man en grootboek blijven werken.
+- **`run_without_planner` per taak**: taken doen niets zolang de planner uit
+  staat, tenzij de gebruiker dat per automatisering aanzet.
+- **Vergelijking met geen slimme sturing**: beide modi plus een solver-vrije
+  nulmeting op dezelfde historie.
+
+### Gewijzigd
+
+- **Zelfconsumptie** vervangt "Eigen zon" en "Zelfvoorzienend": exportboete van
+  ten minste 2 ct/kWh, nooit accu-export en per kwartier local-CT/hold/setpoint
+  uit `battery_policy`. De kunstmatige importboete van 1 EUR/kWh is vervallen.
+- De strategiekeuze in de UI en Instellingen heeft drie opties met dezelfde
+  labels; de plan-kop toont "Planner uit" in plaats van een solverregel.
+- `/api/plan/presets` levert drie regels met `key`/`label`; `/api/plan` geeft
+  `plan: null` en `/api/plan/run` `ok: false` zolang de planner uit staat.
+- `StrategyProfile` is versmald tot de knoppen die de twee resterende modi
+  gebruiken.
+
+### Verwijderd
+
+- De vijf niet-afgemaakte modi `peak_guard`, `comfort`, `backup`,
+  `battery_health` en `max_power_arbitrage`, inclusief hun profielen en de
+  bijbehorende MILP- en heuristiektakken. Wat later terugkomt en onder welke
+  voorwaarden staat in ADR-005.
+
+### Opgelost
+
+- Bestaande configuraties met een verwijderde strategie migreren bij het laden;
+  een `config.json` met UTF-8 BOM wordt niet meer stil door de
+  standaardwaarden vervangen.
+- Historische plannen met een vervallen strategie laten de Plan-pagina en de
+  model-health niet meer falen.
+- Als de overdracht van de accu aan de omvormer bij "uit" mislukt, valt de
+  runtime terug op een expliciete 0 W in plaats van een oud setpoint te laten
+  staan.
+- De image-workflow bouwt nu op elke `beta/**`-branch, zodat een bèta-add-on
+  die een branch volgt ook echt een image heeft.
+
+De losse bètastappen staan in de entry 1.152.0-beta.1 hieronder.
+
 ## [1.152.0-beta.1] — 2026-12-13
 
 ### Toegevoegd
