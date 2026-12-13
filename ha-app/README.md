@@ -1,5 +1,10 @@
 # KD Energy Control — Home Assistant App
 
+> **1.151.0-beta.1** — deze bèta bevat de vernieuwde gegroepeerde
+> hoofdnavigatie, de opnieuw ingedeelde Instellingen-pagina en de verwijderde
+> Uitleg-pagina. Zie de hoofd-`CHANGELOG.md` voor details.
+
+
 Deze map is de complete, self-contained Home Assistant App. Bij een update haalt Home
 Assistant de kant-en-klare multi-arch image uit GitHub Container Registry
 (`ghcr.io/boronz/kd-energy-control-addon`, tag = `version`). De image wordt door
