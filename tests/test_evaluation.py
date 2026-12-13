@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from hems.core.domain import Plan, PlanSlot
+from hems.core.domain import Plan, PlanSlot, StrategyName
 from hems.core.evaluation import evaluate_latest_plan, evaluate_plan, evaluate_recent_execution
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC
@@ -111,6 +111,23 @@ def test_evaluate_latest_plan_serializes_from_store(tmp_path) -> None:
     assert evaluation.evaluated_slots == 2
     payload = evaluation.model_dump(mode="json")
     assert payload["slots"][0]["start"]
+
+
+def test_latest_plan_with_a_removed_strategy_stays_readable(tmp_path) -> None:
+    """Een plan van vóór 1.152.0 mag de Plan-pagina niet laten crashen."""
+    store = LedgerStore(Database(f"sqlite:///{tmp_path / 'legacy.db'}"))
+    plan = _plan()
+    store.save_plan(plan)
+    # Simuleer een rij die door een oudere release is geschreven.
+    store.db.execute(
+        "UPDATE plans SET strategy = ? WHERE plan_id = ?",
+        ("comfort", plan.plan_id),
+    )
+
+    loaded = store.latest_plan()
+
+    assert loaded is not None
+    assert loaded.strategy is StrategyName.COST_MINIMIZATION
 
 
 def test_recent_execution_uses_plan_that_was_active(tmp_path) -> None:
