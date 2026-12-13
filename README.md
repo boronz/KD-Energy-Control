@@ -98,6 +98,20 @@ de Docker-buildcache op de HA-machine volloopt. Lokaal bouwen kan nog via
 
 Een update duurt normaal 1–2 minuten (image pullen in plaats van lokaal bouwen).
 
+### Update niet zichtbaar?
+
+De App-image wordt door GitHub Actions gebouwd en naar GHCR gepubliceerd. Supervisor
+ververst zijn repository-cache niet altijd direct. Als een nieuwe versie niet in de
+Add-on Store verschijnt:
+
+1. Add-on Store → **⋮ → Check for updates** (of via SSH: `ha store reload`);
+2. Nog steeds niet? `ha supervisor restart` ververst de repository- en App-metadata.
+   De draaiende Apps blijven daarbij gewoon draaien.
+
+Een update bouwt de App niet meer lokaal: Supervisor pullt
+`ghcr.io/boronz/kd-energy-control-addon:<versie>`. Daardoor groeit de
+Docker-buildcache op de HA-machine niet meer.
+
 ### App-opties
 
 | Optie | Betekenis |
