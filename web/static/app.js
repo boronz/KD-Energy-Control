@@ -842,14 +842,14 @@ function renderOverviewPresets() {
   const results = state.presetResults || [];
   if (!results.length) {
     list.innerHTML = `<p class="muted">Nog niet vergeleken.</p>`;
-    $("#presetNote").textContent = "Vergelijk de actieve strategie met de vaste presets over de laatste dag.";
+    $("#presetNote").textContent = "Vergelijk de actieve modus met geen slimme sturing over de laatste dag.";
     return;
   }
   list.innerHTML = presetRowsHtml(results);
   const sorted = [...results].sort((a, b) => Number(a.optimized_cost_eur) - Number(b.optimized_cost_eur));
   if (sorted.length > 1) {
     const best = sorted[0];
-    $("#presetNote").textContent = `Goedkoopst: ${best.label} · ${euro(Number(sorted[sorted.length - 1].optimized_cost_eur) - Number(best.optimized_cost_eur))} verschil met de duurste preset.`;
+    $("#presetNote").textContent = `Goedkoopst: ${best.label} · ${euro(Number(sorted[sorted.length - 1].optimized_cost_eur) - Number(best.optimized_cost_eur))} verschil met de duurste variant.`;
   } else {
     $("#presetNote").textContent = "Maandlasten op basis van dezelfde historie.";
   }
@@ -1090,9 +1090,14 @@ function renderPlanChartMeta(stepMs = 3_600_000) {
     sub.textContent = `${hours} uur · per kwartier · schaal ±${num(planPowerLimitKw(), 0)} kW`;
   }
   const solver = $("#planSolverMeta");
-  if (solver) solver.textContent = `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
+  const strategy = state.status?.strategy || state.config?.optimizer?.strategy;
+  if (solver) {
+    solver.textContent = strategy === "off"
+      ? "Planner uit"
+      : `MILP ${num(Number(state.optimizer?.last_solve_ms || 0) / 1000, 1)} s`;
+  }
   const cost = $("#planForecastCost");
-  if (cost) cost.textContent = `verwacht ${euro(planCostEur())}`;
+  if (cost) cost.textContent = strategy === "off" ? "geen planning" : `verwacht ${euro(planCostEur())}`;
 }
 
 function renderPlanBars() {
@@ -1322,14 +1327,18 @@ function renderPlanRules() {
 function presetRowsHtml(results) {
   const active = state.status?.strategy || state.config?.optimizer?.strategy;
   const sorted = [...results].sort((left, right) => Number(left.optimized_cost_eur) - Number(right.optimized_cost_eur));
-  const chosen = sorted.find((row) => row.strategy === active);
+  const chosen = sorted.find((row) => row.key === active);
   const others = sorted.filter((row) => row !== chosen).slice(0, 2);
-  const rows = [chosen, ...others].filter(Boolean);
+  // Zonder actieve modus (planner uit) valt er niets te markeren; toon dan
+  // alle regels, inclusief de nulmeting, zodat de vergelijking zichtbaar blijft.
+  const rows = chosen ? [chosen, ...others] : sorted;
   const max = Math.max(...rows.map((row) => Number(row.optimized_cost_eur || 0)), 0.01);
   return rows.map((row) => {
     const width = Math.max(6, Math.min(100, (Number(row.optimized_cost_eur || 0) / max) * 100));
-    const isActive = row.strategy === active;
-    return `<div class="preset-row${isActive ? " active" : ""}"><span class="label">${esc(row.label)}${isActive ? " · actief" : ""}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
+    const isActive = row.key === active;
+    const baseline = row.key === "no_smart_control";
+    const suffix = isActive ? " · actief" : baseline ? " · nulmeting" : "";
+    return `<div class="preset-row${isActive ? " active" : ""}${baseline ? " baseline" : ""}"><span class="label">${esc(row.label)}${suffix}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
   }).join("");
 }
 
@@ -1337,7 +1346,8 @@ function renderPlanPresets() {
   const host = $("#presetComparison");
   if (!host) return;
   const meta = $("#planPresetMeta");
-  if (meta) meta.textContent = `plan · ${euro(planCostEur())}`;
+  const strategy = state.status?.strategy || state.config?.optimizer?.strategy;
+  if (meta) meta.textContent = strategy === "off" ? "planner uit" : `plan · ${euro(planCostEur())}`;
   const results = state.presetResults || [];
   if (!results.length) {
     host.innerHTML = `<p class="muted">Nog geen vergelijking.</p>`;
@@ -2883,6 +2893,13 @@ async function changeStrategy(strategy) {
     state.status.strategy = strategy;
     if (state.config) state.config.optimizer.strategy = strategy;
     updateStrategyUI();
+    if (strategy === "off") {
+      // De planner levert geen plan meer; een oud plan mag niet blijven staan.
+      state.plan = null;
+      toast("Planner staat uit. De veiligheidslus blijft actief.", "ok");
+      await refreshAll();
+      return;
+    }
     toast("Strategie gewijzigd. Nieuwe planning wordt berekend…", "ok");
     // De strategiewijziging alleen opslaan is niet genoeg: het bestaande
     // plan blijft anders van de oude strategie. Forceer daarom een nieuwe
@@ -7062,7 +7079,7 @@ function openTaskEditor(taskId, isNew) {
     state.tasks.editorNew = false;
   } else {
     state.tasks.draft = {
-      id: "", name: "", description: "", kind: "policy", enabled: true, priority: 50,
+      id: "", name: "", description: "", kind: "policy", enabled: true, run_without_planner: false, priority: 50,
       nodes: [], edges: [], cooldown_s: 0,
     };
     state.tasks.editorNew = true;
@@ -7106,7 +7123,13 @@ function renderTaskEditor() {
   }
   if (simBtn) simBtn.disabled = false;
   if (titleEl) titleEl.textContent = draft.name || (state.tasks.editorNew ? "Nieuwe regel" : "Naamloze regel");
-  if (savedEl) savedEl.textContent = `${draft.enabled ? "aan" : "gepauzeerd"} · ${draft.nodes.length} knopen`;
+  if (savedEl) {
+    const plannerOff = (state.status?.strategy || state.config?.optimizer?.strategy) === "off";
+    const gate = plannerOff
+      ? (draft.run_without_planner ? "planner uit · werkt wel" : "planner uit · inactief")
+      : (draft.enabled ? "aan" : "gepauzeerd");
+    savedEl.textContent = `${gate} · ${draft.nodes.length} knopen`;
+  }
   host.innerHTML = `
     <div class="task-editor">
       <div class="task-canvas-toolbar">
@@ -7355,13 +7378,16 @@ function renderTaskSettings(host, draft) {
           <input type="number" min="0" max="3600" step="5" data-task-field="cooldown" value="${num(draft.cooldown_s, 0)}">
         </label>` : ""}
         <label class="task-check"><input type="checkbox" data-task-field="enabled" ${draft.enabled ? "checked" : ""}> taak is actief</label>
+        <label class="task-check"><input type="checkbox" data-task-field="run_without_planner" ${draft.run_without_planner ? "checked" : ""}> ook actief als de planner uit staat</label>
       </div>
       <div class="inspector-actions">
         ${state.tasks.editorNew ? "" : `<button class="danger-btn compact" type="button" data-task-action="delete">Verwijderen</button>`}
       </div>
       <p class="form-note">${isEvent
         ? "Een gebeurtenis start bij de Als-kaart en vuurt één keer."
-        : "Een beleid wordt elke ronde opnieuw gevolgd."}</p>
+        : "Een beleid wordt elke ronde opnieuw gevolgd."} ${draft.run_without_planner
+        ? "Deze taak stuurt ook als de planner op Uit staat."
+        : "Staat de planner op Uit, dan doet deze taak niets."}</p>
     </div>`;
 }
 
@@ -7920,6 +7946,7 @@ function onEditorChange(event) {
     if (field === "priority") draft.priority = clamp(taskNumber(target.value, 50), 0, 100);
     else if (field === "cooldown") draft.cooldown_s = clamp(taskNumber(target.value, 0), 0, 3600);
     else if (field === "enabled") draft.enabled = target.checked;
+    else if (field === "run_without_planner") draft.run_without_planner = target.checked;
     return;
   }
   const cardId = target.dataset.cardId;
@@ -7978,6 +8005,7 @@ function taskPayload(task) {
     description: task.description || "",
     kind: task.kind,
     enabled: Boolean(task.enabled),
+    run_without_planner: Boolean(task.run_without_planner),
     priority: taskNumber(task.priority, 50),
     nodes: (task.nodes || []).map((node) => ({
       id: node.id,
