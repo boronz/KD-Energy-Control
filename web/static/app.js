@@ -166,6 +166,7 @@ function applyRole() {
   $("#adminLoginBtn")?.classList.toggle("hidden", admin);
   $("#adminLogoutBtn")?.classList.toggle("hidden", !admin);
   $$(".nav-btn[data-tab='instellingen']").forEach((button) => button.classList.toggle("hidden", !admin));
+  updateNavGroups();
   if (!admin && state.tab === "instellingen") {
     state.tab = "overzicht";
     if (location.hash === "#instellingen") location.hash = "overzicht";
@@ -203,7 +204,13 @@ function route() {
     resetSettingsDirty();
   }
   state.tab = tab;
-  $$(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === state.tab));
+  $$(".nav-btn").forEach((btn) => {
+    const active = btn.dataset.tab === state.tab;
+    btn.classList.toggle("active", active);
+    btn.toggleAttribute("aria-current", active ? "page" : false);
+  });
+  updateNavGroups();
+  closeNavGroups();
   $$(".tab-page").forEach((page) => page.classList.toggle("active", page.id === `tab-${state.tab}`));
   renderDeviceView();
   if (state.tab === "kosten") loadCosts();
@@ -224,9 +231,41 @@ function renderDeviceView() {
   $$("#tab-apparaten .subnav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.deviceView === view));
 }
 
+function closeNavGroups() {
+  $$(".nav-group").forEach((group) => {
+    group.classList.remove("open");
+    group.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded", "false");
+  });
+}
+
+function updateNavGroups() {
+  $$(".nav-group").forEach((group) => {
+    const active = [...group.querySelectorAll(".nav-btn")].some((btn) => btn.dataset.tab === state.tab);
+    group.classList.toggle("active", active);
+    group.querySelector(".nav-group-toggle")?.classList.toggle("active", active);
+  });
+}
+
 function initNav() {
   $$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.tab; }));
   $$(".subnav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.deviceView; }));
+  $$(".nav-group-toggle").forEach((toggle) => {
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const group = toggle.closest(".nav-group");
+      const open = !group.classList.contains("open");
+      closeNavGroups();
+      group.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".nav-group")) closeNavGroups();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeNavGroups();
+  });
+  $$(".nav-group .nav-btn").forEach((btn) => btn.addEventListener("click", closeNavGroups));
   window.addEventListener("hashchange", route);
   $("#refreshBtn").addEventListener("click", () => refreshAll(true));
   $("#systemRefreshBtn")?.addEventListener("click", loadSystem);

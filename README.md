@@ -279,7 +279,7 @@ respectievelijk 100 kwartieren opleveren.
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
 | Instellingen | Gegroepeerde tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Apparaten & adapters, Koppelingen en Laadvergoeding & ERE. Gevorderde opties zitten ingeklapt; wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
-De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
+De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar Instellingen. De interface is een licht designsysteem (warm neutraal, groen accent, 4px-raster)
 met een vaste topbar en per scherm een hoofdkolom met een rail van 360px. Er is
 geen themakeuze meer: de donkere variant is vervallen.
 

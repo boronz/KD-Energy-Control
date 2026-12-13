@@ -145,7 +145,9 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.151.0-beta.1**.
   dirty-indicator per tab, undo en een waarschuwing bij het verlaten met
   niet-opgeslagen wijzigingen. `grid.connection` en `optimizer.dry_run` zijn
   uit de UI gehaald. De pagina Apparaten blijft voor uitlezen en besturen;
-  configureren gebeurt in Instellingen.
+  configureren gebeurt in Instellingen. De hoofdnavigatie is gegroepeerd in
+  dropdowns (Energie, Beheer) met een aparte instellingen-snelkoppeling, zodat
+  alle pagina's ook op mobiel bereikbaar blijven.
 - **Stabiele release 1.150.0** bundelt de EV-herbouw, curve-DLB,
   live-UI en prebuilt add-on-images, en behoudt de full-power-laadblokken
   (`optimizer.prefer_full_power`) uit main.

@@ -1385,3 +1385,56 @@ input[type="file"] { font-size: 12px; }
   .settings-nav-group { display: none; }
   .settings-nav button { flex: 0 0 auto; white-space: nowrap; }
 }
+
+/* 27. Gegroepeerde hoofdnavigatie ------------------------------------------ */
+.main-nav { overflow: visible; gap: 4px; }
+.nav-group { position: relative; }
+.nav-group-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 140ms ease, color 140ms ease;
+}
+.nav-group-toggle:hover { background: var(--panel-2); color: var(--text); }
+.nav-group-toggle.active, .nav-group-toggle[aria-expanded="true"] { background: var(--panel-3); color: var(--text-strong); font-weight: 600; }
+.nav-caret { font-size: 10px; color: var(--muted-2); line-height: 1; }
+.nav-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+  z-index: 90;
+}
+.nav-group.open .nav-dropdown { display: block; animation: fadein 120ms ease; }
+.nav-dropdown-right { left: auto; right: 0; }
+.nav-dropdown .nav-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.nav-settings-shortcut { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.nav-settings-shortcut.active { background: var(--panel-3); color: var(--text-strong); }
+@media (max-width: 860px) {
+  .main-nav { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+  .nav-group { position: static; }
+  .nav-dropdown, .nav-dropdown-right { left: 0; right: 0; top: calc(100% + 4px); min-width: 0; }
+}
+@media (max-width: 520px) {
+  .nav-settings-shortcut { display: none; }
+}

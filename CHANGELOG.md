@@ -12,6 +12,10 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
   sticky opslaanbalk, dirty-indicator per tab, undo en een waarschuwing bij
   het verlaten met niet-opgeslagen wijzigingen. De indeling is responsief voor
   mobiel gebruik.
+- **Hoofdnavigatie gegroepeerd**: Overzicht, Energie (Plan/Grootboek),
+  Apparaten en Beheer (Taken/Systeem/Instellingen) met dropdowns. Instellingen
+  is daarnaast altijd bereikbaar via een tandwielknop naast Vernieuwen; op
+  mobiel blijven alle groepen in één rij zichtbaar.
 - Uitleg-pagina verwijderd; de uitleg staat nu in de relevante schermen en
   documentatie.
 - `grid.connection` en `optimizer.dry_run` zijn uit de UI verwijderd;
@@ -20,8 +24,9 @@ Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 
 ### Opgelost
 
-- De Instellingen-pagina oogt rustiger en houdt de configuratie en de
-  Apparaten-pagina (uitlezen/besturen) gescheiden.
+- De Instellingen-pagina houdt de configuratie en de Apparaten-pagina
+  (uitlezen/besturen) gescheiden; de gegroepeerde menubalk voorkomt dat
+  pagina's buiten beeld raken op smalle schermen.
 
 ## [1.150.0] — 2026-12-13
 

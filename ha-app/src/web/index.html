@@ -22,12 +22,26 @@
     </a>
     <nav class="main-nav" aria-label="Hoofdnavigatie">
       <button class="nav-btn active" data-tab="overzicht" type="button">Overzicht</button>
-      <button class="nav-btn" data-tab="planning" type="button">Plan</button>
-      <button class="nav-btn" data-tab="kosten" type="button">Grootboek</button>
-      <button class="nav-btn" data-tab="taken" type="button">Taken</button>
+      <div class="nav-group">
+        <button class="nav-group-toggle" type="button" aria-haspopup="true" aria-expanded="false">
+          Energie <span class="nav-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-dropdown" role="menu">
+          <button class="nav-btn" data-tab="planning" type="button" role="menuitem">Plan</button>
+          <button class="nav-btn" data-tab="kosten" type="button" role="menuitem">Grootboek</button>
+        </div>
+      </div>
       <button class="nav-btn" data-tab="apparaten" type="button">Apparaten</button>
-      <button class="nav-btn" data-tab="systeem" type="button">Systeem</button>
-      <button class="nav-btn" data-tab="instellingen" type="button">Instellingen</button>
+      <div class="nav-group">
+        <button class="nav-group-toggle" type="button" aria-haspopup="true" aria-expanded="false">
+          Beheer <span class="nav-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-dropdown nav-dropdown-right" role="menu">
+          <button class="nav-btn" data-tab="taken" type="button" role="menuitem">Taken</button>
+          <button class="nav-btn" data-tab="systeem" type="button" role="menuitem">Systeem</button>
+          <button class="nav-btn" data-tab="instellingen" type="button" role="menuitem">Instellingen</button>
+        </div>
+      </div>
     </nav>
     <div class="topbar-tools">
       <span class="chip chip-loop" id="loopChip"><span class="dot"></span><span id="loopLabel">Lus —</span></span>
@@ -37,6 +51,9 @@
       <button class="secondary-btn compact" type="button" id="adminLoginBtn">Beheerder</button>
       <button class="secondary-btn compact hidden" type="button" id="adminLogoutBtn">Uitloggen</button>
       <button class="primary-btn" type="button" id="runPlanBtn">Plan opnieuw</button>
+      <button class="icon-btn nav-btn nav-settings-shortcut" data-tab="instellingen" type="button" title="Instellingen" aria-label="Instellingen">
+        <svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm7.4-2.1.1-1.1-.1-1.1 2-1.6-2-3.4-2.4 1a8 8 0 0 0-1.9-1.1L14.8 2h-3.6l-.3 2.6a8 8 0 0 0-1.9 1.1l-2.4-1-2 3.4 2 1.6-.1 1.1.1 1.1-2 1.6 2 3.4 2.4-1a8 8 0 0 0 1.9 1.1l.3 2.6h3.6l.3-2.6a8 8 0 0 0 1.9-1.1l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
       <button class="icon-btn" id="refreshBtn" title="Verversen" aria-label="Verversen">
         <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
