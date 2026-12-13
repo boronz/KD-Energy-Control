@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.26">
-  <script src="static/api-client.js?v=1.146.0-beta.26" defer></script>
-  <script src="static/app.js?v=1.146.0-beta.26" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.146.0-beta.27">
+  <script src="static/api-client.js?v=1.146.0-beta.27" defer></script>
+  <script src="static/app.js?v=1.146.0-beta.27" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -130,7 +130,9 @@
             <div class="safety-phases" id="safetyPhases"></div>
             <div class="safety-rows">
               <div class="safety-row"><span>Ruimte per fase</span><strong id="safetyHeadroom">—</strong></div>
-              <div class="safety-row"><span>DLB · verlaagt eerst EV</span><strong id="safetyDlb">—</strong></div>
+              <div class="safety-row"><span>DLB-start</span><strong id="safetyStart">—</strong></div>
+              <div class="safety-row"><span>Noodafschakeling</span><strong id="safetyCutoff">—</strong></div>
+              <div class="safety-row"><span>Stand beveiliging</span><strong id="safetyDlb">—</strong></div>
               <div class="safety-row"><span>Watchdog · dead-man</span><strong id="safetyWatchdog">—</strong></div>
             </div>
             <p class="safety-note" id="safetyNote"></p>
@@ -879,13 +881,23 @@
                 <label><span>Netbeheerder</span><select data-config="grid.operator"><option value="liander">Liander</option><option value="enexis">Enexis</option><option value="stedin">Stedin</option><option value="custom">Anders</option></select></label>
                 <label><span>Aansluiting</span><input type="text" data-config="grid.connection"></label>
                 <label><span>Fasen</span><select data-config="grid.phases"><option value="1">1-fase</option><option value="3">3-fase</option></select></label>
-                <label><span>Hoofdzekering (A)</span><input type="number" step="1" data-config="grid.fuse_a"></label>
-                <label><span>Veiligheidsmarge (A)</span><input type="number" step="0.5" data-config="grid.safety_margin_a"></label>
-                <label><span>DLB-wachttijd (s)</span><input type="number" step="0.5" min="0" max="120" data-config="safety.dlb_overload_delay_s"></label>
-                <label><span>DLB-noodgrens extra (A)</span><input type="number" step="0.5" min="0.5" max="20" data-config="safety.dlb_emergency_extra_a"></label>
-                <label><span>DLB maximale wachttijd (s)</span><input type="number" step="1" min="0" max="120" data-config="safety.dlb_overload_max_s"></label>
+                <label><span>Hoofdzekering (A)</span><input type="number" step="1" min="5" max="200" data-config="grid.fuse_a"></label>
+                <label><span>Planlimiet (A per fase)</span><input type="number" step="0.5" min="1" placeholder="auto = zekering − 1 A" data-config="grid.plan_limit_a"></label>
+                <label><span>Beveiligingskarakteristiek</span><select data-config="grid.protection_curve"><option value="B">B (automaat)</option><option value="C">C (automaat)</option><option value="D">D (automaat)</option><option value="gG">gG (hoofdzekering)</option></select></label>
+                <label><span>Meterkasttemperatuur (°C)</span><input type="number" step="1" min="0" max="60" data-config="grid.ambient_c"></label>
               </div>
-              <p class="form-note">De veiligheidslaag gebruikt hoofdzekering minus marge als harde grens per fase. Bij een kleine overbelasting wacht DLB de ingestelde tijd op bevestiging; bij een grotere overschrijding dan de noodgrens grijpt hij direct in. Na de maximale wachttijd gaat de EV naar 0 A.</p>
+              <div class="form-grid">
+                <label><span>DLB-start (A gemeten)</span><input type="number" step="0.1" min="1" placeholder="auto = zekering + 0,5 A" data-config="safety.dlb_start_a"></label>
+                <label><span>Noodafschakeling (A gemeten)</span><input type="number" step="0.1" min="1" placeholder="auto = zekering + 2 A" data-config="safety.emergency_cutoff_a"></label>
+                <label><span>Herstelmarge onder noodrem (A)</span><input type="number" step="0.1" min="0" data-config="safety.emergency_release_margin_a"></label>
+                <label><span>Wachttijd herstel (s)</span><input type="number" step="1" min="0" max="600" data-config="safety.emergency_release_s"></label>
+                <label><span>Lasten stabiel (s)</span><input type="number" step="1" min="0" max="600" data-config="safety.recovery_loads_stable_s"></label>
+                <label><span>EV minimum stabiel (s)</span><input type="number" step="1" min="0" max="600" data-config="safety.recovery_ev_min_s"></label>
+                <label><span>EV-stap (A)</span><input type="number" step="0.1" min="0.1" max="5" data-config="safety.recovery_ev_step_a"></label>
+                <label><span>EV-stapinterval (s)</span><input type="number" step="0.5" min="0.5" max="60" data-config="safety.recovery_ev_step_s"></label>
+                <label><span>Max. herstelwachttijd (s)</span><input type="number" step="1" min="30" max="900" data-config="safety.recovery_backoff_max_s"></label>
+              </div>
+              <p class="form-note">De planner plant tot de planlimiet (standaard zekering − 1 A, dus 24 A bij 3×25 A). De DLB begint bij te sturen bij de DLB-start (standaard 25,5 A gemeten) en schakelt bij de noodafschakeling (standaard 27 A) alle aanstuurbare verbruikers naar 0. Daarna herstelt HEMS gefaseerd: eerst warmtepomp en slimme stekkers, dan de EV op minimumstroom met een ramp, en pas daarna de batterij. Een accu die ontlaadt of teruglevert blijft bij de noodafschakeling draaien.</p>
             </div>
 
             <div class="settings-group">

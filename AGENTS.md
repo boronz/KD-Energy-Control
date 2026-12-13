@@ -108,7 +108,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.26**.
+Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.27**.
 
 ### Afgerond
 
@@ -139,6 +139,10 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.146.0-beta.26**.
   modi elke stroom in die toestand, waardoor Slim na een nacht niet startte.
   Nu blijven `smart` (bij een laadblok), `pv` (bij overschot) en `min_pv`
   (altijd minimum) stroom aanbieden; de status toont `…; wacht op auto`.
+- **Beveiligings-UI** in 1.146.0-beta.27: Instellingen → Algemeen & net
+  bevat planlimiet, curve, meterkasttemperatuur, DLB-start, noodafschakeling
+  en de herstelinstellingen; het Veiligheidslus-paneel toont DLB-start,
+  noodrem en herstelfase. De oude marge-/DLB-velden zijn uit de UI verwijderd.
 - **DLB-curve en noodafschakeling** in 1.146.0-beta.26: DLB start bij
   25,5 A gemeten, noodafschakeling bij 27 A (alles aanstuurbaar → 0, accu-
   ontlading uitgezonderd). Herstel gaat in de volgorde warmtepomp/stekkers →

@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.146.0-beta.27] — 2026-12-13
+
+### Gewijzigd
+
+- **Instellingen → Algemeen & net** toont de nieuwe beveiligingsvelden:
+  planlimiet, curve (B/C/D/gG), meterkasttemperatuur, DLB-start,
+  noodafschakeldrempel en alle herstelinstellingen. De vervallen velden
+  (veiligheidsmarge en de oude DLB-wachttijden) zijn uit de UI verwijderd.
+- **Veiligheidslus-paneel** toont nu de DLB-start, de noodafschakeldrempel en
+  de stand van de beveiliging (inactief, DLB actief, noodafschakeling met
+  herstelfase). De badge in de topbar toont "noodafschakeling" bij een
+  noodrem.
+- API-test toegevoegd voor het opslaan van de nieuwe net-/beveiligingsvelden.
+
 ## [1.146.0-beta.26] — 2026-12-13
 
 ### Gewijzigd

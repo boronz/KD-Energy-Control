@@ -629,9 +629,20 @@ function renderSafetyCard(status = state.status, currents = null, limit = null) 
       return `<div class="safety-phase"><span class="name">L${index + 1}</span><span class="track"><i class="${cls}" style="width:${width}%"></i></span><span class="val">${num(value, 1)} A</span></div>`;
     }).join("")
     : `<p class="muted small">Geen fasemeting.</p>`;
-  $("#safetyHeadroom").textContent = `${num(safety.headroom_a, 1)} A · grens ${num(fuse, 0)} A`;
+  const start = Number(safety.dlb_start_a || fuse + 0.5);
+  const cutoff = Number(safety.emergency_cutoff_a || fuse + 2);
+  $("#safetyHeadroom").textContent = `${num(safety.headroom_a, 1)} A · DLB-grens ${num(start, 1)} A`;
+  $("#safetyStart").textContent = `${num(start, 1)} A`;
+  $("#safetyCutoff").textContent = `${num(cutoff, 1)} A`;
   const ev = status?.house?.ev;
-  $("#safetyDlb").textContent = safety.dlb_active ? `actief${ev ? ` · ${num(ev.current_a, 1)} A` : ""}` : "inactief";
+  const recoveryLabels = { wait: "wacht op afkoeling", loads: "lasten herstellen", ev_min: "EV op minimum", ev_ramp: "EV ramp omhoog", done: "herstel klaar" };
+  if (safety.emergency_active) {
+    $("#safetyDlb").textContent = `noodafschakeling · ${recoveryLabels[safety.recovery_phase] || "actief"}`;
+  } else if (safety.dlb_active) {
+    $("#safetyDlb").textContent = `DLB actief${ev ? ` · ${num(ev.current_a, 1)} A` : ""}`;
+  } else {
+    $("#safetyDlb").textContent = "inactief";
+  }
   $("#safetyWatchdog").textContent = `${num(watchdog.age_s, 0)} s · ${watchdog.ok === false ? "verouderd" : "in orde"}`;
   const note = (status?.warnings || [])[0] || safety.last_action || "";
   const noteEl = $("#safetyNote");
@@ -1479,8 +1490,13 @@ function renderStatus(status) {
   renderOverviewFooter(status);
   renderCurrentPrice();
 
-  $("#safetyState").textContent = status.safety?.dlb_active ? "actief grijpt in" : "rustig";
-  $("#safetyState").className = status.safety?.dlb_active ? "neg" : "pos";
+  const safetyEmergency = Boolean(status.safety?.emergency_active);
+  $("#safetyState").textContent = safetyEmergency
+    ? "noodafschakeling"
+    : status.safety?.dlb_active
+      ? "actief grijpt in"
+      : "rustig";
+  $("#safetyState").className = safetyEmergency ? "neg" : status.safety?.dlb_active ? "warn" : "pos";
   $("#watchdogState").textContent = status.watchdog?.triggered ? "dead-man actief" : status.watchdog?.ok === false ? "verouderd" : "in orde";
   $("#watchdogState").className = status.watchdog?.triggered ? "neg" : "pos";
   const adapters = Object.entries(status.adapters || {});

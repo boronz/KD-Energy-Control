@@ -307,6 +307,27 @@ def test_ev_switch_phases_endpoint_updates_config(tmp_path) -> None:
         assert invalid.status_code == 422
 
 
+def test_grid_protection_config_roundtrip(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        config = runtime.config.model_dump(mode="json")
+        config["grid"]["plan_limit_a"] = 23.5
+        config["grid"]["protection_curve"] = "gG"
+        config["grid"]["ambient_c"] = 30.0
+        config["safety"]["dlb_start_a"] = 26.0
+        config["safety"]["emergency_cutoff_a"] = 28.0
+        config["safety"]["recovery_ev_step_a"] = 0.5
+        response = client.put("/api/config", json=config)
+        assert response.status_code == 200
+        saved = runtime.config
+        assert saved.grid.plan_limit_a == 23.5
+        assert saved.grid.protection_curve == "gG"
+        assert saved.grid.ambient_c == 30.0
+        assert saved.safety.dlb_start_a == 26.0
+        assert saved.safety.emergency_cutoff_a == 28.0
+        assert saved.safety.recovery_ev_step_a == 0.5
+
+
 def test_vehicle_profiles_api(tmp_path) -> None:
     client, runtime, _ = make_client(tmp_path)
     with client:
