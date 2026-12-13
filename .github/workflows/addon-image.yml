@@ -2,7 +2,9 @@ name: addon-image
 
 on:
   push:
-    branches: [main, beta/tasks]
+    # Elke beta-branch bouwt zijn eigen image-tag, zodat een bèta-add-on die
+    # een branch volgt (repo-URL met #branch) ook echt een image heeft.
+    branches: [main, "beta/**"]
     paths:
       - "ha-app/**"
       - ".github/workflows/addon-image.yml"
