@@ -1173,7 +1173,19 @@ def create_app(
     @app.post("/api/plan/run")
     async def run_plan() -> dict[str, Any]:
         plan = await runtime.run_optimizer()
-        return {"ok": plan is not None, "plan": _model(plan), "optimizer": _model(runtime.optimizer_status)}
+        message = ""
+        if plan is None:
+            message = (
+                "Planner staat uit."
+                if runtime.config.optimizer.strategy is StrategyName.OFF
+                else "Geen plan berekend."
+            )
+        return {
+            "ok": plan is not None,
+            "plan": _model(plan),
+            "optimizer": _model(runtime.optimizer_status),
+            "message": message,
+        }
 
     # ------------------------------------------------------------------
     # Apparaten

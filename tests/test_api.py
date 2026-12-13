@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from hems.api.app import create_app
 from hems.config import DEFAULT_CONFIG, VERSION, Settings
-from hems.core.domain import AssetKind, AssetState
+from hems.core.domain import AssetKind, AssetState, StrategyName
 from hems.core.home_model import HomeModel, HomeModelStore
 from hems.core.ledger import LedgerStore
 from hems.core.timeutil import UTC
@@ -159,6 +159,29 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
             "Zelfconsumptie",
             "Geen slimme sturing",
         ]
+
+
+def test_strategy_endpoint_supports_off_and_returns_no_plan(tmp_path) -> None:
+    client, runtime, _ = make_client(tmp_path)
+    with client:
+        response = client.put("/api/strategy", json={"strategy": "off"})
+        assert response.status_code == 200
+        assert runtime.config.optimizer.strategy is StrategyName.OFF
+
+        plan = client.get("/api/plan").json()
+        assert plan["plan"] is None
+        assert plan["optimizer"]["solver"] == "off"
+        assert plan["optimizer"]["strategy"] == "off"
+
+        run = client.post("/api/plan/run").json()
+        assert run["ok"] is False
+        assert run["message"] == "Planner staat uit."
+
+        status = client.get("/api/status").json()
+        assert status["strategy"] == "off"
+
+        # Een verwijderde strategie is geen geldige waarde meer.
+        assert client.put("/api/strategy", json={"strategy": "comfort"}).status_code == 422
 
 
 def test_forecast_status_without_forecast(tmp_path) -> None:
