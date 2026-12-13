@@ -111,6 +111,10 @@ def test_ev_never_charges_from_battery_when_disabled(use_milp: bool) -> None:
 def test_ev_battery_support_allows_discharge_and_keeps_energy() -> None:
     allowed = build_day(allow_battery=True)
     blocked = build_day(allow_battery=False)
+    # Deze test isoleert het effect van accu-ondersteuning; de full-power-
+    # voorkeur is een aparte optimalisatie-optie.
+    allowed.params.prefer_full_power = False
+    blocked.params.prefer_full_power = False
     plan_allowed = optimize(allowed)
     plan_blocked = optimize(blocked)
     assert ev_energy_kwh(allowed, plan_allowed) == pytest.approx(

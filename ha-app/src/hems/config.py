@@ -717,6 +717,11 @@ class OptimizerConfig(BaseModel):
     #: Standaard uit; dit is een climatologie, geen weersvoorspelling.
     use_learned_pv_profile: bool = False
     self_consumption_weight_eur_kwh: float = 0.0
+    #: Laad EV en batterij bij voorkeur in volledige vermogensblokken in de
+    #: goedkoopste kwartieren, in plaats van gedeeltelijk over meer kwartieren.
+    prefer_full_power: bool = True
+    #: Boete op deelbelasting waarmee de volledige-blokvoorkeur wordt afgedwongen.
+    full_power_penalty_eur_kwh: float = 1.0
     peak_penalty_eur_kw: float = 0.0
     soft_constraint_penalty_eur_kwh: float = 50.0
     allow_curtailment: bool = True
@@ -725,24 +730,20 @@ class OptimizerConfig(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _drop_legacy_and_cross_branch(cls, data: Any) -> Any:
-        """Verwijder velden die niet op deze branch bestaan.
+        """Verwijder vervallen velden uit oude configuraties."""
 
-        ``horizon_h`` is vervallen. ``prefer_full_power`` en
-        ``full_power_penalty_eur_kwh`` horen bij de full-power-branch. Een
-        back-up van een andere branch mag de start hier niet blokkeren; de
-        waarden worden genegeerd en blijven in het configuratiebestand staan
-        totdat de gebruiker opslaat.
-        """
         if not isinstance(data, dict):
             return data
         data = dict(data)
-        for key in (
-            "horizon_h",
-            "prefer_full_power",
-            "full_power_penalty_eur_kwh",
-        ):
-            data.pop(key, None)
+        data.pop("horizon_h", None)
         return data
+
+    @field_validator("full_power_penalty_eur_kwh")
+    @classmethod
+    def _full_power_penalty(cls, value: float) -> float:
+        if not 0.0 <= value <= 100.0:
+            raise ValueError("volledige-blokboete moet tussen 0 en 100 EUR/kWh liggen")
+        return value
 
     @field_validator("interval_s")
     @classmethod

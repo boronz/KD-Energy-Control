@@ -314,17 +314,20 @@ def test_tasks_config_rejects_invalid_values() -> None:
         HemsConfig.model_validate(data)
 
 
-def test_config_from_other_branch_is_migrated(tmp_path: Path) -> None:
-    """Een back-up van de full-power-branch mag de start niet blokkeren."""
+def test_full_power_fields_from_main_are_supported(tmp_path: Path) -> None:
+    """Configuraties met de full-power-velden van main blijven bruikbaar."""
     data = DEFAULT_CONFIG.model_dump(mode="json")
     data["optimizer"]["prefer_full_power"] = True
     data["optimizer"]["full_power_penalty_eur_kwh"] = 2.5
     config = HemsConfig.model_validate(data)
     assert config.optimizer.peak_penalty_eur_kw == 0.0
-    assert not hasattr(config.optimizer, "prefer_full_power")
+    assert config.optimizer.prefer_full_power is True
+    assert config.optimizer.full_power_penalty_eur_kwh == 2.5
     path = tmp_path / "config.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     loaded = load_config(path)
+    assert loaded.optimizer.prefer_full_power is True
+    assert loaded.optimizer.full_power_penalty_eur_kwh == 2.5
     assert loaded.optimizer.interval_s == DEFAULT_CONFIG.optimizer.interval_s
 
 

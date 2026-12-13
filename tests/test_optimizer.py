@@ -497,3 +497,35 @@ def test_max_power_arbitrage_only_uses_full_battery_blocks() -> None:
     assert discharges
     assert all(abs(value - 5000.0) < 1.0 for value in charges)
     assert all(abs(value - 5000.0) < 1.0 for value in discharges)
+
+
+def test_prefer_full_power_charges_ev_in_full_blocks() -> None:
+    data = _build_case(ev=True, ev_soc=30.0, ev_target=35.0)
+    data.params.ev_target_soc_pct = 35.0
+    data.params.prefer_full_power = True
+    data.params.full_power_penalty_eur_kwh = 1.0
+    plan = optimize(data)
+    max_power = (
+        data.params.ev_max_current_a
+        * data.params.ev_voltage_v
+        * data.params.ev_phases
+    )
+    active = [slot.ev_power_w for slot in plan.slots if slot.ev_power_w > 1.0]
+    assert active
+    assert all(abs(value - max_power) < 1.0 for value in active)
+
+
+def test_prefer_full_power_charges_battery_in_full_blocks() -> None:
+    data = _build_case(battery=True, ev=False)
+    data.params.prefer_full_power = True
+    data.params.full_power_penalty_eur_kwh = 1.0
+    data.params.battery_allow_grid_charge = True
+    data.params.battery_grid_charge_tax_ack = True
+    data.params.battery_max_charge_price_eur_kwh = 1.0
+    data.params.battery_target_kwh = 7.0
+    data.params.battery_target_index = 8
+    data.params.battery_target_hard = True
+    plan = optimize(data)
+    active = [slot.battery_charge_w for slot in plan.slots if slot.battery_charge_w > 1.0]
+    assert active
+    assert all(abs(value - 5000.0) < 1.0 for value in active)
