@@ -1438,3 +1438,57 @@ input[type="file"] { font-size: 12px; }
 @media (max-width: 520px) {
   .nav-settings-shortcut { display: none; }
 }
+
+/* 28. Grootboek: boekingen, samenvatting en energiestroom ------------------- */
+.cost-toolbar { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.cost-ledger-panel .panel-head { margin-bottom: 10px; }
+.ledger-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.ledger-toolbar select, .ledger-toolbar input[type="search"] { height: 32px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font-size: 12px; padding: 0 10px; }
+.ledger-toolbar select { min-width: 180px; }
+.ledger-toolbar input[type="search"] { flex: 1 1 220px; max-width: 340px; }
+.cost-ledger-table td { font-size: 12px; padding-top: 8px; padding-bottom: 8px; }
+.cost-ledger-table td:first-child { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cost-ledger-table td:nth-child(2) strong { font-weight: 500; color: var(--text-strong); }
+.cost-ledger-table tbody tr:hover { background: var(--panel-2); }
+.ledger-dir { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 2px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; }
+.ledger-dir.in { color: #1b6e5a; background: var(--accent-soft); }
+.ledger-dir.out { color: var(--purple); background: #f0ebff; }
+.cost-ledger-table .status-pill { font-size: 10px; padding: 2px 7px; }
+.cost-energy-plot { height: 230px; }
+.plan-bars .seg.net { background: #7ba7c4; }
+.plan-bars .seg.solar { background: #d9a514; }
+.plan-bars .seg.battery-pos { background: #4e9c86; }
+.plan-bars .seg.battery-neg { background: #6aa9c9; }
+.plan-bars .seg.house { background: #b8b2ab; }
+.plan-bars .seg.ev { background: #4b7bec; }
+.plan-bars .seg.hp { background: #a3611c; }
+.plan-bars .seg.export { background: #9b7ad6; }
+.cost-summary-body { display: flex; flex-direction: column; gap: 2px; }
+.cost-summary-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.cost-summary-row:first-child { border-top: 0; padding-top: 0; }
+.cost-summary-row span { color: var(--muted); font-size: 12px; }
+.cost-summary-row strong { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cost-summary-row small { grid-column: 2; text-align: right; color: var(--muted); font-size: 11px; }
+.cost-summary-total { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0 4px; margin-top: 4px; border-top: 1px solid var(--line-strong); }
+.cost-summary-total span { color: var(--text); font-size: 12px; }
+.cost-summary-total strong { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.cost-check-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.cost-check-row:first-child { border-top: 0; }
+.cost-check-row span { color: var(--muted); }
+.cost-check-row strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cost-insights > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel-2); }
+.cost-insights > div span { font-size: 11px; color: var(--muted); }
+.cost-insights > div strong { font-size: 12px; color: var(--text-strong); }
+.cost-category-row { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+.cost-category-row > span:first-child { grid-column: 1; grid-row: 1; }
+.cost-category-row > strong { grid-column: 2; grid-row: 1; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cost-category-row > small { grid-column: 3; grid-row: 1; font-size: 10px; color: var(--muted); text-align: right; }
+.cost-category-row .cost-bar-track { grid-column: 1 / -1; grid-row: 2; }
+.cost-bar-track i.blue { background: #7ba7c4; }
+.cost-bar-track i.purple { background: #9b7ad6; }
+.cost-bar-track i.green { background: var(--accent); }
+.cost-bar-track i.amber { background: var(--amber); }
+@media (max-width: 860px) {
+  .cost-energy-plot { height: 190px; }
+  .ledger-toolbar input[type="search"] { max-width: none; }
+}

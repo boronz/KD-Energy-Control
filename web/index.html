@@ -8,9 +8,9 @@
   <title>KD Energy Control</title>
   <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="static/styles.css?v=1.151.0-beta.1">
-  <script src="static/api-client.js?v=1.151.0-beta.1" defer></script>
-  <script src="static/app.js?v=1.151.0-beta.1" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=1.151.0-beta.2">
+  <script src="static/api-client.js?v=1.151.0-beta.2" defer></script>
+  <script src="static/app.js?v=1.151.0-beta.2" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -553,10 +553,18 @@
       </div>
     </section>
 
-    <!-- ================= KOSTEN ================= -->
+    <!-- ================= GROOTBOEK ================= -->
     <section class="tab-page" id="tab-kosten">
       <div class="page-head">
-        <div><p class="eyebrow">Financieel</p><h1>Grootboek</h1><p class="lede">Netto kosten, opbrengsten en verbruik per dag, week, maand of jaar.</p></div>
+        <div>
+          <p class="eyebrow">Financieel</p>
+          <h1>Grootboek</h1>
+          <p class="lede">Waar ging je energie naartoe, op welk moment en wat kostte het? Inclusief EV, teruglevering, accu en vaste kosten.</p>
+        </div>
+        <div class="head-actions">
+          <span class="status-pill" id="costBookingsCount">— boekingen</span>
+          <button class="secondary-btn" type="button" id="costExportCsv">Export CSV</button>
+        </div>
       </div>
 
       <div class="cost-toolbar">
@@ -586,43 +594,71 @@
             <div class="metric"><span>t.o.v. vorige</span><strong id="costKpiDelta">—</strong><small id="costKpiDeltaSub">—</small></div>
           </div>
 
-          <div class="split-grid wide-left">
-            <article class="panel chart-panel">
-              <div class="panel-head"><div><h2>Kostenverloop</h2><p id="costChartSub">Netto kosten per periode</p></div><div class="segmented small" id="costMetrics"><button type="button" data-cost-metric="total_eur" class="active">Netto</button><button type="button" data-cost-metric="import_eur">Import</button><button type="button" data-cost-metric="export_eur">Export</button></div></div>
-              <div class="chart-wrap"><canvas id="costOverviewChart" height="280" style="height:280px" aria-label="Kostenverloop per periode"></canvas><div class="chart-tooltip hidden" id="costChartTooltip"></div></div>
-            </article>
-            <article class="panel">
-              <div class="panel-head"><div><h2>Waar gaat het geld naartoe?</h2><p>Toerekening per apparaat</p></div></div>
-              <div id="costAssetBars" class="cost-bars"><p class="muted">Nog geen data.</p></div>
-            </article>
-          </div>
-
-          <article class="panel chart-panel" id="costEnergyPanel">
+          <article class="panel cost-ledger-panel">
             <div class="panel-head">
-              <div><h2>Energieverloop</h2><p id="costEnergySub">Net, batterij, EV, zon, prijs en SoC over de gekozen periode.</p></div>
-              <div class="legend cost-energy-legend">
-                <span><span class="legend-dot blue"></span>net</span>
-                <span><span class="legend-dot amber"></span>batterij</span>
-                <span><span class="legend-dot green"></span>EV</span>
-                <span><span class="legend-dot solar"></span>zon</span>
-                <span><span class="legend-dot purple"></span>SoC</span>
-                <span><span class="legend-dot price"></span>prijs</span>
-              </div>
+              <div><h2>Boekingen</h2><p id="costLedgerSub">Waar ging je energie naartoe?</p></div>
+              <span class="muted" id="costBookingsMeta">—</span>
             </div>
-            <div class="device-chip-list" id="costEnergyDevices"></div>
-            <div class="chart-wrap"><canvas id="costEnergyChart" height="300" style="height:300px" aria-label="Energieverloop per apparaat"></canvas><div class="chart-tooltip hidden" id="costEnergyTooltip"></div></div>
-          </article>
-
-          <article class="panel">
-            <div class="panel-head"><div><h2>Perioden</h2><p>Klik op een rij voor details</p></div><span class="muted" id="costPeriodMeta">—</span></div>
+            <div class="ledger-toolbar">
+              <label class="select-wrap"><select id="costBookingAsset" aria-label="Filter op apparaat"><option value="">Alle apparaten</option></select></label>
+              <input type="search" id="costBookingSearch" placeholder="Zoek omschrijving of tegenpartij…" autocomplete="off">
+            </div>
             <div class="table-wrap">
-              <table class="data-table" id="costPeriodTable">
-                <thead><tr><th>Periode</th><th class="num">Import</th><th class="num">Export</th><th class="num">Import €</th><th class="num">Export €</th><th class="num">Vast</th><th class="num">Netto</th><th class="num">vs vorige</th></tr></thead>
-                <tbody><tr><td colspan="8" class="empty">Nog geen data.</td></tr></tbody>
+              <table class="data-table cost-ledger-table" id="costBookingsTable">
+                <thead><tr><th>Tijd</th><th>Omschrijving</th><th>Tegenpartij</th><th>Richting</th><th class="num">Energie</th><th class="num">Kosten</th><th>Status</th></tr></thead>
+                <tbody><tr><td colspan="7" class="empty">Nog geen boekingen in deze periode.</td></tr></tbody>
               </table>
             </div>
-            <p class="form-note" id="costDataQuality">—</p>
+            <p class="form-note" id="costBookingsNote">Boekingen worden per kwartier verwerkt. De toerekening per apparaat kan afwijken van de meterrekening.</p>
           </article>
+
+          <article class="panel chart-panel plan-chart-card" id="costEnergyPanel">
+            <div class="panel-head">
+              <div><h2>Energieverloop</h2><p id="costEnergySub">Waar kwam de energie vandaan en waar ging zij naartoe?</p></div>
+            </div>
+            <div class="plan-plot cost-energy-plot">
+              <div class="plan-price-bg" id="costEnergyPriceBg"></div>
+              <div class="plan-bars" id="costEnergyBars"></div>
+              <svg class="plan-lines" id="costEnergyLines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="plan-axis-labels">
+                <div class="plan-axis-power" id="costEnergyPowerAxis"></div>
+                <div class="plan-axis-price" id="costEnergyPriceAxis"></div>
+              </div>
+              <div class="plan-tooltip hidden" id="costEnergyTooltip"></div>
+            </div>
+            <div class="plan-bars-axis" id="costEnergyBarsAxis"></div>
+            <div class="plan-legend-row">
+              <div class="legend plan-bars-legend" id="costEnergyLegend">
+                <button type="button" class="legend-toggle" data-cost-series="net"><span class="legend-dot blue"></span>net import</button>
+                <button type="button" class="legend-toggle" data-cost-series="solar"><span class="legend-dot solar"></span>zon</button>
+                <button type="button" class="legend-toggle" data-cost-series="battery"><span class="legend-dot amber"></span>accu</button>
+                <button type="button" class="legend-toggle" data-cost-series="house"><span class="legend-dot price-normal"></span>huis</button>
+                <button type="button" class="legend-toggle" data-cost-series="ev"><span class="legend-dot green"></span>EV</button>
+                <button type="button" class="legend-toggle" data-cost-series="hp"><span class="legend-dot amber"></span>warmtepomp</button>
+                <button type="button" class="legend-toggle" data-cost-series="export"><span class="legend-dot purple"></span>teruglevering</button>
+                <button type="button" class="legend-toggle" data-cost-series="price"><span class="legend-dot price"></span>prijs</button>
+                <button type="button" class="legend-toggle" data-cost-series="soc"><span class="legend-dot soc"></span>SoC</button>
+              </div>
+            </div>
+          </article>
+
+          <details class="advanced-config">
+            <summary>Kostenverloop en periodeoverzicht</summary>
+            <article class="panel chart-panel">
+              <div class="panel-head"><div><h2>Kostenverloop</h2><p id="costChartSub">Netto kosten per periode</p></div><div class="segmented small" id="costMetrics"><button type="button" data-cost-metric="total_eur" class="active">Netto</button><button type="button" data-cost-metric="import_eur">Import</button><button type="button" data-cost-metric="export_eur">Export</button></div></div>
+              <div class="chart-wrap"><canvas id="costOverviewChart" height="260" style="height:260px" aria-label="Kostenverloop per periode"></canvas><div class="chart-tooltip hidden" id="costChartTooltip"></div></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><div><h2>Per periode</h2><p>Klik op een rij voor detail</p></div><span class="muted" id="costPeriodMeta">—</span></div>
+              <div class="table-wrap">
+                <table class="data-table" id="costPeriodTable">
+                  <thead><tr><th>Periode</th><th class="num">Import</th><th class="num">Export</th><th class="num">Import €</th><th class="num">Export €</th><th class="num">Vast</th><th class="num">Netto</th><th class="num">vs vorige</th></tr></thead>
+                  <tbody><tr><td colspan="8" class="empty">Nog geen data.</td></tr></tbody>
+                </table>
+              </div>
+              <p class="form-note" id="costDataQuality">—</p>
+            </article>
+          </details>
 
           <article class="panel hidden" id="costDetailPanel">
             <div class="panel-head"><div><h2 id="costDetailTitle">Dagdetail</h2><p>Duurste kwartieren en toerekening</p></div><button class="icon-btn" type="button" id="costDetailClose" aria-label="Sluiten">×</button></div>
@@ -639,14 +675,25 @@
         </div>
 
         <aside class="page-rail">
-          <article class="panel">
-            <div class="panel-head"><div><h2>Huidig tarief</h2><p>Opbouw van de marginale kwartierprijs</p></div><span class="muted" id="tariffTime">—</span></div>
-            <div class="tariff-breakdown" id="tariffBreakdown"><span class="muted">Nog geen prijsinformatie.</span></div>
+          <article class="panel cost-summary-panel">
+            <div class="panel-head"><div><h2>Samenvatting</h2><p id="costSummaryPeriod">—</p></div></div>
+            <div id="costSummaryBody" class="cost-summary-body"><p class="muted">Nog geen cijfers.</p></div>
           </article>
 
           <article class="panel">
-            <div class="panel-head"><div><h2>Inzichten</h2><p>Wat de cijfers zeggen</p></div></div>
+            <div class="panel-head"><div><h2>Verdeling per categorie</h2><p>Toerekening van kosten en energie</p></div></div>
+            <div id="costAssetBars" class="cost-bars"><p class="muted">Nog geen data.</p></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head"><div><h2>Controle</h2><p>Datakwaliteit en aansluiting</p></div></div>
+            <div id="costChecks" class="cost-insights"></div>
             <div id="costInsights" class="cost-insights"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head"><div><h2>Huidig tarief</h2><p>Opbouw van de marginale kwartierprijs</p></div><span class="muted" id="tariffTime">—</span></div>
+            <div class="tariff-breakdown" id="tariffBreakdown"><span class="muted">Nog geen prijsinformatie.</span></div>
           </article>
         </aside>
       </div>

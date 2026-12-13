@@ -3,6 +3,22 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.151.0-beta.2] — 2026-12-13
+
+### Gewijzigd
+
+- **Grootboek opnieuw vormgegeven**: een boekingenlijst per kwartier met tijd,
+  omschrijving, tegenpartij, richting, energie, kosten en status, met filters
+  op apparaat en zoekveld. De periodekeuze blijft gelijk.
+- Nieuwe samenvattingskaart per periode met afname, teruglevering, vaste kosten
+  en netto; een categorieverdeling en een controlekaart met datakwaliteit en
+  toerekening versus meter.
+- **Energieverloop in de stijl van de plan-grafiek**: gestapelde balken met
+  bronnen boven (net, zon, accu) en verbruik/teruglevering onder (huis, EV,
+  warmtepomp, accu laden, teruglevering), prijsachtergrond, prijs- en
+  SoC-lijn, legenda-toggles en tooltip.
+- Export CSV van de boekingen.
+
 ## [1.151.0-beta.1] — 2026-12-13
 
 ### Gewijzigd
