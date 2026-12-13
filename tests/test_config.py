@@ -36,7 +36,7 @@ def test_tax_tables_and_capacity_tariffs() -> None:
 def test_ha_options_override_and_disable_simulator(tmp_path: Path) -> None:
     options = {
         "demo": False,
-        "strategy": "peak_guard",
+        "strategy": "comfort",
         "tax_year": 2027,
         "grid_operator": "enexis",
         "fuse_a": 35,
@@ -206,6 +206,45 @@ def test_load_config_removes_disabled_placeholders(tmp_path: Path) -> None:
     config = load_config(path)
     assert config.adapters == []
     assert config.assets == []
+
+
+def test_removed_planner_strategy_falls_back_to_cost() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "comfort"
+    config = config_from_dict(data)
+    assert config.optimizer.strategy.value == "cost_minimization"
+
+
+def test_old_self_consumption_modes_merge_into_self_consumption() -> None:
+    for legacy in ("max_self_consumption", "self_sufficiency"):
+        data = DEFAULT_CONFIG.model_dump(mode="json")
+        data["optimizer"]["strategy"] = legacy
+        config = config_from_dict(data)
+        assert config.optimizer.strategy.value == "self_consumption", legacy
+
+
+def test_unknown_planner_strategy_falls_back_to_cost() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "iets-anders"
+    config = config_from_dict(data)
+    assert config.optimizer.strategy.value == "cost_minimization"
+
+
+def test_supported_planner_strategies_are_kept() -> None:
+    for value in ("cost_minimization", "self_consumption", "off"):
+        data = DEFAULT_CONFIG.model_dump(mode="json")
+        data["optimizer"]["strategy"] = value
+        config = config_from_dict(data)
+        assert config.optimizer.strategy.value == value
+
+
+def test_load_config_migrates_legacy_strategy(tmp_path: Path) -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["strategy"] = "battery_health"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    config = load_config(path)
+    assert config.optimizer.strategy.value == "cost_minimization"
 
 
 

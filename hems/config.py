@@ -8,6 +8,7 @@ en is via de webinterface en de Home Assistant App-opties aanpasbaar.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -32,6 +33,8 @@ from .core.tasks.models import Task
 from .core.timeutil import UTC
 
 VERSION = "1.151.0-beta.5"
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -1357,8 +1360,50 @@ def _migrate_ere_compensation(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "compensation": compensation}
 
 
+#: Strategieën uit eerdere releases die naar de samengevoegde modus gaan.
+#: Alle andere vervallen modi vallen terug op kostenminimalisatie.
+_LEGACY_STRATEGIES: dict[str, StrategyName] = {
+    "max_self_consumption": StrategyName.SELF_CONSUMPTION,
+    "self_sufficiency": StrategyName.SELF_CONSUMPTION,
+}
+
+
+def _migrate_optimizer_strategy(data: dict[str, Any]) -> dict[str, Any]:
+    """Map verwijderde planner-modi naar de drie ondersteunde modi.
+
+    In 1.152.0 zijn vijf experimentele modi vervallen en zijn "Eigen zon" en
+    "Zelfvoorzienend" samengevoegd tot "Zelfconsumptie". Een bestaande
+    ``config.json`` mag daar niet op stuklopen: de oude waarde wordt vervangen
+    en één keer gelogd. Zonder deze migratie zou het laden van de configuratie
+    met een ``ValidationError`` stoppen.
+    """
+    optimizer = data.get("optimizer")
+    if not isinstance(optimizer, dict):
+        return data
+    raw = optimizer.get("strategy")
+    if not isinstance(raw, str):
+        return data
+    value = raw.strip().lower()
+    try:
+        StrategyName(value)
+    except ValueError:
+        pass
+    else:
+        if value == raw:
+            return data
+        return {**data, "optimizer": {**optimizer, "strategy": value}}
+    replacement = _LEGACY_STRATEGIES.get(value, StrategyName.COST_MINIMIZATION)
+    logger.info(
+        "Plannerstrategie %r bestaat niet meer; %s wordt gebruikt.",
+        raw,
+        replacement.value,
+    )
+    return {**data, "optimizer": {**optimizer, "strategy": replacement.value}}
+
+
 def config_from_dict(data: dict[str, Any]) -> HemsConfig:
     data = _migrate_ere_compensation(data)
+    data = _migrate_optimizer_strategy(data)
     base = APP_DEFAULT_CONFIG.model_dump(mode="json")
     merged = _deep_merge(base, data)
 

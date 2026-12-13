@@ -1551,14 +1551,14 @@ async def test_ev_session_start_and_stop_reapply_plan(tmp_path, monkeypatch) -> 
     assert runtime._ev_battery_guard_active is False
 
 
-def _self_sufficiency_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
+def _self_consumption_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
     settings = Settings(
         data_dir=tmp_path,
         database_url=f"sqlite:///{tmp_path / 'self-sufficiency.db'}",
     )
     store = LedgerStore(Database(settings.resolved_database_url))
     config = DEFAULT_CONFIG.model_copy(deep=True)
-    config.optimizer.strategy = StrategyName.SELF_SUFFICIENCY
+    config.optimizer.strategy = StrategyName.SELF_CONSUMPTION
     config.battery.enabled = True
     config.battery.local_self_consumption = True
     config.battery.max_charge_price_eur_kwh = max_charge_price
@@ -1587,7 +1587,7 @@ def _self_sufficiency_runtime(tmp_path, monkeypatch, *, max_charge_price=0.10):
 
 @pytest.mark.asyncio
 async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
@@ -1599,7 +1599,7 @@ async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) ->
     )
     plan = Plan(
         plan_id="self-sufficiency-ct",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1613,7 +1613,7 @@ async def test_self_sufficiency_executes_local_ct_mode(tmp_path, monkeypatch) ->
 
 @pytest.mark.asyncio
 async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
@@ -1626,7 +1626,7 @@ async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, 
     )
     plan = Plan(
         plan_id="self-sufficiency-charge",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1639,7 +1639,7 @@ async def test_self_sufficiency_executes_a_planned_charge_as_setpoint(tmp_path, 
 
 @pytest.mark.asyncio
 async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
@@ -1651,7 +1651,7 @@ async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -
     )
     plan = Plan(
         plan_id="self-sufficiency-hold",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1664,7 +1664,7 @@ async def test_self_sufficiency_executes_a_planned_hold(tmp_path, monkeypatch) -
 
 @pytest.mark.asyncio
 async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypatch) -> None:
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     runtime.house = runtime.house.model_copy(
         update={"battery": BatteryState(online=True, soc_pct=9.0, power_w=0.0)}
     )
@@ -1679,7 +1679,7 @@ async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypat
     )
     plan = Plan(
         plan_id="self-sufficiency-reserve",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],
@@ -1695,7 +1695,7 @@ async def test_self_sufficiency_holds_at_the_battery_reserve(tmp_path, monkeypat
 async def test_self_sufficiency_local_ct_yields_to_an_ev_task(tmp_path, monkeypatch) -> None:
     from hems.core.tasks.evaluator import PlannerIntents, TaskStep
 
-    runtime, commands, config = _self_sufficiency_runtime(tmp_path, monkeypatch)
+    runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     runtime.tasks.step = TaskStep(planner=PlannerIntents(ev_battery_support=False))
     runtime.house = runtime.house.model_copy(
         update={
@@ -1719,7 +1719,7 @@ async def test_self_sufficiency_local_ct_yields_to_an_ev_task(tmp_path, monkeypa
     )
     plan = Plan(
         plan_id="self-sufficiency-ev-task",
-        strategy=StrategyName.SELF_SUFFICIENCY,
+        strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
         slots=[slot],

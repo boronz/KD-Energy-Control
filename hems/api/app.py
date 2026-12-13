@@ -39,7 +39,7 @@ from ..config import (
     VehicleProfile,
     save_config,
 )
-from ..core.backtest import compare_presets, run_backtest
+from ..core.backtest import NO_SMART_CONTROL, compare_presets, run_backtest
 from ..core.device_registry import DeviceRegistry
 from ..core.domain import (
     AssetConfig,
@@ -1142,11 +1142,11 @@ def create_app(
             "actual_cost_eur": results[0][1].actual_cost_eur if results else 0.0,
             "results": [
                 {
-                    "strategy": name.value,
-                    "label": _strategy_label(name),
+                    "key": key,
+                    "label": _comparison_label(key),
                     **_model(result),
                 }
-                for name, result in results
+                for key, result in results
             ],
         }
 
@@ -2363,14 +2363,19 @@ def _is_trusted_ingress_ws(websocket: WebSocket, settings: Settings) -> bool:
 def _strategy_label(strategy: StrategyName) -> str:
     return {
         StrategyName.COST_MINIMIZATION: "Kostenminimalisatie",
-        StrategyName.MAX_SELF_CONSUMPTION: "Eigen zon",
-        StrategyName.SELF_SUFFICIENCY: "Zelfvoorzienend",
-        StrategyName.PEAK_GUARD: "Piekbewaking",
-        StrategyName.COMFORT: "Comfort en vertrektijd",
-        StrategyName.BACKUP: "Back-up",
-        StrategyName.BATTERY_HEALTH: "Accu sparen",
-        StrategyName.MAX_POWER_ARBITRAGE: "Max-power arbitrage",
+        StrategyName.SELF_CONSUMPTION: "Zelfconsumptie",
+        StrategyName.OFF: "Uit",
     }[strategy]
+
+
+def _comparison_label(key: str) -> str:
+    """Label voor een regel in de vergelijking (modus of nulmeting)."""
+    if key == NO_SMART_CONTROL:
+        return "Geen slimme sturing"
+    try:
+        return _strategy_label(StrategyName(key))
+    except ValueError:
+        return key
 
 
 __all__ = ["AUTH_COOKIE", "WEB_DIR", "create_app"]

@@ -26,7 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from hems.core.domain import OptimizationInput, TimeSlot
-from hems.core.optimizer.strategies import DispatchResult, Strategy, StrategyProfile
+from hems.core.optimizer.strategies import DispatchResult, Strategy
 from hems.core.timeutil import ensure_utc
 
 FloatArray = NDArray[np.float64]
@@ -90,14 +90,12 @@ def _phase_allocations(
     return [power / grid_phases for _ in range(grid_phases)]
 
 
-def _battery_terminal_pct(params: Any, soc_start_pct: float, profile: StrategyProfile) -> float:
+def _battery_terminal_pct(params: Any) -> float:
+    """Eind-SoC die de accu minimaal moet vasthouden (de reserve)."""
     min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
     max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
     reserve = _clamp(float(params.battery_reserve_soc_pct), min_pct, max_pct)
-    terminal = reserve
-    if profile.terminal_soc_mode == "start":
-        terminal = max(terminal, soc_start_pct)
-    return _clamp(terminal, min_pct, max_pct)
+    return _clamp(reserve, min_pct, max_pct)
 
 
 def _eligible_ev_slots(slots: list[TimeSlot], departure: Any) -> tuple[BoolArray, int, float]:
@@ -396,11 +394,7 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
         max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
         soc_start_pct = _clamp(float(battery.soc_pct), min_pct, max_pct)
-        if profile.reserve_floor_pct is not None:
-            floor_pct = _clamp(float(profile.reserve_floor_pct), min_pct, max_pct)
-            # Een back-upreserve mag de bestaande SoC niet onhaalbaar maken.
-            min_pct = min(max(min_pct, min(floor_pct, soc_start_pct)), max_pct)
-        terminal_pct = _battery_terminal_pct(params, soc_start_pct, profile)
+        terminal_pct = _battery_terminal_pct(params)
         soc_min_kwh = min_pct / 100.0 * capacity
         soc_max_kwh = max_pct / 100.0 * capacity
         terminal_floor_kwh = terminal_pct / 100.0 * capacity
@@ -430,23 +424,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 if ensure_utc(reserve_slot.start) >= until:
                     break
                 constraints.append(soc_kwh[reserve_index + 1] >= floor_kwh)
-        if profile.max_power_blocks:
-            # Max-power-arbitrage: een actief laad-/ontlaadblok gebruikt
-            # altijd het volledige batterijvermogen. De solver kiest alleen
-            # de blokken, niet een gedeeltelijk vermogen.
-            battery_charge_on = cp.Variable(count, boolean=True)
-            battery_discharge_on = cp.Variable(count, boolean=True)
-            constraints.extend(
-                [
-                    battery_charge_on <= battery_charging_mode,
-                    battery_discharge_on <= 1.0 - battery_charging_mode,
-                    battery_charge_on + battery_discharge_on <= 1,
-                    battery_charge >= max_charge * battery_charge_on,
-                    battery_charge <= max_charge * battery_charge_on,
-                    battery_discharge >= max_discharge * battery_discharge_on,
-                    battery_discharge <= max_discharge * battery_discharge_on,
-                ]
-            )
         for slot in range(count):
             constraints.append(
                 soc_kwh[slot + 1]
@@ -666,19 +643,16 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                     + dt_h[slot] / THERMAL_TAU_H * (outdoor - temperature[slot])
                     + dt_h[slot] * hp_power[slot] / THERMAL_CAPACITY_WH_PER_K
                 )
-            if profile.thermal_hard:
-                constraints.extend([temperature[1:] >= lower, temperature[1:] <= upper])
-            else:
-                low_slack = cp.Variable(count, nonneg=True)
-                high_slack = cp.Variable(count, nonneg=True)
-                constraints.extend(
-                    [
-                        low_slack >= lower - temperature[1:],
-                        high_slack >= temperature[1:] - upper,
-                    ]
-                )
-                thermal_slacks = [low_slack, high_slack]
-                thermal_penalty = profile.thermal_soft_penalty_eur_k_dt
+            low_slack = cp.Variable(count, nonneg=True)
+            high_slack = cp.Variable(count, nonneg=True)
+            constraints.extend(
+                [
+                    low_slack >= lower - temperature[1:],
+                    high_slack >= temperature[1:] - upper,
+                ]
+            )
+            thermal_slacks = [low_slack, high_slack]
+            thermal_penalty = profile.thermal_soft_penalty_eur_k_dt
     else:
         constraints.extend([hp_power == 0, hp_on == 0])
 
@@ -758,28 +732,17 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
 
     # --- doelfunctie (volledig lineair) --------------------------------
     kwh_factor = dt_h / 1000.0
-    import_cost = cp.sum(cp.multiply(kwh_factor * import_price * profile.import_price_factor, grid_import))
-    export_revenue = cp.sum(
-        cp.multiply(kwh_factor * export_price * profile.export_price_factor, grid_export)
-    )
+    import_cost = cp.sum(cp.multiply(kwh_factor * import_price, grid_import))
+    export_revenue = cp.sum(cp.multiply(kwh_factor * export_price, grid_export))
     export_penalty = cp.sum(
         cp.multiply(kwh_factor * profile.export_penalty_eur_kwh, grid_export)
     )
-    import_penalty = cp.sum(
-        cp.multiply(kwh_factor * max(0.0, profile.import_penalty_eur_kwh), grid_import)
-    )
     degradation = cp.sum(
-        cp.multiply(
-            kwh_factor * degradation_cost * max(0.0, profile.degradation_multiplier),
-            battery_discharge,
-        )
+        cp.multiply(kwh_factor * degradation_cost, battery_discharge)
     )
-    energy_objective = (
-        import_cost - export_revenue + export_penalty + import_penalty + degradation
-    )
-    objective = profile.economy_weight * energy_objective
+    objective = import_cost - export_revenue + export_penalty + degradation
     if terminal_kwh is not None and terminal_value_eur_kwh > 0.0:
-        objective -= profile.economy_weight * terminal_value_eur_kwh * terminal_kwh
+        objective -= terminal_value_eur_kwh * terminal_kwh
     if target_slack is not None:
         objective += float(params.battery_target_penalty_eur_kwh) * target_slack
     objective += profile.peak_penalty_eur_kw * peak / 1000.0

@@ -69,14 +69,19 @@ class CommandAction(StrEnum):
 
 
 class StrategyName(StrEnum):
+    """Planner-modi.
+
+    Er zijn bewust maar drie modi: kosten minimaliseren, eigen verbruik
+    maximaliseren en de planner uitzetten. De vijf experimentele modi
+    (piekbewaking, comfort, back-up, accu sparen en max-power arbitrage) zijn
+    in 1.152.0 verwijderd omdat ze niet af waren; zie
+    ``docs/adr/ADR-005-drie-plannermodi.md``.
+    """
+
     COST_MINIMIZATION = "cost_minimization"
-    MAX_SELF_CONSUMPTION = "max_self_consumption"
-    SELF_SUFFICIENCY = "self_sufficiency"
-    PEAK_GUARD = "peak_guard"
-    COMFORT = "comfort"
-    BACKUP = "backup"
-    BATTERY_HEALTH = "battery_health"
-    MAX_POWER_ARBITRAGE = "max_power_arbitrage"
+    SELF_CONSUMPTION = "self_consumption"
+    #: Planner uit: geen plan en geen automatische sturing.
+    OFF = "off"
 
 
 class ContractType(StrEnum):

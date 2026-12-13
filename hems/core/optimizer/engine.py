@@ -78,10 +78,6 @@ def _slot_reason(
 
     if curtail_w > 1e-6 and export_w <= 1e-6:
         return PlanReason.CURTAIL
-    if strategy == StrategyName.COMFORT and (ev_w > 1e-6 or hp_w > 1e-6):
-        return PlanReason.COMFORT
-    if strategy == StrategyName.PEAK_GUARD and discharge_w > 1e-6:
-        return PlanReason.PEAK
     if charge_w > 1e-6:
         if import_w > 1e-6 and pv_w <= baseload_w + 1e-6:
             return PlanReason.GRID_CHARGE
@@ -89,13 +85,13 @@ def _slot_reason(
     if discharge_w > 1e-6:
         return PlanReason.PRICE
     if ev_w > 1e-6:
-        if strategy == StrategyName.MAX_SELF_CONSUMPTION and pv_w > 0.0:
+        if strategy == StrategyName.SELF_CONSUMPTION and pv_w > 0.0:
             return PlanReason.SELF_CONSUMPTION
         return PlanReason.PRICE
     if hp_w > 1e-6:
-        return PlanReason.COMFORT if strategy == StrategyName.COMFORT else PlanReason.PRICE
+        return PlanReason.PRICE
     if export_w > 1e-6:
-        if strategy == StrategyName.MAX_SELF_CONSUMPTION:
+        if strategy == StrategyName.SELF_CONSUMPTION:
             return PlanReason.SELF_CONSUMPTION
         return PlanReason.PRICE
     soc = result.soc_pct[index] if result.soc_pct is not None else None
@@ -200,6 +196,18 @@ def _empty_plan(data: OptimizationInput, message: str = "Lege horizon: geen slot
     )
 
 
+def _planner_off_plan(data: OptimizationInput) -> Plan:
+    """Defensief leeg plan voor de modus ``off``.
+
+    De runtime hoort bij ``off`` helemaal niet te optimaliseren. Komt het toch
+    hier, dan mag er geen solver draaien en geen uitvoerbaar plan ontstaan.
+    """
+    return _empty_plan(
+        data,
+        "Planner staat uit; er is geen plan berekend.",
+    )
+
+
 def _emergency_result(data: OptimizationInput, message: str) -> DispatchResult:
     """Laatste veilige redmiddel: geen flexibiliteit, import begrensd."""
     count = len(data.slots)
@@ -263,6 +271,8 @@ class OptimizerEngine:
         if not data.slots:
             return _empty_plan(data)
         strategy = self._strategy or get_strategy(data.params.strategy)
+        if strategy is None:
+            return _planner_off_plan(data)
         try:
             result = self._dispatch(data, strategy)
         except Exception as exc:

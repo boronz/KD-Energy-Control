@@ -61,7 +61,7 @@ def test_config_roundtrip_and_meta(tmp_path) -> None:
         assert data["config"]["grid"]["fuse_a"] == 25.0
         config = data["config"]
         config["grid"]["fuse_a"] = 35
-        config["optimizer"]["strategy"] = "max_self_consumption"
+        config["optimizer"]["strategy"] = "self_consumption"
         config["optimizer"]["dry_run"] = False
         response = client.put("/api/config", json=config)
         assert response.status_code == 200
@@ -149,17 +149,16 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
         response = client.get("/api/plan/presets?days=1")
         assert response.status_code == 200
         payload = response.json()
-        assert len(payload["results"]) == 8
-        assert {item["strategy"] for item in payload["results"]} == {
+        assert [item["key"] for item in payload["results"]] == [
             "cost_minimization",
-            "max_self_consumption",
-            "self_sufficiency",
-            "peak_guard",
-            "comfort",
-            "backup",
-            "battery_health",
-            "max_power_arbitrage",
-        }
+            "self_consumption",
+            "no_smart_control",
+        ]
+        assert [item["label"] for item in payload["results"]] == [
+            "Kostenminimalisatie",
+            "Zelfconsumptie",
+            "Geen slimme sturing",
+        ]
 
 
 def test_forecast_status_without_forecast(tmp_path) -> None:

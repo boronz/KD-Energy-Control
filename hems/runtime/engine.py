@@ -43,6 +43,7 @@ from ..core.domain import (
     PriceSeries,
     PriceSlot,
     RuntimeStatus,
+    StrategyName,
     ThermalState,
     TimeSlot,
 )
@@ -1366,7 +1367,7 @@ class HemsRuntime:
                 explicit_self_consumption = (
                     slot.reason == "self_consumption"
                     or (
-                        self.config.optimizer.strategy.value == "max_self_consumption"
+                        self.config.optimizer.strategy is StrategyName.SELF_CONSUMPTION
                         and slot.reason == "idle"
                     )
                 )
