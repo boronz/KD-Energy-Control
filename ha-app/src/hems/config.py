@@ -1525,8 +1525,15 @@ def load_config(path: Path | None = None) -> HemsConfig:
     if not config_path.exists():
         return APP_DEFAULT_CONFIG.model_copy(deep=True)
     try:
-        raw = json.loads(config_path.read_text(encoding="utf-8"))
+        # ``utf-8-sig`` leest ook bestanden met een BOM. Editors op Windows
+        # (Kladblok, PowerShell) zetten die er soms voor; zonder dit werd zo'n
+        # configuratie stil vervangen door de standaardwaarden.
+        raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError):
+        logger.warning(
+            "Configuratie %s is niet leesbaar als JSON; standaardwaarden gebruikt.",
+            config_path,
+        )
         return APP_DEFAULT_CONFIG.model_copy(deep=True)
     return normalize_homewizard_config(
         strip_simulated_devices(strip_removed_ocpp(config_from_dict(raw)))

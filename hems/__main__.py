@@ -39,6 +39,10 @@ def configure_logging(settings: Settings) -> None:
 def main() -> None:
     settings = Settings()
     settings.ensure_directories()
+    # Logging eerst: een gestagede restore en een configuratiemigratie melden
+    # zich vóór de rest van de opstart. De HA-optie `log_level` volgt hieronder
+    # en herconfigureert de logging opnieuw.
+    configure_logging(settings)
     restore_message = apply_pending_restore(settings)
     if restore_message:
         logging.getLogger("hems").warning(restore_message)
@@ -68,6 +72,7 @@ def main() -> None:
             # Leeg = legacy/open (iedereen beheerder); gevuld = lezers + beheerder.
             settings.auth_token = str(options.get("admin_password") or "").strip()
 
+    # Opnieuw, zodat een HA-optie `log_level` alsnog leidend is.
     configure_logging(settings)
     logger = logging.getLogger("hems")
 
