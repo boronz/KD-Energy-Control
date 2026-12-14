@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.160.0] — 2026-12-14
+
+### Gewijzigd
+
+- **Veiligheidscommando's wachten nooit meer op de schrijfthrottle.** De
+  noodafschakeling en het gefaseerde herstel konden tot 30 s worden opgehouden
+  door een planner-write naar dezelfde asset; alle `ControlSource.SAFETY`-
+  commando's omzeilen de gate nu.
+- **Dode band op de DLB-activering.** De DLB grijpt pas in boven de grens plus
+  0,5 A (bijvoorbeeld 26,5 A bij een grens van 26 A), zodat meetruis rond de
+  grens geen pendelgedrag geeft. Het herstel blijft ongewijzigd onder grens − 2 A.
+- **Noodteller reset na herstel.** Na een voltooid herstel begint een volgende
+  noodsituatie weer met de basiswachttijd in plaats van de verdubbelde
+  backoff-wachttijd.
+
+### Toegevoegd
+
+- **Aansluitfase in de apparaatwizard.** Bij het toevoegen van een warmtepomp,
+  slimme stekker, EV-lader of batterij vraagt de wizard of het apparaat 3-fase
+  of 1-fase (L1/L2/L3) is aangesloten. De fase wordt op het asset opgeslagen
+  (en bij een EV op `ev.phase`), zodat de hoofdruimtebewaking en de DLB per
+  fase kunnen sturen en de rest van het huis ongemoeid laten.
+
 ## [1.159.0] — 2026-12-14
 
 ### Gewijzigd

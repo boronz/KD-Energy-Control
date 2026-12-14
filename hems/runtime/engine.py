@@ -77,6 +77,16 @@ logger = logging.getLogger(__name__)
 MAX_PLANNING_HORIZON_H = 48
 
 
+def _safety_command_urgent(command: ControlCommand) -> bool:
+    """Veiligheidscommando's wachten nooit op de schrijfthrottle.
+
+    De DLB, de noodafschakeling en het gefaseerde herstel mogen nooit worden
+    opgehouden door een planner-write die kort daarvoor naar dezelfde asset
+    ging; een vertraging van de noodactie schendt "veiligheid is leidend".
+    """
+    return command.source is ControlSource.SAFETY
+
+
 class _EvHardwareAdapter:
     """Koppelt de EV-controller aan de adaptermanager van de runtime."""
 
@@ -2482,7 +2492,7 @@ class HemsRuntime:
                 for command in commands:
                     if not self._command_supported(command):
                         continue
-                    urgent = command.reason.startswith(("DLB: hoofdzekering", "DLB: niet-kritieke", "DLB: batterij"))
+                    urgent = _safety_command_urgent(command)
                     if not urgent and not self.gate.allow(
                         command.asset_id,
                         command.action.value,

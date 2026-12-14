@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.159.0"
+VERSION = "1.160.0"
 
 logger = logging.getLogger(__name__)
 

@@ -204,6 +204,8 @@ class SetupAssetsRequest(BaseModel):
 class SetupCompleteRequest(SetupPreviewRequest):
     name: str = ""
     asset_names: dict[str, str] = {}
+    #: Aansluitfase voor 1-fase-apparaten (1/2/3); leeg = 3-fase symmetrisch.
+    phase: int | None = Field(default=None, ge=1, le=3)
 
 
 class RegisterReadRequest(BaseModel):
@@ -241,6 +243,8 @@ class HomeAssistantAssetRequest(BaseModel):
     model: str = ""
     entities: dict[str, str] = Field(default_factory=dict)
     services: dict[str, Any] = Field(default_factory=dict)
+    #: Aansluitfase voor 1-fase-apparaten (1/2/3); leeg = 3-fase symmetrisch.
+    phase: int | None = Field(default=None, ge=1, le=3)
 
 
 class AddDiscoveredDeviceRequest(BaseModel):
@@ -2069,6 +2073,12 @@ def create_app(
         asset.adapter = adapter_id
         asset.brand = body.manufacturer or "Home Assistant"
         asset.model = body.model
+        if body.phase in (1, 2, 3) and asset.kind in (
+            AssetKind.EV_CHARGER,
+            AssetKind.HEAT_PUMP,
+            AssetKind.SMART_PLUG,
+        ):
+            asset.phase = body.phase
         config.assets.append(asset)
         try:
             save_config(config, settings.resolved_config_file)
@@ -2128,9 +2138,21 @@ def create_app(
             requested = str((body.asset_names or {}).get(base_id) or "").strip()
             if requested:
                 clone.name = requested
+            if body.phase in (1, 2, 3) and asset.kind in (
+                AssetKind.EV_CHARGER,
+                AssetKind.HEAT_PUMP,
+                AssetKind.SMART_PLUG,
+                AssetKind.BATTERY,
+            ):
+                clone.phase = body.phase
             config.assets.append(clone)
             created.append(asset_id)
         plugin.configure_config(config, options, adapter_id)
+        if body.phase in (1, 2, 3) and any(
+            asset.kind is AssetKind.EV_CHARGER and asset.adapter == adapter_id
+            for asset in config.assets
+        ):
+            config.ev.phase = body.phase
         created = [asset.id for asset in config.assets if asset.adapter == adapter_id]
         kinds = {asset.kind for asset in config.assets}
         if AssetKind.BATTERY in kinds:

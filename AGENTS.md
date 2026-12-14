@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-14**, versie **1.159.0**.
+Laatst bijgewerkt: **2026-12-14**, versie **1.160.0**.
 
 ### Afgerond
 
@@ -164,6 +164,17 @@ Laatst bijgewerkt: **2026-12-14**, versie **1.159.0**.
   importprijs. `ledger.battery_marginal_cost_eur_kwh` en het nergens toegepaste
   `ledger.energy_tax_refund_export` zijn verwijderd (migratie + log); historie
   wordt niet herrekend.
+- **Veiligheidsverbeteringen** in 1.160.0: alle `ControlSource.SAFETY`-
+  commando's omzeilen de schrijfthrottle, zodat noodafschakeling en gefaseerd
+  herstel nooit tot 30 s kunnen worden opgehouden door een planner-write. De
+  DLB-activering kreeg een dode band van 0,5 A (bij een grens van 26 A pas
+  boven 26,5 A), zodat meetruis geen pendelgedrag geeft; het herstel blijft
+  onder grens − 2 A. De noodteller wordt na een voltooid herstel gereset, zodat
+  een volgende noodsituatie weer met de basiswachttijd begint. De
+  apparaatwizard vraagt voortaan de aansluitfase (3-fase of 1-fase L1/L2/L3)
+  voor warmtepomp, slimme stekker, EV-lader en batterij; de fase wordt op het
+  asset (en bij een EV op `ev.phase`) opgeslagen zodat hoofdruimtebewaking en
+  DLB per fase sturen.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

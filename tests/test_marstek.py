@@ -540,7 +540,7 @@ def test_safety_throttles_only_the_overloaded_phase() -> None:
     controller = SafetyController(config)
     meter = MeterReading(
         current_l1_a=6.0,
-        current_l2_a=17.0,
+        current_l2_a=17.5,
         current_l3_a=4.0,
         phases=3,
     )

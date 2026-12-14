@@ -40,6 +40,11 @@ from ..core.timeutil import UTC, ensure_utc
 
 logger = logging.getLogger(__name__)
 
+#: Dode band op de DLB-activering: pas boven de grens plus deze marge wordt
+#: ingegrepen, zodat meetruis rond de grens geen pendelgedrag veroorzaakt.
+#: Het herstel vereist al een stroom onder de grens minus 2 A.
+DLB_TRIGGER_MARGIN_A = 0.5
+
 
 class SafetyController:
     def __init__(self, config: HemsConfig) -> None:
@@ -232,7 +237,7 @@ class SafetyController:
                 stale=meter_stale,
             )
 
-        if max_current > limit + 0.05:
+        if max_current > limit + DLB_TRIGGER_MARGIN_A:
             self._dlb_active = True
             self._dlb_recovered_since = None
             if self._dlb_since is None:
@@ -882,6 +887,10 @@ class SafetyController:
             self._recovery_cmd_at = None
             self._ev_ramp_at = None
             self._dlb_active = False
+            # Een voltooid herstel begint schoon: een volgende noodsituatie
+            # krijgt weer de basiswachttijd in plaats van de verdubbelde.
+            self._emergency_count = 0
+            self._recovery_wait_s = 0.0
             actions.append("Herstel voltooid; normale regeling hervat.")
 
         if commands:

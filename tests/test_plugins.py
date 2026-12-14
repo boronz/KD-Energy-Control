@@ -549,6 +549,31 @@ def test_setup_complete_raedian_creates_ev_asset(tmp_path) -> None:
         assert adapter.type == "raedian"
 
 
+def test_setup_complete_applies_connection_phase(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'raedian-phase.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = APP_DEFAULT_CONFIG.model_copy(deep=True)
+    config.setup_completed = True
+    runtime = HemsRuntime(settings, config, store)
+    client = TestClient(create_app(runtime, settings, store, start_runtime=False))
+    with client:
+        response = client.post(
+            "/api/setup/complete",
+            json={
+                "plugin_id": "raedian",
+                "model": "raedian-neo",
+                "transport": "tcpip",
+                "host": "127.0.0.1",
+                "port": 1,
+                "phase": 2,
+            },
+        )
+        assert response.status_code == 200
+        asset = next(item for item in runtime.config.assets if item.kind is AssetKind.EV_CHARGER)
+        assert asset.phase == 2
+        assert runtime.config.ev.phase == 2
+
+
 def test_raedian_rtu_over_tcp_transport() -> None:
     config = AdapterConfig(
         id="ev", type="raedian", enabled=True,

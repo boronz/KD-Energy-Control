@@ -679,7 +679,7 @@ def test_dlb_holds_throttle_before_restoring_ev() -> None:
     over = MeterReading(
         ts=now,
         power_import_w=18000.0,
-        current_l1_a=26.0,
+        current_l1_a=26.6,
         current_l2_a=16.0,
         current_l3_a=16.0,
         phases=3,
@@ -1052,7 +1052,7 @@ def test_dlb_waits_for_confirmation_before_small_overload_action() -> None:
     meter = MeterReading(
         ts=now,
         power_import_w=18000.0,
-        current_l1_a=26.0,
+        current_l1_a=26.6,
         current_l2_a=16.0,
         current_l3_a=16.0,
         phases=3,
@@ -1119,7 +1119,7 @@ def test_data_health_stale_meter_skips_dlb_wait_when_enabled() -> None:
         received_ts=now - timedelta(seconds=30),
         source_ts=now - timedelta(seconds=30),
         quality="stale",
-        current_l1_a=26.0,
+        current_l1_a=26.6,
         current_l2_a=16.0,
         current_l3_a=16.0,
         phases=3,
@@ -1144,7 +1144,7 @@ def test_data_health_fresh_reading_still_uses_confirmation_delay() -> None:
         received_ts=now,
         source_ts=now,
         quality="good",
-        current_l1_a=26.0,
+        current_l1_a=26.6,
         current_l2_a=16.0,
         current_l3_a=16.0,
         phases=3,
@@ -1275,6 +1275,114 @@ def test_stale_ct_does_not_hammer_ev_with_new_commands() -> None:
     status, commands = controller.evaluate(meter, ev, None, now=now)
     assert commands == []
     assert any("Wacht" in action for action in status.actions)
+
+
+def test_safety_commands_always_bypass_write_throttle() -> None:
+    from hems.runtime.engine import _safety_command_urgent
+
+    now = datetime.now(UTC)
+    for reason in (
+        "DLB: hoofdzekering ontlasten",
+        "DLB: noodafschakeling",
+        "DLB: herstel lasten",
+        "DLB: herstel EV",
+    ):
+        command = ControlCommand(
+            asset_id="battery",
+            action=CommandAction.SET_POWER,
+            value=0.0,
+            source=ControlSource.SAFETY,
+            reason=reason,
+            created_at=now,
+        )
+        assert _safety_command_urgent(command) is True
+    planner = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_POWER,
+        value=0.0,
+        source=ControlSource.OPTIMIZER,
+        reason="MPC cost_minimization",
+        created_at=now,
+    )
+    assert _safety_command_urgent(planner) is False
+    task = ControlCommand(
+        asset_id="battery",
+        action=CommandAction.SET_POWER,
+        value=0.0,
+        source=ControlSource.TASK,
+        reason="Taak",
+        created_at=now,
+    )
+    assert _safety_command_urgent(task) is False
+
+
+def test_dlb_activation_has_dead_band() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.ev.enabled = False
+    config.safety.dlb_overload_delay_s = 0.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    # DLB-grens = 25,5 A; met de dode band wordt pas boven 26,0 A ingegrepen.
+    below = MeterReading(
+        ts=now, current_l1_a=25.8, current_l2_a=1.0, current_l3_a=1.0, phases=3
+    )
+    status, commands = controller.evaluate(below, None, None, [], now=now)
+    assert status.dlb_active is False
+    assert commands == []
+    above = MeterReading(
+        ts=now + timedelta(seconds=1),
+        current_l1_a=26.2,
+        current_l2_a=1.0,
+        current_l3_a=1.0,
+        phases=3,
+    )
+    status, _ = controller.evaluate(above, None, None, [], now=now + timedelta(seconds=1))
+    assert status.dlb_active is True
+
+
+def test_emergency_counter_resets_after_clean_recovery() -> None:
+    from hems.runtime.safety import SafetyController
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.grid.fuse_a = 25.0
+    config.ev.enabled = False
+    config.safety.emergency_release_s = 0.0
+    config.safety.recovery_loads_stable_s = 0.0
+    config.safety.recovery_ev_min_s = 0.0
+    controller = SafetyController(config)
+    now = datetime.now(UTC)
+    high = MeterReading(
+        ts=now, current_l1_a=30.0, current_l2_a=1.0, current_l3_a=1.0, phases=3
+    )
+    status, _ = controller.evaluate(high, None, None, [], now=now)
+    assert status.emergency_active is True
+    assert controller._emergency_count == 1
+    low = MeterReading(
+        ts=now + timedelta(seconds=1),
+        current_l1_a=1.0,
+        current_l2_a=1.0,
+        current_l3_a=1.0,
+        phases=3,
+    )
+    # Het gefaseerde herstel doorloopt per evaluate-aanroep één fase.
+    status = None
+    for step in range(6):
+        status, _ = controller.evaluate(
+            low, None, None, [], now=now + timedelta(seconds=2 + step)
+        )
+        if not status.emergency_active:
+            break
+    assert status is not None
+    assert status.emergency_active is False
+    assert controller._emergency_count == 0
+    # Een volgende noodsituatie begint weer met de basiswachttijd.
+    status, _ = controller.evaluate(high, None, None, [], now=now + timedelta(seconds=2))
+    assert status.emergency_active is True
+    assert controller._emergency_count == 1
+    assert controller._recovery_wait_s <= 1e-6
 
 
 @pytest.mark.asyncio

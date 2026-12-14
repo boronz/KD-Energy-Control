@@ -5314,11 +5314,24 @@ function renderAccountConnection(plugin) {
         <option value="grid_meter" ${setup.values.asset_kind === "grid_meter" ? "selected" : ""}>Energiemeter</option>
       </select></label>`
     : "";
+  const phaseRelevant = ["heat_pump", "smart_plug", "ev_charger", "battery", "hybrid_inverter"].some(
+    (category) => (plugin.categories || []).includes(category) || setup.category === category
+  );
+  const phaseField = phaseRelevant
+    ? `<label><span>Aansluitfase</span><select id="setupPhase">
+        <option value="" ${!setup.values.phase ? "selected" : ""}>3-fase (symmetrisch)</option>
+        <option value="1" ${setup.values.phase === 1 ? "selected" : ""}>1-fase · L1</option>
+        <option value="2" ${setup.values.phase === 2 ? "selected" : ""}>1-fase · L2</option>
+        <option value="3" ${setup.values.phase === 3 ? "selected" : ""}>1-fase · L3</option>
+      </select></label>
+      <p class="muted small wide">Voor een 1-fase-apparaat: op welke fase is het aangesloten? Dan kan de DLB per fase sturen en blijft de rest van het huis ongemoeid.</p>`
+    : "";
 
   container.innerHTML = `
     ${plugin.id === "weheat" ? `<p class="muted small wide"><strong>Weheat kan alleen via Home Assistant.</strong> De wizard gebruikt de officiële Weheat-integratie en toont daarna alleen Weheat-apparaten.</p>` : ""}
     ${inputs}
     ${haKind}
+    ${phaseField}
     <div class="wide account-action">
       <button class="secondary-btn" type="button" id="deviceDiscoverBtn">${esc(plugin.setup?.action?.label || "Integraties ophalen")}</button>
       <span class="muted small" id="deviceLoginState">${setup.values.device_id ? "Kies indien nodig een andere integratie." : "Nog niet opgehaald."}</span>
@@ -5330,6 +5343,9 @@ function renderAccountConnection(plugin) {
     <p class="muted small wide">${plugin.id === "ha_entity" ? "Kies het apparaat en daarna de juiste entiteiten voor vermogen, energie en schakelaar." : "Weheat wordt via de officiële Home Assistant-integratie gelezen. De app zoekt de entiteiten zelf op; je hoeft geen entity-ID's te typen."}</p>
   `;
   $("#deviceDiscoverBtn")?.addEventListener("click", runSetupDiscovery);
+  $("#setupPhase")?.addEventListener("change", (event) => {
+    setup.values.phase = event.target.value ? Number(event.target.value) : null;
+  });
   $("#haAssetKind")?.addEventListener("change", (event) => {
     setup.values.asset_kind = event.target.value;
     setup.preview = null;
@@ -6093,6 +6109,7 @@ async function saveDevice() {
           model: options.model || "",
           entities: mapping,
           services: options.services || {},
+          phase: setup.values.phase || null,
         },
       });
       toast("Home Assistant-apparaat toegevoegd.", "ok", 6000);
@@ -6124,6 +6141,7 @@ async function saveDevice() {
         api_version: values.api_version,
         enabled: values.enabled !== false,
         asset_names: state.setup.assetNames || {},
+        phase: setup.values.phase || null,
         options: pluginSetupOptions(setup, values),
       },
     });
