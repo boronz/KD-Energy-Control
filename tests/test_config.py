@@ -292,6 +292,17 @@ def test_legacy_horizon_option_is_ignored() -> None:
     assert "horizon_h" not in config.optimizer.model_dump()
 
 
+def test_retired_peak_penalty_is_removed() -> None:
+    """Oude configuraties met de piekboete blijven laden; de waarde vervalt."""
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["optimizer"]["peak_penalty_eur_kw"] = 0.1
+    config = config_from_dict(data)
+    assert "peak_penalty_eur_kw" not in config.optimizer.model_dump()
+    # Directe validatie (zonder loader) valt ook niet over het oude veld.
+    validated = HemsConfig.model_validate(data)
+    assert "peak_penalty_eur_kw" not in validated.optimizer.model_dump()
+
+
 def test_load_config_removes_ocpp_adapter_and_asset(tmp_path: Path) -> None:
     data = APP_DEFAULT_CONFIG.model_dump(mode="json")
     data["adapters"] = [
@@ -385,7 +396,6 @@ def test_full_power_fields_from_main_are_supported(tmp_path: Path) -> None:
     data["optimizer"]["prefer_full_power"] = True
     data["optimizer"]["full_power_penalty_eur_kwh"] = 2.5
     config = HemsConfig.model_validate(data)
-    assert config.optimizer.peak_penalty_eur_kw == 0.0
     assert config.optimizer.prefer_full_power is True
     assert config.optimizer.full_power_penalty_eur_kwh == 2.5
     path = tmp_path / "config.json"

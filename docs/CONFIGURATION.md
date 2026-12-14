@@ -370,7 +370,6 @@ De modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
 | `self_consumption_weight_eur_kwh` | Extra waarde voor eigen verbruik. |
 | `prefer_full_power` | Laad de EV bij voorkeur in volledige blokken; standaard aan. De accu laadt altijd op het optimale vermogen. |
 | `full_power_penalty_eur_kwh` | Boete op EV-deelbelasting. |
-| `peak_penalty_eur_kw` | Piekboete. |
 | `soft_constraint_penalty_eur_kwh` | Boete voor zachte comfort-/EV-tekorten. |
 | `allow_curtailment` | PV-curtailment toestaan. |
 | `dry_run` | Alleen plannen, niet schakelen. **Alleen via config.json/API.** |

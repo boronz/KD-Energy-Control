@@ -41,7 +41,6 @@ De doelfunctie minimaliseert:
 Σ_t Δt · ( import_t · c_in,t
            − export_t · c_out,t
            + degradatie · ontladen_t
-           + piekboete · piek
            + boetes voor zachte comfort-/EV-tekorten )
 − terminalewaarde · (SoC_eind − reserve)
 ```

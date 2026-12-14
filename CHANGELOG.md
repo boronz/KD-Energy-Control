@@ -3,6 +3,18 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.158.0] — 2026-12-14
+
+### Verwijderd
+
+- **De piekboete is uit de planner verwijderd** (`optimizer.peak_penalty_eur_kw`).
+  De zekeringgrens zit al hard in de MILP en de DLB bewaakt de aansluiting;
+  een zachte piekboete vervormde zonder capaciteitstarief alleen de
+  kostenoptimalisatie: de accu smeerde het laden uit om de piek laag te houden
+  en liet daardoor geld liggen. Het instellingsveld is ook uit de webinterface
+  verwijderd. Bestaande configuraties blijven laden; een aanwezige waarde wordt
+  één keer gelogd en daarna genegeerd.
+
 ## [1.157.0] — 2026-12-14
 
 ### Gewijzigd

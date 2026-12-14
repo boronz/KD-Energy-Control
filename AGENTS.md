@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-14**, versie **1.157.0**.
+Laatst bijgewerkt: **2026-12-14**, versie **1.158.0**.
 
 ### Afgerond
 
@@ -146,6 +146,13 @@ Laatst bijgewerkt: **2026-12-14**, versie **1.157.0**.
   PV-profiel gebruikt de planner de gemeten PV-vorm van gisteren voor
   toekomstige kwartieren in plaats van 0 W. Het plan wordt daarmee
   realistischer en stabieler; ontbrekende of foutieve data valt terug op 0 W.
+- **Piekboete verwijderd** in 1.158.0: `optimizer.peak_penalty_eur_kw` is uit
+  de MILP, de configuratie en de webinterface verwijderd. De zekeringgrens zit
+  al hard in de MILP en de DLB bewaakt de aansluiting; een zachte piekboete
+  vervormde zonder capaciteitstarief de kostenoptimalisatie (de accu smeerde
+  het laden uit om de piek laag te houden en liet geld liggen). Bestaande
+  configuraties blijven laden; een aanwezige waarde wordt één keer gelogd en
+  daarna genegeerd.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

@@ -2,7 +2,7 @@
 
 De implementatie gebruikt cvxpy met HiGHS. De doelfunctie en alle
 randvoorwaarden zijn lineair; er wordt dus **geen** gemengd-integer
-kwadratisch probleem aan HiGHS aangeboden. Hulptemperaturen, pieken en
+kwadratisch probleem aan HiGHS aangeboden. Hulptemperaturen en
 eventuele zachte EV-tekorten zijn gewone lineaire hulpvariabelen.
 
 Aannames:
@@ -320,7 +320,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     ev_power = cp.Variable(count, nonneg=True)
     hp_power = cp.Variable(count, nonneg=True)
     curtail = cp.Variable(count, nonneg=True)
-    peak = cp.Variable(nonneg=True)
     grid_importing = cp.Variable(count, boolean=True)
     battery_charging_mode = cp.Variable(count, boolean=True)
     ev_on = cp.Variable(count, boolean=True)
@@ -339,7 +338,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
             <= max(limits.max_import_w, limits.max_export_w, 1.0) * (1.0 - grid_importing),
             grid_export <= pv_w + battery_discharge,
             curtail <= pv_w,
-            peak >= grid_import,
         ]
     )
     if not params.allow_export:
@@ -742,7 +740,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         objective -= terminal_value_eur_kwh * terminal_kwh
     if target_slack is not None:
         objective += float(params.battery_target_penalty_eur_kwh) * target_slack
-    objective += profile.peak_penalty_eur_kw * peak / 1000.0
     full_power_penalty = (
         max(0.0, float(params.full_power_penalty_eur_kwh))
         if params.prefer_full_power

@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.157.0"
+VERSION = "1.158.0"
 
 logger = logging.getLogger(__name__)
 
@@ -727,7 +727,6 @@ class OptimizerConfig(BaseModel):
     prefer_full_power: bool = True
     #: Boete op EV-deelbelasting waarmee de volledige-blokvoorkeur wordt afgedwongen.
     full_power_penalty_eur_kwh: float = 1.0
-    peak_penalty_eur_kw: float = 0.0
     soft_constraint_penalty_eur_kwh: float = 50.0
     allow_curtailment: bool = True
     dry_run: bool = False
@@ -741,6 +740,7 @@ class OptimizerConfig(BaseModel):
             return data
         data = dict(data)
         data.pop("horizon_h", None)
+        data.pop("peak_penalty_eur_kw", None)
         return data
 
     @field_validator("full_power_penalty_eur_kwh")
@@ -1403,9 +1403,34 @@ def _migrate_optimizer_strategy(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "optimizer": {**optimizer, "strategy": replacement.value}}
 
 
+def _migrate_optimizer_peak(data: dict[str, Any]) -> dict[str, Any]:
+    """Verwijder de vervallen piekboete uit oude configuraties.
+
+    In 1.158.0 is ``optimizer.peak_penalty_eur_kw`` verwijderd: de zekeringgrens
+    in de MILP is al hard en zonder capaciteitstarief vervormt een piekboete
+    alleen de kostenoptimalisatie. Een bestaande ``config.json`` blijft laden;
+    de waarde wordt één keer gelogd en verwijderd.
+    """
+    optimizer = data.get("optimizer")
+    if not isinstance(optimizer, dict):
+        return data
+    if "peak_penalty_eur_kw" not in optimizer:
+        return data
+    value = optimizer["peak_penalty_eur_kw"]
+    logger.info(
+        "Optimizer piekboete (%r) is vervallen en wordt genegeerd; "
+        "de zekeringgrens en DLB beschermen de aansluiting al.",
+        value,
+    )
+    optimizer = dict(optimizer)
+    optimizer.pop("peak_penalty_eur_kw", None)
+    return {**data, "optimizer": optimizer}
+
+
 def config_from_dict(data: dict[str, Any]) -> HemsConfig:
     data = _migrate_ere_compensation(data)
     data = _migrate_optimizer_strategy(data)
+    data = _migrate_optimizer_peak(data)
     base = APP_DEFAULT_CONFIG.model_dump(mode="json")
     merged = _deep_merge(base, data)
 

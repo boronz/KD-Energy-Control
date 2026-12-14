@@ -32,8 +32,6 @@ class StrategyProfile:
 
     name: StrategyName
     export_penalty_eur_kwh: float = 0.0
-    #: Piekboete uit ``optimizer.peak_penalty_eur_kw``; een generieke guardrail.
-    peak_penalty_eur_kw: float = 0.0
     ev_deadline_hard: bool = True
     ev_soft_penalty_eur_kwh: float = 10.0
     comfort_band_c: float = 1.0
@@ -50,7 +48,6 @@ class Strategy:
         """Vertaal parameterwaarden naar een effectief strategieprofiel."""
         return StrategyProfile(
             name=self.name,
-            peak_penalty_eur_kw=max(0.0, float(params.peak_penalty_eur_kw)),
             ev_deadline_hard=bool(params.ev_deadline_hard),
             ev_soft_penalty_eur_kwh=max(0.0, float(params.min_ev_energy_soft_penalty)),
             comfort_band_c=max(0.1, float(params.comfort_band_c)),
