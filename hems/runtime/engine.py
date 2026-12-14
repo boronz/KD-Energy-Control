@@ -545,18 +545,21 @@ class HemsRuntime:
 
         Het eerste kwartier krijgt altijd de echte PV- en baseloadmeting. Voor
         de volgende kwartieren gebruikt de planner eerst een beschikbare
-        forecast, daarna het geleerde PV-profiel en anders 0 W. Zonder forecast
+        forecast, daarna het geleerde PV-profiel en anders de gemeten PV-vorm
+        van gisteren (persistence); ontbreekt ook die, dan 0 W. Zonder forecast
         blijft de planner dus volledig werken.
         """
         if not slots:
             return [], [], []
         pv = [0.0 for _ in slots]
         baseload = self._historical_baseload_w(slots)
+        pv_source: str | None = None
         if forecast is not None and self.config.forecast.use_pv and forecast.pv_available:
             pv = [
                 max(0.0, forecast.pv_at(slot.start + (slot.end - slot.start) / 2))
                 for slot in slots
             ]
+            pv_source = "forecast"
         elif self.config.optimizer.use_learned_pv_profile:
             self._ensure_home_model()
             model = self.home_model
@@ -566,12 +569,57 @@ class HemsRuntime:
                 and model.pv_coverage >= 0.5
             ):
                 pv = [model.pv_w(slot.start, self.tz) for slot in slots]
+                pv_source = "learned"
+        if pv_source is None:
+            pv = self._persisted_pv_w(slots)
         measured_pv = max(0.0, float(self.house.pv_power_w))
         measured_baseload = max(0.0, float(self.house.baseload_w))
         pv[0] = measured_pv
         if measured_baseload > 0.0:
             baseload[0] = measured_baseload
         return pv, baseload, [12.0 for _ in slots]
+
+    def _persisted_pv_w(self, slots: list[TimeSlot]) -> list[float]:
+        """PV-vorm van gisteren als goedkope persistence-fallback.
+
+        Zonder forecast en zonder geleerd PV-profiel zou de MILP voor alle
+        toekomstige kwartieren 0 W aan PV zien, waardoor het plan per kwartier
+        verspringt zodra de echte meting binnenkomt. De gemeten vorm van
+        gisteren (per kwartier van de dag) maakt het plan realistischer en
+        stabieler. Ontbrekende of foutieve data valt terug op 0 W; deze laag
+        blokkeert of vervangt de forecast nooit.
+        """
+        if not slots or self.store is None:
+            return [0.0 for _ in slots]
+        first_local = slots[0].start.astimezone(self.tz)
+        day_start_local = first_local.replace(hour=0, minute=0, second=0, microsecond=0)
+        day_start = day_start_local.astimezone(UTC)
+        try:
+            rows = self.store.energy_intervals(day_start - timedelta(days=1), day_start)
+        except Exception:
+            logger.warning(
+                "PV-persistence lezen mislukt; 0 W-fallback gebruikt.",
+                exc_info=True,
+            )
+            return [0.0 for _ in slots]
+        buckets: dict[tuple[int, int], list[float]] = {}
+        for row in rows:
+            try:
+                moment = datetime.fromisoformat(
+                    str(row["interval_start"]).replace("Z", "+00:00")
+                ).astimezone(self.tz)
+                kwh = float(row.get("solar_kwh") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            buckets.setdefault(
+                (int(moment.hour), int(moment.minute)), []
+            ).append(kwh * 4.0 * 1000.0)
+        result: list[float] = []
+        for slot in slots:
+            local = slot.start.astimezone(self.tz)
+            values = buckets.get((local.hour, local.minute))
+            result.append(sum(values) / len(values) if values else 0.0)
+        return result
 
     def _ensure_home_model(self) -> None:
         """Laad of train het per-woning model; faal nooit hard."""

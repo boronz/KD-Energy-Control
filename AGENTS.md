@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-14**, versie **1.156.0**.
+Laatst bijgewerkt: **2026-12-14**, versie **1.157.0**.
 
 ### Afgerond
 
@@ -133,6 +133,19 @@ Laatst bijgewerkt: **2026-12-14**, versie **1.156.0**.
   subnavigatie op de apparatenpagina is vervallen. De Weheat-wizard hergebruikt
   de gedeelde HA-gegevens zonder ze opnieuw te vragen en haalt daarna alleen
   Weheat-apparaten op. ERE/Joulo **Test & ververs** houdt de wizard open.
+- **Kostenminimalisatie op deellast** in 1.157.0: de full-powerboete
+  (`optimizer.full_power_penalty_eur_kwh`) gold voor álle acculading en
+  maakte laden onder het maximale laadvermogen economisch onmogelijk; in de
+  winter werd PV-overschot daardoor geëxporteerd en de avondpiek uit het net
+  gedekt. De boete geldt nu alleen nog voor de EV; de accu laadt altijd op
+  het economisch optimale vermogen. Een deterministische tie-break
+  (1e-5 EUR/kWh per kwartier) in de doelfunctie laat de accu binnen vlakke
+  prijsplateaus zo vroeg mogelijk laden en zo laat mogelijk ontladen, zodat
+  het plan niet meer per solve verspringt.
+- **PV-persistence-fallback** in 1.157.0: zonder forecast of geleerd
+  PV-profiel gebruikt de planner de gemeten PV-vorm van gisteren voor
+  toekomstige kwartieren in plaats van 0 W. Het plan wordt daarmee
+  realistischer en stabieler; ontbrekende of foutieve data valt terug op 0 W.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

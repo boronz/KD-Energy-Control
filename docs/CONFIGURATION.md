@@ -368,8 +368,8 @@ De modellering dekt ruimteverwarming; tapwater wordt niet onderbroken.
 | `use_milp` | `false` forceert de heuristiek. |
 | `use_learned_pv_profile` | Gebruik het geleerde PV-profiel; standaard uit. |
 | `self_consumption_weight_eur_kwh` | Extra waarde voor eigen verbruik. |
-| `prefer_full_power` | Laad EV en netgeladen batterij bij voorkeur in volledige blokken; standaard aan. |
-| `full_power_penalty_eur_kwh` | Boete op deelbelasting. |
+| `prefer_full_power` | Laad de EV bij voorkeur in volledige blokken; standaard aan. De accu laadt altijd op het optimale vermogen. |
+| `full_power_penalty_eur_kwh` | Boete op EV-deelbelasting. |
 | `peak_penalty_eur_kw` | Piekboete. |
 | `soft_constraint_penalty_eur_kwh` | Boete voor zachte comfort-/EV-tekorten. |
 | `allow_curtailment` | PV-curtailment toestaan. |
@@ -397,8 +397,9 @@ De forecastlaag is optioneel en standaard uit.
 | `timeout_s` | HTTP-time-out. |
 | `use_pv`, `use_temperature` | Afzonderlijk de PV- of temperatuurforecast gebruiken. |
 
-Zonder forecast gebruikt de planner de actuele meting, het geleerde profiel of 0 W. De
-forecast staat nooit in de veiligheidslus en kan de runtime niet blokkeren.
+Zonder forecast gebruikt de planner de actuele meting, het geleerde PV-profiel,
+de gemeten PV-vorm van gisteren (persistence) of 0 W. De forecast staat nooit
+in de veiligheidslus en kan de runtime niet blokkeren.
 
 ## Taken
 

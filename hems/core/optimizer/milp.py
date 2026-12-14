@@ -36,6 +36,12 @@ THERMAL_CAPACITY_WH_PER_K = 4000.0
 THERMAL_TAU_H = 96.0
 DEFAULT_OUTDOOR_C = 8.0
 EPS = 1e-9
+#: Tie-break in de doelfunctie: binnen een vlak prijsplateau zijn veel
+#: oplossingen even duur en koos de solver elke run andere kwartieren,
+#: waardoor het plan in de UI per solve versprong. Dit gewicht (ver onder
+#: elk betekenisvol prijsverschil) breekt alleen gelijkspel: de accu laadt zo
+#: vroeg mogelijk en ontlaadt zo laat mogelijk binnen gelijke prijzen.
+TIE_BREAK_EUR_KWH = 1e-5
 
 
 class MilpFailure(RuntimeError):
@@ -319,7 +325,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
     battery_charging_mode = cp.Variable(count, boolean=True)
     ev_on = cp.Variable(count, boolean=True)
     hp_on = cp.Variable(count, boolean=True)
-    battery_full_on: cp.Variable | None = None
     ev_full_power_w = 0.0
 
     constraints: list[cp.Constraint] = []
@@ -383,14 +388,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         max_charge = max(0.0, float(battery.max_charge_w))
         max_discharge = max(0.0, float(battery.max_discharge_w))
         battery_max_discharge_w = max_discharge
-        if params.prefer_full_power and max_charge > 0.0:
-            battery_full_on = cp.Variable(count, boolean=True)
-            constraints.extend(
-                [
-                    battery_charge <= max_charge * battery_full_on,
-                    battery_full_on <= battery_charging_mode,
-                ]
-            )
         min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
         max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
         soc_start_pct = _clamp(float(battery.soc_pct), min_pct, max_pct)
@@ -751,17 +748,23 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         if params.prefer_full_power
         else 0.0
     )
-    if full_power_penalty > 0.0:
-        if use_ev and ev_full_power_w > 0.0:
-            ev_partial_w = ev_full_power_w * ev_on - ev_power
-            objective += full_power_penalty * cp.sum(
-                cp.multiply(kwh_factor, ev_partial_w)
-            )
-        if battery_full_on is not None:
-            battery_partial_w = max_charge * battery_full_on - battery_charge
-            objective += full_power_penalty * cp.sum(
-                cp.multiply(kwh_factor, battery_partial_w)
-            )
+    if full_power_penalty > 0.0 and use_ev and ev_full_power_w > 0.0:
+        # Alleen de EV kent een volledige-blokvoorkeur: die heeft een echte
+        # minimumstroom en laadt het efficiëntst in volle blokken. De accu
+        # laadt altijd op het economisch optimale vermogen; een boete op
+        # accu-deellast blokkeerde in de winter elk PV-laden onder het
+        # maximale laadvermogen en kostte daarmee geld.
+        ev_partial_w = ev_full_power_w * ev_on - ev_power
+        objective += full_power_penalty * cp.sum(
+            cp.multiply(kwh_factor, ev_partial_w)
+        )
+    if use_battery:
+        objective += TIE_BREAK_EUR_KWH * cp.sum(
+            cp.multiply(kwh_factor * np.arange(count, dtype=float), battery_charge)
+        )
+        objective -= TIE_BREAK_EUR_KWH * cp.sum(
+            cp.multiply(kwh_factor * np.arange(count, dtype=float), battery_discharge)
+        )
     if ev_deficit is not None:
         objective += ev_soft_penalty * ev_deficit
     if thermal_slacks:

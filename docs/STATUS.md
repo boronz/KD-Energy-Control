@@ -159,8 +159,8 @@ Deze instellingen werken, maar zijn niet in de webinterface opgenomen:
 |---|---|
 | `optimizer.dry_run` | Plannen zonder te schakelen; alleen voor ontwikkeling en diagnose. |
 | `optimizer.soft_constraint_penalty_eur_kwh` | Boete voor zachte comfort-/EV-tekorten. |
-| `optimizer.prefer_full_power` | Volledige laadblokken in de goedkoopste kwartieren. |
-| `optimizer.full_power_penalty_eur_kwh` | Boete die de volledige-blokvoorkeur afdwingt. |
+| `optimizer.prefer_full_power` | Volledige EV-laadblokken in de goedkoopste kwartieren. |
+| `optimizer.full_power_penalty_eur_kwh` | Boete op EV-deelbelasting die de volledige-blokvoorkeur afdwingt. |
 | `battery.terminal_value_eur_kwh` | Waarde van resterende accu-energie aan de horizon. |
 | `battery.zero_export_per_phase` | Zero-export per fase in plaats van op het totaal. |
 | `grid.connection` | Gereserveerd compatibiliteitsveld; wordt niet gebruikt. |

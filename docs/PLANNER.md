@@ -63,6 +63,18 @@ Belangrijkste randvoorwaarden:
 De solver is HiGHS via CVXPY. De doelfunctie en hulpvariabelen zijn lineair
 omdat HiGHS geen gemengd-integer kwadratische doelfunctie ondersteunt.
 
+Binnen een vlak prijsplateau zijn veel oplossingen even duur. Een minuscule
+deterministische tie-break (1e-5 EUR/kWh per kwartier, ver onder elk
+betekenisvol prijsverschil) laat de accu zo vroeg mogelijk laden en zo laat
+mogelijk ontladen. Zo verspringt het plan niet meer per solve en blijft de
+"waarom"-uitleg stabiel.
+
+`optimizer.prefer_full_power` en `optimizer.full_power_penalty_eur_kwh` gelden
+alleen voor de EV: die kent een echte minimumstroom en laadt het efficiëntst
+in volle blokken. De accu laadt altijd op het economisch optimale vermogen;
+een boete op accu-deellast blokkeerde in de winter elk PV-laden onder het
+maximale laadvermogen en kostte daarmee geld.
+
 ## Solvergedrag en fallback
 
 1. De planner probeert het MILP met een tijdslimiet en MIP-gap.
@@ -76,7 +88,7 @@ omdat HiGHS geen gemengd-integer kwadratische doelfunctie ondersteunt.
 
 De heuristiek is bewust eenvoudiger dan het MILP. Zij heeft geen per-fase
 zekeringbewaking, geen maximale laadprijs, geen dynamisch doel, geen
-terminalewaarde en geen full-power-laadblokken. Zie
+terminalewaarde en geen EV-full-power-laadblokken. Zie
 [STATUS.md](STATUS.md#heuristische-fallback).
 
 ## Accu-uitvoermodus
@@ -134,7 +146,8 @@ De planner gebruikt de forecast alleen als die beschikbaar en vers is:
   systeemverlies en temperatuurcorrectie;
 - temperatuur: voor de warmtepomp-RC-band;
 - cache: laatste succesvolle reeks blijft geldig tot `stale_after_s`;
-- fallback: actuele meting, geleerd profiel of 0 W.
+- fallback: actuele meting, geleerd PV-profiel, de gemeten PV-vorm van
+  gisteren (persistence) of 0 W.
 
 De forecast is nooit onderdeel van de veiligheidslus. Zie
 [CONFIGURATION.md](CONFIGURATION.md#voorspelling) voor de velden.

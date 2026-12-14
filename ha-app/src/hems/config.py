@@ -720,10 +720,12 @@ class OptimizerConfig(BaseModel):
     #: Standaard uit; dit is een climatologie, geen weersvoorspelling.
     use_learned_pv_profile: bool = False
     self_consumption_weight_eur_kwh: float = 0.0
-    #: Laad EV en batterij bij voorkeur in volledige vermogensblokken in de
-    #: goedkoopste kwartieren, in plaats van gedeeltelijk over meer kwartieren.
+    #: Laad de EV bij voorkeur in volledige vermogensblokken in de goedkoopste
+    #: kwartieren, in plaats van gedeeltelijk over meer kwartieren. De accu
+    #: laadt altijd op het economisch optimale vermogen; de boete geldt
+    #: alleen nog voor de EV.
     prefer_full_power: bool = True
-    #: Boete op deelbelasting waarmee de volledige-blokvoorkeur wordt afgedwongen.
+    #: Boete op EV-deelbelasting waarmee de volledige-blokvoorkeur wordt afgedwongen.
     full_power_penalty_eur_kwh: float = 1.0
     peak_penalty_eur_kw: float = 0.0
     soft_constraint_penalty_eur_kwh: float = 50.0

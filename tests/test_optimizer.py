@@ -476,10 +476,26 @@ def test_prefer_full_power_charges_ev_in_full_blocks() -> None:
     assert all(abs(value - max_power) < 1.0 for value in active)
 
 
-def test_prefer_full_power_charges_battery_in_full_blocks() -> None:
-    data = _build_case(battery=True, ev=False)
+def test_battery_charges_partial_pv_surplus_with_default_settings() -> None:
+    """Kostenminimalisatie laadt PV-overschot ook onder het volle vermogen.
+
+    Regressie: de full-powerboete gold ooit voor álle acculading en maakte
+    laden onder het maximale laadvermogen economisch onmogelijk. In de winter
+    werd PV-overschot daardoor geëxporteerd en de avondpiek uit het net
+    gedekt. Met de standaardinstellingen moet de accu op deellast laden.
+    """
+    data = _build_case(battery=True, ev=False, pv_scale=0.15, export_price=0.05)
     data.params.prefer_full_power = True
     data.params.full_power_penalty_eur_kwh = 1.0
+    plan = optimize(data)
+    _assert_valid_plan(plan, data)
+    active = [slot.battery_charge_w for slot in plan.slots if slot.battery_charge_w > 1.0]
+    assert active
+    assert all(value < 5000.0 - 1.0 for value in active)
+
+
+def test_battery_grid_charge_still_reaches_hard_target_without_full_power_penalty() -> None:
+    data = _build_case(battery=True, ev=False)
     data.params.battery_allow_grid_charge = True
     data.params.battery_grid_charge_tax_ack = True
     data.params.battery_max_charge_price_eur_kwh = 1.0
@@ -487,6 +503,51 @@ def test_prefer_full_power_charges_battery_in_full_blocks() -> None:
     data.params.battery_target_index = 8
     data.params.battery_target_hard = True
     plan = optimize(data)
-    active = [slot.battery_charge_w for slot in plan.slots if slot.battery_charge_w > 1.0]
-    assert active
-    assert all(abs(value - 5000.0) < 1.0 for value in active)
+    _assert_valid_plan(plan, data)
+    assert plan.slots[7].soc_pct is not None
+    assert plan.slots[7].soc_pct >= 69.0
+
+
+def test_discharge_is_placed_at_the_end_of_a_flat_price_plateau() -> None:
+    """Binnen een vlak prijsplateau ontlaadt de accu deterministisch als laatste.
+
+    Regressie tegen planverspringen: zonder tie-break waren alle kwartieren in
+    een gelijkblijvende prijsperiode even duur en koos de solver per solve
+    andere kwartieren, waardoor het plan voor een vast kwartier in de UI
+    sprong. Nu laadt de accu zo vroeg en ontlaadt hij zo laat mogelijk.
+    """
+    starts = local_day_quarters(date(2026, 6, 15))
+    slots = [TimeSlot(start=start, end=start + timedelta(minutes=15)) for start in starts]
+    data = OptimizationInput(
+        now=starts[0],
+        slots=slots,
+        prices=[
+            PriceSlot(
+                start=start,
+                end=start + timedelta(minutes=15),
+                import_eur_kwh=0.30,
+                export_eur_kwh=0.05,
+            )
+            for start in starts
+        ],
+        pv_w=[0.0 for _ in starts],
+        baseload_w=[600.0 for _ in starts],
+        battery=BatteryState(
+            soc_pct=30.0,
+            capacity_kwh=10.0,
+            max_charge_w=5000.0,
+            max_discharge_w=5000.0,
+            efficiency=0.95,
+        ),
+        params=OptimizationParams(strategy=StrategyName.COST_MINIMIZATION, mip_gap=0.0),
+    )
+    plan = optimize(data)
+    _assert_valid_plan(plan, data)
+    discharging = [
+        index for index, slot in enumerate(plan.slots) if slot.battery_discharge_w > 1.0
+    ]
+    assert discharging
+    assert discharging == list(range(len(plan.slots) - len(discharging), len(plan.slots)))
+    # 2 kWh boven de reserve; met het rendement is dat ruim 12 kwartieren
+    # van 600 W baseload.
+    assert len(discharging) >= 12

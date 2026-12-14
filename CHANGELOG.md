@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.157.0] — 2026-12-14
+
+### Gewijzigd
+
+- **Kostenminimalisatie laadt nu ook op deellast.** De full-powerboete
+  (`optimizer.full_power_penalty_eur_kwh`) gold voor álle acculading en maakte
+  laden onder het maximale laadvermogen economisch onmogelijk: in de winter
+  werd PV-overschot geëxporteerd en de avondpiek uit het net gedekt. De boete
+  geldt nu alleen nog voor de EV; de accu laadt altijd op het economisch
+  optimale vermogen.
+- **Stabielere plannen binnen vlakke prijsplateaus.** Een minuscule
+  deterministische tie-break in de MILP-doelfunctie laat de accu zo vroeg
+  mogelijk laden en zo laat mogelijk ontladen wanneer de prijs gelijk blijft.
+  Voorheen koos de solver elke run andere kwartieren en versprong het plan in
+  de UI.
+
+### Toegevoegd
+
+- **PV-persistence-fallback.** Zonder forecast of geleerd PV-profiel gebruikt
+  de planner de gemeten PV-vorm van gisteren voor toekomstige kwartieren in
+  plaats van 0 W. Het plan wordt daarmee realistischer en stabieler;
+  ontbrekende of foutieve data valt terug op 0 W.
+
 ## [1.156.0] — 2026-12-14
 
 ### Toegevoegd
