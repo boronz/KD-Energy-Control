@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.155.0] — 2026-12-14
+
+### Opgelost
+
+- **Configuratiewizards verschenen niet als pop-up.** De CSS verborg elke
+  `.wizard` met `display:none`, terwijl de JavaScript alleen de klasse `hidden`
+  omschakelde. Daardoor bleef ook de wizard van Accu/omvormer toevoegen
+  onzichtbaar.
+- **Alle wizards gebruiken nu één gedeelde modal:** apparaat toevoegen en
+  wijzigen, auto toevoegen en wijzigen, prijsbron/contract, laadvergoeding en
+  ERE. Sluiten kan met de sluitknop, een klik op de achtergrond of Escape.
+
+### Gewijzigd
+
+- De wizardvelden blijven binnen `#configForm`, zodat `collectConfig()` alle
+  tarief-, vergoedings- en ERE-velden blijft meenemen.
+- De apparaattabbladen tonen geen inline wizard meer; de wizard opent boven de
+  actieve tab.
+
+### Documentatie
+
+- README en PLUGINS beschrijven dat de configuratiewizard als pop-up opent.
+
 ## [1.154.0] — 2026-12-13
 
 ### Toegevoegd

@@ -894,7 +894,6 @@
               <button class="secondary-btn" type="button" data-add-device="grid_meter" data-device-section="net">Netmeter toevoegen</button>
             </div>
             <div id="deviceCards-net" class="device-current-list"></div>
-            <div data-device-wizard-slot="net" class="device-wizard-slot"></div>
             <div class="settings-group"><div class="settings-group">
               <div class="settings-group-head"><div><h3>Netaansluiting</h3><p>Netbeheerder, fasen en hoofdzekering bepalen de veiligheidsgrens.</p></div></div>
               <div class="form-grid">
@@ -1023,14 +1022,12 @@
               <button class="secondary-btn" type="button" data-add-device="battery,hybrid_inverter" data-device-section="batterij">Accu/omvormer toevoegen</button>
             </div>
             <div id="deviceCards-batterij" class="device-current-list"></div>
-            <div data-device-wizard-slot="batterij" class="device-wizard-slot"></div>
 
             <div class="panel-head device-section-head">
               <div><h3>PV zonder accu</h3><p>Alleen een PV-omvormer, zonder batterij.</p></div>
               <button class="secondary-btn" type="button" data-add-device="pv_inverter" data-device-section="pv">PV-omvormer toevoegen</button>
             </div>
             <div id="deviceCards-pv" class="device-current-list"></div>
-            <div data-device-wizard-slot="pv" class="device-wizard-slot"></div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Batterijgedrag</h3><p>Capaciteit, vermogen en veilige SOC-grenzen.</p></div></div>
@@ -1084,7 +1081,6 @@
               <button class="secondary-btn" type="button" data-add-device="ev_charger" data-device-section="ev">Laadpaal toevoegen</button>
             </div>
             <div id="deviceCards-ev" class="device-current-list"></div>
-            <div data-device-wizard-slot="ev" class="device-wizard-slot"></div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Laadgedrag</h3><p>Fysieke grenzen en fasekeuze van de lader.</p></div></div>
@@ -1171,7 +1167,6 @@
               <button class="secondary-btn" type="button" data-add-device="heat_pump" data-device-section="warmtepomp">Warmtepomp toevoegen</button>
             </div>
             <div id="deviceCards-warmtepomp" class="device-current-list"></div>
-            <div data-device-wizard-slot="warmtepomp" class="device-wizard-slot"></div>
           </section>
 <section class="settings-section" data-section="optimizer"><div class="panel-head"><div><p class="eyebrow">Planning</p><h2>Strategie en prioriteiten</h2><p class="settings-lede">Bepaal hoe de planner afweegt, wie voorrang krijgt en of voorspellingen worden gebruikt.</p></div></div><div class="settings-group">
               <div class="settings-group-head"><div><h3>Strategie</h3><p>De standaardafweging voor elk plan.</p></div></div>
@@ -1294,7 +1289,6 @@
               <button class="secondary-btn" type="button" data-add-device="smart_plug" data-device-section="koppelingen">Slimme stekker toevoegen</button>
             </div>
             <div id="deviceCards-koppelingen" class="device-current-list"></div>
-            <div data-device-wizard-slot="koppelingen" class="device-wizard-slot"></div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Home Assistant-verbinding</h3><p>Één gedeelde URL en token voor de auto-SoC, Weheat, de entiteitpicker en MQTT-export.</p></div></div>
@@ -1342,7 +1336,6 @@
                 <div><h3>Alle adapters</h3><p>Beheer hier de volledige adapterlijst, netwerkdetectie en ruwe diagnostiek. Voor dagelijks gebruik koppel je apparaten in hun eigen tab.</p></div>
                 <button class="secondary-btn" type="button" id="openAdvancedAdapters">Adapter toevoegen</button>
               </div>
-              <div data-device-wizard-slot="adapters" class="device-wizard-slot"></div>
               <div id="deviceEmptyState" class="empty-state hidden">
                 <strong>Nog geen apparaten</strong>
                 <span>Gebruik Apparaat toevoegen of kies de betreffende apparaattab in Instellingen.</span>
@@ -1495,6 +1488,18 @@
             </div>
 
           </section>
+          <div class="modal-backdrop hidden" id="wizardModal" role="dialog" aria-modal="true" aria-labelledby="wizardModalTitle">
+            <div class="modal wizard-modal">
+              <div class="modal-head">
+                <div>
+                  <p class="eyebrow" id="wizardModalEyebrow">Configuratie</p>
+                  <h2 id="wizardModalTitle">Instellen</h2>
+                </div>
+                <button class="icon-btn" type="button" id="wizardModalClose" aria-label="Sluiten">&times;</button>
+              </div>
+              <div id="wizardModalBody"></div>
+            </div>
+          </div>
         </form>
         <div class="settings-savebar" id="settingsSaveBar">
           <span id="settingsDirtyStatus">Alle wijzigingen opgeslagen</span>

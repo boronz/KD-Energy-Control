@@ -4068,6 +4068,73 @@ function renderProviderInfo() {
     <span class="muted">Catalogus gecontroleerd op ${esc(state.meta?.epexprijzen_verified || "—")}. Alle waarden zijn in de laatste stap aanpasbaar.</span>`;
 }
 
+function activeSettingsSectionId() {
+  return document.querySelector("#configForm .settings-section.active")?.dataset.section || "";
+}
+
+const WIZARD_MODAL_TITLES = {
+  setupWizard: { eyebrow: "Energie & tarieven", title: "Prijsbron en contract" },
+  deviceWizard: { eyebrow: "Apparaatconfiguratie", title: "Apparaat toevoegen" },
+  vehicleWizard: { eyebrow: "Auto's", title: "Auto instellen" },
+  compensationWizard: { eyebrow: "Laadvergoeding", title: "Vergoeding instellen" },
+  ereWizard: { eyebrow: "ERE", title: "ERE-koppeling" },
+};
+
+function openWizardModal(wizard, meta = {}) {
+  const body = $("#wizardModalBody");
+  if (!wizard || !body) return;
+  $$("#wizardModalBody .wizard").forEach((item) => {
+    if (item !== wizard) item.classList.add("hidden");
+  });
+  if (wizard.parentElement !== body) body.appendChild(wizard);
+  const defaults = WIZARD_MODAL_TITLES[wizard.id] || { eyebrow: "Configuratie", title: "Instellen" };
+  const eyebrow = $("#wizardModalEyebrow");
+  const title = $("#wizardModalTitle");
+  if (eyebrow) eyebrow.textContent = meta.eyebrow || defaults.eyebrow;
+  if (title) title.textContent = meta.title || defaults.title;
+  wizard.classList.remove("hidden");
+  $("#wizardModal")?.classList.remove("hidden");
+}
+
+function hideWizardModal(wizardId = null) {
+  const body = $("#wizardModalBody");
+  if (!body) return;
+  $$("#wizardModalBody .wizard").forEach((wizard) => {
+    if (!wizardId || wizard.id === wizardId) wizard.classList.add("hidden");
+  });
+  if (!body.querySelector(".wizard:not(.hidden)")) {
+    $("#wizardModal")?.classList.add("hidden");
+  }
+}
+
+function closeWizardFromModal() {
+  const wizard = document.querySelector("#wizardModalBody .wizard:not(.hidden)");
+  if (!wizard) {
+    hideWizardModal();
+    return;
+  }
+  if (wizard.id === "setupWizard") {
+    if (!state.config?.setup_completed) {
+      toast("Rond eerst de prijsbron-setup af.", "err", 5000);
+      return;
+    }
+    state.wizardEditing = false;
+    renderWizard();
+    return;
+  }
+  if (wizard.id === "compensationWizard") {
+    state.compensationEditing = false;
+    renderCompensationState();
+    return;
+  }
+  if (wizard.id === "ereWizard") {
+    state.ereEditing = false;
+    renderEreState();
+    return;
+  }
+  hideWizardModal(wizard.id);
+}
+
 function renderWizard() {
   if (!state.config) return;
   const completed = Boolean(state.config.setup_completed);
@@ -4077,8 +4144,13 @@ function renderWizard() {
   const badge = $("#setupBadge");
   badge.textContent = completed ? "Voltooid" : "Setup vereist";
   badge.className = `status-pill ${completed ? "ok" : "warn"}`;
+  const shouldShow = !completed || state.wizardEditing;
   $("#setupCurrent").classList.toggle("hidden", !completed || state.wizardEditing);
-  $("#setupWizard").classList.toggle("hidden", completed && !state.wizardEditing);
+  if (shouldShow && activeSettingsSectionId() === "tarief") {
+    openWizardModal($("#setupWizard"), { eyebrow: "Energie & tarieven", title: "Prijsbron en contract" });
+  } else {
+    hideWizardModal("setupWizard");
+  }
   $("#setupCurrentTitle").textContent = currentSetupTitle();
   $("#setupCurrentSub").textContent = currentSetupSub();
   if (completed && !state.wizardEditing) return;
@@ -4180,6 +4252,15 @@ function initWizard() {
     renderWizard();
   });
   $("#setupSave").addEventListener("click", () => saveConfig(null, { completeSetup: true }));
+  $("#wizardModalClose")?.addEventListener("click", closeWizardFromModal);
+  $("#wizardModal")?.addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeWizardFromModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("#wizardModal")?.classList.contains("hidden")) {
+      closeWizardFromModal();
+    }
+  });
 }
 
 function renderSettings() {
@@ -4189,17 +4270,18 @@ function renderSettings() {
   fillConfigInputs();
   updateBatteryTargetVisibility();
   renderAdapterForms();
-  renderWizard();
   const saved = localStorage.getItem("hems-settings-section") || "algemeen";
   showSettingsSection(settingsSectionAlias(saved));
+  renderWizard();
 }
 
 const SETTINGS_SECTION_ALIASES = {
   prioriteiten: "optimizer",
   voorspelling: "optimizer",
   pv: "batterij",
-  adapters: "koppelingen",
-  apparaten: "koppelingen",
+  koppelingen: "mqtt",
+  adapters: "mqtt",
+  apparaten: "mqtt",
 };
 
 function settingsSectionAlias(section) {
@@ -4294,7 +4376,8 @@ function showSettingsSection(section) {
   $$("#configForm .settings-section").forEach((node) => node.classList.toggle("active", node.dataset.section === section));
   $$("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.settings === section));
   if (section === "mqtt") loadMqttStatus();
-  if (section === "koppelingen") { loadDiscovery(); loadDeviceSetup(); }
+  if (section === "mqtt") { loadDiscovery(); loadDeviceSetup(); }
+  if (section === "tarief") renderWizard();
   if (section === "declaratie") {
     showEreStep(state.ereStep || "connect");
     showCompensationStep(state.compensationStep || "model");
@@ -4387,16 +4470,6 @@ const DEVICE_SECTION_EMPTY = {
   koppelingen: "Nog geen slimme stekker of Home Assistant-apparaat gekoppeld.",
 };
 
-const DEVICE_SECTION_TAB = {
-  net: "net",
-  batterij: "batterij",
-  pv: "batterij",
-  ev: "ev",
-  warmtepomp: "warmtepomp",
-  koppelingen: "koppelingen",
-  adapters: "koppelingen",
-};
-
 function deviceSectionForType(type) {
   return Object.entries(ADAPTER_SECTION_TYPES).find(([, types]) => types.includes(type))?.[0] || "koppelingen";
 }
@@ -4412,13 +4485,6 @@ function deviceSectionForAdapter(adapter) {
   if (kinds.has("grid_meter")) return "net";
   if (!assets.length) return deviceSectionForType(adapter.type);
   return "koppelingen";
-}
-
-function moveDeviceWizard(sectionId) {
-  const wizard = $("#deviceWizard");
-  const slot = document.querySelector(`[data-device-wizard-slot="${sectionId}"]`);
-  if (!wizard || !slot) return;
-  slot.appendChild(wizard);
 }
 
 function deviceSetupSubtitle(adapter, assets) {
@@ -4520,9 +4586,7 @@ function openDeviceSetup(category, sectionId) {
   state.setup.appendAdapterId = "";
   state.setup.assetNames = {};
   state.setup.step = "brand";
-  showSettingsSection(DEVICE_SECTION_TAB[sectionId] || sectionId);
-  moveDeviceWizard(sectionId);
-  $("#deviceWizard")?.classList.remove("hidden");
+  openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Apparaat toevoegen" });
   loadDeviceBrands();
 }
 
@@ -4559,18 +4623,14 @@ async function openHaAssetWizard(adapterId) {
     appendAdapterId: adapterId,
     assetNames: {},
   };
-  showSettingsSection("koppelingen");
-  moveDeviceWizard("koppelingen");
-  $("#deviceWizard")?.classList.remove("hidden");
+  openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Home Assistant-apparaat toevoegen" });
   renderDeviceWizard();
 }
 
 async function openAdvancedAdapters() {
   state.setup.categoryLocked = false;
   state.setup.step = "category";
-  showSettingsSection("koppelingen");
-  moveDeviceWizard("adapters");
-  document.querySelector("#deviceWizard")?.classList.remove("hidden");
+  openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Adapter toevoegen" });
   await loadDeviceSetup();
 }
 
@@ -5734,10 +5794,7 @@ async function openDeviceEdit(adapterId) {
     state.setup.model = model;
     state.setup.category = plugin.categories?.[0] || "hybrid_inverter";
     state.setup.categoryLocked = true;
-    const sectionId = deviceSectionForAdapter(adapter);
-    showSettingsSection(DEVICE_SECTION_TAB[sectionId] || sectionId);
-    moveDeviceWizard(sectionId);
-    $("#deviceWizard")?.classList.remove("hidden");
+    openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Apparaat wijzigen" });
     state.setup.transport = transport;
     state.setup.pumps = [];
     state.setup.preview = null;
@@ -5983,7 +6040,7 @@ async function saveDevice() {
       toast("Home Assistant-apparaat toegevoegd.", "ok", 6000);
       await loadConfig();
       renderSettings();
-      $("#deviceWizard")?.classList.add("hidden");
+      hideWizardModal("deviceWizard");
       state.setup.appendAdapterId = "";
       state.setup.plugin = null;
       state.setup.preview = null;
@@ -6026,7 +6083,7 @@ async function saveDevice() {
     state.setup.discovered = null;
     state.setup.editingAdapterId = "";
     state.setup.assetNames = {};
-    $("#deviceWizard")?.classList.add("hidden");
+    hideWizardModal("deviceWizard");
     renderDeviceWizard();
   } catch (error) { toast(error.message, "err", 7000); }
   finally { if (button) button.disabled = false; }
@@ -6370,8 +6427,12 @@ function renderEreState() {
     badge.textContent = !enabled ? "Uit" : configured ? "Gekoppeld" : "Token nodig";
     badge.className = `status-pill ${!enabled ? "warn" : configured ? "ok" : "warn"}`;
   }
-  $("#ereCurrent")?.classList.toggle("hidden", (!configured && enabled) || state.ereEditing);
-  $("#ereWizard")?.classList.toggle("hidden", (configured || !enabled) && !state.ereEditing);
+  $("#ereCurrent")?.classList.toggle("hidden", state.ereEditing);
+  if (state.ereEditing && activeSettingsSectionId() === "declaratie") {
+    openWizardModal($("#ereWizard"), { eyebrow: "ERE", title: "ERE-koppeling" });
+  } else {
+    hideWizardModal("ereWizard");
+  }
   const title = $("#ereCurrentTitle");
   const sub = $("#ereCurrentSub");
   if (title) title.textContent = "Joulo";
@@ -6383,7 +6444,13 @@ function renderEreState() {
         : "Nog geen token";
   }
   const toggle = $("#ereToggleBtn");
-  if (toggle) toggle.textContent = enabled ? "Tijdelijk uitzetten" : "Inschakelen";
+  if (toggle) {
+    toggle.textContent = enabled ? "Tijdelijk uitzetten" : "Inschakelen";
+    toggle.classList.toggle("hidden", !configured);
+  }
+  $("#ereRemoveBtn")?.classList.toggle("hidden", !configured);
+  const edit = $("#ereEditBtn");
+  if (edit) edit.textContent = configured ? "Wijzig setup" : "Instellen";
   renderCompensationModel();
   renderCompensationState();
 }
@@ -6400,14 +6467,20 @@ function renderCompensationState() {
     badge.textContent = !enabled ? "Uit" : configured ? (mode === "dynamic" ? "Dynamisch" : "Vast") : "Niet ingesteld";
     badge.className = `status-pill ${enabled && configured ? "ok" : "warn"}`;
   }
-  $("#compensationCurrent")?.classList.toggle("hidden", (!configured && enabled) || state.compensationEditing);
-  $("#compensationWizard")?.classList.toggle("hidden", (configured || !enabled) && !state.compensationEditing);
+  $("#compensationCurrent")?.classList.toggle("hidden", state.compensationEditing);
+  if (state.compensationEditing && activeSettingsSectionId() === "declaratie") {
+    openWizardModal($("#compensationWizard"), { eyebrow: "Laadvergoeding", title: "Vergoeding instellen" });
+  } else {
+    hideWizardModal("compensationWizard");
+  }
   const title = $("#compensationCurrentTitle");
   const sub = $("#compensationCurrentSub");
   if (title) title.textContent = mode === "dynamic" ? "Dynamische vergoeding" : "Vaste vergoeding";
   if (sub) {
     if (!enabled) {
       sub.textContent = "Tijdelijk uitgeschakeld; tarieven blijven bewaard.";
+    } else if (!configured) {
+      sub.textContent = "Nog niet ingesteld";
     } else if (mode === "dynamic") {
       const interval = cfg?.dynamic_interval === "quarter" ? "kwartier" : "uur";
       sub.textContent = `Per ${interval} · vaste toeslag € ${Number(cfg?.dynamic_surcharge_eur_kwh || 0).toFixed(3)}/kWh · toeslagpercentage ${Number(cfg?.dynamic_surcharge_pct || 0).toFixed(0)}% · back-up € ${Number(cfg?.backup_rate_eur_kwh || 0).toFixed(3)}/kWh`;
@@ -6416,7 +6489,13 @@ function renderCompensationState() {
     }
   }
   const toggle = $("#compensationToggleBtn");
-  if (toggle) toggle.textContent = enabled ? "Tijdelijk uitzetten" : "Inschakelen";
+  if (toggle) {
+    toggle.textContent = enabled ? "Tijdelijk uitzetten" : "Inschakelen";
+    toggle.classList.toggle("hidden", !configured);
+  }
+  $("#compensationRemoveBtn")?.classList.toggle("hidden", !configured);
+  const edit = $("#compensationEditBtn");
+  if (edit) edit.textContent = configured ? "Wijzig vergoeding" : "Instellen";
 }
 
 function showEreStep(step, editing = false) {
@@ -6503,7 +6582,7 @@ function openVehicleWizard(vehicleId = "") {
   state.vehicleEditingId = vehicleId;
   state.vehicleDraft = existing ? JSON.parse(JSON.stringify(existing)) : vehicleDefaults();
   state.vehicleStep = 1;
-  $("#vehicleWizard").classList.remove("hidden");
+  openWizardModal($("#vehicleWizard"), { eyebrow: "Auto's", title: vehicleId ? "Auto wijzigen" : "Auto toevoegen" });
   loadVehicleEntities();
   renderVehicleWizard();
 }
@@ -6615,7 +6694,7 @@ async function saveVehicle() {
     const data = await api("vehicles", { method: "PUT", body: { vehicles, active_vehicle: state.config?.ev?.active_vehicle || vehicles[0].id } });
     state.config.ev.vehicles = data.vehicles;
     state.config.ev.active_vehicle = data.active_vehicle;
-    $("#vehicleWizard").classList.add("hidden");
+  hideWizardModal("vehicleWizard");
     toast("Auto opgeslagen.", "ok");
     await loadStatus();
     renderVehicles();
@@ -6700,7 +6779,7 @@ function initSettings() {
       let target = back.dataset.deviceBack;
       if (target === "model" && state.setup.skipModel) target = "brand";
       if (target === "category" && state.setup.categoryLocked) {
-        $("#deviceWizard")?.classList.add("hidden");
+        hideWizardModal("deviceWizard");
         return;
       }
       state.setup.step = target;

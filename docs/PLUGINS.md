@@ -242,7 +242,7 @@ Elke apparaatcategorie heeft een eigen ingang in Instellingen:
 - **Koppelingen → Slimme stekker toevoegen**;
 - **Koppelingen → Gevorderd → Adapter toevoegen** voor alle adapters.
 
-De wizard is progressief:
+De wizard opent als **pop-up** boven de Instellingenpagina en is progressief:
 
 1. apparaattype;
 2. merk/plugin;

@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "web" / "index.html"
 APP_JS = ROOT / "web" / "static" / "app.js"
+STYLES = ROOT / "web" / "static" / "styles.css"
 
 
 def _index() -> str:
@@ -41,10 +42,17 @@ def test_configured_devices_have_a_current_setup_card() -> None:
     assert "deviceSetupCard" in js
 
 
-def test_wizard_can_open_in_every_device_tab() -> None:
+def test_all_wizards_open_in_the_shared_modal() -> None:
     html = _index()
-    for section in ("net", "batterij", "pv", "ev", "warmtepomp", "koppelingen", "adapters"):
-        assert f'data-device-wizard-slot="{section}"' in html
+    assert 'id="wizardModal"' in html
+    assert 'id="wizardModalBody"' in html
+    for wizard_id in ("setupWizard", "deviceWizard", "vehicleWizard", "compensationWizard", "ereWizard"):
+        assert f'id="{wizard_id}"' in html
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "function openWizardModal(" in js
+    assert "function closeWizardFromModal(" in js
+    css = STYLES.read_text(encoding="utf-8")
+    assert ".wizard-modal .wizard { display: block; }" in css
 
 
 def test_advanced_adapters_are_under_connections() -> None:

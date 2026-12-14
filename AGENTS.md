@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-13**, versie **1.154.0**.
+Laatst bijgewerkt: **2026-12-14**, versie **1.155.0**.
 
 ### Afgerond
 
@@ -120,6 +120,12 @@ Laatst bijgewerkt: **2026-12-13**, versie **1.154.0**.
   warmtepomp en slimme stekkers hebben een eigen ingang en een
   **Huidige setup**-kaart met **Wijzig setup**; algemene adapters en discovery
   staan onder Koppelingen → Gevorderd.
+- **Configuratiewizards als pop-up** in 1.155.0: apparaat-, auto-,
+  prijsbron-, laadvergoedings- en ERE-wizards openen in één gedeelde modal.
+  De oorzaak was dat de CSS `.wizard` op `display:none` zette terwijl de
+  JavaScript alleen de klasse `hidden` omschakelde. Sluiten kan met de
+  sluitknop, de achtergrond of Escape; de velden blijven binnen het
+  configuratieformulier.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;
