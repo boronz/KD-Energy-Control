@@ -3340,15 +3340,17 @@ function renderCostSummaryAndChecks() {
   const evTotal = compensation + ereIncome;
   const netAfterEv = Number(totals.total_eur || 0) - evTotal;
   const summary = $("#costSummaryBody");
+  const systemEur = Number(totals.system_eur || 0);
   if (summary) {
     summary.innerHTML = `
       <div class="cost-summary-row"><span>Afname net</span><strong>${num(totals.import_kwh, 1)} kWh</strong><small>${euro(totals.import_eur)}</small></div>
       <div class="cost-summary-row"><span>Teruglevering</span><strong>${num(totals.export_kwh, 1)} kWh</strong><small class="pos">−${euro(totals.export_eur)}</small></div>
+      <div class="cost-summary-row"><span>Systeem &amp; accu</span><strong class="${systemEur <= 0 ? "pos" : ""}">${systemEur <= 0 ? `−${euro(-systemEur)}` : euro(systemEur)}</strong><small>accu-inkoop en -voordeel</small></div>
       <div class="cost-summary-row"><span>Vaste kosten</span><strong>${euro(totals.standing_eur)}</strong><small>netbeheer</small></div>
       <div class="cost-summary-row"><span>EV-laadvergoeding</span><strong class="pos">${compensation > 0 ? `−${euro(compensation)}` : "—"}</strong><small>${num(evIncome.energy_kwh, 1)} kWh</small></div>
       <div class="cost-summary-row"><span>ERE (geschat)</span><strong class="${ereIncome > 0 ? "pos" : ""}">${ereIncome > 0 ? `−${euro(ereIncome)}` : "—"}</strong><small>jaarverrekening</small></div>
       <div class="cost-summary-total"><span>Netto na EV</span><strong>${euro(netAfterEv)}</strong></div>
-      <p class="form-note">Meterkosten minus EV-opbrengst. ERE is een schatting op basis van het Joulo-jaartotaal en wordt jaarlijks verrekend.</p>`;
+      <p class="form-note">Meterkosten minus EV-opbrengst. Accu-energie telt als vermeden kosten; het systeemsaldo sluit de toerekening op de meter. ERE is een schatting op basis van het Joulo-jaartotaal en wordt jaarlijks verrekend.</p>`;
   }
   const totalEl = $("#costKpiTotal");
   if (totalEl) totalEl.textContent = euro(netAfterEv);
@@ -3358,12 +3360,13 @@ function renderCostSummaryAndChecks() {
   const quality = data.data_quality || {};
   const allocated = (totals.per_asset || []).reduce((sum, item) => sum + Number(item.cost_eur || 0), 0);
   const diff = allocated - Number(totals.energy_eur || 0);
+  const systemSaldo = totals.system_eur === undefined ? -diff : Number(totals.system_eur || 0);
   const checks = $("#costChecks");
   if (checks) {
     checks.innerHTML = [
       `<div class="cost-check-row"><span>Kwartieren</span><strong>${quality.intervals || 0} / ${quality.expected_intervals ?? "—"}</strong></div>`,
       `<div class="cost-check-row"><span>Datakwaliteit</span><strong class="${quality.complete ? "pos" : "neg"}">${quality.complete ? "Compleet" : "Onvolledig"}</strong></div>`,
-      `<div class="cost-check-row"><span>Toerekening vs meter</span><strong class="${Math.abs(diff) < 0.05 ? "pos" : ""}">${euro(diff)}</strong></div>`,
+      `<div class="cost-check-row"><span>Systeem &amp; accu (saldo)</span><strong class="${systemSaldo <= 0 ? "pos" : ""}">${systemSaldo <= 0 ? `−${euro(-systemSaldo)}` : euro(systemSaldo)}</strong></div>`,
       `<div class="cost-check-row"><span>Boekingen</span><strong>${(state.costBookings?.allocations || []).length || "—"}</strong></div>`,
       `<div class="cost-check-row"><span>EV-sessies</span><strong>${evIncome.count || 0}</strong></div>`,
     ].join("");
@@ -3477,6 +3480,7 @@ function renderCostAssets() {
     { name: "Netimport", cost: Number(totals.import_eur || 0), kwh: Number(totals.import_kwh || 0), cls: "blue" },
     { name: "Teruglevering", cost: -Number(totals.export_eur || 0), kwh: -Number(totals.export_kwh || 0), cls: "purple" },
     ...assets.map((item) => ({ name: item.name, cost: Number(item.cost_eur || 0), kwh: Number(item.kwh || 0), cls: "green" })),
+    ...(Number(totals.system_eur || 0) ? [{ name: "Systeem & accu", cost: Number(totals.system_eur || 0), kwh: 0, cls: "amber" }] : []),
     ...(Number(state.costEvIncome?.compensation || 0) ? [{ name: "EV-laadvergoeding", cost: -Number(state.costEvIncome.compensation), kwh: Number(state.costEvIncome.energy_kwh || 0), cls: "green" }] : []),
     ...(Number(state.costEvIncome?.ere || 0) ? [{ name: "ERE (geschat)", cost: -Number(state.costEvIncome.ere), kwh: 0, cls: "green" }] : []),
     ...(Number(totals.standing_eur || 0) ? [{ name: "Vaste kosten", cost: Number(totals.standing_eur || 0), kwh: 0, cls: "amber" }] : []),
@@ -3527,11 +3531,13 @@ async function loadCostDetail(day) {
     const intervals = data.intervals || [];
     const assets = data.per_asset || [];
     $("#costDetailTitle").textContent = `Dagdetail · ${dayFmt.format(new Date(`${day}T12:00:00`))}`;
+    const detailSystem = Number(totals.system_eur || 0);
     $("#costDetailBody").innerHTML = `
-      <div class="metric-row four">
+      <div class="metric-row five">
         <div class="metric"><span>Totaal</span><strong>${euro(totals.total_eur)}</strong></div>
         <div class="metric"><span>Import</span><strong>${euro(totals.grid_import_eur)}</strong></div>
         <div class="metric"><span>Export</span><strong>${euro(totals.grid_export_eur)}</strong></div>
+        <div class="metric"><span>Systeem &amp; accu</span><strong class="${detailSystem <= 0 ? "pos" : ""}">${detailSystem <= 0 ? `−${euro(-detailSystem)}` : euro(detailSystem)}</strong></div>
         <div class="metric"><span>Vast</span><strong>${euro(totals.standing_charges_eur)}</strong></div>
       </div>
       <div class="split-grid">

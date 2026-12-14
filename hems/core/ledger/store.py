@@ -342,13 +342,14 @@ class LedgerStore:
             self.db.execute(
                 "INSERT INTO energy_intervals(interval_start, interval_end, grid_import_kwh, grid_export_kwh, solar_kwh, "
                 "battery_charge_kwh, battery_discharge_kwh, ev_kwh, heat_pump_kwh, baseload_kwh, import_price_eur_kwh, "
-                "export_price_eur_kwh, cost_eur, detail_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "export_price_eur_kwh, cost_eur, battery_purchase_eur_kwh, detail_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(interval_start) DO UPDATE SET interval_end=excluded.interval_end, "
                 "grid_import_kwh=excluded.grid_import_kwh, grid_export_kwh=excluded.grid_export_kwh, solar_kwh=excluded.solar_kwh, "
                 "battery_charge_kwh=excluded.battery_charge_kwh, battery_discharge_kwh=excluded.battery_discharge_kwh, "
                 "ev_kwh=excluded.ev_kwh, heat_pump_kwh=excluded.heat_pump_kwh, baseload_kwh=excluded.baseload_kwh, "
                 "import_price_eur_kwh=excluded.import_price_eur_kwh, export_price_eur_kwh=excluded.export_price_eur_kwh, "
-                "cost_eur=excluded.cost_eur, detail_json=excluded.detail_json",
+                "cost_eur=excluded.cost_eur, battery_purchase_eur_kwh=excluded.battery_purchase_eur_kwh, "
+                "detail_json=excluded.detail_json",
                 (
                     _ts(interval["interval_start"]),
                     _ts(interval["interval_end"]),
@@ -363,6 +364,7 @@ class LedgerStore:
                     interval["import_price_eur_kwh"],
                     interval["export_price_eur_kwh"],
                     interval["cost_eur"],
+                    interval.get("battery_purchase_eur_kwh"),
                     json.dumps(interval.get("detail", {}), ensure_ascii=False),
                 ),
             )
@@ -397,6 +399,34 @@ class LedgerStore:
             "SELECT * FROM energy_intervals WHERE interval_start >= ? AND interval_start < ? ORDER BY interval_start",
             (_ts(start), _ts(end)),
         )
+
+    def previous_battery_purchase(self) -> float | None:
+        """Gemiddelde inkoopprijs van de accu-energie in het laatste interval."""
+        row = self.db.query_one(
+            "SELECT battery_purchase_eur_kwh FROM energy_intervals ORDER BY interval_start DESC LIMIT 1"
+        )
+        if not row or row.get("battery_purchase_eur_kwh") is None:
+            return None
+        return float(row["battery_purchase_eur_kwh"])
+
+    def interval_purchases_between(self, start: datetime, end: datetime) -> dict[str, dict[str, float]]:
+        """Per interval de importprijs en de accu-inkoopprijs (voor EV-kostprijs)."""
+        rows = self.db.query(
+            "SELECT interval_start, import_price_eur_kwh, battery_purchase_eur_kwh "
+            "FROM energy_intervals WHERE interval_start >= ? AND interval_start < ?",
+            (_ts(start), _ts(end)),
+        )
+        return {
+            str(row["interval_start"]): {
+                "import_price_eur_kwh": float(row["import_price_eur_kwh"] or 0.0),
+                "battery_purchase_eur_kwh": (
+                    float(row["battery_purchase_eur_kwh"])
+                    if row.get("battery_purchase_eur_kwh") is not None
+                    else float(row["import_price_eur_kwh"] or 0.0)
+                ),
+            }
+            for row in rows
+        }
 
     def allocations_between(
         self, start: datetime, end: datetime, asset_id: str | None = None
@@ -438,6 +468,7 @@ class LedgerStore:
         grid_import = float(totals.get("grid_import", 0.0))
         grid_export = float(totals.get("grid_export", 0.0))
         cost = float(totals.get("cost", 0.0))
+        system_eur = round(cost - sum(per_asset.values()), 6)
         return CostSummary(
             period_start=start,
             period_end=end,
@@ -445,6 +476,7 @@ class LedgerStore:
             grid_import_eur=round(float(totals.get("import_cost", 0.0)), 6),
             grid_export_eur=round(float(totals.get("export_revenue", 0.0)), 6),
             standing_charges_eur=round(standing_charges_eur, 6),
+            system_eur=system_eur,
             energy_kwh=round(grid_import - grid_export, 6),
             grid_import_kwh=round(grid_import, 6),
             grid_export_kwh=round(grid_export, 6),
@@ -453,9 +485,11 @@ class LedgerStore:
             per_asset=per_asset,
             per_asset_kwh=per_asset_kwh,
             notes=[
-                "Per-apparaatkosten zijn een toerekening op basis van herkomst (net/zon/batterij) en kunnen "
-                "afwijken van de meterrekening; de meterkosten staan in total_eur.",
-                "Batterijverliezen en niet-toegerekende laadkosten zitten in de systeemkosten.",
+                "Per-apparaatkosten zijn een toerekening: netstroom tegen de actuele prijs, "
+                "accu-energie tegen de vermeden kosten op het gebruiksmoment en zon tegen de "
+                "ingestelde marginale kostprijs; ze kunnen afwijken van de meterrekening.",
+                "Het systeemsaldo (system_eur) sluit de toerekening aan op de meterkosten: "
+                "accu-inkoop, round-tripverliezen en het accu-voordeel. Negatief is een voordeel.",
             ],
         )
 

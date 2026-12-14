@@ -193,8 +193,18 @@ class LedgerRecorder:
             flows,
             rule=self.config.ledger.allocation_rule,
             pv_cost_eur_kwh=self.config.ledger.pv_marginal_cost_eur_kwh,
-            battery_cost_eur_kwh=self.config.ledger.battery_marginal_cost_eur_kwh,
             priorities=priorities,
+        )
+        grid_charge_kwh = max(0.0, charge - max(0.0, solar - sum(loads.values())))
+        pv_charge_kwh = max(0.0, charge - grid_charge_kwh)
+        battery_purchase = self._battery_purchase_price(
+            start,
+            end,
+            charge,
+            discharge,
+            grid_charge_kwh,
+            pv_charge_kwh,
+            import_price,
         )
         interval = {
             "interval_start": start,
@@ -210,6 +220,7 @@ class LedgerRecorder:
             "import_price_eur_kwh": import_price,
             "export_price_eur_kwh": export_price,
             "cost_eur": round(import_kwh * import_price - export_kwh * export_price, 6),
+            "battery_purchase_eur_kwh": battery_purchase,
             "detail": {
                 "meter_samples": len(meter_rows),
                 "asset_samples": len(asset_rows),
@@ -224,6 +235,52 @@ class LedgerRecorder:
             "interval_finalized",
             {"start": start.isoformat(), "import_kwh": interval["grid_import_kwh"], "cost_eur": interval["cost_eur"]},
         )
+
+    def _battery_purchase_price(
+        self,
+        start: datetime,
+        end: datetime,
+        charge: float,
+        discharge: float,
+        grid_charge_kwh: float,
+        pv_charge_kwh: float,
+        import_price: float,
+    ) -> float | None:
+        """Gemiddelde inkoopprijs van de accu-inhoud aan het eind van het interval.
+
+        Netlading weegt mee tegen de actuele inkoopprijs, PV-lading tegen 0;
+        ontladen verandert de gemiddelde prijs niet. De vorige waarde komt uit
+        het laatste afgesloten interval, zodat de prijs door de laad-/ontlaad-
+        cyclus heen wordt bijgehouden. Zonder SoC-meting valt de prijs terug op
+        de actuele inkoopprijs bij netlading en blijft de vorige waarde anders
+        staan.
+        """
+        previous = self.store.previous_battery_purchase()
+        if charge <= 1e-9:
+            return previous
+        capacity = max(0.1, float(self.config.battery.capacity_kwh))
+        soc_rows = self.store.asset_soc_between(start, end, self.config.battery.asset_id)
+        stored_after: float | None = None
+        if soc_rows:
+            stored_after = max(0.0, float(soc_rows[-1]["soc_pct"]) / 100.0 * capacity)
+        if stored_after is not None:
+            stored_before = max(0.0, stored_after - charge + discharge)
+            total = stored_before + charge
+            if total <= 1e-9:
+                return previous
+            # Zonder historie waarderen we de al aanwezige accu-inhoud
+            # conservatief tegen de huidige inkoopprijs (voor de EV-declaratie
+            # nooit te laag).
+            previous_effective = previous if previous is not None else import_price
+            base = previous_effective * stored_before
+            base += grid_charge_kwh * import_price
+            # PV-lading weegt tegen 0 en zit al in `charge`.
+            return round(base / total, 6)
+        if grid_charge_kwh > 1e-9:
+            return round(import_price, 6)
+        if pv_charge_kwh > 1e-9:
+            return 0.0 if previous is None else previous
+        return previous
 
     def _meter_energy(
         self,

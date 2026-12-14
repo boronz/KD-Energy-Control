@@ -84,8 +84,24 @@ class EvCostService:
 
         energy_cost = 0.0
         if allocations and alloc_energy > 0:
-            alloc_cost = sum(float(row["cost_eur"]) for row in allocations)
-            energy_cost = alloc_cost * (energy / alloc_energy) if alloc_energy else 0.0
+            # Fiscaal is alleen de werkelijke integrale kostprijs bruikbaar:
+            # netstroom tegen de actuele prijs, accu-energie tegen de gemiddelde
+            # inkoopprijs (netlading 's nachts, PV-lading tegen 0) en zon tegen
+            # de ingestelde marginale kostprijs. Intervallen van vóór de
+            # inkoopprijsregistratie vallen terug op de actuele importprijs
+            # (conservatief, dus nooit te laag).
+            purchases = self.store.interval_purchases_between(session.started_at, end)
+            pv_cost = max(0.0, float(self.config.ledger.pv_marginal_cost_eur_kwh))
+            purchase_cost = 0.0
+            for row in allocations:
+                info = purchases.get(str(row["interval_start"]))
+                if info is None:
+                    purchase_cost += float(row["cost_eur"] or 0.0)
+                    continue
+                purchase_cost += float(row["grid_kwh"] or 0.0) * info["import_price_eur_kwh"]
+                purchase_cost += float(row["battery_kwh"] or 0.0) * info["battery_purchase_eur_kwh"]
+                purchase_cost += float(row["solar_kwh"] or 0.0) * pv_cost
+            energy_cost = purchase_cost * (energy / alloc_energy) if alloc_energy else 0.0
         if energy_cost <= 0 and energy > 0:
             price = self._average_price(session.started_at, end)
             energy_cost = energy * price
@@ -194,8 +210,10 @@ class EvCostService:
         compensation = sum(session.compensation_eur for session in completed) if apply_compensation and not market_doorlevering else 0.0
         net = integral - compensation
         notes = [
-            "Integrale kostprijs = variabele stroomprijs (net/zon/batterij naar herkomst), "
-            "energiebelasting en btw, plus een naar rato aandeel vaste kosten.",
+            "Integrale kostprijs = werkelijke inkoopprijs van de energie: netstroom tegen de "
+            "actuele prijs, accu-energie tegen de gemiddelde inkoopprijs van de accu-inhoud en "
+            "zon tegen de ingestelde marginale kostprijs, plus energiebelasting en btw en een "
+            "naar rato aandeel vaste kosten.",
             "Laadvergoeding is geen loon; bij vergoeding van de integrale kostprijs verlaagt "
             "de ontvangen vergoeding die kostprijs, behalve bij een zakelijke doorleveringsafspraak.",
         ]

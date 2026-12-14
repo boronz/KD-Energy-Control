@@ -55,7 +55,7 @@ def test_proportional_allocation_reconciles_kwh() -> None:
         import_price_eur_kwh=0.30,
         export_price_eur_kwh=0.05,
     )
-    summary, allocations = allocate(flows, AllocationRule.PROPORTIONAL, pv_cost_eur_kwh=0.02, battery_cost_eur_kwh=0.01)
+    summary, allocations = allocate(flows, AllocationRule.PROPORTIONAL, pv_cost_eur_kwh=0.02)
     assert summary["total_load_kwh"] == pytest.approx(5.0)
     assert sum(item.total_kwh for item in allocations) == pytest.approx(5.0)
     ev = next(item for item in allocations if item.asset_id == "ev_charger")
@@ -66,7 +66,8 @@ def test_proportional_allocation_reconciles_kwh() -> None:
     assert hp.battery_kwh == pytest.approx(0.4)
     assert ev.grid_kwh == pytest.approx(1.2)
     assert hp.grid_kwh == pytest.approx(0.8)
-    assert ev.cost_eur == pytest.approx(1.2 * 0.30 + 1.2 * 0.02 + 0.6 * 0.01)
+    # Accu-energie telt als vermeden kosten: de importprijs op het gebruiksmoment.
+    assert ev.cost_eur == pytest.approx(1.2 * 0.30 + 1.2 * 0.02 + 0.6 * 0.30)
 
 
 def test_priority_allocation_prefers_low_priority_number() -> None:

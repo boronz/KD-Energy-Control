@@ -188,6 +188,11 @@ class Database:
         if self._table_exists(conn, "ere_credits") and not self._table_exists(conn, "compensation_credits"):
             conn.execute("ALTER TABLE ere_credits RENAME TO compensation_credits")
             logger.info("Database gemigreerd: ere_credits -> compensation_credits")
+        if self._table_exists(conn, "energy_intervals"):
+            columns = self._table_columns(conn, "energy_intervals")
+            if "battery_purchase_eur_kwh" not in columns:
+                conn.execute("ALTER TABLE energy_intervals ADD COLUMN battery_purchase_eur_kwh REAL")
+                logger.info("Database gemigreerd: energy_intervals.battery_purchase_eur_kwh toegevoegd")
 
     def init_schema(self) -> None:
         auto = "BIGSERIAL PRIMARY KEY" if self.is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
@@ -269,6 +274,7 @@ class Database:
                 import_price_eur_kwh {real} NOT NULL,
                 export_price_eur_kwh {real} NOT NULL,
                 cost_eur {real} NOT NULL,
+                battery_purchase_eur_kwh {real},
                 detail_json TEXT NOT NULL
             )
             """,

@@ -149,6 +149,7 @@ def build_overview(
             "import_eur": summary.grid_import_eur,
             "export_eur": summary.grid_export_eur,
             "standing_eur": summary.standing_charges_eur,
+            "system_eur": summary.system_eur,
             "import_kwh": summary.grid_import_kwh,
             "export_kwh": summary.grid_export_kwh,
             "solar_kwh": summary.solar_kwh,

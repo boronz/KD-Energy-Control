@@ -429,10 +429,17 @@ niet; hij wordt overgeslagen en gemeld.
 | `ledger.retention_days` | Bewaartermijn, standaard 3650. |
 | `ledger.allocation_rule` | `proportional` of `priority`. |
 | `ledger.pv_marginal_cost_eur_kwh` | Toegerekende marginale kosten voor zon. |
-| `ledger.battery_marginal_cost_eur_kwh` | Toegerekende marginale kosten voor accu. |
 | `ledger.fixed_cost_per_kwh` | Optionele vaste kosten per kWh. |
-| `ledger.energy_tax_refund_export` | Energiebelasting terugbetalen bij export. |
 | `ledger.sample_interval_s` | Interval voor ruwe samples. |
+
+Waardering van de toerekening: netstroom tegen de actuele inkoopprijs, zon
+tegen `pv_marginal_cost_eur_kwh` en **accu-energie tegen de vermeden kosten**
+(de inkoopprijs die het net zou hebben gekost op het gebruiksmoment). Het
+systeemsaldo (`system_eur` in de samenvatting) sluit de toerekening op de
+meterrekening: accu-inkoop, round-tripverliezen en het accu-voordeel; negatief
+is een voordeel. De EV-declaratie gebruikt voor de integrale kostprijs de
+werkelijke inkoopprijs van de accu-inhoud (fiscaal vereist), niet de vermeden
+kosten.
 
 ## Laadvergoeding
 

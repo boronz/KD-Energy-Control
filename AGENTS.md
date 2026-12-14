@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-14**, versie **1.158.0**.
+Laatst bijgewerkt: **2026-12-14**, versie **1.159.0**.
 
 ### Afgerond
 
@@ -153,6 +153,17 @@ Laatst bijgewerkt: **2026-12-14**, versie **1.158.0**.
   het laden uit om de piek laag te houden en liet geld liggen). Bestaande
   configuraties blijven laden; een aanwezige waarde wordt één keer gelogd en
   daarna genegeerd.
+- **Grootboek op vermeden kosten** in 1.159.0: accu-energie wordt in de
+  toerekening gewaardeerd tegen de inkoopprijs die het net op het gebruiksmoment
+  zou hebben gekost, in plaats van een vaste 2 ct/kWh. Een nieuw systeemsaldo
+  (accu-inkoop, round-tripverliezen en het accu-voordeel) sluit de toerekening
+  op de meterrekening en is zichtbaar in samenvatting, controlekaart,
+  categoriebalken en dagdetail. De EV-declaratie rekent de integrale kostprijs
+  tegen de werkelijke inkoopprijs van de accu-inhoud (fiscaal vereist); vóór
+  de inkoopprijsregistratie valt die conservatief terug op de actuele
+  importprijs. `ledger.battery_marginal_cost_eur_kwh` en het nergens toegepaste
+  `ledger.energy_tax_refund_export` zijn verwijderd (migratie + log); historie
+  wordt niet herrekend.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

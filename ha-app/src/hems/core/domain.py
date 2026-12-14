@@ -836,6 +836,10 @@ class CostSummary(DomainModel):
     solar_eur: float = 0.0
     battery_eur: float = 0.0
     standing_charges_eur: float = 0.0
+    #: Saldo van de systeemposten (accu-inkoop, round-tripverliezen en het
+    #: accu-voordeel van vermeden kosten) zodat toerekening + systeem aansluit
+    #: op de meterrekening. Negatief betekent een voordeel.
+    system_eur: float = 0.0
     energy_kwh: float = 0.0
     grid_import_kwh: float = 0.0
     grid_export_kwh: float = 0.0

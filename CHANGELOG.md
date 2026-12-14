@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.159.0] — 2026-12-14
+
+### Gewijzigd
+
+- **Accu-energie telt nu als vermeden kosten.** In de grootboektoerekening
+  krijgt een apparaat dat accu-energie verbruikt de inkoopprijs toegerekend
+  die het net op dat moment zou hebben gekost — niet langer een vaste 2 ct/kWh.
+  Laden 's nachts en gebruiken tijdens een duur moment levert zo een eerlijk
+  beeld per apparaat én een zichtbaar accu-voordeel.
+- **Nieuw systeemsaldo in de kostenweergave.** Het verschil tussen de
+  toerekening en de meterrekening (accu-inkoop, round-tripverliezen en het
+  accu-voordeel) wordt als "Systeem & accu" getoond in de samenvatting, de
+  controlekaart, de categoriebalken en het dagdetail. Alles sluit nu op de
+  meter aan.
+- **EV-declaratie gebruikt de werkelijke inkoopprijs.** De integrale kostprijs
+  van een laadsessie rekent accu-energie tegen de gemiddelde inkoopprijs van de
+  accu-inhoud (netlading 's nachts, PV-lading tegen 0). Vóór de inkoopprijs-
+  registratie vervalt de waarde conservatief naar de actuele importprijs.
+- **Opgeruimd:** `ledger.battery_marginal_cost_eur_kwh` en het nergens
+  toegepaste `ledger.energy_tax_refund_export` zijn uit de configuratie
+  verwijderd. Bestaande configuraties blijven laden; de velden worden één keer
+  gelogd en genegeerd. Historische intervallen worden niet herrekend.
+
 ## [1.158.0] — 2026-12-14
 
 ### Verwijderd

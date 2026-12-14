@@ -5,6 +5,13 @@ kwartierverbruik. Zon en batterij worden eerst aan actieve lasten toegewezen;
 het restant komt van het net. De keuze tussen proportioneel en prioriteit is
 expliciet en wordt per interval in het detail bewaard, zodat rapportages later
 reproduceerbaar zijn.
+
+Waardering: netstroom tegen de actuele inkoopprijs, zon tegen de ingestelde
+marginale kostprijs en **accu-energie tegen de vermeden kosten**: de
+inkoopprijs die het net zou hebben gekost op het moment van gebruik. Het
+verschil tussen deze toerekening en de echte meterrekening (de accu-inkoop,
+round-tripverliezen en het accu-voordeel) is de systeempost; die sluit de
+boeken en wordt apart gerapporteerd.
 """
 
 from __future__ import annotations
@@ -47,7 +54,6 @@ def allocate(
     flows: IntervalFlows,
     rule: AllocationRule = AllocationRule.PROPORTIONAL,
     pv_cost_eur_kwh: float = 0.0,
-    battery_cost_eur_kwh: float = 0.0,
     priorities: dict[str, int] | None = None,
 ) -> tuple[dict[str, float], list[LedgerInterval]]:
     """Verdeel net-, zon- en batterij-energie over de actieve lasten.
@@ -123,7 +129,7 @@ def allocate(
         cost = (
             grid_kwh * flows.import_price_eur_kwh
             + solar_kwh * pv_cost_eur_kwh
-            + battery_kwh * battery_cost_eur_kwh
+            + battery_kwh * flows.import_price_eur_kwh
         )
         allocations.append(
             LedgerInterval(

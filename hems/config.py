@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.158.0"
+VERSION = "1.159.0"
 
 logger = logging.getLogger(__name__)
 
@@ -860,10 +860,19 @@ class LedgerConfig(BaseModel):
     retention_days: int = 3650
     allocation_rule: AllocationRule = AllocationRule.PROPORTIONAL
     pv_marginal_cost_eur_kwh: float = 0.0
-    battery_marginal_cost_eur_kwh: float = 0.02
     fixed_cost_per_kwh: float = 0.0
-    energy_tax_refund_export: bool = False
     sample_interval_s: int = 60
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_legacy(cls, data: Any) -> Any:
+        """Vervallen grootboekvelden uit oude configuraties verwijderen."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        data.pop("battery_marginal_cost_eur_kwh", None)
+        data.pop("energy_tax_refund_export", None)
+        return data
 
 
 class CompensationConfig(BaseModel):
@@ -1403,6 +1412,30 @@ def _migrate_optimizer_strategy(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "optimizer": {**optimizer, "strategy": replacement.value}}
 
 
+def _migrate_ledger_legacy(data: dict[str, Any]) -> dict[str, Any]:
+    """Verwijder vervallen grootboekinstellingen en meld dat één keer.
+
+    In 1.159.0 is ``ledger.battery_marginal_cost_eur_kwh`` vervallen: accu-
+    energie wordt gewaardeerd tegen vermeden kosten, en de EV-declaratie
+    gebruikt de werkelijke inkoopprijs uit het grootboek. Het veld
+    ``ledger.energy_tax_refund_export`` werd nergens toegepast en is eveneens
+    verwijderd. Een bestaande ``config.json`` blijft laden.
+    """
+    ledger = data.get("ledger")
+    if not isinstance(ledger, dict):
+        return data
+    removed = [key for key in ("battery_marginal_cost_eur_kwh", "energy_tax_refund_export") if key in ledger]
+    if not removed:
+        return data
+    logger.info(
+        "Grootboekinstellingen %s zijn vervallen en worden genegeerd "
+        "(accu-energie telt nu als vermeden kosten).",
+        ", ".join(removed),
+    )
+    ledger = {key: value for key, value in ledger.items() if key not in removed}
+    return {**data, "ledger": ledger}
+
+
 def _migrate_optimizer_peak(data: dict[str, Any]) -> dict[str, Any]:
     """Verwijder de vervallen piekboete uit oude configuraties.
 
@@ -1431,6 +1464,7 @@ def config_from_dict(data: dict[str, Any]) -> HemsConfig:
     data = _migrate_ere_compensation(data)
     data = _migrate_optimizer_strategy(data)
     data = _migrate_optimizer_peak(data)
+    data = _migrate_ledger_legacy(data)
     base = APP_DEFAULT_CONFIG.model_dump(mode="json")
     merged = _deep_merge(base, data)
 
