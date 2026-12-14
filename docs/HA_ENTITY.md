@@ -10,7 +10,7 @@ HA-services.
 
 ## Toevoegen
 
-1. Instellingen → **Koppelingen** → **Slimme stekker toevoegen**.
+1. Instellingen → **Slimme apparaten** → **Slimme stekker toevoegen**.
 2. Kies **Home Assistant entiteit**.
 3. Gebruik de gedeelde HA-URL en het token onder **Koppelingen**, of vul ze in
    de wizard in.

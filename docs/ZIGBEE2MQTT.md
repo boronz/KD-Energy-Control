@@ -8,7 +8,7 @@ Zigbee2MQTT op MQTT staan.
 
 ## Toevoegen
 
-1. Instellingen → **Koppelingen** → **Slimme stekker toevoegen**.
+1. Instellingen → **Slimme apparaten** → **Slimme stekker toevoegen**.
 2. Kies **Zigbee2MQTT**.
 3. Vul de MQTT-broker in:
    - host `core-mosquitto` bij de Home Assistant Mosquitto-add-on;

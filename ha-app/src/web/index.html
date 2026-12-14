@@ -31,7 +31,15 @@
           <button class="nav-btn" data-tab="kosten" type="button" role="menuitem">Grootboek</button>
         </div>
       </div>
-      <button class="nav-btn" data-tab="apparaten" type="button">Apparaten</button>
+      <div class="nav-group">
+        <button class="nav-group-toggle" type="button" aria-haspopup="true" aria-expanded="false">
+          Apparaten <span class="nav-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-dropdown" role="menu">
+          <button class="nav-btn" data-tab="apparaten" data-hash="laden" data-device-view="laden" type="button" role="menuitem">Laadpaal</button>
+          <button class="nav-btn" data-tab="apparaten" data-hash="warmtepomp" data-device-view="warmtepomp" type="button" role="menuitem">Warmtepomp</button>
+        </div>
+      </div>
       <div class="nav-group">
         <button class="nav-group-toggle" type="button" aria-haspopup="true" aria-expanded="false">
           Beheer <span class="nav-caret" aria-hidden="true">▾</span>
@@ -196,14 +204,9 @@
         <div>
           <p class="eyebrow">Apparaten</p>
           <h1>Apparaten</h1>
-          <p class="lede">Laadpaal en warmtepomp: live waarden, sturing en veiligheidsgrenzen. Configureren doe je in Instellingen.</p>
+          <p class="lede">Laadpaal en warmtepomp: live waarden, sturing en veiligheidsgrenzen. Configureren doe je in Instellingen; slimme apparaten hebben daar hun eigen tab.</p>
         </div>
       </div>
-
-      <nav class="subnav device-subnav" aria-label="Apparaattype">
-        <button type="button" class="subnav-btn active" data-device-view="laden">Laadpaal</button>
-        <button type="button" class="subnav-btn hidden" data-device-view="warmtepomp" id="navWarmtepomp">Warmtepomp</button>
-      </nav>
 
       <div class="device-view active" data-device-view="laden">
         <article class="panel device-hero ev-hero">
@@ -870,13 +873,14 @@
           <button data-settings="ev">Laadpaal</button>
           <button data-settings="auto">Auto's</button>
           <button data-settings="warmtepomp">Warmtepomp</button>
+          <button data-settings="slimm">Slimme apparaten</button>
           <span class="settings-nav-group">Sturing en koppelingen</span>
           <button data-settings="optimizer">Planning</button>
           <button data-settings="mqtt">Koppelingen</button>
           <button data-settings="declaratie">Laadvergoeding &amp; ERE</button>
         </nav>
         <form class="settings-form" id="configForm" novalidate>
-<section class="settings-section active" data-section="algemeen"><div class="panel-head"><div><p class="eyebrow">Installatie</p><h2>Woning</h2><p class="settings-lede">Naam en locatie van de woning. Apparaten koppel je in de betreffende tab: Net &amp; beveiliging, Batterij, Laadpaal, Auto's, Warmtepomp of Koppelingen.</p></div></div>
+<section class="settings-section active" data-section="algemeen"><div class="panel-head"><div><p class="eyebrow">Installatie</p><h2>Woning</h2><p class="settings-lede">Naam en locatie van de woning. Apparaten koppel je in hun eigen tab: Net &amp; beveiliging, Batterij, Laadpaal, Auto's, Warmtepomp of Slimme apparaten.</p></div></div>
             
 
             <div class="settings-group">
@@ -1168,6 +1172,14 @@
             </div>
             <div id="deviceCards-warmtepomp" class="device-current-list"></div>
           </section>
+<section class="settings-section" data-section="slimm">
+            <div class="panel-head"><div><p class="eyebrow">Slimme apparaten</p><h2>Stekkers en energiemonitoring</h2><p class="settings-lede">Koppel slimme stekkers en energie-monitoren hier. Ze meten verbruik en kunnen, als de bron dat ondersteunt, schakelen.</p></div></div>
+            <div class="panel-head device-section-head">
+              <div><h3>Apparaten</h3><p>Zigbee2MQTT, Home Assistant-entiteit of een andere schakelbare bron.</p></div>
+              <button class="secondary-btn" type="button" data-add-device="smart_plug" data-device-section="slimm">Slimme stekker toevoegen</button>
+            </div>
+            <div id="deviceCards-slimm" class="device-current-list"></div>
+          </section>
 <section class="settings-section" data-section="optimizer"><div class="panel-head"><div><p class="eyebrow">Planning</p><h2>Strategie en prioriteiten</h2><p class="settings-lede">Bepaal hoe de planner afweegt, wie voorrang krijgt en of voorspellingen worden gebruikt.</p></div></div><div class="settings-group">
               <div class="settings-group-head"><div><h3>Strategie</h3><p>De standaardafweging voor elk plan.</p></div></div>
               <div class="form-grid"><label><span>Standaardstrategie</span><select data-config="optimizer.strategy"><option value="cost_minimization">Kostenminimalisatie</option><option value="self_consumption">Zelfconsumptie</option><option value="off">Uit</option></select></label></div>
@@ -1282,13 +1294,7 @@
 
           </div>
 <section class="settings-section" data-section="mqtt">
-            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>Koppelingen en slimme apparaten</h2><p class="settings-lede">Koppel slimme stekkers, de gedeelde Home Assistant-verbinding en de MQTT-export.</p></div></div>
-
-            <div class="panel-head device-section-head">
-              <div><h3>Slimme stekkers</h3><p>Zigbee2MQTT, Home Assistant-entiteit of een andere schakelbare bron.</p></div>
-              <button class="secondary-btn" type="button" data-add-device="smart_plug" data-device-section="koppelingen">Slimme stekker toevoegen</button>
-            </div>
-            <div id="deviceCards-koppelingen" class="device-current-list"></div>
+            <div class="panel-head"><div><p class="eyebrow">Home Assistant</p><h2>Koppelingen</h2><p class="settings-lede">Koppel de gedeelde Home Assistant-verbinding en de MQTT-export. Slimme apparaten beheer je onder <strong>Slimme apparaten</strong>.</p></div></div>
 
             <div class="settings-group">
               <div class="settings-group-head"><div><h3>Home Assistant-verbinding</h3><p>Één gedeelde URL en token voor de auto-SoC, Weheat, de entiteitpicker en MQTT-export.</p></div></div>

@@ -165,6 +165,11 @@ Assistant-integratie. Zonder HA-URL en token kan een Weheat-warmtepomp niet
 worden toegevoegd; gebruik dan een SG-Ready- of Modbus-koppeling als het model
 dat ondersteunt.
 
+Als de gedeelde Home Assistant-URL en het token onder **Koppelingen** al zijn
+ingevuld, slaat de apparaatwizard de credentialstap over en gebruikt hij die
+verbinding. De Weheat-wizard filtert vervolgens automatisch op
+Weheat-apparaten.
+
 Bestaande `ha_bridge`-, `weheat`- en `ha_entity`-adapters worden bij het laden
 gemigreerd naar de gedeelde HA-verbinding. Nieuwe installaties gebruiken de
 universele `homeassistant`-adapter of de merkspecifieke Weheat-plugin.
@@ -194,7 +199,7 @@ energie- en schakelaarentiteit kiezen. Zie [HA_ENTITY.md](docs/HA_ENTITY.md).
 
 ### Van Zigbee2MQTT naar de HEMS
 
-Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Koppelingen → Slimme
+Zigbee2MQTT-apparaten voeg je toe via **Instellingen → Slimme apparaten → Slimme
 stekker toevoegen → Zigbee2MQTT**. De plugin leest standaard:
 
 ```text
@@ -245,13 +250,14 @@ respectievelijk 100 kwartieren opleveren.
 | Plan | Kwartierplan komende 24 uur als gestapelde balkgrafiek per apparaat (met schakelbare reeksen, zoom voor detail, vaste zekering-schaal, prijsniveau-gradient, prijs- en SoC-lijnen en een hover-tooltip), solver en verwachte kosten in de kop, per-asset-tabel met aandeel, kosten en reden, uitvoering van de laatste vier kwartieren (plan versus werkelijk), kwartierdetails en een analyseblok. De rail toont de volgende solve, actieve planregels, de vergelijking met geen slimme sturing en waarschuwingen. |
 | Grootboek | Boekingen per kwartier met tijd, omschrijving, tegenpartij, richting, energie en kosten; samenvatting per periode inclusief EV-laadvergoeding en ERE; verdeling per categorie; plan-stijl energieverloop (bestemming boven, bron onder) met prijs- en SoC-lijn; kostenverloop, periodeoverzicht, benchmark en tariefopbouw. |
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
-| Apparaten | Laadpaal: hero met live status en vijf laadmodi, sessie- en vergoedingscijfers, sessies en detail, E-Flux/ERE in de rail. Warmtepomp: live bedrijf, vermogen/COP, plan-stijl grafiek met warmte boven en elektriciteit onder, temperaturen en techniek. |
+| Apparaten | Dropdown in de hoofdnavigatie met **Laadpaal** en **Warmtepomp**. Laadpaal: hero met live status en vijf laadmodi, sessie- en vergoedingscijfers, sessies en detail, E-Flux/ERE in de rail. Warmtepomp: live bedrijf, vermogen/COP, plan-stijl grafiek met warmte boven en elektriciteit onder, temperaturen en techniek. |
 | Systeem | Adaptergezondheid, meetkwaliteit, control-plane, audit, diagnostiek en back-up/restore. |
-| Instellingen | Tien tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Planning, Koppelingen en Laadvergoeding & ERE. Elk apparaat koppel je in zijn eigen tab: netmeter onder Net & beveiliging, accu/omvormer onder Batterij, laadpaal onder Laadpaal, auto onder Auto's, warmtepomp onder Warmtepomp en slimme stekkers onder Koppelingen. Een geconfigureerd apparaat verschijnt als **Huidige setup** met **Wijzig setup**. De configuratiewizard opent als **pop-up** boven de pagina. Gevorderde adapters en discovery staan ingeklapt onder Koppelingen. Wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
+| Instellingen | Elf tabs: Algemeen, Net & beveiliging, Energie & tarieven, Batterij, Laadpaal, Auto's, Warmtepomp, Slimme apparaten, Planning, Koppelingen en Laadvergoeding & ERE. Elk apparaat koppel je in zijn eigen tab: netmeter onder Net & beveiliging, accu/omvormer onder Batterij, laadpaal onder Laadpaal, auto onder Auto's, warmtepomp onder Warmtepomp en slimme stekkers/energiemonitoren onder Slimme apparaten. Een geconfigureerd apparaat verschijnt als **Huidige setup** met **Wijzig setup**. De configuratiewizard opent als **pop-up** boven de pagina. Gevorderde adapters en discovery staan ingeklapt onder Koppelingen. Wijzigingen hebben een sticky opslaanbalk, dirty-indicator en undo. |
 
 De hoofdnavigatie groepeert Plan/Grootboek onder **Energie** en
-Taken/Systeem/Instellingen onder **Beheer**, met een tandwiel-snelkoppeling naar
-Instellingen. De interface is een licht designsysteem (warm neutraal, groen
+Taken/Systeem/Instellingen onder **Beheer**; **Apparaten** is een dropdown met
+Laadpaal en Warmtepomp. Er is geen aparte subnavigatie op de apparatenpagina. De
+interface is een licht designsysteem (warm neutraal, groen
 accent, 4px-raster) met een vaste topbar en per scherm een hoofdkolom met een
 rail van 360px. Er is geen themakeuze meer: de donkere variant is vervallen.
 

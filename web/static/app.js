@@ -71,7 +71,7 @@ const state = {
   setup: {
     categories: [], plugins: [], models: [], step: "category",
     category: "", categoryLocked: false, plugin: null, model: "", transport: "", values: {}, preview: null,
-    pumps: [], devices: [], discovered: null, editingAdapterId: "", appendAdapterId: "", assetNames: {},
+    pumps: [], devices: [], discovered: null, editingAdapterId: "", appendAdapterId: "", assetNames: {}, requestId: 0, loading: false,
   },
 };
 
@@ -209,7 +209,7 @@ function route() {
   }
   state.tab = tab;
   $$(".nav-btn").forEach((btn) => {
-    const active = btn.dataset.tab === state.tab;
+    const active = btn.dataset.tab === state.tab && (!btn.dataset.deviceView || btn.dataset.deviceView === state.deviceView);
     btn.classList.toggle("active", active);
     btn.toggleAttribute("aria-current", active ? "page" : false);
   });
@@ -232,7 +232,6 @@ function route() {
 function renderDeviceView() {
   const view = state.deviceView === "warmtepomp" && hasHeatPump() ? "warmtepomp" : "laden";
   $$("#tab-apparaten .device-view").forEach((panel) => panel.classList.toggle("active", panel.dataset.deviceView === view));
-  $$("#tab-apparaten .subnav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.deviceView === view));
 }
 
 function closeNavGroups() {
@@ -251,8 +250,7 @@ function updateNavGroups() {
 }
 
 function initNav() {
-  $$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.tab; }));
-  $$(".subnav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.deviceView; }));
+  $$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => { location.hash = btn.dataset.hash || btn.dataset.tab; }));
   $$(".nav-group-toggle").forEach((toggle) => {
     toggle.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -1820,9 +1818,7 @@ function hasHeatPump() {
 }
 
 function updateHeatPumpNav() {
-  const button = $("#navWarmtepomp");
   const present = hasHeatPump();
-  if (button) button.classList.toggle("hidden", !present);
   if (!present && state.deviceView === "warmtepomp") {
     state.deviceView = "laden";
     if (state.tab === "apparaten") renderDeviceView();
@@ -4440,6 +4436,7 @@ const ADAPTER_SECTION_TYPES = {
   ev: ["raedian", "alfen"],
   warmtepomp: ["weheat", "sg_ready"],
   pv: ["modbus"],
+  slimm: [],
   koppelingen: ["zigbee2mqtt", "homeassistant", "ha_entity", "ha_bridge"],
 };
 
@@ -4467,11 +4464,23 @@ const DEVICE_SECTION_EMPTY = {
   pv: "Nog geen PV-omvormer gekoppeld.",
   ev: "Nog geen laadpaal gekoppeld.",
   warmtepomp: "Nog geen warmtepomp gekoppeld.",
+  slimm: "Nog geen slimme apparaten gekoppeld.",
   koppelingen: "Nog geen slimme stekker of Home Assistant-apparaat gekoppeld.",
 };
 
 function deviceSectionForType(type) {
   return Object.entries(ADAPTER_SECTION_TYPES).find(([, types]) => types.includes(type))?.[0] || "koppelingen";
+}
+
+function sharedHaCredentials() {
+  const cfg = state.config?.home_assistant || {};
+  const urlInput = $("#configForm [data-config=\"home_assistant.url\"]")?.value?.trim() || "";
+  const tokenInput = $("#configForm [data-config=\"home_assistant.token\"]")?.value?.trim() || "";
+  return {
+    url: String(cfg.url || urlInput || "").trim(),
+    token: String(cfg.token || tokenInput || "").trim(),
+    verify_tls: cfg.verify_tls !== false,
+  };
 }
 
 function deviceSectionForAdapter(adapter) {
@@ -4481,7 +4490,7 @@ function deviceSectionForAdapter(adapter) {
   if (kinds.has("ev_charger")) return "ev";
   if (kinds.has("battery") || kinds.has("hybrid_inverter")) return "batterij";
   if (kinds.has("pv_inverter")) return "pv";
-  if (kinds.has("smart_plug")) return "koppelingen";
+  if (kinds.has("smart_plug")) return "slimm";
   if (kinds.has("grid_meter")) return "net";
   if (!assets.length) return deviceSectionForType(adapter.type);
   return "koppelingen";
@@ -4574,9 +4583,13 @@ function renderDeviceSections() {
 }
 
 function openDeviceSetup(category, sectionId) {
+  state.setup.requestId = (state.setup.requestId || 0) + 1;
   state.setup.category = category;
   state.setup.categoryLocked = true;
   state.setup.plugin = null;
+  state.setup.plugins = [];
+  state.setup.models = [];
+  state.setup.loading = true;
   state.setup.values = {};
   state.setup.preview = null;
   state.setup.pumps = [];
@@ -4587,6 +4600,7 @@ function openDeviceSetup(category, sectionId) {
   state.setup.assetNames = {};
   state.setup.step = "brand";
   openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Apparaat toevoegen" });
+  renderDeviceWizard();
   loadDeviceBrands();
 }
 
@@ -4596,6 +4610,7 @@ async function openHaAssetWizard(adapterId) {
   const data = await api("setup/plugins?category=smart_plug");
   const plugin = (data.plugins || []).find((item) => item.id === "homeassistant");
   if (!plugin) { toast("Universele Home Assistant-plugin niet gevonden.", "err"); return; }
+  const sharedHa = sharedHaCredentials();
   state.setup = {
     ...state.setup,
     categories: state.setup.categories || [],
@@ -4609,8 +4624,8 @@ async function openHaAssetWizard(adapterId) {
     step: "connection",
     transport: "ha",
     values: {
-      url: adapter.options?.url || state.config?.home_assistant?.url || "",
-      token: adapter.options?.token || state.config?.home_assistant?.token || "",
+      url: adapter.options?.url || sharedHa.url,
+      token: adapter.options?.token || sharedHa.token,
       asset_kind: "smart_plug",
       device_id: "",
       discovered: null,
@@ -4947,10 +4962,13 @@ async function saveConfig(event, options = {}) {
     if (complete) config.setup_completed = true;
     const result = await api("config", { method: "PUT", body: config });
     state.config = result.config;
-    state.ereEditing = false;
-    state.compensationEditing = false;
+    const keepEditing = Boolean(options.keepEditing);
+    if (!keepEditing) {
+      state.ereEditing = false;
+      state.compensationEditing = false;
+      state.wizardEditing = false;
+    }
     state.setupCompleted = Boolean(result.config.setup_completed);
-    state.wizardEditing = false;
     state.restartRequired = result.restart_required;
     state.wizardSource = result.config.tariffs?.price_source || "epexprijzen";
     state.wizardProvider = result.config.tariffs?.epexprijzen_provider || "energyzero";
@@ -5040,9 +5058,11 @@ function renderDeviceWizard() {
 
   const brands = $("#deviceBrands");
   if (brands) {
-    brands.innerHTML = setup.plugins.length
-      ? setup.plugins.map((plugin) => `<button class="device-type-card ${setup.plugin?.id === plugin.id ? "active" : ""}" type="button" data-device-plugin="${esc(plugin.id)}"><strong>${esc(plugin.name)}</strong><span>${esc(plugin.vendor || "")}${plugin.discovery ? " · discovery" : ""}</span></button>`).join("")
-      : `<p class="muted">Geen merken voor dit type.</p>`;
+    brands.innerHTML = setup.loading
+      ? `<p class="muted">Merken laden…</p>`
+      : setup.plugins.length
+        ? setup.plugins.map((plugin) => `<button class="device-type-card ${setup.plugin?.id === plugin.id ? "active" : ""}" type="button" data-device-plugin="${esc(plugin.id)}"><strong>${esc(plugin.name)}</strong><span>${esc(plugin.vendor || "")}${plugin.discovery ? " · discovery" : ""}</span></button>`).join("")
+        : `<p class="muted">Geen merken voor dit type.</p>`;
   }
 
   const model = $("#deviceModel");
@@ -5249,7 +5269,11 @@ function renderAccountConnection(plugin) {
   const container = $("#deviceConnectionFields");
   if (!container) return;
   const fields = plugin.setup?.fields || [];
-  const inputs = fields.map((field) => {
+  const reuseHa = Boolean(setup.values.ha_reused && setup.values.url && setup.values.token);
+  const visibleFields = reuseHa
+    ? fields.filter((field) => !["url", "token", "verify_tls"].includes(field.key))
+    : fields;
+  const inputs = visibleFields.map((field) => {
     const key = esc(field.key);
     const value = setup.values[field.key] ?? field.default ?? "";
     const type = field.type === "password" ? "password" : field.type === "number" ? "number" : "text";
@@ -5286,13 +5310,14 @@ function renderAccountConnection(plugin) {
     : "";
 
   container.innerHTML = `
+    ${plugin.id === "weheat" ? `<p class="muted small wide"><strong>Weheat kan alleen via Home Assistant.</strong> De wizard gebruikt de officiële Weheat-integratie en toont daarna alleen Weheat-apparaten.</p>` : ""}
     ${inputs}
     ${haKind}
     <div class="wide account-action">
       <button class="secondary-btn" type="button" id="deviceDiscoverBtn">${esc(plugin.setup?.action?.label || "Integraties ophalen")}</button>
       <span class="muted small" id="deviceLoginState">${setup.values.device_id ? "Kies indien nodig een andere integratie." : "Nog niet opgehaald."}</span>
     </div>
-    ${setup.values.ha_reused ? `<p class="muted small wide">Bestaande Home Assistant-verbinding hergebruikt${setup.values.url ? ` (${esc(setup.values.url)})` : ""}. Je kunt dit aanpassen als je een andere HA-instantie wilt gebruiken.</p>` : ""}
+    ${reuseHa ? `<p class="muted small wide">Home Assistant-verbinding uit Koppelingen wordt gebruikt${setup.values.url ? ` (${esc(setup.values.url)})` : ""}; je hoeft geen URL of token opnieuw in te vullen.</p>` : ""}
     ${deviceList}
     ${mapped}
     ${haMapping}
@@ -5384,7 +5409,7 @@ function collectDeviceConnection() {
     parity: setup.values.parity || "N",
     stopbits: setup.values.stopbits || 1,
     api_version: $("#deviceApiVersion")?.value || setup.values.api_version || "2",
-    token: $("#deviceToken")?.value?.trim() || "",
+    token: $("#deviceToken") ? $("#deviceToken").value.trim() : (setup.values.token || ""),
     enabled: setup.values.enabled !== false,
   };
   if (setup.plugin?.id === "deye") {
@@ -5677,16 +5702,29 @@ async function loadSetupAssets() {
 }
 
 async function loadDeviceBrands() {
+  const setup = state.setup;
+  const requestId = (setup.requestId || 0) + 1;
+  setup.requestId = requestId;
+  setup.loading = true;
+  const category = setup.category;
   try {
-    const data = await api(`setup/plugins?category=${encodeURIComponent(state.setup.category)}`);
-    state.setup.plugins = data.plugins || [];
+    const data = await api(`setup/plugins?category=${encodeURIComponent(category)}`);
+    if (setup.requestId !== requestId || setup.category !== category) return;
+    setup.loading = false;
+    state.setup.plugins = (data.plugins || []).slice().sort((a, b) => Number(b.id === "weheat") - Number(a.id === "weheat"));
     if (state.setup.plugins.length === 1) {
       await selectDevicePlugin(state.setup.plugins[0]);
     } else {
       state.setup.step = "brand";
       renderDeviceWizard();
     }
-  } catch (error) { toast(error.message, "err", 6000); }
+  } catch (error) {
+    if (setup.requestId === requestId) {
+      setup.loading = false;
+      renderDeviceWizard();
+    }
+    toast(error.message, "err", 6000);
+  }
 }
 
 async function selectDevicePlugin(plugin) {
@@ -5706,11 +5744,11 @@ async function selectDevicePlugin(plugin) {
     (plugin.setup.fields || []).forEach((field) => { setupDefaults[field.key] = field.default ?? ""; });
   }
   if (plugin.setup?.mode === "discover" && ["ha_entity", "ha_bridge", "weheat", "homeassistant"].includes(plugin.id)) {
-    const shared = state.config?.home_assistant;
-    if (shared?.url && shared?.token) {
+    const shared = sharedHaCredentials();
+    if (shared.url && shared.token) {
       setupDefaults.url = shared.url;
       setupDefaults.token = shared.token;
-      setupDefaults.verify_tls = shared.verify_tls !== false;
+      setupDefaults.verify_tls = shared.verify_tls;
       setupDefaults.ha_reused = true;
     } else {
       const existingHa = (state.config?.adapters || []).find((adapter) => (
@@ -5760,13 +5798,19 @@ async function selectDevicePlugin(plugin) {
   };
   state.setup.step = state.setup.skipModel ? "connection" : "model";
   renderDeviceWizard();
+  if (plugin.setup?.mode === "discover" && state.setup.values.ha_reused) {
+    await runSetupDiscovery();
+  }
 }
 
 async function openDeviceEdit(adapterId) {
   const adapter = (state.config?.adapters || []).find((item) => item.id === adapterId);
   if (!adapter) return;
+  const requestId = (state.setup.requestId || 0) + 1;
+  state.setup.requestId = requestId;
   try {
     const data = await api("setup/plugins");
+    if (state.setup.requestId !== requestId) return;
     const plugin = (data.plugins || []).find((item) => item.id === adapter.type);
     if (!plugin) { toast("Geen plugin voor deze adapter.", "err"); return; }
     const options = adapter.options || {};
@@ -5781,6 +5825,11 @@ async function openDeviceEdit(adapterId) {
       ? (options.api_version === "1" ? "v1" : "v2")
       : (options.transport || transports[0]?.id || "");
     const setupPlugin = plugin.setup?.mode === "discover";
+    const shared = sharedHaCredentials();
+    const sharedHa = setupPlugin
+      && ["ha_entity", "ha_bridge", "weheat", "homeassistant"].includes(adapter.type)
+      && shared.url
+      && shared.token;
     const defaultPort = setupPlugin
       ? 0
       : (adapter.type === "deye"
@@ -5788,6 +5837,7 @@ async function openDeviceEdit(adapterId) {
         : (adapter.type === "homewizard_p1" ? (options.api_version === "1" ? 80 : 443) : 502));
     const assets = (state.config.assets || []).filter((asset) => asset.adapter === adapterId);
     state.setup.editingAdapterId = adapterId;
+    state.setup.loading = false;
     state.setup.appendAdapterId = "";
     state.setup.plugin = plugin;
     state.setup.models = models;
@@ -5814,7 +5864,9 @@ async function openDeviceEdit(adapterId) {
       api_version: options.api_version || "2",
       enabled: adapter.enabled !== false,
       ...(setupPlugin ? {
-        url: options.url || "",
+        url: sharedHa ? shared.url : (options.url || ""),
+        token: sharedHa ? shared.token : (options.token || ""),
+        ha_reused: Boolean(sharedHa),
         device_id: options.device_id || "",
         discovered: options.entities ? {
           device_id: options.device_id || "",
@@ -5839,8 +5891,8 @@ async function openDeviceEdit(adapterId) {
         phase: options.phase ?? 0,
       } : {}),
       ...(adapter.type === "ha_entity" ? {
-        url: options.url || "",
-        token: options.token || "",
+        url: sharedHa ? shared.url : (options.url || ""),
+        token: sharedHa ? shared.token : (options.token || ""),
         device_id: options.device_id || "",
         mapping: options.entities || {},
         discovered: {
@@ -6796,7 +6848,9 @@ function initSettings() {
   $("#ereEditBtn")?.addEventListener("click", () => { state.ereEditing = true; showEreStep("connect", true); });
   $("#ereRemoveBtn")?.addEventListener("click", removeEre);
   $("#ereToggleBtn")?.addEventListener("click", () => setEreEnabled(state.config?.ere?.active === false));
-  $("#ereRefreshBtn")?.addEventListener("click", async () => { if (await saveConfig()) await loadEre(true); });
+  $("#ereRefreshBtn")?.addEventListener("click", async () => {
+    if (await saveConfig(null, { keepEditing: true })) await loadEre(true);
+  });
   $("#ereSaveBtn")?.addEventListener("click", async () => { await saveConfig(); });
   $("#compensationEditBtn")?.addEventListener("click", () => { state.compensationEditing = true; showCompensationStep("model", true); });
   $("#compensationRemoveBtn")?.addEventListener("click", removeCompensation);

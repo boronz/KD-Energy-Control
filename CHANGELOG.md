@@ -3,6 +3,28 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.156.0] — 2026-12-14
+
+### Toegevoegd
+
+- **Slimme apparaten** hebben een eigen tab onder Instellingen → Apparaten.
+  Slimme stekkers en energiemonitoren worden daar toegevoegd en beheerd; de
+  toevoegknop en configuratiekaarten zijn uit Koppelingen verwijderd.
+- De **Apparaten**-knop in de hoofdnavigatie is een dropdown met **Laadpaal** en
+  **Warmtepomp**. De aparte subnavigatie op de apparatenpagina is vervallen.
+
+### Gewijzigd
+
+- De **Weheat-wizard** meldt expliciet dat Weheat alleen via Home Assistant
+  werkt. Als de gedeelde HA-URL en het token onder Koppelingen al zijn
+  ingevuld, worden de credentialvelden overgeslagen en haalt de wizard
+  automatisch alleen Weheat-apparaten op.
+
+### Opgelost
+
+- **ERE/Joulo Test & ververs** sluit de wizard niet meer. De configuratie wordt
+  opgeslagen, de wizard blijft open en de ERE-status wordt direct opgehaald.
+
 ## [1.155.0] — 2026-12-14
 
 ### Opgelost

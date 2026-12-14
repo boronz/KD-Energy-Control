@@ -134,6 +134,10 @@ adapters met een eigen URL/token worden bij het laden naar de gedeelde
 verbinding gemigreerd. Nieuwe adapters horen geen tweede URL/tokenveld toe te
 voegen.
 
+Als de gedeelde verbinding al is ingevuld, toont de wizard geen URL- en
+tokenvelden meer; hij gebruikt de bestaande verbinding en haalt de apparaten
+direct op.
+
 Weheat heeft geen eigen selfservice-API en werkt alleen via de HA-integratie.
 De plugin filtert op het integratiedomein `weheat`, mapt de entiteiten op
 `translation_key` en doet niets als de integratie ontbreekt. Zie
@@ -239,7 +243,7 @@ Elke apparaatcategorie heeft een eigen ingang in Instellingen:
 - **Laadpaal → Laadpaal toevoegen**;
 - **Auto's → Auto toevoegen**;
 - **Warmtepomp → Warmtepomp toevoegen**;
-- **Koppelingen → Slimme stekker toevoegen**;
+- **Slimme apparaten → Slimme stekker toevoegen**;
 - **Koppelingen → Gevorderd → Adapter toevoegen** voor alle adapters.
 
 De wizard opent als **pop-up** boven de Instellingenpagina en is progressief:

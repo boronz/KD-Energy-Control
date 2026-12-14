@@ -307,11 +307,6 @@ input[type="file"] { font-size: 12px; }
 .page-head .lede { margin-top: 4px; max-width: 70ch; }
 .page-head .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-.subnav { display: flex; align-items: center; gap: 2px; padding: 3px; margin-bottom: 16px; border-radius: 10px; background: var(--panel-2); width: fit-content; }
-.subnav-btn { border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; padding: 5px 12px; border-radius: 7px; }
-.subnav-btn:hover { color: var(--text); }
-.subnav-btn.active { background: #fff; color: var(--text-strong); font-weight: 600; box-shadow: var(--shadow); }
-
 .device-view { display: none; }
 .device-view.active { display: flex; flex-direction: column; gap: 16px; animation: fadein 160ms ease; }
 .view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -1496,8 +1491,6 @@ input[type="file"] { font-size: 12px; }
 }
 
 /* 29. Apparaten: laadpaal en warmtepomp ------------------------------------ */
-.device-subnav { background: var(--panel); border: 1px solid var(--line); padding: 4px; }
-.device-subnav .subnav-btn { padding: 7px 16px; font-size: 13px; }
 .device-hero { padding: 20px; }
 .device-hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .device-hero-head h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-strong); margin-top: 2px; }

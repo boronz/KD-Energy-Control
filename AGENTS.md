@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-14**, versie **1.155.0**.
+Laatst bijgewerkt: **2026-12-14**, versie **1.156.0**.
 
 ### Afgerond
 
@@ -126,6 +126,13 @@ Laatst bijgewerkt: **2026-12-14**, versie **1.155.0**.
   JavaScript alleen de klasse `hidden` omschakelde. Sluiten kan met de
   sluitknop, de achtergrond of Escape; de velden blijven binnen het
   configuratieformulier.
+- **Slimme apparaten en navigatie** in 1.156.0: slimme stekkers en
+  energiemonitoren hebben een eigen tab onder Instellingen → Apparaten;
+  Koppelingen bevat alleen de HA-verbinding, MQTT en gevorderde adapters. De
+  hoofdnavigatie heeft een Apparaten-dropdown met Laadpaal en Warmtepomp; de
+  subnavigatie op de apparatenpagina is vervallen. De Weheat-wizard hergebruikt
+  de gedeelde HA-gegevens zonder ze opnieuw te vragen en haalt daarna alleen
+  Weheat-apparaten op. ERE/Joulo **Test & ververs** houdt de wizard open.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;
