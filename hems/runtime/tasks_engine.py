@@ -290,6 +290,7 @@ class TasksEngine:
                 "battery_power_w": self.step.overrides.battery_power_w,
                 "battery_block_discharge": self.step.overrides.battery_block_discharge,
                 "hp_on": self.step.overrides.hp_on,
+                "plug_holds": self.step.overrides.plug_holds,
             },
             "planner": {
                 "ev_battery_support": self.step.planner.ev_battery_support,

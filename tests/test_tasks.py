@@ -538,6 +538,62 @@ def test_block_discharge_and_hp_override() -> None:
     assert step.overrides.hp_on is False
 
 
+def test_charging_active_condition_modes() -> None:
+    both = TaskCard(id="c", type="charging_active", args={"mode": "both"})
+    ctx_both = make_context(
+        battery=BatteryState(power_w=5000.0),
+        ev=EvState(charging=True),
+    )
+    assert evaluate_condition(both, ctx_both) is True
+
+    ctx_ev = make_context(battery=BatteryState(power_w=0.0), ev=EvState(charging=True))
+    assert evaluate_condition(both, ctx_ev) is False
+    assert evaluate_condition(TaskCard(id="c", type="charging_active", args={"mode": "ev"}), ctx_ev) is True
+    assert evaluate_condition(TaskCard(id="c", type="charging_active", args={"mode": "battery"}), ctx_ev) is False
+    assert evaluate_condition(TaskCard(id="c", type="charging_active", args={"mode": "either"}), ctx_ev) is True
+
+    ctx_battery = make_context(battery=BatteryState(power_w=3000.0), ev=EvState(charging=False))
+    assert evaluate_condition(TaskCard(id="c", type="charging_active", args={"mode": "battery"}), ctx_battery) is True
+    assert evaluate_condition(TaskCard(id="c", type="charging_active", args={"mode": "both"}), ctx_battery) is False
+    # Ontbrekende accu = onbekend; de voorwaarde blokkeert.
+    ctx_unknown = make_context(ev=EvState(charging=True))
+    assert evaluate_condition(both, ctx_unknown) is None
+
+
+def test_plug_hold_override_and_conflict() -> None:
+    task = policy(
+        task_id="uit",
+        priority=60,
+        conditions=[TaskCard(id="c1", type="ev_connected")],
+        actions=[TaskCard(id="a1", type="plug_hold", args={"asset": "plug1", "on": "off"})],
+    )
+    step = TaskStateStore().step([task], make_context(ev=EvState(connected=True)), LIMITS, TZ)
+    assert step.overrides.plug_holds == {"plug1": False}
+    assert step.overrides.active is True
+
+    loser = policy(
+        task_id="aan",
+        priority=40,
+        conditions=[TaskCard(id="c1", type="ev_connected")],
+        actions=[TaskCard(id="a1", type="plug_hold", args={"asset": "plug1", "on": "on"})],
+    )
+    step2 = TaskStateStore().step([task, loser], make_context(ev=EvState(connected=True)), LIMITS, TZ)
+    assert step2.overrides.plug_holds == {"plug1": False}
+    assert step2.trace("aan").overruled
+
+
+def test_charging_active_and_plug_hold_in_catalog() -> None:
+    from hems.core.tasks.models import CardEffect, CardKind, TaskKind
+
+    cond = CATALOG["charging_active"]
+    assert cond.kind is CardKind.CONDITION
+    assert cond.supports_for is True
+    action = CATALOG["plug_hold"]
+    assert action.kind is CardKind.ACTION
+    assert action.effect is CardEffect.SUSTAINED
+    assert action.task_kinds == [TaskKind.POLICY]
+
+
 def test_planner_permissions_stack_restrictively() -> None:
     allow = policy(
         task_id="allow",

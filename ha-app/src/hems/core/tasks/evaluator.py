@@ -56,6 +56,8 @@ class TaskOverrides:
     battery_power_w: float | None = None
     battery_block_discharge: bool = False
     hp_on: bool | None = None
+    #: Aangehouden stekkerstanden: asset_id -> aan (True) / uit (False).
+    plug_holds: dict[str, bool] = field(default_factory=dict)
     sources: dict[str, list[str]] = field(default_factory=dict)
 
     @property
@@ -66,6 +68,7 @@ class TaskOverrides:
             or self.battery_mode is not None
             or self.battery_block_discharge
             or self.hp_on is not None
+            or self.plug_holds
         )
 
     def signature(self) -> tuple[Any, ...]:
@@ -77,6 +80,7 @@ class TaskOverrides:
             self.battery_power_w,
             self.battery_block_discharge,
             self.hp_on,
+            tuple(sorted(self.plug_holds.items())),
         )
 
 
@@ -221,6 +225,8 @@ def describe_action(card: TaskCard) -> str:
         return "melding sturen"
     if kind == "plug_set_on":
         return f"stekker {_arg_text(card, 'on')}"
+    if kind == "plug_hold":
+        return f"apparaat {_arg_text(card, 'on')} houden"
     if kind == "asset_set_power":
         return f"apparaat naar {_num(card.args.get('w')) or 0:g} W"
     return kind
@@ -236,6 +242,9 @@ def describe_condition(card: TaskCard) -> str:
         detail = f"{_num(card.args.get('pct')) or 0:g}%"
     elif card.type == "time_window":
         detail = f"{_arg_text(card, 'start')}-{_arg_text(card, 'end')}"
+    elif card.type == "charging_active":
+        modes = {"ev": "EV", "battery": "accu", "either": "EV of accu", "both": "EV én accu"}
+        detail = modes.get(_arg_text(card, "mode"), _arg_text(card, "mode"))
     text = f"{label.lower()}{f' ({detail})' if detail else ''}"
     return f"niet ({text})" if card.negate else text
 
@@ -538,6 +547,20 @@ class TaskStateStore:
                 trace.applied.append(describe_action(card))
             else:
                 trace.overruled.append(f"warmtepompstand al door {_source(overrides.sources, 'hp_on')}")
+            return
+        if kind == "plug_hold":
+            asset = _arg_text(card, "asset")
+            if not asset:
+                trace.failed.append("apparaat ontbreekt")
+                return
+            value = _arg_text(card, "on") == "on"
+            key = f"plug:{asset}"
+            if asset not in overrides.plug_holds:
+                overrides.plug_holds[asset] = value
+                overrides.sources.setdefault(key, []).append(task.name)
+                trace.applied.append(describe_action(card))
+            else:
+                trace.overruled.append(f"stand al door {_source(overrides.sources, key)}")
             return
         trace.failed.append(f"onbekende aangehouden actie {kind!r}")
 

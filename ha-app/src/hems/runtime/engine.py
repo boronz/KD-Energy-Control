@@ -180,6 +180,7 @@ class HemsRuntime:
         self._home_model_attempt_at = 0.0
         self._safe_applied = False
         self._running = False
+        self._plug_holds_applied: dict[str, bool] = {}
 
     # -- levenscyclus ---------------------------------------------------------
 
@@ -2337,6 +2338,60 @@ class HemsRuntime:
         if tick.planner_changed:
             with contextlib.suppress(Exception):
                 self.store.audit("tasks", "planner", self.tasks.status()["planner"])
+        if not self.safety_status.emergency_active:
+            await self._apply_plug_holds(self.tasks.overrides)
+
+    async def _apply_plug_holds(self, overrides: Any) -> None:
+        """Pas aangehouden stekkerstanden toe en herstel ze wanneer ze vervallen.
+
+        Een taak kan een slimme stekker "vasthouden" (bijvoorbeeld uit tijdens
+        het laden). Verandert de gewenste stand of vervalt de taak, dan wordt de
+        stekker automatisch teruggezet naar "aan".
+        """
+        target = dict(getattr(overrides, "plug_holds", {}) or {})
+        now = datetime.now(UTC)
+        for asset_id in list(self._plug_holds_applied):
+            if asset_id not in target:
+                await self._command_plug(
+                    asset_id, True, "Taak vervallen: apparaat hersteld", now
+                )
+                self._plug_holds_applied.pop(asset_id, None)
+        for asset_id, on in target.items():
+            if self._plug_holds_applied.get(asset_id) != on:
+                await self._command_plug(
+                    asset_id, on, "Taak: apparaat vastgehouden", now
+                )
+                self._plug_holds_applied[asset_id] = on
+
+    async def _command_plug(self, asset_id: str, on: bool, reason: str, now: datetime) -> None:
+        command = ControlCommand(
+            asset_id=asset_id,
+            action=CommandAction.SET_ON_OFF,
+            value=1.0 if on else 0.0,
+            source=ControlSource.TASK,
+            reason=reason,
+            created_at=now,
+            valid_until=now + timedelta(seconds=60),
+        )
+        if not self._command_supported(command):
+            return
+        if not self.gate.allow(
+            command.asset_id,
+            command.action.value,
+            float(command.value or 0.0),
+            now,
+        ):
+            return
+        try:
+            result = await self._apply_control(command)
+            self.store.log_command(command, result)
+            if not result.ok:
+                self.warnings.append(
+                    f"Stekkercommando {command.action.value} op {asset_id}: {result.message}"
+                )
+        except Exception as exc:
+            logger.warning("Stekkercommando mislukt", exc_info=True)
+            self.warnings.append(f"Stekkercommando {command.action.value} op {asset_id}: {exc}")
 
     async def _apply_task_overrides_without_plan(self) -> None:
         """Pas aangehouden taakacties toe terwijl de planner uit staat.
@@ -2770,6 +2825,7 @@ class HemsRuntime:
         self._forecast_series = None
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
+        self._plug_holds_applied = {}
         self.tasks.reload()
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)

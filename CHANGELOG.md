@@ -3,6 +3,19 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.161.0] — 2026-12-15
+
+### Toegevoegd
+
+- **Twee nieuwe takenkaarten** (functie `features.tasks`):
+  - voorwaarde **"Laadmoment actief"** (`charging_active`) met de keuze
+    EV / Accu / EV of accu / EV én accu (onbekend blokkeert);
+  - aangehouden actie **"Houd apparaat uit of aan"** (`plug_hold`): zolang de
+    taak geldt blijft een slimme stekker in de gekozen stand, en zodra de
+    voorwaarde vervalt gaat hij automatisch terug.
+  Hiermee kan iemand bijvoorbeeld de Quooker uitschakelen terwijl EV én accu
+  tegelijk laden, en hem daarna vanzelf weer laten inschakelen.
+
 ## [1.160.0] — 2026-12-14
 
 ### Gewijzigd

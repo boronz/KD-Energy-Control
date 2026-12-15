@@ -485,7 +485,31 @@ def _catalog() -> list[CardSpec]:
                 ),
                 _number("w", "Vermogen", unit="W", minimum=0, maximum=50000, default=1000),
             ],
-        ),        # -- acties: beleid (aangehouden) -------------------------------------
+        ),
+        CardSpec(
+            type="charging_active",
+            kind=CardKind.CONDITION,
+            label="Laadmoment actief",
+            description=(
+                "Waar wanneer de EV en/of de accu daadwerkelijk aan het laden zijn, "
+                "bijvoorbeeld om een apparaat uit te schakelen tijdens piekmomenten."
+            ),
+            supports_for=True,
+            args=[
+                _enum(
+                    "mode",
+                    "Wanneer",
+                    [
+                        _option("ev", "EV is aan het laden"),
+                        _option("battery", "Accu is aan het laden"),
+                        _option("either", "EV of accu (één van beide)"),
+                        _option("both", "EV én accu tegelijk"),
+                    ],
+                    "both",
+                )
+            ],
+        ),
+        # -- acties: beleid (aangehouden) -------------------------------------
         CardSpec(
             type="ev_set_current",
             kind=CardKind.ACTION,
@@ -532,6 +556,21 @@ def _catalog() -> list[CardSpec]:
             requires_asset=AssetKind.HEAT_PUMP,
             task_kinds=[TaskKind.POLICY],
             args=[_enum("on", "Stand", [_option("on", "Aan"), _option("off", "Uit")], "on")],
+        ),
+        CardSpec(
+            type="plug_hold",
+            kind=CardKind.ACTION,
+            effect=CardEffect.SUSTAINED,
+            label="Houd apparaat uit of aan",
+            description=(
+                "Zolang de taak geldt, blijft dit apparaat in de gekozen stand; "
+                "vervalt de voorwaarde, dan gaat het automatisch terug."
+            ),
+            task_kinds=[TaskKind.POLICY],
+            args=[
+                _asset_arg(kinds=[AssetKind.SMART_PLUG], capability=Capability.SET_ON_OFF),
+                _enum("on", "Stand", [_option("off", "Uit"), _option("on", "Aan")], "off"),
+            ],
         ),
         # -- acties: planner-randvoorwaarden ----------------------------------
         CardSpec(

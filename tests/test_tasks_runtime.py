@@ -384,3 +384,39 @@ async def test_apply_slot_leaves_ev_current_to_the_controller(tmp_path, monkeypa
     runtime.tasks.step.overrides = TaskOverrides(ev_pause=True)
     await runtime._apply_slot(plan, slot, force=True)
     assert not any(command.asset_id == "ev_charger" for command in captured)
+
+
+async def test_plug_hold_applies_and_restores(tmp_path, monkeypatch) -> None:
+    from hems.core.domain import AssetConfig, AssetKind, CommandAction
+
+    runtime = make_runtime(tmp_path)
+    runtime.config.assets = [
+        AssetConfig(
+            id="plug",
+            name="Quooker",
+            kind=AssetKind.SMART_PLUG,
+            adapter="ha",
+            capabilities=[Capability.SET_ON_OFF],
+        )
+    ]
+    calls = []
+
+    async def fake_apply(command):
+        calls.append((command.asset_id, command.action, command.value))
+        return CommandResult(asset_id=command.asset_id, ok=True, message="")
+
+    async def fake_log(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    monkeypatch.setattr(runtime.store, "log_command", fake_log)
+    monkeypatch.setattr(runtime.gate, "allow", lambda *args, **kwargs: True)
+
+    runtime.tasks.step.overrides = TaskOverrides(plug_holds={"plug": False})
+    await runtime._apply_plug_holds(runtime.tasks.overrides)
+    assert ("plug", CommandAction.SET_ON_OFF, 0.0) in calls
+
+    # Vervalt de taak, dan herstelt de stekker naar "aan".
+    runtime.tasks.step.overrides = TaskOverrides()
+    await runtime._apply_plug_holds(runtime.tasks.overrides)
+    assert ("plug", CommandAction.SET_ON_OFF, 1.0) in calls

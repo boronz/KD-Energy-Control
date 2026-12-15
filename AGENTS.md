@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-14**, versie **1.160.0**.
+Laatst bijgewerkt: **2026-12-15**, versie **1.161.0**.
 
 ### Afgerond
 
@@ -175,6 +175,13 @@ Laatst bijgewerkt: **2026-12-14**, versie **1.160.0**.
   voor warmtepomp, slimme stekker, EV-lader en batterij; de fase wordt op het
   asset (en bij een EV op `ev.phase`) opgeslagen zodat hoofdruimtebewaking en
   DLB per fase sturen.
+- **Twee takenkaarten voor laadmomenten** in 1.161.0 (functie
+  `features.tasks`): voorwaarde "Laadmoment actief" (`charging_active`, keuze
+  EV / Accu / EV of accu / EV én accu, onbekend blokkeert) en de aangehouden
+  actie "Houd apparaat uit of aan" (`plug_hold`). Zo kan iemand een slimme
+  stekker uitschakelen terwijl EV en/of accu laden, en laat die automatisch
+  weer aangaan zodra de voorwaarde vervalt. Een algemene AND/ANY/ALL-combinator
+  blijft bewust op de roadmap.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

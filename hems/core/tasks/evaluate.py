@@ -128,6 +128,31 @@ def evaluate_condition(card: TaskCard, ctx: TaskContext) -> bool | None:
         if state is None:
             return None
         return _compare(_number(state.power_w), _number(card.args.get("w")), "gt")
+    if kind == "charging_active":
+        return _charging_active(ctx, _text(card, "mode"))
+    return None
+
+
+def _charging_active(ctx: TaskContext, mode: str) -> bool | None:
+    """Laadmoment-actief: EV/accu in drie-waardenlogica (onbekend blokkeert)."""
+    ev = _bool(ctx.get("ev.charging"))
+    battery = _bool(ctx.get("battery.charging"))
+    if mode == "ev":
+        return ev
+    if mode == "battery":
+        return battery
+    if mode == "either":
+        if ev is True or battery is True:
+            return True
+        if ev is None or battery is None:
+            return None
+        return False
+    if mode == "both":
+        if ev is False or battery is False:
+            return False
+        if ev is None or battery is None:
+            return None
+        return True
     return None
 
 
