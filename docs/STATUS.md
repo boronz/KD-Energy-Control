@@ -1,6 +1,6 @@
 # Status, beperkingen en open werk
 
-**Versie:** 1.166.0 · **Datum:** 2026-12-15
+**Versie:** 1.166.1 · **Datum:** 2026-12-15
 
 Dit is de canonieke statuspagina van KD Energy Control. Hij beschrijft wat werkt,
 wat bewust beperkt is en welke functies nog niet af zijn. De pagina is bewust

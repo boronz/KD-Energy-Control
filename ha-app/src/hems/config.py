@@ -7,6 +7,7 @@ en is via de webinterface en de Home Assistant App-opties aanpasbaar.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -32,7 +33,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.166.0"
+VERSION = "1.166.1"
 
 logger = logging.getLogger(__name__)
 
@@ -468,10 +469,8 @@ class BatteryConfig(BaseModel):
         mode = data.pop("calibration_mode", None)
         day = data.pop("calibration_day_of_week", None)
         if mode == "manual":
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 data["calibration_day"] = max(0, min(6, int(day)))
-            except (TypeError, ValueError):
-                pass
         return data
 
     @field_validator("target_window_h")
