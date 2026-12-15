@@ -181,6 +181,8 @@ class HemsRuntime:
         self._safe_applied = False
         self._running = False
         self._plug_holds_applied: dict[str, bool] = {}
+        self._calibration_hold_since: datetime | None = None
+        self._calib_weekday_cache: tuple[Any, int] | None = None
 
     # -- levenscyclus ---------------------------------------------------------
 
@@ -693,6 +695,130 @@ class HemsRuntime:
 
     # -- MPC ------------------------------------------------------------------
 
+    # -- batterijgezondheid: LFP-kalibratie & temperatuur --------------------
+
+    def _effective_max_soc_pct(self, now: datetime) -> float:
+        """Max. SOC, tijdelijk 100 % tijdens een kalibratiedag."""
+        if self._calibration_active(now):
+            return 100.0
+        return float(self.config.battery.max_soc_pct)
+
+    def _calibration_last(self) -> datetime | None:
+        raw = self.store.get_setting("calibration_last")
+        if not raw:
+            return None
+        try:
+            return ensure_utc(datetime.fromisoformat(raw))
+        except (TypeError, ValueError):
+            return None
+
+    def _calibration_weekday(self, now: datetime) -> int:
+        cfg = self.config.battery
+        if cfg.calibration_mode == "manual":
+            return max(0, min(6, int(cfg.calibration_day_of_week)))
+        today = now.date().isoformat()
+        if self._calib_weekday_cache is not None and self._calib_weekday_cache[0] == today:
+            return self._calib_weekday_cache[1]
+        totals: dict[int, list[float]] = {day: [] for day in range(7)}
+        for slot in self.store.price_series(now - timedelta(days=28), now).slots:
+            totals[slot.start.weekday()].append(float(slot.import_eur_kwh))
+        means = {day: sum(values) / len(values) for day, values in totals.items() if values}
+        weekday = min(means, key=lambda day: means[day]) if means else 6
+        self._calib_weekday_cache = (today, weekday)
+        return weekday
+
+    def _calibration_active(self, now: datetime) -> bool:
+        cfg = self.config.battery
+        if not cfg.calibration_enabled or not cfg.enabled:
+            return False
+        last = self._calibration_last()
+        if last is not None and (now.date() - last.date()).days < int(cfg.calibration_interval_days):
+            return False
+        return now.weekday() == self._calibration_weekday(now)
+
+    def _check_calibration_complete(self, now: datetime) -> None:
+        if not self._calibration_active(now):
+            self._calibration_hold_since = None
+            return
+        battery = self.house.battery
+        soc = battery.soc_pct if battery is not None else None
+        if soc is None or float(soc) < 99.5:
+            self._calibration_hold_since = None
+            return
+        if self._calibration_hold_since is None:
+            self._calibration_hold_since = now
+            return
+        hold_s = max(0.0, float(self.config.battery.calibration_hold_h)) * 3600.0
+        if (now - self._calibration_hold_since).total_seconds() >= hold_s:
+            self.store.set_setting("calibration_last", now.isoformat())
+            self._calibration_hold_since = None
+            logger.info("LFP-kalibratie voltooid op %s", now.date().isoformat())
+
+    def _apply_calibration_target(self, data: OptimizationInput, now: datetime) -> bool:
+        """Stel het laaddoel in op 100 % en houd vast tijdens een kalibratiedag."""
+        if not self._calibration_active(now):
+            return False
+        if data.battery is None or not data.params.battery_enabled:
+            return False
+        capacity = max(0.1, float(data.battery.capacity_kwh))
+        data.params.battery_max_soc_pct = 100.0
+        data.params.battery_target_kwh = capacity
+        data.params.battery_target_index = max(0, len(data.slots) - 1)
+        data.params.battery_target_hard = True
+        data.params.battery_target_max_price_eur_kwh = 0.0
+        data.params.battery_reserve_until_pct = 99.5
+        data.params.battery_reserve_until = ensure_utc(data.slots[-1].end)
+        self._battery_target_info = {
+            "target_kwh": round(capacity, 2),
+            "requested_kwh": round(capacity, 2),
+            "target_soc_pct": 100.0,
+            "requested_soc_pct": 100.0,
+            "index": max(0, len(data.slots) - 1),
+            "start": now.isoformat(),
+            "end": ensure_utc(data.slots[-1].end).isoformat(),
+            "start_label": now.astimezone(self.tz).strftime("%H:%M"),
+            "end_label": ensure_utc(data.slots[-1].end).astimezone(self.tz).strftime("%H:%M"),
+            "window_h": 0.0,
+            "baseload_kwh": 0.0,
+            "heat_pump_kwh": 0.0,
+            "ev_kwh": 0.0,
+            "pv_kwh": 0.0,
+            "net_kwh": 0.0,
+            "need_kwh": round(capacity, 2),
+            "reserve_kwh": 0.0,
+            "available_kwh": round(capacity, 2),
+            "shortfall_kwh": 0.0,
+            "feasible": True,
+            "score_eur": 0.0,
+            "reason": "LFP-kalibratie: laden naar 100 % voor top-balancing.",
+        }
+        return True
+
+    def _battery_temperature_warnings(self) -> list[str]:
+        battery = self.house.battery
+        if battery is None or battery.temperature_c is None:
+            return []
+        temp = float(battery.temperature_c)
+        cfg = self.config.battery
+        warnings: list[str] = []
+        if temp <= float(cfg.temp_charge_block_low_c):
+            warnings.append(f"Accutemperatuur {temp:.0f} °C: laden geblokkeerd (kans op lithium-plating).")
+        elif temp <= float(cfg.temp_warn_low_c):
+            warnings.append(f"Accutemperatuur {temp:.0f} °C: koud, laden voorzichtig.")
+        if temp >= float(cfg.temp_charge_block_high_c):
+            warnings.append(f"Accutemperatuur {temp:.0f} °C: laden geblokkeerd (oververhitting).")
+        elif temp >= float(cfg.temp_warn_high_c):
+            warnings.append(f"Accutemperatuur {temp:.0f} °C: warm, versnelde veroudering.")
+        return warnings
+
+    def _temp_blocks_charge(self) -> bool:
+        battery = self.house.battery
+        if battery is None or battery.temperature_c is None:
+            return False
+        temp = float(battery.temperature_c)
+        cfg = self.config.battery
+        return temp <= float(cfg.temp_charge_block_low_c) or temp >= float(cfg.temp_charge_block_high_c)
+
     def _apply_dynamic_target(self, data: OptimizationInput) -> None:
         """Kies een duur venster en zet een haalbaar, hard SOC-doel.
 
@@ -706,6 +832,8 @@ class HemsRuntime:
         cfg = self.config.battery
         self_consumption = self.config.optimizer.strategy is StrategyName.SELF_CONSUMPTION
         if (not bool(cfg.dynamic_target) and not self_consumption) or data.battery is None or not data.params.battery_enabled:
+            return
+        if self._calibration_active(ensure_utc(data.now)) or self._temp_blocks_charge():
             return
         if not bool(data.params.use_milp):
             self._battery_target_info = {"feasible": False, "reason": "Harde doelstelling vereist de MILP-optimizer."}
@@ -990,6 +1118,8 @@ class HemsRuntime:
             thermal=thermal,
             params=self._optimizer_params(ev),
         )
+        self._check_calibration_complete(now)
+        self._apply_calibration_target(data, now)
         self._apply_dynamic_target(data)
         self._battery_plan_missing = bool(
             self.config.battery.enabled and not data.params.battery_enabled
@@ -1304,7 +1434,7 @@ class HemsRuntime:
                 and Capability.SET_POWER in battery_caps
             ),
             battery_min_soc_pct=cfg.battery.min_soc_pct,
-            battery_max_soc_pct=cfg.battery.max_soc_pct,
+            battery_max_soc_pct=self._effective_max_soc_pct(datetime.now(UTC)),
             battery_reserve_soc_pct=cfg.battery.reserve_soc_pct,
             battery_degradation_eur_kwh=cfg.battery.degradation_cost_eur_kwh,
             battery_terminal_value_eur_kwh=cfg.battery.terminal_value_eur_kwh,
@@ -1619,6 +1749,10 @@ class HemsRuntime:
             battery_value, battery_mode, battery_reason = self._task_battery(
                 battery_value, battery_mode, battery_reason
             )
+            if battery_value > 0.0 and self._temp_blocks_charge():
+                battery_value = 0.0
+                battery_mode = "hold"
+                battery_reason = "Accutemperatuur buiten veilig laadbereik"
             commands.append(
                 ControlCommand(
                     asset_id=self.config.battery.asset_id,
@@ -1911,6 +2045,10 @@ class HemsRuntime:
             return
         cfg = self.config.battery
         soc = float(battery.soc_pct)
+        if mode == "charge" and self._temp_blocks_charge():
+            await self.set_battery_manual("auto")
+            self.warnings.append("Handmatig laden gestopt: accutemperatuur buiten veilig laadbereik.")
+            return
         if mode == "charge" and soc >= float(cfg.max_soc_pct) - 0.5:
             await self.set_battery_manual("auto")
             self.warnings.append("Handmatig laden gestopt: max. SOC bereikt.")
@@ -2772,6 +2910,9 @@ class HemsRuntime:
         reminder = self._deye_self_consumption_reminder()
         if reminder is not None and reminder not in warnings:
             warnings.append(reminder)
+        for temp_warning in self._battery_temperature_warnings():
+            if temp_warning not in warnings:
+                warnings.append(temp_warning)
         target_info = self._battery_target_info
         if target_info is not None:
             try:

@@ -1842,6 +1842,67 @@ def test_deye_self_consumption_reminder(tmp_path) -> None:
     assert runtime._deye_self_consumption_reminder() is None
 
 
+def test_lfp_calibration_manual_scheduling(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'calib.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.max_soc_pct = 90.0
+    config.battery.calibration_enabled = True
+    config.battery.calibration_mode = "manual"
+    config.battery.calibration_day_of_week = 0  # maandag
+    runtime = HemsRuntime(settings, config, store)
+    monday = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
+    assert runtime._calibration_active(monday) is True
+    assert runtime._effective_max_soc_pct(monday) == 100.0
+    tuesday = monday + timedelta(days=1)
+    assert runtime._calibration_active(tuesday) is False
+    assert runtime._effective_max_soc_pct(tuesday) == 90.0
+
+
+def test_lfp_calibration_completes_after_hold(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'calib-hold.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.calibration_enabled = True
+    config.battery.calibration_mode = "manual"
+    config.battery.calibration_day_of_week = 0
+    config.battery.calibration_hold_h = 2.0
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=100.0, power_w=0.0)}
+    )
+    monday = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
+    runtime._check_calibration_complete(monday)
+    assert runtime._calibration_hold_since is not None
+    runtime._check_calibration_complete(monday + timedelta(hours=3))
+    assert runtime.store.get_setting("calibration_last") is not None
+    assert runtime._calibration_active(monday + timedelta(hours=3)) is False
+
+
+def test_battery_temperature_blocks_charge_and_warns(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'temp.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    runtime = HemsRuntime(settings, config, store)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=50.0, power_w=0.0, temperature_c=-1.0)}
+    )
+    assert runtime._temp_blocks_charge() is True
+    assert any("geblokkeerd" in warning for warning in runtime._battery_temperature_warnings())
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=50.0, power_w=0.0, temperature_c=51.0)}
+    )
+    assert runtime._temp_blocks_charge() is True
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=50.0, power_w=0.0, temperature_c=46.0)}
+    )
+    assert runtime._temp_blocks_charge() is False
+    assert any("warm" in warning for warning in runtime._battery_temperature_warnings())
+
+
 def _planner_off_runtime(tmp_path, monkeypatch, *, adapter_type: str = "deye"):
     settings = Settings(
         data_dir=tmp_path,

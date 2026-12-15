@@ -40,6 +40,11 @@ points:
   - {key: battery2_power, address: 595, data_type: int16, scale: 10.0, sign: -1.0, unit: W, role: battery, kind: power, requires: {battery_inputs_min: 2}}
   - {key: battery2_voltage, address: 593, data_type: uint16, scale: 0.1, unit: V, role: battery, kind: voltage, requires: {battery_inputs_min: 2}}
   - {key: battery2_current, address: 594, data_type: int16, scale: 0.01, unit: A, role: battery, kind: current, requires: {battery_inputs_min: 2}}
+  - {key: battery_charge_today_kwh, address: 514, data_type: uint16, scale: 0.1, unit: kWh, role: battery, kind: energy}
+  - {key: battery_discharge_today_kwh, address: 515, data_type: uint16, scale: 0.1, unit: kWh, role: battery, kind: energy}
+  - {key: battery_total_charge_kwh, address: 516, data_type: uint16, scale: 0.1, unit: kWh, role: battery, kind: energy}
+  - {key: battery_total_discharge_kwh, address: 517, data_type: uint16, scale: 0.1, unit: kWh, role: battery, kind: energy}
+  - {key: battery_bms_temperature, address: 217, data_type: uint16, scale: 0.1, offset: -100.0, unit: '°C', role: battery, kind: temperature}
   - {key: inverter_temperature, address: 540, data_type: int16, scale: 0.1, offset: -100.0, unit: '°C', role: inverter, kind: temperature}
   - {key: energy_mode, address: 141, data_type: uint16, role: system, kind: status}
   - {key: limit_control, address: 142, data_type: uint16, role: system, kind: status}

@@ -3,6 +3,26 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.164.0] — 2026-12-15
+
+### Toegevoegd
+
+- **Periodieke LFP-kalibratie (top-balancing).** `battery.calibration_*` laat de
+  accu periodiek (standaard elke 30 dagen) naar 100% laden en daar ±2 uur
+  vasthouden, zodat het BMS zijn SOC-ijking herstelt en de cellen balanceert.
+  De dagkeuze is `auto` (de statistisch goedkoopste weekdag uit de
+  prijshistorie van de laatste 4 weken) of `manual` (vaste weekdag). Het
+  `max_soc_pct` wordt die dag tijdelijk naar 100% gebracht en de voltooiing
+  wordt persistent bijgehouden.
+- **Batterijtemperatuur-bewaking.** De al uitgelezen accutemperatuur geeft nu
+  waarschuwingen (koud/warm) en blokkeert laden buiten het veilige bereik
+  (standaard < 0 °C en ≥ 50 °C), via `battery.temp_*`.
+- **Extra Deye-modbus-uitlezing.** De LV/HV-profielen lezen nu ook de
+  batterij-energietellers (laad/ontlaad vandaag en totaal, registers 514–517)
+  en de BMS-temperatuur (register 217), zichtbaar in de adapter-diagnostics.
+  (De afgeleide cyclusteller/capaciteitsmeting volgt na verificatie van deze
+  registers op de hardware.)
+
 ## [1.163.0] — 2026-12-15
 
 ### Gewijzigd

@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-15**, versie **1.163.0**.
+Laatst bijgewerkt: **2026-12-15**, versie **1.164.0**.
 
 ### Afgerond
 
@@ -192,6 +192,12 @@ Laatst bijgewerkt: **2026-12-15**, versie **1.163.0**.
   voorspelde zon tekortschiet. Het dynamische laaddoel is in deze modus altijd
   actief. Nieuw: een eenmalige waarschuwing (`battery.deye_self_consumption_ack`)
   om de Deye-omvormer zelf op zelfconsumptie in te stellen als fallback.
+- **Batterijgezondheid** in 1.164.0: periodieke LFP-kalibratie naar 100 %
+  (top-balancing, `battery.calibration_*`, dag automatisch = goedkoopste
+  weekdag of handmatig), batterijtemperatuur-bewaking met laadblokkade
+  (`battery.temp_*`), en extra Deye-modbus-uitlezing van de batterij-
+  energietellers (514–517) en BMS-temperatuur (217). De afgeleide
+  cyclusteller/capaciteitsmeting volgt na hardwareverificatie van die registers.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

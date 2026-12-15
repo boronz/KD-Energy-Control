@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.163.0"
+VERSION = "1.164.0"
 
 logger = logging.getLogger(__name__)
 
@@ -413,6 +413,23 @@ class BatteryConfig(BaseModel):
     #: Eenmalige bevestiging dat de Deye-omvormer zelf op zelfconsumptie staat,
     #: zodat dat de fallback is wanneer de HEMS (Remote Mode) niet aanstuurt.
     deye_self_consumption_ack: bool = False
+    # -- batterijgezondheid --------------------------------------------------
+    #: Periodieke LFP-kalibratie: af en toe naar 100 % voor top-balancing en
+    #: SOC-ijking van het BMS.
+    calibration_enabled: bool = True
+    calibration_interval_days: int = 30
+    #: Hoe lang de accu na het bereiken van 100 % daar moet blijven (balancing).
+    calibration_hold_h: float = 2.0
+    #: "auto" kiest de goedkoopste weekdag uit de prijshistorie; "manual" een
+    #: vaste weekdag.
+    calibration_mode: Literal["auto", "manual"] = "auto"
+    #: 0=maandag .. 6=zondag; alleen gebruikt bij mode "manual".
+    calibration_day_of_week: int = 6
+    #: Temperatuurgrenzen (°C) voor bewaking en laadblokkade.
+    temp_warn_low_c: float = 5.0
+    temp_charge_block_low_c: float = 0.0
+    temp_warn_high_c: float = 45.0
+    temp_charge_block_high_c: float = 50.0
     dynamic_target: bool = False
     target_window_h: float = 4.0
     target_margin_pct: float = 15.0
