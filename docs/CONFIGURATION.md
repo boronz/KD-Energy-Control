@@ -251,8 +251,7 @@ opnieuw moet worden bevestigd.
     "calibration_enabled": true,
     "calibration_interval_days": 30,
     "calibration_hold_h": 2.0,
-    "calibration_mode": "auto",
-    "calibration_day_of_week": 6,
+    "calibration_day": -1,
     "temp_warn_low_c": 5.0,
     "temp_charge_block_low_c": 0.0,
     "temp_warn_high_c": 45.0,
@@ -289,7 +288,7 @@ opnieuw moet worden bevestigd.
 | `allow_grid_charge` / `grid_charge_tax_ack` | Netladen alleen als **beide** waar zijn. |
 | `deye_self_consumption_ack` | Eenmalige bevestiging dat de Deye-omvormer zelf op zelfconsumptie staat (fallback wanneer de HEMS niet aanstuurt). |
 | `calibration_enabled` / `calibration_interval_days` / `calibration_hold_h` | Periodieke LFP-kalibratie naar 100 % (top-balancing + SOC-ijking). |
-| `calibration_mode` | `auto` (goedkoopste weekdag uit de prijshistorie) of `manual` (`calibration_day_of_week`, 0=ma..6=zo). |
+| `calibration_day` | `-1` = automatisch (goedkoopste weekdag uit de prijshistorie), `0`=maandag .. `6`=zondag. |
 | `temp_warn_low_c` / `temp_charge_block_low_c` / `temp_warn_high_c` / `temp_charge_block_high_c` | Temperatuurgrenzen (°C) voor waarschuwing en laadblokkade. |
 | `dynamic_target` | Kies per run een doel op basis van vermeden kosten; in zelfconsumptie altijd actief. |
 | `target_window_h`, `target_margin_pct`, `target_include_ev` | Instellingen voor het dynamische doel. |

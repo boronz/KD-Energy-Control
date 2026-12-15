@@ -1849,8 +1849,7 @@ def test_lfp_calibration_manual_scheduling(tmp_path) -> None:
     config.battery.enabled = True
     config.battery.max_soc_pct = 90.0
     config.battery.calibration_enabled = True
-    config.battery.calibration_mode = "manual"
-    config.battery.calibration_day_of_week = 0  # maandag
+    config.battery.calibration_day = 0  # maandag
     runtime = HemsRuntime(settings, config, store)
     monday = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
     assert runtime._calibration_active(monday) is True
@@ -1866,8 +1865,7 @@ def test_lfp_calibration_completes_after_hold(tmp_path) -> None:
     config = DEFAULT_CONFIG.model_copy(deep=True)
     config.battery.enabled = True
     config.battery.calibration_enabled = True
-    config.battery.calibration_mode = "manual"
-    config.battery.calibration_day_of_week = 0
+    config.battery.calibration_day = 0
     config.battery.calibration_hold_h = 2.0
     runtime = HemsRuntime(settings, config, store)
     runtime.house = runtime.house.model_copy(

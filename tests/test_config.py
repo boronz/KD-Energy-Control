@@ -38,15 +38,13 @@ def test_battery_calibration_and_temperature_defaults() -> None:
     battery = config.battery
     assert battery.calibration_enabled is True
     assert battery.calibration_interval_days == 30
-    assert battery.calibration_mode == "auto"
+    assert battery.calibration_day == -1
     assert battery.temp_charge_block_low_c == 0.0
     assert battery.temp_warn_high_c == 45.0
-    battery.calibration_mode = "manual"
-    battery.calibration_day_of_week = 2
+    battery.calibration_day = 2
     battery.temp_charge_block_high_c = 55.0
     loaded = HemsConfig.model_validate(config.model_dump(mode="json"))
-    assert loaded.battery.calibration_mode == "manual"
-    assert loaded.battery.calibration_day_of_week == 2
+    assert loaded.battery.calibration_day == 2
     assert loaded.battery.temp_charge_block_high_c == 55.0
 
 

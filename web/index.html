@@ -1086,8 +1086,7 @@
                 <label class="check-line"><input type="checkbox" data-config="battery.calibration_enabled"><span>Periodieke 100%-kalibratie</span></label>
                 <label><span>Interval (dagen)</span><input type="number" step="1" min="7" max="180" data-config="battery.calibration_interval_days"></label>
                 <label><span>Vasthouden op 100% (uur)</span><input type="number" step="0.5" min="0.5" max="24" data-config="battery.calibration_hold_h"></label>
-                <label><span>Dagkeuze</span><select data-config="battery.calibration_mode"><option value="auto">Automatisch (goedkoopste dag)</option><option value="manual">Vaste dag</option></select></label>
-                <label><span>Vaste dag</span><select data-config="battery.calibration_day_of_week"><option value="0">Maandag</option><option value="1">Dinsdag</option><option value="2">Woensdag</option><option value="3">Donderdag</option><option value="4">Vrijdag</option><option value="5">Zaterdag</option><option value="6">Zondag</option></select></label>
+                <label><span>Kalibratiedag</span><select data-config="battery.calibration_day"><option value="-1">Automatisch (goedkoopste dag)</option><option value="0">Maandag</option><option value="1">Dinsdag</option><option value="2">Woensdag</option><option value="3">Donderdag</option><option value="4">Vrijdag</option><option value="5">Zaterdag</option><option value="6">Zondag</option></select></label>
                 <label><span>Laden blokkeren onder (°C)</span><input type="number" step="1" data-config="battery.temp_charge_block_low_c"></label>
                 <label><span>Waarschuwen onder (°C)</span><input type="number" step="1" data-config="battery.temp_warn_low_c"></label>
                 <label><span>Waarschuwen boven (°C)</span><input type="number" step="1" data-config="battery.temp_warn_high_c"></label>

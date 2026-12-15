@@ -3,6 +3,14 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.165.0] — 2026-12-15
+
+### Gewijzigd
+
+- **Kalibratiedag vereenvoudigd.** In plaats van twee keuzemenu's (automatisch/
+  vaste dag én een dag) is het nu één lijst: `battery.calibration_day` met
+  "Automatisch (goedkoopste dag)" of een vaste dag (maandag–zondag).
+
 ## [1.164.0] — 2026-12-15
 
 ### Toegevoegd

@@ -713,9 +713,9 @@ class HemsRuntime:
             return None
 
     def _calibration_weekday(self, now: datetime) -> int:
-        cfg = self.config.battery
-        if cfg.calibration_mode == "manual":
-            return max(0, min(6, int(cfg.calibration_day_of_week)))
+        day = int(self.config.battery.calibration_day)
+        if 0 <= day <= 6:
+            return day
         today = now.date().isoformat()
         if self._calib_weekday_cache is not None and self._calib_weekday_cache[0] == today:
             return self._calib_weekday_cache[1]
