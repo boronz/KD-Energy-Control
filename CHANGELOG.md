@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.166.0] — 2026-12-15
+
+### Opgelost
+
+- **Configuratie-migratie voor `calibration_day`.** Bestaande configuraties met
+  de oude `battery.calibration_mode`/`calibration_day_of_week` (1.164.0) worden
+  bij het laden automatisch omgezet naar `battery.calibration_day`; een
+  handmatige dag blijft behouden. Dit voorkomt dat de app crasht bij het
+  opstarten na de update naar 1.165.0.
+
 ## [1.165.0] — 2026-12-15
 
 ### Gewijzigd

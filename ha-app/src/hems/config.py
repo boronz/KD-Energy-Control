@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.165.0"
+VERSION = "1.166.0"
 
 logger = logging.getLogger(__name__)
 
@@ -457,6 +457,22 @@ class BatteryConfig(BaseModel):
         if value is not None and value < 0.0:
             raise ValueError("terminalewaarde mag niet negatief zijn")
         return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_calibration_day(cls, data: Any) -> Any:
+        """Map 1.164.0-velden ``calibration_mode``/``calibration_day_of_week``
+        naar het enkele ``calibration_day``-veld (1.165.0)."""
+        if not isinstance(data, dict):
+            return data
+        mode = data.pop("calibration_mode", None)
+        day = data.pop("calibration_day_of_week", None)
+        if mode == "manual":
+            try:
+                data["calibration_day"] = max(0, min(6, int(day)))
+            except (TypeError, ValueError):
+                pass
+        return data
 
     @field_validator("target_window_h")
     @classmethod

@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-15**, versie **1.165.0**.
+Laatst bijgewerkt: **2026-12-15**, versie **1.166.0**.
 
 ### Afgerond
 
@@ -201,6 +201,9 @@ Laatst bijgewerkt: **2026-12-15**, versie **1.165.0**.
 - **Kalibratiedag één lijst** in 1.165.0: `battery.calibration_day` vervangt
   de twee keuzemenu's (automatisch/vast + dag); één select met "Automatisch
   (goedkoopste dag)" of maandag–zondag.
+- **Config-migratie `calibration_day`** in 1.166.0: de oude
+  `calibration_mode`/`calibration_day_of_week` worden bij het laden omgezet
+  naar `calibration_day`, zodat bestaande configuraties blijven opstarten.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

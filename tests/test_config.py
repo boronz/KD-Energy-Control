@@ -48,6 +48,29 @@ def test_battery_calibration_and_temperature_defaults() -> None:
     assert loaded.battery.temp_charge_block_high_c == 55.0
 
 
+def test_calibration_day_migration_from_164() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["battery"]["calibration_mode"] = "manual"
+    data["battery"]["calibration_day_of_week"] = 2
+    data["battery"].pop("calibration_day", None)
+    config = HemsConfig.model_validate(data)
+    assert config.battery.calibration_day == 2
+
+    data2 = DEFAULT_CONFIG.model_dump(mode="json")
+    data2["battery"]["calibration_mode"] = "auto"
+    data2["battery"]["calibration_day_of_week"] = 6
+    data2["battery"].pop("calibration_day", None)
+    config2 = HemsConfig.model_validate(data2)
+    assert config2.battery.calibration_day == -1
+
+    # Deep-merge (config_from_dict): een handmatige dag wint van de standaard.
+    data3 = DEFAULT_CONFIG.model_dump(mode="json")
+    data3["battery"]["calibration_mode"] = "manual"
+    data3["battery"]["calibration_day_of_week"] = 4
+    config3 = HemsConfig.model_validate(data3)
+    assert config3.battery.calibration_day == 4
+
+
 def test_tax_tables_and_capacity_tariffs() -> None:
     assert tax_table_for(2026).energy_tax_electricity_incl_vat == pytest.approx(0.1108)
     assert tax_table_for(2027).energy_tax_electricity_incl_vat == pytest.approx(0.1065)
