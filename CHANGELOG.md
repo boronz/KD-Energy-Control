@@ -3,6 +3,29 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.163.0] — 2026-12-15
+
+### Gewijzigd
+
+- **Zelfconsumptie-modus overgedragen aan de omvormer.** In `self_consumption`
+  houdt de HEMS zich nu vrijwel volledig afzijdig: de accu staat per kwartier
+  op `self_consumption` (de lokale CT-loop van de omvormer regelt eigen
+  verbruik), in plaats van dat de HEMS de accu met 0 W-`hold`s blokkeert. De
+  enige uitzondering is het geplande **netladen**: wanneer de voorspelde
+  zonnestroom de vraag niet dekt, laadt de HEMS de accu bij op de goedkoopste
+  toegestane momenten (≤ `max_charge_price_eur_kwh`). De accu ontlaadt niet
+  meer via HEMS-setpoints; het dynamische laaddoel is in deze modus altijd
+  actief (de aparte toggle vervalt binnen zelfconsumptie). EV en warmtepomp
+  blijven gewoon gepland en zijn via taken te beperken.
+
+### Toegevoegd
+
+- **Eenmalige Deye-herinnering:** zolang `battery.deye_self_consumption_ack`
+  niet is bevestigd, toont de status een waarschuwing om de Deye-omvormer in
+  het omvormermenu op zelfconsumptie te zetten, zodat dat de veilige fallback
+  is wanneer de HEMS (Remote Mode) niet aanstuurt. Te bevestigen onder
+  Instellingen → Accu.
+
 ## [1.162.0] — 2026-12-15
 
 ### Gewijzigd

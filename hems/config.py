@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.162.0"
+VERSION = "1.163.0"
 
 logger = logging.getLogger(__name__)
 
@@ -410,6 +410,9 @@ class BatteryConfig(BaseModel):
     on_control_loss: Literal["idle", "auto_ct", "last_setpoint"] = "idle"
     allow_grid_charge: bool = False
     grid_charge_tax_ack: bool = False
+    #: Eenmalige bevestiging dat de Deye-omvormer zelf op zelfconsumptie staat,
+    #: zodat dat de fallback is wanneer de HEMS (Remote Mode) niet aanstuurt.
+    deye_self_consumption_ack: bool = False
     dynamic_target: bool = False
     target_window_h: float = 4.0
     target_margin_pct: float = 15.0

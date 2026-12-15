@@ -37,6 +37,9 @@ class StrategyProfile:
     comfort_band_c: float = 1.0
     thermal_soft_penalty_eur_k_dt: float = 50.0
     battery_no_export: bool = False
+    #: De accu mag niet via HEMS-setpoints ontladen; het ontladen (eigen
+    #: verbruik) wordt overgedragen aan de lokale regeling van de omvormer.
+    battery_no_discharge: bool = False
 
 
 class Strategy:
@@ -84,6 +87,7 @@ class SelfConsumptionStrategy(Strategy):
             base,
             export_penalty_eur_kwh=max(0.02, float(params.self_consumption_weight_eur_kwh)),
             battery_no_export=True,
+            battery_no_discharge=True,
         )
 
 

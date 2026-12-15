@@ -406,6 +406,10 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 battery_discharge <= max_discharge * (1.0 - battery_charging_mode),
             ]
         )
+        if profile.battery_no_discharge:
+            # Eigen verbruik wordt door de omvormer zelf geregeld; de HEMS
+            # mag de accu alleen laden en nooit via een setpoint ontladen.
+            constraints.append(battery_discharge == 0)
         reserve_until_pct = _clamp(
             float(params.battery_reserve_until_pct), 0.0, 100.0
         )

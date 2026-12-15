@@ -25,6 +25,14 @@ def test_only_tasks_is_still_a_feature_flag() -> None:
     assert set(DEFAULT_CONFIG.features.model_dump()) == {"tasks"}
 
 
+def test_deye_self_consumption_ack_roundtrip() -> None:
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    assert config.battery.deye_self_consumption_ack is False
+    config.battery.deye_self_consumption_ack = True
+    loaded = HemsConfig.model_validate(config.model_dump(mode="json"))
+    assert loaded.battery.deye_self_consumption_ack is True
+
+
 def test_tax_tables_and_capacity_tariffs() -> None:
     assert tax_table_for(2026).energy_tax_electricity_incl_vat == pytest.approx(0.1108)
     assert tax_table_for(2027).energy_tax_electricity_incl_vat == pytest.approx(0.1065)

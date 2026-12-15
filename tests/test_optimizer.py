@@ -305,6 +305,15 @@ def test_self_consumption_never_exports_battery() -> None:
     assert all(slot.grid_export_w == 0.0 for slot in plan.slots)
 
 
+def test_self_consumption_never_discharges_via_setpoint() -> None:
+    # Eigen verbruik is de taak van de omvormer: de HEMS mag alleen laden.
+    data = _build_case(battery=True, strategy=StrategyName.SELF_CONSUMPTION)
+    plan = optimize(data)
+    assert plan.feasible
+    assert all(slot.battery_discharge_w == 0.0 for slot in plan.slots)
+    assert any(slot.battery_charge_w > 0.0 for slot in plan.slots)
+
+
 def test_ev_min_power_and_deadline_target() -> None:
     data = _build_case(ev=True)
     plan = optimize(data)

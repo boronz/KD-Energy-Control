@@ -1771,7 +1771,7 @@ async def test_self_consumption_executes_a_planned_hold(tmp_path, monkeypatch) -
 
 
 @pytest.mark.asyncio
-async def test_self_consumption_holds_at_the_battery_reserve(tmp_path, monkeypatch) -> None:
+async def test_self_consumption_delegates_reserve_to_the_inverter(tmp_path, monkeypatch) -> None:
     runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
     runtime.house = runtime.house.model_copy(
         update={"battery": BatteryState(online=True, soc_pct=9.0, power_w=0.0)}
@@ -1794,39 +1794,27 @@ async def test_self_consumption_holds_at_the_battery_reserve(tmp_path, monkeypat
     )
     await runtime._apply_slot(plan, slot, force=True)
     battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
-    assert battery.mode == "hold"
+    # De reserve wordt niet meer door de HEMS afgedwongen; de omvormer regelt.
+    assert battery.mode == "self_consumption"
     assert battery.value == pytest.approx(0.0)
-    assert "reserve" in battery.reason
 
 
 @pytest.mark.asyncio
-async def test_self_consumption_local_ct_yields_to_an_ev_task(tmp_path, monkeypatch) -> None:
-    from hems.core.tasks.evaluator import PlannerIntents, TaskStep
+async def test_self_consumption_yields_to_a_battery_hold_task(tmp_path, monkeypatch) -> None:
+    from hems.core.tasks.evaluator import TaskOverrides
 
     runtime, commands, config = _self_consumption_runtime(tmp_path, monkeypatch)
-    runtime.tasks.step = TaskStep(planner=PlannerIntents(ev_battery_support=False))
-    runtime.house = runtime.house.model_copy(
-        update={
-            "ev": EvState(
-                asset_id=config.ev.asset_id,
-                connected=True,
-                charging=True,
-                power_w=3000.0,
-            ),
-            "battery": BatteryState(online=True, soc_pct=60.0, power_w=0.0),
-        }
-    )
+    runtime.tasks.step.overrides = TaskOverrides(battery_mode="hold")
     now = datetime.now(UTC)
     slot = PlanSlot(
         start=now,
         end=now + timedelta(minutes=15),
-        ev_power_w=3000.0,
         price_import_eur_kwh=0.30,
         battery_mode="self_consumption",
         battery_reason="lokaal eigen verbruik",
     )
     plan = Plan(
-        plan_id="self-consumption-ev-task",
+        plan_id="self-consumption-task",
         strategy=StrategyName.SELF_CONSUMPTION,
         horizon_start=now,
         horizon_end=slot.end,
@@ -1835,7 +1823,23 @@ async def test_self_consumption_local_ct_yields_to_an_ev_task(tmp_path, monkeypa
     await runtime._apply_slot(plan, slot, force=True)
     battery = next(command for command in commands if command.asset_id == config.battery.asset_id)
     assert battery.mode == "hold"
-    assert "taak" in battery.reason.lower()
+    assert battery.value == pytest.approx(0.0)
+
+
+def test_deye_self_consumption_reminder(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'deye-reminder.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.adapters = [AdapterConfig(id="deye", type="deye", enabled=True, options={})]
+    config.assets = [
+        AssetConfig(id=config.battery.asset_id, name="Accu", kind=AssetKind.BATTERY, adapter="deye")
+    ]
+    runtime = HemsRuntime(settings, config, store)
+    assert runtime._deye_self_consumption_reminder() is not None
+    config.battery.deye_self_consumption_ack = True
+    runtime.config = config
+    assert runtime._deye_self_consumption_reminder() is None
 
 
 def _planner_off_runtime(tmp_path, monkeypatch, *, adapter_type: str = "deye"):

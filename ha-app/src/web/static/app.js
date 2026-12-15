@@ -2889,6 +2889,7 @@ async function changeStrategy(strategy) {
     state.status.strategy = strategy;
     if (state.config) state.config.optimizer.strategy = strategy;
     updateStrategyUI();
+    updateBatteryTargetVisibility();
     if (strategy === "off") {
       // De planner levert geen plan meer; een oud plan mag niet blijven staan.
       state.plan = null;
@@ -4658,7 +4659,14 @@ async function openAdvancedAdapters() {
 function updateBatteryTargetVisibility() {
   const toggle = $("#configForm [data-config=\"battery.dynamic_target\"]");
   const fields = $("#batteryTargetFields");
-  if (toggle && fields) fields.classList.toggle("hidden", !toggle.checked);
+  if (!fields) return;
+  const selfConsumption = state.config?.optimizer?.strategy === "self_consumption";
+  fields.classList.toggle("hidden", !selfConsumption && !Boolean(toggle?.checked));
+  if (toggle) {
+    // In zelfconsumptie is het laaddoel altijd actief; de aparte toggle vervalt.
+    const label = toggle.closest("label");
+    if (label) label.classList.toggle("hidden", selfConsumption);
+  }
 }
 
 function renderAdapterForms() {

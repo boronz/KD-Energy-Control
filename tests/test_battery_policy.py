@@ -1,4 +1,4 @@
-"""Tests voor het accu-planbeleid (local CT, hold, setpoint)."""
+"""Tests voor het accu-planbeleid (zelfconsumptie = lokale CT + netladen)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ def _data(
     soc_pct: float = 60.0,
     reserve_pct: float = 10.0,
     max_charge_price: float = 0.10,
-    local_ct: bool = True,
+    target_kwh: float = 5.0,
+    strategy: StrategyName = StrategyName.SELF_CONSUMPTION,
 ) -> OptimizationInput:
     times = [TimeSlot(start=slot.start, end=slot.end) for slot in slots]
     prices = [
@@ -47,12 +48,12 @@ def _data(
             efficiency=0.95,
         ),
         params=OptimizationParams(
-            strategy=StrategyName.SELF_CONSUMPTION,
+            strategy=strategy,
             battery_enabled=True,
-            battery_local_ct=local_ct,
             battery_reserve_soc_pct=reserve_pct,
             battery_max_charge_price_eur_kwh=max_charge_price,
             battery_degradation_eur_kwh=0.02,
+            battery_target_kwh=target_kwh,
         ),
     )
 
@@ -71,7 +72,7 @@ def _slot(start: datetime, **kwargs) -> PlanSlot:
     return PlanSlot(start=start, end=start + timedelta(minutes=15), **kwargs)
 
 
-def test_local_ct_is_the_default_above_the_break_even() -> None:
+def test_local_ct_is_the_default() -> None:
     start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
     slot = _slot(start, battery_discharge_w=1000.0, price_import_eur_kwh=0.30, soc_pct=58.0)
     data = _data([slot])
@@ -94,53 +95,37 @@ def test_a_planned_charge_is_a_setpoint() -> None:
     assert plan.slots[0].battery_reason == "laadplan"
 
 
-def test_a_price_near_the_charge_price_is_a_hold() -> None:
+def test_without_a_charge_target_everything_is_local_ct() -> None:
     start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
-    slot = _slot(start, battery_discharge_w=1000.0, price_import_eur_kwh=0.10, soc_pct=58.0)
-    data = _data([slot], max_charge_price=0.20)
-    plan = annotate_battery_modes(_plan([slot]), data)
-    assert plan.slots[0].battery_mode == "hold"
-    assert "prijs" in plan.slots[0].battery_reason
-
-
-def test_the_planned_charge_price_lowers_the_break_even() -> None:
-    start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
-    current = _slot(
+    slot = _slot(
         start,
-        battery_discharge_w=1000.0,
-        price_import_eur_kwh=0.25,
-        soc_pct=58.0,
-    )
-    later = _slot(
-        start + timedelta(minutes=15),
         battery_charge_w=2000.0,
-        price_import_eur_kwh=0.15,
+        price_import_eur_kwh=0.05,
         reason=PlanReason.GRID_CHARGE,
-        soc_pct=64.0,
+        soc_pct=62.0,
     )
-    data = _data([current, later], max_charge_price=0.30)
-    plan = annotate_battery_modes(_plan([current, later]), data)
-    assert plan.slots[0].battery_mode == "self_consumption"
-    assert plan.slots[1].battery_mode == "setpoint"
-    assert battery_break_even(data, plan) < 0.20
-
-
-def test_the_battery_reserve_forces_a_hold() -> None:
-    start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
-    slot = _slot(start, battery_discharge_w=1000.0, price_import_eur_kwh=0.30, soc_pct=9.0)
-    data = _data([slot], soc_pct=9.0)
+    data = _data([slot], target_kwh=0.0)
     plan = annotate_battery_modes(_plan([slot]), data)
-    assert plan.slots[0].battery_mode == "hold"
-    assert plan.slots[0].battery_reason == "accu-reserve"
+    # Zonder voorspeld tekort wordt er niet bijgeladen: de omvormer regelt.
+    assert plan.slots[0].battery_mode == "self_consumption"
+    assert plan.slots[0].battery_reason == "zon dekt de vraag"
 
 
-def test_without_local_ct_the_plan_stays_setpoint() -> None:
+def test_the_local_ct_flag_is_no_longer_required() -> None:
     start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
     slot = _slot(start, battery_discharge_w=1000.0, price_import_eur_kwh=0.30, soc_pct=58.0)
-    data = _data([slot], local_ct=False)
+    data = _data([slot])
+    data.params.battery_local_ct = False
+    plan = annotate_battery_modes(_plan([slot]), data)
+    assert plan.slots[0].battery_mode == "self_consumption"
+
+
+def test_non_self_consumption_strategy_is_untouched() -> None:
+    start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
+    slot = _slot(start, battery_discharge_w=1000.0, price_import_eur_kwh=0.30, soc_pct=58.0)
+    data = _data([slot], strategy=StrategyName.COST_MINIMIZATION)
     plan = annotate_battery_modes(_plan([slot]), data)
     assert plan.slots[0].battery_mode == "setpoint"
-    assert plan.slots[0].battery_reason == ""
 
 
 def test_optimizer_output_contains_the_planned_battery_mode() -> None:
@@ -163,3 +148,11 @@ def test_optimizer_output_contains_the_planned_battery_mode() -> None:
     assert plan.slots
     assert all(slot.battery_mode == "self_consumption" for slot in plan.slots)
     assert all(slot.battery_reason == "lokaal eigen verbruik" for slot in plan.slots)
+
+
+def test_break_even_still_computable() -> None:
+    start = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
+    slot = _slot(start, battery_discharge_w=1000.0, price_import_eur_kwh=0.30, soc_pct=58.0)
+    data = _data([slot])
+    plan = annotate_battery_modes(_plan([slot]), data)
+    assert battery_break_even(data, plan) > 0.0

@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-15**, versie **1.162.0**.
+Laatst bijgewerkt: **2026-12-15**, versie **1.163.0**.
 
 ### Afgerond
 
@@ -185,6 +185,13 @@ Laatst bijgewerkt: **2026-12-15**, versie **1.162.0**.
 - **Taken standaard aan** in 1.162.0: nieuwe installaties krijgen
   `features.tasks` op `true`; bestaande installaties met een expliciete waarde
   behouden hun keuze. Planner en veiligheidslaag blijven leidend.
+- **Zelfconsumptie overgedragen aan de omvormer** in 1.163.0: in
+  `self_consumption` staat de accu standaard op `self_consumption` (lokale
+  CT-loop van de omvormer) en ontlaadt de HEMS niet meer via setpoints; de
+  enige HEMS-actie is netladen op de goedkoopste toegestane momenten wanneer de
+  voorspelde zon tekortschiet. Het dynamische laaddoel is in deze modus altijd
+  actief. Nieuw: een eenmalige waarschuwing (`battery.deye_self_consumption_ack`)
+  om de Deye-omvormer zelf op zelfconsumptie in te stellen als fallback.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

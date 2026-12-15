@@ -36,7 +36,7 @@ Er zijn drie planner-modi:
 | Modus | Enum | Betekenis |
 |---|---|---|
 | **Kostenminimalisatie** | `cost_minimization` | Ongewijzigd: minimaliseer de netto energierekening. |
-| **Zelfconsumptie** | `self_consumption` | Samenvoeging van "Eigen zon" en "Zelfvoorzienend": exportboete van ten minste 2 ct/kWh, nooit accu-export, en per kwartier local-CT/hold/setpoint uit `battery_policy` als `battery.local_self_consumption` aan staat. De importboete van 1 EUR/kWh vervalt. |
+| **Zelfconsumptie** | `self_consumption` | De omvormer is leidend: de accu staat per kwartier op `self_consumption` (lokale CT-loop), en de HEMS ontlaadt niet via setpoints. De enige HEMS-actie is netladen op de goedkoopste toegestane momenten wanneer de voorspelde zon tekortschiet (dynamisch laaddoel). Exportboete van ten minste 2 ct/kWh en geen accu-export. (Vernieuwd in 1.163.0.) |
 | **Uit** | `off` | Geen plan en geen automatische sturing. De accu wordt aan de omvormer overgedragen (local-CT, of 0 W als de adapter die modus niet kent), een slimme EV-sessie stopt, SG-Ready gaat naar normaal en curtailment wordt opgeheven. Veiligheidslus, DLB, dead-man, grootboek en handmatige bediening blijven werken. |
 
 Verder:

@@ -704,7 +704,8 @@ class HemsRuntime:
         """
         self._battery_target_info = None
         cfg = self.config.battery
-        if not bool(cfg.dynamic_target) or data.battery is None or not data.params.battery_enabled:
+        self_consumption = self.config.optimizer.strategy is StrategyName.SELF_CONSUMPTION
+        if (not bool(cfg.dynamic_target) and not self_consumption) or data.battery is None or not data.params.battery_enabled:
             return
         if not bool(data.params.use_milp):
             self._battery_target_info = {"feasible": False, "reason": "Harde doelstelling vereist de MILP-optimizer."}
@@ -1553,27 +1554,12 @@ class HemsRuntime:
                     "allow_grid_charge": bool(self.config.battery.allow_grid_charge)
                 }
             elif plan_mode == "self_consumption":
-                battery = self.house.battery
-                reserve = max(
-                    float(self.config.battery.reserve_soc_pct),
-                    float(battery.reserve_soc_pct),
-                )
-                if not self.config.battery.local_self_consumption:
-                    battery_value = 0.0
-                    battery_mode = "hold"
-                    battery_reason = "Plan: lokale CT staat uit"
-                elif battery.soc_pct is not None and float(battery.soc_pct) <= reserve + 0.5:
-                    battery_value = 0.0
-                    battery_mode = "hold"
-                    battery_reason = "Plan: accu-reserve bereikt"
-                elif ev_active and self.tasks.planner.ev_battery_support is False:
-                    battery_value = 0.0
-                    battery_mode = "hold"
-                    battery_reason = "Plan: taak blokkeert accu naar de auto"
-                else:
-                    battery_value = 0.0
-                    battery_mode = "self_consumption"
-                    battery_reason = f"Plan: {slot.battery_reason or 'lokaal eigen verbruik'}"
+                # Zelfconsumptie: de omvormer regelt het eigen verbruik zelf
+                # (lokale CT-loop). De HEMS doet niets, behalve de geplande
+                # netlaad-blokken (die komen als `setpoint` binnen).
+                battery_value = 0.0
+                battery_mode = "self_consumption"
+                battery_reason = f"Plan: {slot.battery_reason or 'lokaal eigen verbruik'}"
             elif plan_mode == "hold":
                 battery_value = 0.0
                 battery_mode = "hold"
@@ -2756,12 +2742,36 @@ class HemsRuntime:
                     return control_status()
         return None
 
+    def _deye_self_consumption_reminder(self) -> str | None:
+        """Eenmalige herinnering dat de Deye zelf op zelfconsumptie moet staan."""
+        if self.config.battery.deye_self_consumption_ack:
+            return None
+        if not self.config.battery.enabled:
+            return None
+        asset = self.config.asset(self.config.battery.asset_id)
+        if asset is None:
+            return None
+        adapter = next(
+            (item for item in self.config.adapters if item.id == asset.adapter),
+            None,
+        )
+        if adapter is None or adapter.type != "deye":
+            return None
+        return (
+            "Stel de Deye-omvormer in het omvormermenu in op zelfconsumptie: dat "
+            "is de veilige fallback wanneer de HEMS (Remote Mode) niet aanstuurt. "
+            "Bevestig dit onder Instellingen → Accu."
+        )
+
     def status(self) -> RuntimeStatus:
         self.warnings = self.warnings[-200:]
         warnings: list[str] = []
         for warning in (self.warnings + self._adapter_warnings)[-25:]:
             if warning not in warnings:
                 warnings.append(warning)
+        reminder = self._deye_self_consumption_reminder()
+        if reminder is not None and reminder not in warnings:
+            warnings.append(reminder)
         target_info = self._battery_target_info
         if target_info is not None:
             try:

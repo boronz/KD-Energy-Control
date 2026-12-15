@@ -247,6 +247,7 @@ opnieuw moet worden bevestigd.
     "on_control_loss": "idle",
     "allow_grid_charge": false,
     "grid_charge_tax_ack": false,
+    "deye_self_consumption_ack": false,
     "dynamic_target": false,
     "target_window_h": 4.0,
     "target_margin_pct": 15.0,
@@ -273,20 +274,24 @@ opnieuw moet worden bevestigd.
 | `min_soc_pct` / `max_soc_pct` / `reserve_soc_pct` | SOC-grenzen en reserve. |
 | `degradation_cost_eur_kwh` | Kosten per ontladen kWh. |
 | `allow_export` | Of de accu mag terugleveren. |
-| `local_self_consumption` | Laat de omvormer lokaal CT/zero-export regelen in zelfconsumptie. |
+| `local_self_consumption` | Historisch: liet de omvormer lokaal CT regelen in zelfconsumptie. In 1.163.0 is zelfconsumptie altijd lokaal (omvormer leidend). |
 | `grid_control` | `hems`, `marstek_ct` of `hybrid`. |
 | `on_control_loss` | `idle`, `auto_ct` of `last_setpoint`. |
 | `allow_grid_charge` / `grid_charge_tax_ack` | Netladen alleen als **beide** waar zijn. |
-| `dynamic_target` | Kies per run een doel op basis van vermeden kosten. |
+| `deye_self_consumption_ack` | Eenmalige bevestiging dat de Deye-omvormer zelf op zelfconsumptie staat (fallback wanneer de HEMS niet aanstuurt). |
+| `dynamic_target` | Kies per run een doel op basis van vermeden kosten; in zelfconsumptie altijd actief. |
 | `target_window_h`, `target_margin_pct`, `target_include_ev` | Instellingen voor het dynamische doel. |
 | `max_charge_price_eur_kwh` | Maximale netlaadprijs; 0 = geen grens. |
 | `zero_export_enabled` | Schakelt de generieke zero-exportregeling in. |
 | `zero_export_per_phase` | Regel per fase in plaats van op het totaal. |
 | `zero_export_deadband_w`, `zero_export_interval_s`, `zero_export_gain` | Regelkarakteristiek. |
 
-Zonder `local_self_consumption` valt de modus zelfconsumptie terug op een setpoint met
-exportboete. De local-CT-loop is dus **niet** standaard actief; dit staat ook als
-waarschuwing in de UI. Zonder `zero_export_enabled` regelt de HEMS geen zero-export.
+In de modus **zelfconsumptie** (1.163.0) is de omvormer leidend: de accu staat
+standaard op `self_consumption` (lokale CT-loop) en de HEMS ontlaadt niet via
+setpoints. De enige HEMS-actie is netladen op de goedkoopste toegestane momenten
+wanneer de voorspelde zon tekortschiet (het dynamische laaddoel is dan altijd
+actief, ongeacht `dynamic_target`). Zonder `zero_export_enabled` regelt de HEMS
+geen eigen zero-export; dat is bewust de taak van de omvormer.
 
 ## EV en auto's
 
