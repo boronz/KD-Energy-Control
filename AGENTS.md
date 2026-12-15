@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-15**, versie **1.161.0**.
+Laatst bijgewerkt: **2026-12-15**, versie **1.162.0**.
 
 ### Afgerond
 
@@ -182,6 +182,9 @@ Laatst bijgewerkt: **2026-12-15**, versie **1.161.0**.
   stekker uitschakelen terwijl EV en/of accu laden, en laat die automatisch
   weer aangaan zodra de voorwaarde vervalt. Een algemene AND/ANY/ALL-combinator
   blijft bewust op de roadmap.
+- **Taken standaard aan** in 1.162.0: nieuwe installaties krijgen
+  `features.tasks` op `true`; bestaande installaties met een expliciete waarde
+  behouden hun keuze. Planner en veiligheidslaag blijven leidend.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;
@@ -444,7 +447,7 @@ Laatst bijgewerkt: **2026-12-15**, versie **1.161.0**.
 - EV-commando’s worden naadloos hervat na een nette herstart; een verouderde
   eerste CT-meting lokt geen valse DLB-ingreep uit.
 - **Taken** (feature flag `features.tasks`, standaard
-  uit): gebruikers stellen zelf beleid- en gebeurtenistaken samen uit een
+  aan): gebruikers stellen zelf beleid- en gebeurtenistaken samen uit een
   gesloten kaartcatalogus op een canvas met Ja/Nee/Onbekend-vertakkingen
   zonder code per randgeval;
   - planner-randvoorwaarden voor EV-accusteun, netladen en een SOC-vloer tot

@@ -32,7 +32,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.161.0"
+VERSION = "1.162.0"
 
 logger = logging.getLogger(__name__)
 
@@ -1027,7 +1027,7 @@ class FeatureFlags(BaseModel):
     """Nieuwe features die nog niet algemeen beschikbaar zijn."""
 
     model_config = ConfigDict(extra="forbid")
-    tasks: bool = False
+    tasks: bool = True
 
     @model_validator(mode="before")
     @classmethod

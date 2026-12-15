@@ -3,6 +3,16 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.162.0] — 2026-12-15
+
+### Gewijzigd
+
+- **Takenfunctie staat nu standaard aan.** Nieuwe installaties krijgen
+  `features.tasks` op `true`; bestaande installaties met een expliciete
+  `features.tasks`-waarde behouden hun keuze. De planner en de veiligheidslaag
+  blijven leidend (taken hebben autoriteit 60, veiligheid 90), dus een taak kan
+  de noodafschakeling of DLB nooit overrulen.
+
 ## [1.161.0] — 2026-12-15
 
 ### Toegevoegd

@@ -21,7 +21,7 @@ from hems.core.domain import AssetConfig, AssetKind, AssetLimits
 
 
 def test_only_tasks_is_still_a_feature_flag() -> None:
-    assert DEFAULT_CONFIG.features.tasks is False
+    assert DEFAULT_CONFIG.features.tasks is True
     assert set(DEFAULT_CONFIG.features.model_dump()) == {"tasks"}
 
 
@@ -349,8 +349,8 @@ def test_deprecated_external_mode_migrates_to_fast() -> None:
     assert config.ev.mode == "fast"
 
 
-def test_tasks_feature_flag_default_off() -> None:
-    assert DEFAULT_CONFIG.features.tasks is False
+def test_tasks_feature_flag_default_on() -> None:
+    assert DEFAULT_CONFIG.features.tasks is True
     assert DEFAULT_CONFIG.tasks.items == []
 
 
@@ -426,7 +426,7 @@ def test_retired_flags_and_safety_fields_are_migrated() -> None:
         }
     )
     config = HemsConfig.model_validate(data)
-    assert config.features.model_dump() == {"tasks": False}
+    assert config.features.model_dump() == {"tasks": True}
     assert not hasattr(config.safety, "dlb_enabled")
     assert not hasattr(config.safety, "emergency_margin_a")
     assert not hasattr(config.safety, "max_ev_pause_s")

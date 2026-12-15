@@ -36,7 +36,7 @@ def test_tasks_api_lifecycle(tmp_path) -> None:
     client, runtime = make_client(tmp_path)
     with client:
         listing = client.get("/api/tasks").json()
-        assert listing["enabled"] is False
+        assert listing["enabled"] is True
         assert listing["tasks"] == []
         assert len(listing["templates"]) == 5
 
@@ -139,10 +139,10 @@ def test_task_notifications_api(tmp_path) -> None:
         assert client.get("/api/tasks/notifications").json() == []
 
 
-def test_tasks_api_disabled_by_default_and_toggle_off(tmp_path) -> None:
+def test_tasks_api_enabled_by_default_and_toggle_off(tmp_path) -> None:
     client, runtime = make_client(tmp_path)
     with client:
-        assert client.get("/api/tasks").json()["enabled"] is False
+        assert client.get("/api/tasks").json()["enabled"] is True
         assert client.post("/api/tasks/enabled", json={"enabled": True}).status_code == 200
         assert runtime.config.features.tasks is True
         assert client.post("/api/tasks/enabled", json={"enabled": False}).status_code == 200
