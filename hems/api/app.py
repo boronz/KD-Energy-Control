@@ -53,6 +53,7 @@ from ..core.domain import (
     HealthResponse,
     StrategyName,
 )
+from ..core.energy_house import build_energy_house
 from ..core.ere import JouloClient, JouloError, fetch_ere_price
 from ..core.evaluation import evaluate_latest_plan, evaluate_recent_execution
 from ..core.home_model import HomeModelStore
@@ -606,6 +607,22 @@ def create_app(
     @app.get("/api/status")
     async def status() -> dict[str, Any]:
         return _model(runtime.status())
+
+    @app.get("/api/energy-house")
+    async def energy_house() -> dict[str, Any]:
+        """Actuele stromen en dagtotalen voor het Energiehuis-overzicht."""
+
+        start, end = _period("today", runtime.tz)
+        current_status = runtime.status()
+        intervals = await asyncio.to_thread(store.energy_intervals, start, end)
+        allocations = await asyncio.to_thread(store.allocations_between, start, end)
+        return build_energy_house(
+            current_status.house,
+            runtime.config,
+            intervals=intervals,
+            allocations=allocations,
+            as_of=current_status.now,
+        )
 
     @app.get("/api/control-plane")
     async def control_plane() -> dict[str, Any]:

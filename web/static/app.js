@@ -42,6 +42,10 @@ const state = {
   lastRefresh: 0,
   statusPolling: false,
   pollTick: 0,
+  energyHouse: null,
+  energyHouseLoading: false,
+  energyHouseError: "",
+  energyHouseStageHeight: 620,
   pending: false,
   setupCompleted: false,
   wizardEditing: false,
@@ -226,6 +230,10 @@ function route() {
   if (state.tab === "instellingen") renderSettings();
   if (state.tab === "planning") { renderPlanSummary(); renderPlanTable(); }
   if (state.tab === "systeem") loadSystem();
+  if (state.tab === "overzicht") {
+    loadEnergyHouse();
+    fitEnergyHouseScene();
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1647,6 +1655,302 @@ function renderSmartPlugs(status) {
       }
     });
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Energiehuis                                                        */
+/* ------------------------------------------------------------------ */
+const EH_CLOUD_DEFS = [
+  { key: "house", text: "house", cloud: "ehCloudHouse", value: "ehHouseValue", sub: "ehHouseSub", icon: "eh-i-house", title: "Huisverbruik", className: "eh-cloud-house", configured: null },
+  { key: "solar", text: "solar", cloud: "ehCloudSolar", value: "ehSolarValue", sub: "ehSolarSub", icon: "eh-i-solar", title: "Zonnepanelen", className: "eh-cloud-solar", configured: "solar" },
+  { key: "grid", text: "grid", cloud: "ehCloudGrid", value: "ehGridValue", sub: "ehGridSub", icon: "eh-i-grid", title: "Net-aansluiting", className: "eh-cloud-grid", configured: "grid" },
+  { key: "battery", text: "battery", cloud: "ehCloudBattery", value: "ehBatteryValue", sub: "ehBatterySub", icon: "eh-i-battery", title: "Thuisbatterij", className: "eh-cloud-battery", configured: "battery" },
+  { key: "ev", text: "ev", cloud: "ehCloudEv", value: "ehEvValue", sub: "ehEvSub", icon: "eh-i-ev", title: "Laadpaal", className: "eh-cloud-ev", configured: "ev" },
+  { key: "heat_pump", text: "hp", cloud: "ehCloudHeatPump", value: "ehHeatPumpValue", sub: "ehHeatPumpSub", icon: "eh-i-pump", title: "Warmtepomp", className: "eh-cloud-heat-pump", configured: "heat_pump" },
+];
+
+function ehSetText(id, text) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = text;
+}
+
+function ehShow(id, visible) {
+  const element = typeof id === "string" ? document.getElementById(id) : id;
+  if (element) element.classList.toggle("hidden", !visible);
+}
+
+function ehKw(watts, signed = false) {
+  if (watts === null || watts === undefined || watts === "") return "—";
+  const value = Number(watts);
+  if (!Number.isFinite(value)) return "—";
+  const kw = value / 1000;
+  if (signed && kw > 0.0005) return `+${num(kw, 2)} kW`;
+  if (signed && kw < -0.0005) return `−${num(Math.abs(kw), 2)} kW`;
+  return `${num(kw, 2)} kW`;
+}
+
+function ehApplianceIcon(name) {
+  const value = String(name || "").toLowerCase();
+  if (value.includes("quooker") || value.includes("kraan")) return "eh-i-quooker";
+  if (value.includes("vaatwasser") || value.includes("afwas")) return "eh-i-utensils";
+  if (value.includes("wasmachine") || value.includes("was ")) return "eh-i-wasmachine";
+  if (value.includes("droger") || value.includes("droog")) return "eh-i-dryer";
+  if (value.includes("oven") || value.includes("magnetron")) return "eh-i-oven";
+  if (value.includes("kookplaat") || value.includes("inductie") || value.includes("fornuis")) return "eh-i-cooktop";
+  if (value.includes("server") || value.includes("rack") || value.includes("nas")) return "eh-i-server";
+  return "eh-i-plugzap";
+}
+
+function ehApplianceRowHtml(appliance) {
+  const name = appliance.name || "Apparaat";
+  const hasPower = Boolean(appliance.power_available) && appliance.power_w !== null && appliance.power_w !== undefined;
+  const hasEnergy = Boolean(appliance.today_kwh_available) && appliance.today_kwh !== null && appliance.today_kwh !== undefined;
+  const powerText = hasPower ? ehKw(appliance.power_w) : "—";
+  const energyText = hasEnergy ? `${num(appliance.today_kwh, 1)} kWh` : "—";
+  const hasAny = hasPower || hasEnergy;
+  const meta = hasAny ? `${powerText} | ${energyText}` : "geen meting";
+  const hint = hasAny ? "Actueel en vandaag" : "Geen vermogens- of energiemeting beschikbaar";
+  return `<div class="eh-app" title="${esc(hint)}">
+    <span class="eh-app-icon"><svg viewBox="0 0 24 24"><use href="#${ehApplianceIcon(name)}"></use></svg></span>
+    <span class="eh-app-copy"><span class="eh-app-name">${esc(name)}</span><span class="eh-app-meta${hasAny ? "" : " eh-no-measurement"}">${esc(meta)}</span></span>
+  </div>`;
+}
+
+function ehOverigeTexts(overige) {
+  const data = overige || {};
+  const powerText = data.power_available && data.power_w !== null && data.power_w !== undefined ? ehKw(data.power_w) : "—";
+  const energyText = data.today_kwh_available && data.today_kwh !== null && data.today_kwh !== undefined ? `${num(data.today_kwh, 1)} kWh` : "—";
+  const meta = powerText === "—" && energyText === "—" ? "—" : `${powerText} | ${energyText}`;
+  return { meta, estimated: Boolean(data.estimated) };
+}
+
+function ehEnergyTexts(data) {
+  const current = data.current || {};
+  const today = data.today || {};
+  const hasToday = Boolean(today.until);
+  const todayKwh = (value, suffix = "vandaag") => {
+    if (!hasToday || value === null || value === undefined) return "—";
+    return `${num(value, 1)} kWh ${suffix}`;
+  };
+  return {
+    house: { value: ehKw(current.home_w), sub: hasToday ? `${num(today.home_kwh, 1)} kWh vandaag` : "—" },
+    solar: { value: ehKw(current.solar_w), sub: todayKwh(today.solar_kwh) },
+    grid: {
+      value: ehKw(current.grid_w, true),
+      sub: hasToday
+        ? `${num(today.grid_export_kwh, 1)} kWh export · ${num(today.grid_import_kwh, 1)} kWh import`
+        : "—",
+    },
+    battery: {
+      value: ehKw(current.battery_w, true),
+      sub: hasToday
+        ? `${num(today.battery_charge_kwh, 1)} kWh geladen · ${num(today.battery_discharge_kwh, 1)} kWh ontladen`
+        : "—",
+    },
+    ev: { value: ehKw(current.ev_w), sub: todayKwh(today.ev_kwh) },
+    hp: { value: ehKw(current.heat_pump_w), sub: todayKwh(today.heat_pump_kwh) },
+  };
+}
+
+function ehCloudSpecs(data) {
+  const configured = data.configured || {};
+  const current = data.current || {};
+  const texts = ehEnergyTexts(data);
+  return EH_CLOUD_DEFS.filter((definition) => !definition.configured || configured[definition.configured]).map((definition) => {
+    let title = definition.title;
+    if (definition.key === "battery" && current.battery_soc_pct !== null && current.battery_soc_pct !== undefined) {
+      title += ` <span class="eh-soc-pill">${num(current.battery_soc_pct, 0)}%</span>`;
+    }
+    return {
+      className: definition.className,
+      icon: definition.icon,
+      title,
+      value: texts[definition.text].value,
+      sub: texts[definition.text].sub,
+    };
+  });
+}
+
+function ehEnergyHouseLatencyLabel(until) {
+  return until ? `Dagtotalen t/m ${timeLabel(until)}` : "Dagtotalen t/m —";
+}
+
+function ehPanelShape(height) {
+  const h = Math.max(200, Number(height) || 200);
+  return `M 16 0 H 340 L 405 38 H 484 Q 500 38 500 54 V ${h - 16} Q 500 ${h} 484 ${h} H 16 Q 0 ${h} 0 ${h - 16} V 16 Q 0 0 16 0 Z`;
+}
+
+function ehEnergyHouseLayout(data) {
+  const layout = data.layout || {};
+  const count = Array.isArray(data.appliances) ? data.appliances.length : 0;
+  const rows = clamp(Number(layout.rows) || (count <= 6 ? 3 : count <= 8 ? 4 : 5), 3, 5);
+  const rawVisible = layout.visible;
+  const visible = rawVisible === null || rawVisible === undefined || rawVisible === ""
+    ? Math.min(count, 10)
+    : clamp(Number(rawVisible) || 0, 0, 10);
+  const hidden = Number.isFinite(Number(layout.hidden)) ? Math.max(0, Number(layout.hidden)) : Math.max(0, count - visible);
+  return { rows, visible, hidden };
+}
+
+function renderEnergyHouseCompact(data) {
+  const container = $("#ehCompact");
+  if (!container) return;
+  const clouds = ehCloudSpecs(data).map((cloud) => `<div class="eh-cloud ${cloud.className}">
+    <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#${cloud.icon}"></use></svg></span>
+    <span class="eh-cloud-copy"><span class="eh-cloud-title">${cloud.title}</span><span class="eh-cloud-value">${esc(cloud.value)}</span><span class="eh-cloud-sub">${esc(cloud.sub)}</span></span>
+  </div>`).join("");
+  const layout = ehEnergyHouseLayout(data);
+  const appliances = Array.isArray(data.appliances) ? data.appliances : [];
+  const visible = appliances.slice(0, layout.visible);
+  const rowsHtml = visible.length
+    ? visible.map(ehApplianceRowHtml).join("")
+    : `<p class="eh-apps-empty">Nog geen slimme apparaten gekoppeld.</p>`;
+  const overige = ehOverigeTexts(data.overige);
+  const more = layout.hidden > 0 ? `+${layout.hidden} meer` : "";
+  const cutoff = ehEnergyHouseLatencyLabel(data.today?.until);
+  container.innerHTML = `<div class="eh-compact-grid">${clouds}</div>
+    <div class="eh-cpanel">
+      <div class="eh-cpanel-head"><strong>Individuele Apparaten</strong><span>${esc(more)}</span></div>
+      <div class="eh-cpanel-apps">${rowsHtml}</div>
+      <div class="eh-cpanel-overige">
+        <span class="eh-app-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-plug"></use></svg></span>
+        <span class="eh-app-copy"><span class="eh-overige-name">Overige apparaten ${overige.estimated ? `<span class="eh-overige-badge">geschat</span>` : ""}</span><span class="eh-overige-meta">${esc(overige.meta)}</span></span>
+      </div>
+    </div>
+    <div class="eh-cutoff"><span class="eh-cutoff-dot"></span><span class="eh-cutoff-live">Live</span><span>·</span><span>${esc(cutoff)}</span></div>`;
+}
+
+function renderEnergyHouse() {
+  const data = state.energyHouse;
+  if (!data || !$("#energyHouseCard")) return;
+  const configured = data.configured || {};
+  const current = data.current || {};
+  const today = data.today || {};
+  const texts = ehEnergyTexts(data);
+
+  // Lagen: alleen geconfigureerde huisonderdelen.
+  ehShow("ehLayerSolar", Boolean(configured.solar));
+  ehShow("ehLayerBattery", Boolean(configured.battery));
+  ehShow("ehLayerHeatPump", Boolean(configured.heat_pump));
+  ehShow("ehLayerEv", Boolean(configured.ev));
+  ehShow("ehHems", Boolean(configured.any));
+
+  // Textwolken.
+  EH_CLOUD_DEFS.forEach((definition) => {
+    const visible = !definition.configured || Boolean(configured[definition.configured]);
+    ehShow(definition.cloud, visible);
+    if (!visible) return;
+    const values = texts[definition.text];
+    ehSetText(definition.value, values.value);
+    ehSetText(definition.sub, values.sub);
+  });
+  const soc = current.battery_soc_pct;
+  ehShow("ehBatterySoc", configured.battery && soc !== null && soc !== undefined);
+  if (soc !== null && soc !== undefined) ehSetText("ehBatterySoc", `${num(soc, 0)}%`);
+
+  // Leidingen: geconfigureerd blijft zichtbaar; bij 0 W dooft de leiding.
+  const overige = data.overige || {};
+  const pipeState = {
+    solar: { visible: Boolean(configured.solar), value: current.solar_w, reverse: false },
+    grid: { visible: Boolean(configured.grid), value: current.grid_w, reverse: Number(current.grid_w) > 5 },
+    battery: { visible: Boolean(configured.battery), value: current.battery_w, reverse: Number(current.battery_w) < -5 },
+    ev: { visible: Boolean(configured.ev), value: current.ev_w, reverse: false },
+    hp: { visible: Boolean(configured.heat_pump), value: current.heat_pump_w, reverse: false },
+    apps: { visible: Boolean(configured.appliances), value: current.appliance_w, reverse: false },
+    overige: { visible: Boolean(configured.any), value: overige.power_w, reverse: false },
+  };
+  Object.entries(pipeState).forEach(([key, pipe]) => {
+    const group = document.querySelector(`.eh-pipe[data-pipe="${key}"]`);
+    if (!group) return;
+    const numeric = pipe.value === null || pipe.value === undefined ? NaN : Number(pipe.value);
+    const active = pipe.visible && Number.isFinite(numeric) && Math.abs(numeric) >= 5;
+    group.classList.toggle("is-hidden", !pipe.visible);
+    group.classList.toggle("is-idle", pipe.visible && !active);
+    group.classList.toggle("is-reverse", pipe.visible && active && Boolean(pipe.reverse));
+  });
+
+  // Apparatenpaneel.
+  const panel = $("#ehPanel");
+  const panelBg = $("#ehPanelBg");
+  const panelPath = $("#ehPanelPath");
+  const apps = $("#ehApps");
+  const layout = ehEnergyHouseLayout(data);
+  const allAppliances = Array.isArray(data.appliances) ? data.appliances : [];
+  const visibleAppliances = allAppliances.slice(0, layout.visible);
+  if (panel && panelBg && panelPath && apps) {
+    panel.classList.remove("hidden");
+    const panelHeight = 200 + (layout.rows - 3) * 42;
+    const stageHeight = Math.max(620, 396 + panelHeight + 24);
+    state.energyHouseStageHeight = stageHeight;
+    panel.style.height = `${panelHeight}px`;
+    panelBg.style.height = `${panelHeight}px`;
+    panelBg.setAttribute("viewBox", `0 0 500 ${panelHeight}`);
+    panelPath.setAttribute("d", ehPanelShape(panelHeight));
+    apps.style.gridTemplateRows = `repeat(${layout.rows}, 42px)`;
+    apps.innerHTML = visibleAppliances.length
+      ? visibleAppliances.map(ehApplianceRowHtml).join("")
+      : `<p class="eh-apps-empty">Nog geen slimme apparaten gekoppeld.</p>`;
+    const more = $("#ehMore");
+    if (more) {
+      more.textContent = layout.hidden > 0 ? `+${layout.hidden} meer` : "";
+      more.classList.toggle("hidden", layout.hidden <= 0);
+    }
+    const stage = $("#ehStage");
+    if (stage) stage.style.height = `${stageHeight}px`;
+  }
+  const overigeTexts = ehOverigeTexts(overige);
+  ehSetText("ehOverigeMeta", overigeTexts.meta);
+  const badge = $("#ehOverigeBadge");
+  if (badge) {
+    badge.classList.toggle("hidden", !overigeTexts.estimated);
+    badge.title = overigeTexts.estimated ? "Geschat: niet alle lasten zijn direct gemeten." : "";
+  }
+
+  // Dagtotalen-cutoff.
+  ehSetText("ehCutoffLive", "Live");
+  ehSetText("ehCutoffText", ehEnergyHouseLatencyLabel(today.until));
+  $("#ehCutoff")?.classList.remove("is-error");
+
+  renderEnergyHouseCompact(data);
+  fitEnergyHouseScene();
+}
+
+async function loadEnergyHouse() {
+  if (state.energyHouseLoading) return;
+  state.energyHouseLoading = true;
+  try {
+    const data = await api("energy-house");
+    state.energyHouse = data;
+    state.energyHouseError = "";
+    renderEnergyHouse();
+  } catch (error) {
+    state.energyHouseError = error?.message || "onbekend";
+    $$(".eh-cutoff-live").forEach((element) => { element.textContent = "Geen live data"; });
+    $$(".eh-cutoff").forEach((element) => element.classList.add("is-error"));
+  } finally {
+    state.energyHouseLoading = false;
+  }
+}
+
+function fitEnergyHouseScene() {
+  const card = $("#energyHouseCard");
+  const wrap = $("#ehStageWrap");
+  const stage = $("#ehStage");
+  const compact = $("#ehCompact");
+  if (!card || !wrap || !stage || !compact) return;
+  const cardWidth = card.clientWidth;
+  if (!cardWidth) return;
+  // Op smalle schermen pas naar de compacte lijst zodra er data is; anders
+  // blijft de huisillustratie zichtbaar in plaats van een lege kaart.
+  const compactMode = cardWidth < 820 && Boolean(state.energyHouse);
+  card.classList.toggle("is-compact", compactMode);
+  compact.classList.toggle("hidden", !compactMode);
+  wrap.classList.toggle("hidden", compactMode);
+  if (compactMode) return;
+  const width = wrap.clientWidth || cardWidth;
+  const scale = Math.min(1.15, width / 1000);
+  stage.style.transform = `scale(${scale})`;
+  wrap.style.height = `${Math.round(state.energyHouseStageHeight * scale)}px`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -6953,6 +7257,7 @@ async function boot() {
       state.pollTick += 1;
       const everyFive = state.pollTick % 5 === 0;
       await loadStatus();
+      if (state.tab === "overzicht" && state.pollTick % 2 === 0) loadEnergyHouse();
       const age = Date.now() - state.lastRefresh;
       if (age > 60_000) { await loadPrices(); await loadForecast(); await loadPlan(); state.lastRefresh = Date.now(); }
       if (state.tab === "kosten" && age > 55_000) await loadCosts();
@@ -8490,5 +8795,11 @@ document.addEventListener("DOMContentLoaded", () => {
   initTasks();
   initSettings();
   boot();
-  window.addEventListener("resize", () => { clearTimeout(window.__resizeTimer); window.__resizeTimer = setTimeout(redrawCharts, 180); });
+  window.addEventListener("resize", () => {
+    clearTimeout(window.__resizeTimer);
+    window.__resizeTimer = setTimeout(() => {
+      redrawCharts();
+      fitEnergyHouseScene();
+    }, 180);
+  });
 });

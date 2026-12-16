@@ -95,6 +95,27 @@ def test_devices_ledger_and_declaration_exports(tmp_path) -> None:
         assert client.get("/api/backtest?days=1").status_code == 200
 
 
+def test_energy_house_endpoint(tmp_path) -> None:
+    client, _, _ = make_client(tmp_path)
+    with client:
+        response = client.get("/api/energy-house")
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) >= {
+            "as_of",
+            "configured",
+            "current",
+            "today",
+            "overige",
+            "appliances",
+            "layout",
+        }
+        assert "home_w" in data["current"]
+        assert "home_kwh" in data["today"]
+        assert data["today"]["until"] is None
+        assert data["layout"]["columns"] == 2
+
+
 def test_ev_assist_can_be_toggled_by_admin(tmp_path) -> None:
     client, _, _ = make_client(tmp_path, token="geheim")
     with client:

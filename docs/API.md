@@ -30,6 +30,7 @@ Publiceer de webinterface niet rechtstreeks op internet zonder token en firewall
 |---|---|---|
 | GET | `/api/health` | Health, versie, uptime, database, adapters, auth-required. Publiek. |
 | GET | `/api/status` | Volledige `RuntimeStatus`: huis, optimizer, safety, watchdog, `battery_target`, warnings. |
+| GET | `/api/energy-house` | Actuele stromen, dagtotalen t/m het laatste afgeronde kwartier, geconfigureerde onderdelen, individuele apparaten, restpost `overige` en paneelindeling voor het Energiehuis-overzicht. Read-only. |
 | GET | `/api/config` | `{config, restart_required, mode}`. Geheimen worden voor niet-beheerders geredigeerd. |
 | PUT | `/api/config` | Volledige `HemsConfig`; valideert, slaat op en herlaadt adapters live. |
 | GET | `/api/meta` | De drie planner-modi met label, belastingtabellen, netbeheerders, versie. |

@@ -85,3 +85,40 @@ def test_advanced_adapters_are_under_connections() -> None:
     assert 'id="openAdvancedAdapters"' in html
     assert 'id="adapterForms"' in html
     assert 'id="deviceWizardHome"' in html
+
+
+def test_energy_house_card_sits_between_hour_plan_and_ledger() -> None:
+    html = _index()
+    card = html.index('id="energyHouseCard"')
+    assert html.index('class="panel hour-card"') < card < html.index('class="overview-split"')
+    assert 'id="ehStage"' in html
+    assert 'id="ehLayerSolar"' in html
+    assert 'id="ehLayerBattery"' in html
+    assert 'id="ehLayerHeatPump"' in html
+    assert 'id="ehLayerEv"' in html
+    assert 'id="ehApps"' in html
+    assert 'id="ehCompact"' in html
+    assert 'static/energy-house/house.png' in html
+    assert 'static/energy-house/solar.png' in html
+    assert 'static/energy-house/battery.png' in html
+    assert 'static/energy-house/heat-pump.png' in html
+    assert 'static/energy-house/ev-charger.png' in html
+    assert 'eh-i-house' in html
+
+
+def test_energy_house_frontend_loads_and_scales_the_scene() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    assert 'api("energy-house")' in js
+    assert "function renderEnergyHouse(" in js
+    assert "function fitEnergyHouseScene(" in js
+    assert 'cardWidth < 820' in js
+    assert "eh-pipe" in js
+    assert "reverse: Number(current.grid_w) > 5" in js
+    assert "reverse: Number(current.battery_w) < -5" in js
+    assert "layout.hidden > 0" in js
+    assert 'state.pollTick % 2 === 0' in js
+    css = STYLES.read_text(encoding="utf-8")
+    assert ".eh-pipe.is-idle" in css
+    assert ".eh-pipe.is-hidden" in css
+    assert ".energy-house-card.is-compact .eh-stage-wrap" in css
+    assert (ROOT / "web" / "static" / "energy-house" / "LUCIDE-LICENSE.txt").exists()

@@ -25,6 +25,7 @@ onafhankelijk van de solver.
 | **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens en curtailment. Drie planner-modi: kostenminimalisatie, zelfconsumptie en uit. De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen, curve-DLB, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
+| **Energiehuis** | Volledig overzichtsbeeld van de woning: PV, net, accu, EV, warmtepomp en individuele slimme stekkers met actuele stromen, dagtotalen en tekstwolken; apparatenpaneel met restpost "Overige apparaten". Alleen geconfigureerde onderdelen verschijnen. |
 | **EV, laadvergoeding & ERE** | Vijf laadmodi (uit, PV, PV+min, Slim, Snel) met één EV-controller: PV-hysterese en optionele fasewissel zoals EVCC (zonder sessiepauze). Slim laat de planner het laadvenster bepalen en Snel maakt maximaal vermogen beschikbaar. RAEDIAN/Alfen-laadsessies met MID-meterstanden, integrale kostprijs, E-Flux-laadvergoeding en een Joulo-ERE-jaaroverzicht. |
 | **PV en voorspelling** | Optionele Open-Meteo-forecast voor PV (global tilted irradiance) en temperatuur, met cache en fallback. Zonder forecast: actuele meting en het geleerde profiel. |
 | **Home Assistant** | MQTT-export met discovery voor EV-sensoren; MQTT-bridge voor Zigbee2MQTT-stekkers, schakelaars en meters; REST-bridge voor bestaande HA-integraties. |
@@ -246,7 +247,7 @@ respectievelijk 100 kwartieren opleveren.
 
 | Tab | Inhoud |
 |---|---|
-| Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, vergelijking met geen slimme sturing, taken en waarschuwingen. |
+| Overzicht | "Nu"-kaart met actie, vijf metingen en fasestromen; uurplan-matrix voor 24 uur; Energiehuis-kaart met actuele stromen, tekstwolken en individuele apparaten (3/4/5 rijen, restpost "Overige apparaten"); grootboek en commando's naast elkaar; rail met veiligheidslus, waarom-dit-kwartier, vergelijking met geen slimme sturing, taken en waarschuwingen. |
 | Plan | Kwartierplan komende 24 uur als gestapelde balkgrafiek per apparaat (met schakelbare reeksen, zoom voor detail, vaste zekering-schaal, prijsniveau-gradient, prijs- en SoC-lijnen en een hover-tooltip), solver en verwachte kosten in de kop, per-asset-tabel met aandeel, kosten en reden, uitvoering van de laatste vier kwartieren (plan versus werkelijk), kwartierdetails en een analyseblok. De rail toont de volgende solve, actieve planregels, de vergelijking met geen slimme sturing en waarschuwingen. |
 | Grootboek | Boekingen per kwartier met tijd, omschrijving, tegenpartij, richting, energie en kosten; samenvatting per periode inclusief EV-laadvergoeding en ERE; verdeling per categorie; plan-stijl energieverloop (bestemming boven, bron onder) met prijs- en SoC-lijn; kostenverloop, periodeoverzicht, benchmark en tariefopbouw. |
 | Taken | Drieluik met de regels en sjablonen links, het canvas met Ja/Nee/Onbekend-vertakkingen in het midden en de inspector rechts; simuleren, activeren, importeren en exporteren. |
@@ -290,6 +291,7 @@ Belangrijkste endpoints (volledig overzicht in [API.md](docs/API.md)):
 
 ```text
 GET  /api/health                  GET  /api/status
+GET  /api/energy-house
 GET  /api/config                  PUT  /api/config
 GET  /api/prices                  GET  /api/plan
 POST /api/plan/run                GET  /api/devices

@@ -1,6 +1,6 @@
 # Status, beperkingen en open werk
 
-**Versie:** 1.168.0 · **Datum:** 2026-12-16
+**Versie:** 1.169.0 · **Datum:** 2026-12-16
 
 Dit is de canonieke statuspagina van KD Energy Control. Hij beschrijft wat werkt,
 wat bewust beperkt is en welke functies nog niet af zijn. De pagina is bewust
@@ -39,6 +39,20 @@ Deze functies zijn gedeeltelijk aanwezig. Ze worden niet als "af" gepresenteerd.
 - Er is nog geen validatie over een lange historie of per uur.
 - Zonder forecast blijft de planner werken op de actuele meting, het geleerde
   profiel of 0 W.
+
+### Energiehuis
+
+- De kaart toont de actuele stromen en dagtotalen t/m het laatste afgeronde
+  kwartier. Het lopende kwartier telt nog niet mee; de cutoff staat zichtbaar
+  in de kaart.
+- Individuele waarden voor een slimme stekker vereisen een gekoppelde
+  vermogens- en/of energiemeting. Zonder meting toont de rij **geen meting**.
+  De restpost **Overige apparaten** wordt dan als **geschat** gelabeld en
+  bevat alle lasten die niet direct zijn gemeten.
+- De restpost is een berekening (huisverbruik min EV, warmtepomp en direct
+  gemeten stekkers), geen eigen meter. Hij kan niet los historisch worden
+  geraadpleegd; de kaart is een live-overzicht en geen vervanging van het
+  grootboek.
 
 ### Heuristische fallback
 

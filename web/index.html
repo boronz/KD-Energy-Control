@@ -118,6 +118,132 @@
             <div class="hour-axis" id="hourAxis"></div>
           </article>
 
+          <article class="panel energy-house-card" id="energyHouseCard" aria-label="Energiehuis">
+            <svg class="eh-symbols" aria-hidden="true" focusable="false">
+              <defs>
+                <symbol id="eh-i-solar" viewBox="0 0 24 24"><path d="M11 2h2"/><path d="m14.28 14-4.56 8"/><path d="m21 22-1.558-4H4.558"/><path d="M3 10v2"/><path d="M6.245 15.04A2 2 0 0 1 8 14h12a1 1 0 0 1 .864 1.505l-3.11 5.457A2 2 0 0 1 16 22H4a1 1 0 0 1-.863-1.506z"/><path d="M7 2a4 4 0 0 1-4 4"/><path d="m8.66 7.66 1.41 1.41"/></symbol>
+                <symbol id="eh-i-battery" viewBox="0 0 24 24"><path d="m11 7-3 5h4l-3 5"/><path d="M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935"/><path d="M22 14v-4"/><path d="M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936"/></symbol>
+                <symbol id="eh-i-grid" viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M2 5h20"/><path d="M3 3v2"/><path d="M7 3v2"/><path d="M17 3v2"/><path d="M21 3v2"/><path d="m19 5-7 7-7-7"/></symbol>
+                <symbol id="eh-i-ev" viewBox="0 0 24 24"><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5"/><path d="M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16"/><path d="M2 21h13"/><path d="M3 7h11"/><path d="m9 11-2 3h3l-2 3"/></symbol>
+                <symbol id="eh-i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+                <symbol id="eh-i-pump" viewBox="0 0 24 24"><path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618z"/><path d="M12 12v.01"/></symbol>
+                <symbol id="eh-i-plug" viewBox="0 0 24 24"><path d="M10 12V8.964"/><path d="M14 12V8.964"/><path d="M15 12a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2a1 1 0 0 1 1-1z"/><path d="M8.5 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-2"/></symbol>
+                <symbol id="eh-i-wasmachine" viewBox="0 0 24 24"><path d="M3 6h3"/><path d="M17 6h.01"/><rect width="18" height="20" x="3" y="2" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/></symbol>
+                <symbol id="eh-i-oven" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="4" rx="2"/><rect width="8" height="7" x="6" y="8" rx="1"/><path d="M18 8v7"/><path d="M6 19v2"/><path d="M18 19v2"/></symbol>
+                <symbol id="eh-i-quooker" viewBox="0 0 24 24"><path d="M10.083 5.428 5.57 4.083a2 2 0 1 0 .001 3.834l4.512-1.345"/><path d="M12 8v3"/><path d="m13.917 5.428 4.511-1.345a2 2 0 1 1 0 3.834l-4.51-1.345"/><path d="M18 17v-4.006"/><path d="M22 11v8"/><path d="M22 12h-3a1 1 0 0 0-1 .994h-2.539a4 4 0 0 0-6.915-.012L7 13a5 5 0 0 0-5 5v1a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1a1 1 0 0 1 .995-1l1.552.018a4 4 0 0 0 6.907 0L18 17a1 1 0 0 0 1 1h3"/><circle cx="12" cy="6" r="2"/></symbol>
+                <symbol id="eh-i-dryer" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></symbol>
+                <symbol id="eh-i-cooktop" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
+                <symbol id="eh-i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+                <symbol id="eh-i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/></symbol>
+                <symbol id="eh-i-plugzap" viewBox="0 0 24 24"><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="m2 22 3-3"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m18 3-4 4h6l-4 4"/></symbol>
+              </defs>
+            </svg>
+            <div class="eh-stage-wrap" id="ehStageWrap">
+              <div class="eh-stage" id="ehStage" role="group" aria-label="Energiehuis met actuele energiestromen, tekstwolken en individuele apparaten.">
+                <img class="eh-layer eh-layer-house" src="static/energy-house/house.png" alt="" draggable="false">
+                <img class="eh-layer eh-layer-solar hidden" id="ehLayerSolar" src="static/energy-house/solar.png" alt="" draggable="false">
+                <img class="eh-layer eh-layer-battery hidden" id="ehLayerBattery" src="static/energy-house/battery.png" alt="" draggable="false">
+                <img class="eh-layer eh-layer-heat-pump hidden" id="ehLayerHeatPump" src="static/energy-house/heat-pump.png" alt="" draggable="false">
+                <img class="eh-layer eh-layer-ev hidden" id="ehLayerEv" src="static/energy-house/ev-charger.png" alt="" draggable="false">
+    <svg class="eh-pipes" viewBox="0 0 1000 620" aria-hidden="true">
+      <defs>
+        <filter id="eh-pipe-blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <g class="eh-pipe is-hidden" data-pipe="solar" style="--c:#f0b52b;--edge:#b87a06;--light:#fff1c2;--w:11.5px">
+        <path class="eh-pipe-glow" d="M 545 160 V 266"/>
+        <path class="eh-pipe-edge" d="M 545 160 V 266"/>
+        <path class="eh-pipe-line" d="M 545 160 V 266"/>
+        <path class="eh-pipe-core" d="M 545 160 V 266"/>
+        <path class="eh-pipe-pulses" d="M 545 160 V 266"/>
+      </g>
+      <g class="eh-pipe is-hidden" data-pipe="grid" style="--c:#2e86dc;--edge:#1b5ea8;--light:#c8ebff;--w:10.5px">
+        <path class="eh-pipe-glow" d="M 545 311 V 370 H 210 V 315 H 150"/>
+        <path class="eh-pipe-edge" d="M 545 311 V 370 H 210 V 315 H 150"/>
+        <path class="eh-pipe-line" d="M 545 311 V 370 H 210 V 315 H 150"/>
+        <path class="eh-pipe-core" d="M 545 311 V 370 H 210 V 315 H 150"/>
+        <path class="eh-pipe-pulses" d="M 545 311 V 370 H 210 V 315 H 150"/>
+      </g>
+      <g class="eh-pipe is-hidden" data-pipe="battery" style="--c:#1fb79e;--edge:#087a65;--light:#b9fff2;--w:9.6px">
+        <path class="eh-pipe-glow" d="M 563 280 H 594 V 338"/>
+        <path class="eh-pipe-edge" d="M 563 280 H 594 V 338"/>
+        <path class="eh-pipe-line" d="M 563 280 H 594 V 338"/>
+        <path class="eh-pipe-core" d="M 563 280 H 594 V 338"/>
+        <path class="eh-pipe-pulses" d="M 563 280 H 594 V 338"/>
+      </g>
+      <g class="eh-pipe is-hidden" data-pipe="ev" style="--c:#6668ee;--edge:#3d3fb8;--light:#d3d4ff;--w:9.0px">
+        <path class="eh-pipe-glow" d="M 563 300 H 570 V 350 H 620 V 330"/>
+        <path class="eh-pipe-edge" d="M 563 300 H 570 V 350 H 620 V 330"/>
+        <path class="eh-pipe-line" d="M 563 300 H 570 V 350 H 620 V 330"/>
+        <path class="eh-pipe-core" d="M 563 300 H 570 V 350 H 620 V 330"/>
+        <path class="eh-pipe-pulses" d="M 563 300 H 570 V 350 H 620 V 330"/>
+      </g>
+      <g class="eh-pipe is-hidden" data-pipe="hp" style="--c:#ea8439;--edge:#b45a15;--light:#ffd5ad;--w:9.6px">
+        <path class="eh-pipe-glow" d="M 552 311 V 384"/>
+        <path class="eh-pipe-edge" d="M 552 311 V 384"/>
+        <path class="eh-pipe-line" d="M 552 311 V 384"/>
+        <path class="eh-pipe-core" d="M 552 311 V 384"/>
+        <path class="eh-pipe-pulses" d="M 552 311 V 384"/>
+      </g>
+      <g class="eh-pipe is-hidden" data-pipe="apps" style="--c:#3da3bd;--edge:#246d82;--light:#c8f1ff;--w:7.6px">
+        <path class="eh-pipe-glow" d="M 527 294 H 500 V 388 H 420 V 430"/>
+        <path class="eh-pipe-edge" d="M 527 294 H 500 V 388 H 420 V 430"/>
+        <path class="eh-pipe-line" d="M 527 294 H 500 V 388 H 420 V 430"/>
+        <path class="eh-pipe-core" d="M 527 294 H 500 V 388 H 420 V 430"/>
+        <path class="eh-pipe-pulses" d="M 527 294 H 500 V 388 H 420 V 430"/>
+      </g>
+      <g class="eh-pipe is-hidden" data-pipe="overige" style="--c:#d39a4b;--edge:#94652a;--light:#ffe1ba;--w:5.6px">
+        <path class="eh-pipe-glow" d="M 527 302 H 510 V 394 H 392 V 414"/>
+        <path class="eh-pipe-edge" d="M 527 302 H 510 V 394 H 392 V 414"/>
+        <path class="eh-pipe-line" d="M 527 302 H 510 V 394 H 392 V 414"/>
+        <path class="eh-pipe-core" d="M 527 302 H 510 V 394 H 392 V 414"/>
+        <path class="eh-pipe-pulses" d="M 527 302 H 510 V 394 H 392 V 414"/>
+      </g>
+    </svg>
+                <div class="eh-hems hidden" id="ehHems" aria-label="HEMS"><svg viewBox="0 0 24 24"><use href="#eh-i-plug"></use></svg><span>HEMS</span></div>
+
+                <div class="eh-panel hidden" id="ehPanel">
+                  <svg class="eh-panel-bg" id="ehPanelBg" viewBox="0 0 500 200" aria-hidden="true"><path id="ehPanelPath" d="M 16 0 H 340 L 405 38 H 484 Q 500 38 500 54 V 184 Q 500 200 484 200 H 16 Q 0 200 0 184 V 16 Q 0 0 16 0 Z" fill="#ffffff" stroke="#dfe7eb" stroke-width="1"/></svg>
+                  <div class="eh-panel-inner">
+                    <div class="eh-panel-title">Individuele Apparaten <span class="eh-more hidden" id="ehMore"></span></div>
+                    <div class="eh-apps" id="ehApps"></div>
+                    <div class="eh-overige">
+                      <span class="eh-app-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-plug"></use></svg></span>
+                      <span class="eh-app-copy"><span class="eh-overige-name">Overige apparaten <span class="eh-overige-badge hidden" id="ehOverigeBadge">geschat</span></span><span class="eh-overige-meta" id="ehOverigeMeta">—</span></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="eh-cloud eh-cloud-house" id="ehCloudHouse">
+                  <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-house"></use></svg></span>
+                  <span class="eh-cloud-copy"><span class="eh-cloud-title">Huisverbruik</span><span class="eh-cloud-value" id="ehHouseValue">—</span><span class="eh-cloud-sub" id="ehHouseSub">—</span></span>
+                </div>
+                <div class="eh-cloud eh-cloud-solar hidden" id="ehCloudSolar">
+                  <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-solar"></use></svg></span>
+                  <span class="eh-cloud-copy"><span class="eh-cloud-title">Zonnepanelen</span><span class="eh-cloud-value" id="ehSolarValue">—</span><span class="eh-cloud-sub" id="ehSolarSub">—</span></span>
+                </div>
+                <div class="eh-cloud eh-cloud-grid hidden" id="ehCloudGrid">
+                  <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-grid"></use></svg></span>
+                  <span class="eh-cloud-copy"><span class="eh-cloud-title">Net-aansluiting</span><span class="eh-cloud-value" id="ehGridValue">—</span><span class="eh-cloud-sub" id="ehGridSub">—</span></span>
+                </div>
+                <div class="eh-cloud eh-cloud-battery hidden" id="ehCloudBattery">
+                  <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-battery"></use></svg></span>
+                  <span class="eh-cloud-copy"><span class="eh-cloud-title">Thuisbatterij <span class="eh-soc-pill hidden" id="ehBatterySoc">—</span></span><span class="eh-cloud-value" id="ehBatteryValue">—</span><span class="eh-cloud-sub" id="ehBatterySub">—</span></span>
+                </div>
+                <div class="eh-cloud eh-cloud-ev hidden" id="ehCloudEv">
+                  <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-ev"></use></svg></span>
+                  <span class="eh-cloud-copy"><span class="eh-cloud-title">Laadpaal</span><span class="eh-cloud-value" id="ehEvValue">—</span><span class="eh-cloud-sub" id="ehEvSub">—</span></span>
+                </div>
+                <div class="eh-cloud eh-cloud-heat-pump hidden" id="ehCloudHeatPump">
+                  <span class="eh-cloud-icon"><svg viewBox="0 0 24 24"><use href="#eh-i-pump"></use></svg></span>
+                  <span class="eh-cloud-copy"><span class="eh-cloud-title">Warmtepomp</span><span class="eh-cloud-value" id="ehHeatPumpValue">—</span><span class="eh-cloud-sub" id="ehHeatPumpSub">—</span></span>
+                </div>
+
+                <div class="eh-cutoff" id="ehCutoff"><span class="eh-cutoff-dot"></span><span class="eh-cutoff-live" id="ehCutoffLive">Live</span><span>·</span><span id="ehCutoffText">Dagtotalen t/m —</span></div>
+              </div>
+            </div>
+            <div class="eh-compact hidden" id="ehCompact"></div>
+          </article>
+
           <div class="overview-split">
             <article class="panel ledger-card">
               <div class="panel-head">

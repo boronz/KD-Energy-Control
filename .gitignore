@@ -65,3 +65,6 @@ screenshots/
 
 # Lokale UI-verificatie en builds
 .build/
+
+# Aangeleverde referentie- en ontwerpbestanden
+aangeleverde bestanden/

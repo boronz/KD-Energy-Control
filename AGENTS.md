@@ -111,10 +111,24 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-16**, versie **1.168.0**.
+Laatst bijgewerkt: **2026-12-16**, versie **1.169.0**.
 
 ### Afgerond
 
+- **Energiehuis-overzicht** in 1.169.0: de Overzicht-tab heeft tussen het
+  uurplan en het grootboek een volledige Energiehuis-kaart. De scene gebruikt
+  de aangeleverde huis-, PV-, accu-, laadpaal- en warmtepompafbeeldingen,
+  orthogonale gloeiende leidingen langs dak/muur/vloer met de HEMS-box als
+  knooppunt, en tekstwolken met lokale Lucide-iconen. Alleen geconfigureerde
+  onderdelen verschijnen. Het apparatenpaneel is HTML/CSS: twee kolommen,
+  3/4/5 rijen voor 0–6/7–8/9–10 apparaten, en boven tien een `+N meer`-badge.
+  `GET /api/energy-house` combineert de live `HouseState` met de dagtotalen
+  t/m het laatste afgeronde kwartier; `overige apparaten` is de restpost na
+  aftrek van EV, warmtepomp en direct gemeten slimme stekkers. Zonder
+  vermogens- of energiemeting toont een stekker **geen meting** en wordt de
+  restpost als **geschat** gelabeld. Op smalle schermen valt de kaart terug op
+  een compacte lijstweergave. De kaart is read-only en raakt de
+  veiligheidslaag of besturing niet.
 - **Apparaatconfiguratie in Instellingen** in 1.154.0: de aparte tab
   Apparaten & adapters is vervallen. Netmeter, accu/omvormer, PV, laadpaal,
   warmtepomp en slimme stekkers hebben een eigen ingang en een

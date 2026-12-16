@@ -3,6 +3,34 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.169.0] — 2026-12-16
+
+### Toegevoegd
+
+- **Energiehuis-overzicht** op de Overzicht-tab, tussen het uurplan en het
+  grootboek. De kaart vult de beschikbare breedte met de goedgekeurde scene:
+  de aangeleverde huis-, PV-, accu-, laadpaal- en warmtepompafbeeldingen,
+  orthogonale gloeiende leidingen langs dak, muren, vloer en plint, en de
+  HEMS-box als knooppunt. Alleen geconfigureerde onderdelen verschijnen.
+- **Tekstwolken en apparatenpaneel**: elke component heeft een wolk met
+  actueel vermogen, dagtotaal en een lokaal ingebed Lucide-icoon (ISC; licentie
+  meegeleverd in `web/static/energy-house/`). Het paneel is HTML/CSS met twee
+  kolommen en 3/4/5 rijen voor 0–6/7–8/9–10 individuele apparaten; boven tien
+  blijven de eerste tien zichtbaar met een `+N meer`-badge. De restpost
+  **Overige apparaten** is het huisverbruik na aftrek van EV, warmtepomp en
+  direct gemeten slimme stekkers en krijgt een **geschat**-label zodra
+  metingen ontbreken.
+- **`GET /api/energy-house`**: read-only combinatie van de live
+  `HouseState` met de dagtotalen en toerekeningen t/m het laatste afgeronde
+  kwartier. De kaart toont de cutoff (`Live · Dagtotalen t/m HH:MM`), pollt
+  elke 2 seconden zolang Overzicht zichtbaar is en valt op smalle schermen
+  terug op een compacte lijstweergave. Geen hardware-schrijfacties en geen
+  wijzigingen aan de veiligheidslaag.
+- Slimme stekkers zonder gekoppelde vermogens- of energiemeting tonen
+  **geen meting** in plaats van een kunstmatige 0 W; hun verbruik valt in de
+  geschatte restpost. Blijft de meter- of dagdata ontbreken, dan toont de
+  kaart `—`.
+
 ## [1.168.0] — 2026-12-16
 
 ### Opgelost

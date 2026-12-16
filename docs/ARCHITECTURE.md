@@ -331,6 +331,42 @@ prioriteiten, een owner per asset, een commandolevenscyclus en een auditlog.
 Zie [CONTROL_PLANE.md](CONTROL_PLANE.md) voor de actuele werking en de
 belangrijke nuance dat niet elk schrijfpad er al doorheen loopt.
 
+## Energiehuis-overzicht
+
+Het Energiehuis-overzicht op de Overzicht-tab is een read-only visualisatie van
+dezelfde `HouseState` en hetzelfde grootboek als de rest van het dashboard.
+`hems/core/energy_house.py` bouwt de payload puur uit de live status, de
+kwartierintervallen van vandaag en de toerekeningen. De API-route
+`GET /api/energy-house` leest die data en schrijft niets naar hardware.
+
+- **Actueel**: net, zon, accu (incl. SoC), EV, warmtepomp, huisverbruik,
+  direct gemeten stekkers en de restpost `overige`.
+- Leidingen blijven bij een geconfigureerd onderdeel zichtbaar; bij 0 W doven
+  ze (`.is-idle`) in plaats van te verdwijnen. De pulsen lopen van de HEMS naar
+  het onderdeel; bij netimport en accu-ontlading keert de pulsrichting om
+  (`.is-reverse`). Er zijn geen pijlpuntjes.
+- Meten staat los van besturen: een gemeten warmtepomp verschijnt ook wanneer
+  de besturingsflag `heat_pump.enabled` uit staat, omdat de runtime die meting
+  wel meeneemt in `house.thermal` en `baseload_w`. Accu en EV volgen de
+  runtime: zonder die meting worden zij niet als apart component getoond.
+- **Dagtotalen**: netimport/-export, zon, accu laden/ontladen, EV,
+  warmtepomp, direct gemeten stekkers, huisverbruik en `overige`, opgeteld
+  over de afgeronde kwartieren tot en met het laatste interval. Het lopende
+  kwartier telt niet mee; `today.until` is de zichtbare cutoff.
+- **Restpost**: `overige = huisverbruik - EV - warmtepomp - direct gemeten
+  stekkers`. De huiswaarde komt uit de canonieke meter en dezelfde
+  `baseload_w`-formule als de planner. Ontbreekt een meting, dan blijft het
+  bedrag een schatting (`overige.estimated`) en toont de betreffende rij
+  `geen meting`.
+- **Indeling**: de backend bepaalt `layout.rows` (3/4/5 rijen) en het aantal
+  zichtbare apparaten; de frontend rendert het paneel als HTML/CSS. De scene
+  gebruikt vaste coördinaten in een 1000×620-stage die naar de kaartbreedte
+  schaalt; de stagehoogte groeit mee met 4 of 5 rijen. Op smalle schermen
+  toont de kaart een compacte lijst in plaats van de geschaalde scene.
+- **Assets**: de huisafbeeldingen staan in `web/static/energy-house/`; de
+  Lucide-iconen zijn lokaal als SVG-symbolen ingebed en de ISC/MIT-licentie
+  staat ernaast. Er zijn geen externe requests of CDN-afhankelijkheden.
+
 ## Packaging
 
 Dezelfde image draait zelfstandig en als HA App:
