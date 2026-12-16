@@ -3,6 +3,20 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.168.0] — 2026-12-16
+
+### Opgelost
+
+- **Kalibratiedag houdt de accu niet meer de hele dag op 100 %.** Het
+  kalibratiedoel is tijdgebonden (einde van de goedkoopste laadkwartieren plus
+  `calibration_hold_h`) in plaats van op het einde van de horizon, zodat het
+  plan niet meer naar 100 % teruglaadt en de accu na de hold wordt vrijgegeven.
+  Na de hold ontlaadt de planner het surplus boven `battery.max_soc_pct` weer
+  actief (bijv. 100 % → 90 %) in plaats van die SOC stilzwijgend weg te
+  clammen.
+- **Geen valse "SoC boven maximum"-meldingen meer** tijdens de kalibratie: de
+  planvalidatie gebruikt het effectieve plafond (100 %) op de kalibratiedag.
+
 ## [1.167.0] — 2026-12-16
 
 ### Opgelost

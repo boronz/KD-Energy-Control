@@ -24,11 +24,21 @@ def _slot_label(slot: PlanSlot) -> str:
     return slot.start.strftime("%H:%M")
 
 
-def validate_plan(plan: Plan, config: HemsConfig, registry: DeviceRegistry | None = None) -> list[str]:
+def validate_plan(
+    plan: Plan,
+    config: HemsConfig,
+    registry: DeviceRegistry | None = None,
+    battery_max_soc_pct: float | None = None,
+) -> list[str]:
     """Controleer een plan op onmogelijke of onveilige waarden."""
     issues: list[str] = []
     battery_assets = [asset for asset in config.assets if asset.kind is AssetKind.BATTERY and asset.enabled]
     max_charge, max_discharge, _battery_count = _battery_limits(config)
+    effective_max_soc_pct = (
+        battery_max_soc_pct
+        if battery_max_soc_pct is not None
+        else float(config.battery.max_soc_pct)
+    )
     ev_assets = [asset for asset in config.assets if asset.kind is AssetKind.EV_CHARGER and asset.enabled]
     hp_assets = [asset for asset in config.assets if asset.kind is AssetKind.HEAT_PUMP and asset.enabled]
     max_hp = sum((float(asset.limits.max_power_w or config.heat_pump.max_power_w) for asset in hp_assets), 0.0)
@@ -65,7 +75,7 @@ def validate_plan(plan: Plan, config: HemsConfig, registry: DeviceRegistry | Non
         if slot.soc_pct is not None and config.battery.enabled:
             if slot.soc_pct < config.battery.min_soc_pct - 0.5:
                 issues.append(f"{label}: SoC {slot.soc_pct:.1f}% onder minimum.")
-            if slot.soc_pct > config.battery.max_soc_pct + 0.5:
+            if slot.soc_pct > effective_max_soc_pct + 0.5:
                 issues.append(f"{label}: SoC {slot.soc_pct:.1f}% boven maximum.")
         if slot.ev_current_a < -0.01:
             issues.append(f"{label}: negatieve EV-stroom in plan.")

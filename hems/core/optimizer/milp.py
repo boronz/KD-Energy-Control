@@ -18,6 +18,7 @@ Aannames:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -388,7 +389,6 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         battery_max_discharge_w = max_discharge
         min_pct = _clamp(float(params.battery_min_soc_pct), 0.0, 100.0)
         max_pct = _clamp(float(params.battery_max_soc_pct), min_pct, 100.0)
-        soc_start_pct = _clamp(float(battery.soc_pct), min_pct, max_pct)
         terminal_pct = _battery_terminal_pct(params)
         soc_min_kwh = min_pct / 100.0 * capacity
         soc_max_kwh = max_pct / 100.0 * capacity
@@ -396,16 +396,34 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         soc_kwh = cp.Variable(count + 1, nonneg=True)
         terminal_kwh = soc_kwh[count] - terminal_floor_kwh
 
+        # Een startsoc boven max_pct (bijv. vlak na een LFP-kalibratie naar
+        # 100 %) wordt niet stilzwijgend naar max_pct geklemd: de planner
+        # ontlaadt het surplus binnen een paar slots weer naar max_pct.
+        raw_start_pct = _clamp(float(battery.soc_pct), min_pct, 100.0)
+        surplus_kwh = max(0.0, (raw_start_pct - max_pct) / 100.0 * capacity)
+        if surplus_kwh > 0.0 and max_discharge > 0.0:
+            soc_start_kwh = raw_start_pct / 100.0 * capacity
+            discharge_per_slot_kwh = max(
+                0.01, max_discharge * float(dt_h[0]) / 1000.0 * eta_discharge
+            )
+            grace_slots = min(count, math.ceil(surplus_kwh / discharge_per_slot_kwh))
+        else:
+            soc_start_kwh = _clamp(raw_start_pct, min_pct, max_pct) / 100.0 * capacity
+            grace_slots = 0
+
         constraints.extend(
             [
                 soc_kwh >= soc_min_kwh,
-                soc_kwh <= soc_max_kwh,
-                soc_kwh[0] == soc_start_pct / 100.0 * capacity,
+                soc_kwh[0] == soc_start_kwh,
                 soc_kwh[count] >= terminal_floor_kwh,
                 battery_charge <= max_charge * battery_charging_mode,
                 battery_discharge <= max_discharge * (1.0 - battery_charging_mode),
             ]
         )
+        if grace_slots > 0:
+            constraints.append(soc_kwh[grace_slots:] <= soc_max_kwh)
+        else:
+            constraints.append(soc_kwh <= soc_max_kwh)
         if profile.battery_no_discharge:
             # Eigen verbruik wordt door de omvormer zelf geregeld; de HEMS
             # mag de accu alleen laden en nooit via een setpoint ontladen.
@@ -418,7 +436,7 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
             # tijdstip. De vloer wordt begrensd door de huidige SoC, zodat een
             # onhaalbare wens nooit de hele solve infeasible maakt.
             until = ensure_utc(params.battery_reserve_until)
-            floor_kwh = min(reserve_until_pct, soc_start_pct) / 100.0 * capacity
+            floor_kwh = min(reserve_until_pct, raw_start_pct) / 100.0 * capacity
             for reserve_index, reserve_slot in enumerate(data.slots):
                 if ensure_utc(reserve_slot.start) >= until:
                     break

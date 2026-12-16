@@ -755,29 +755,57 @@ class HemsRuntime:
             logger.info("LFP-kalibratie voltooid op %s", now.date().isoformat())
 
     def _apply_calibration_target(self, data: OptimizationInput, now: datetime) -> bool:
-        """Stel het laaddoel in op 100 % en houd vast tijdens een kalibratiedag."""
+        """Laad tijdens een kalibratiedag op naar 100 % en houd kort vast.
+
+        Het doel wordt tijdgebonden opgelegd (einde van de goedkoopste
+        laadkwartieren plus ``calibration_hold_h``) in plaats van op het einde
+        van de horizon. Zo eindigt het plan niet op 100 % en wordt de accu na
+        de hold weer vrijgegeven; het runtime-completion-check houdt de accu
+        daadwerkelijk ``calibration_hold_h`` op 100 %.
+        """
         if not self._calibration_active(now):
             return False
         if data.battery is None or not data.params.battery_enabled:
             return False
         capacity = max(0.1, float(data.battery.capacity_kwh))
         data.params.battery_max_soc_pct = 100.0
+
+        soc_pct = float(data.battery.soc_pct)
+        charge_eff = max(0.05, min(1.0, float(data.battery.charge_efficiency or 0.95)))
+        need_kwh = max(0.0, (1.0 - soc_pct / 100.0) * capacity / charge_eff)
+        hold_h = max(0.0, float(self.config.battery.calibration_hold_h))
+        per_slot_kwh = max(0.01, float(data.battery.max_charge_w) * 0.25 / 1000.0)
+        n_slots = max(1, math.ceil(need_kwh / per_slot_kwh))
+        ranked = sorted(
+            range(len(data.slots)),
+            key=lambda index: float(data.prices[index].import_eur_kwh),
+        )
+        topup_end = max(ensure_utc(data.slots[index].end) for index in ranked[:n_slots])
+        deadline = min(
+            topup_end + timedelta(hours=hold_h),
+            ensure_utc(data.slots[-1].end),
+        )
+        target_index = len(data.slots) - 1
+        for index, slot in enumerate(data.slots):
+            if ensure_utc(slot.end) >= deadline:
+                target_index = index
+                break
+        target_end = ensure_utc(data.slots[target_index].end)
+
         data.params.battery_target_kwh = capacity
-        data.params.battery_target_index = max(0, len(data.slots) - 1)
+        data.params.battery_target_index = target_index
         data.params.battery_target_hard = True
         data.params.battery_target_max_price_eur_kwh = 0.0
-        data.params.battery_reserve_until_pct = 99.5
-        data.params.battery_reserve_until = ensure_utc(data.slots[-1].end)
         self._battery_target_info = {
             "target_kwh": round(capacity, 2),
             "requested_kwh": round(capacity, 2),
             "target_soc_pct": 100.0,
             "requested_soc_pct": 100.0,
-            "index": max(0, len(data.slots) - 1),
+            "index": target_index,
             "start": now.isoformat(),
-            "end": ensure_utc(data.slots[-1].end).isoformat(),
+            "end": target_end.isoformat(),
             "start_label": now.astimezone(self.tz).strftime("%H:%M"),
-            "end_label": ensure_utc(data.slots[-1].end).astimezone(self.tz).strftime("%H:%M"),
+            "end_label": target_end.astimezone(self.tz).strftime("%H:%M"),
             "window_h": 0.0,
             "baseload_kwh": 0.0,
             "heat_pump_kwh": 0.0,
@@ -1141,7 +1169,9 @@ class HemsRuntime:
         solve_ms = (time.perf_counter() - started) * 1000.0
         plan.solve_ms = round(plan.solve_ms or solve_ms, 2)
         try:
-            for issue in validate_plan(plan, self.config):
+            for issue in validate_plan(
+                plan, self.config, battery_max_soc_pct=self._effective_max_soc_pct(now)
+            ):
                 if issue not in plan.warnings:
                     plan.warnings.append(issue)
         except Exception:

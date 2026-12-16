@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-16**, versie **1.167.0**.
+Laatst bijgewerkt: **2026-12-16**, versie **1.168.0**.
 
 ### Afgerond
 
@@ -208,6 +208,11 @@ Laatst bijgewerkt: **2026-12-16**, versie **1.167.0**.
   `max_soc_pct` (100 % tijdens kalibratie) gaat nu via de command-payload naar
   de Deye-controller, zodat ook het hardware-register (1110) en de interne
   laadstop op 100 % staan.
+- **Kalibratie houdt niet meer de hele dag vast** in 1.168.0: het kalibratiedoel
+  is tijdgebonden (goedkoopste laadkwartieren + `calibration_hold_h`) in plaats
+  van einde-horizon; na de hold ontlaadt de planner het surplus boven
+  `battery.max_soc_pct` actief terug, en de planvalidatie meldt tijdens de
+  kalibratie geen valse "SoC boven maximum" meer.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

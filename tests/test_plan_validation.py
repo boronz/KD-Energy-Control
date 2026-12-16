@@ -134,3 +134,15 @@ def test_plan_validation_rejects_soc_and_heat_pump_violations() -> None:
     )
     assert any("SoC" in issue for issue in issues)
     assert any("warmtepomp" in issue for issue in issues)
+
+
+def test_plan_validation_max_soc_override_suppresses_calibration_warning() -> None:
+    config = _complex_config()
+    config.battery.max_soc_pct = 90.0
+    # Boven de normale max: wel een melding.
+    assert any("boven maximum" in issue for issue in validate_plan(_plan(config, soc_pct=100.0), config))
+    # Tijdens kalibratie is 100 % het effectieve plafond: geen melding.
+    assert not any(
+        "boven maximum" in issue
+        for issue in validate_plan(_plan(config, soc_pct=100.0), config, battery_max_soc_pct=100.0)
+    )

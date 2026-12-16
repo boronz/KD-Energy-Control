@@ -247,6 +247,22 @@ def test_battery_arbitrage_saves_cost_and_respects_limits() -> None:
     assert any(slot.battery_discharge_w > 0.0 for slot in plan_with.slots)
 
 
+def test_battery_surplus_above_max_soc_is_discharged() -> None:
+    data = _build_case(battery=True, pv_scale=0.0)
+    data.battery.soc_pct = 100.0
+    data.params.battery_max_soc_pct = 90.0
+    data.params.battery_allow_grid_charge = True
+    data.params.battery_grid_charge_tax_ack = True
+    data.params.battery_allow_export = True
+
+    plan = optimize(data)
+    assert plan.solver == "cvxpy-HIGHS"
+    soc_values = [slot.soc_pct for slot in plan.slots if slot.soc_pct is not None]
+    assert any(slot.battery_discharge_w > 0.0 for slot in plan.slots)
+    # Het surplus (100 % → 90 %) wordt direct ontladen in plaats van geklemd.
+    assert all(soc <= 90.0 + 1e-6 for soc in soc_values)
+
+
 def test_battery_export_can_be_disabled() -> None:
     data = _build_case(battery=True, pv_scale=0.0, export_price=0.50)
     with_export = optimize(data)
