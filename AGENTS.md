@@ -111,7 +111,7 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-15**, versie **1.166.1**.
+Laatst bijgewerkt: **2026-12-16**, versie **1.167.0**.
 
 ### Afgerond
 
@@ -204,6 +204,10 @@ Laatst bijgewerkt: **2026-12-15**, versie **1.166.1**.
 - **Config-migratie `calibration_day`** in 1.166.0: de oude
   `calibration_mode`/`calibration_day_of_week` worden bij het laden omgezet
   naar `calibration_day`, zodat bestaande configuraties blijven opstarten.
+- **Kalibratie laadt door naar 100 %** in 1.167.0: het effectieve
+  `max_soc_pct` (100 % tijdens kalibratie) gaat nu via de command-payload naar
+  de Deye-controller, zodat ook het hardware-register (1110) en de interne
+  laadstop op 100 % staan.
 - **Drie planner-modi** in 1.152.0: `cost_minimization`,
   `self_consumption` (samenvoeging van "Eigen zon" en "Zelfvoorzienend", met
   exportboete, geen accu-export en per-kwartier local-CT/hold/setpoint;

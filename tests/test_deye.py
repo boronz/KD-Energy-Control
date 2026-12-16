@@ -212,6 +212,7 @@ def _controller(
     allow_remote: bool | None = True,
     grid_relay: bool = True,
     control_enabled: bool = True,
+    max_soc_pct: float = 100.0,
 ) -> tuple[DeyeRemoteController, FakeTransport, dict[str, float]]:
     identity = DeyeIdentity(
         device_type=0x0500,
@@ -247,7 +248,7 @@ def _controller(
             "battery_max_charge_w": 5000.0,
             "battery_max_discharge_w": 5000.0,
             "battery_min_soc_pct": 10.0,
-            "battery_max_soc_pct": 100.0,
+            "battery_max_soc_pct": max_soc_pct,
             "battery_reserve_soc_pct": 10.0,
         },
         values=lambda: values,
@@ -347,6 +348,21 @@ async def test_controller_soc_limit_holds() -> None:
     outcome = await controller.set_power(1000)
     assert outcome.ok is True
     assert transport.written(1109)[-1] == 0
+
+
+@pytest.mark.asyncio
+async def test_controller_max_soc_override_allows_charge_above_default() -> None:
+    controller, _transport, values = _controller(max_soc_pct=90.0)
+    await controller.start()
+    values["battery_soc"] = 95.0
+    outcome = await controller.set_power(1000, max_soc_pct=100.0)
+    assert outcome.ok is True
+    # Boven de standaard 90 %, maar onder de override 100 %: niet stoppen.
+    assert controller.status()["requested_w"] > 0.0
+
+    values["battery_soc"] = 99.6
+    await controller.observe(values)
+    assert controller.status()["requested_w"] == 0.0
 
 
 @pytest.mark.asyncio

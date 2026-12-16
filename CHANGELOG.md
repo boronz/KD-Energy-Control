@@ -3,6 +3,17 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.167.0] — 2026-12-16
+
+### Opgelost
+
+- **LFP-kalibratie laadt nu echt door naar 100 %.** De kalibratie verhoogde
+  alleen het planner-plafond, niet de SOC-grens van de Deye zelf. Het
+  effectieve plafond (`max_soc_pct`) wordt nu via de command-payload aan de
+  Deye-controller doorgegeven, zodat tijdens een kalibratiedag ook het
+  hardware-register (1110) en de interne laadstop op 100 % staan in plaats van
+  op de normale 90 %.
+
 ## [1.166.0] — 2026-12-15
 
 ### Opgelost

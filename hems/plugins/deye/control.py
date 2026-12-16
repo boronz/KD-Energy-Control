@@ -122,6 +122,8 @@ class DeyeRemoteController:
         self._requested_w = 0.0
         self._applied_w = 0.0
         self._target_until: datetime | None = None
+        #: Per-commando laadplafond; None = gebruik de statische max_soc_pct.
+        self._target_max_soc_pct: float | None = None
         self._charge_limit_w = 0.0
         self._allow_grid_charge = False
         self._grid_import_streak = 0
@@ -222,6 +224,7 @@ class DeyeRemoteController:
         reason: str = "",
         respect_charge_limiter: bool = True,
         allow_grid_charge: bool = False,
+        max_soc_pct: float | None = None,
     ) -> ControlOutcome:
         if not self.ready:
             return ControlOutcome(False, False, self._readiness_error())
@@ -237,6 +240,9 @@ class DeyeRemoteController:
         requested = float(power_w)
         self._requested_w = requested
         self._target_until = valid_until
+        self._target_max_soc_pct = (
+            _clamp(float(max_soc_pct), 0.0, 100.0) if max_soc_pct is not None else None
+        )
         try:
             target = self._clamp_target(requested)
             self._allow_grid_charge = bool(allow_grid_charge and target > 0)
@@ -321,7 +327,8 @@ class DeyeRemoteController:
                 await self._set_hold("SOC onbekend")
             return
         if self._last_direction == "charge" and self._requested_w > 0:
-            if soc is not None and float(soc) >= self.max_soc_pct - 0.5:
+            ceiling = self._charge_ceiling_pct
+            if soc is not None and float(soc) >= ceiling - 0.5:
                 self._requested_w = 0.0
                 self._charge_limit_w = 0.0
                 with contextlib.suppress(Exception):
@@ -412,7 +419,7 @@ class DeyeRemoteController:
         if requested > 0:
             limit = min(self.max_charge_w, self.rated_power_w)
             target = min(requested, limit)
-            if soc is not None and soc >= self.max_soc_pct - 0.5:
+            if soc is not None and soc >= self._charge_ceiling_pct - 0.5:
                 return 0.0
             return max(0.0, target)
         limit = min(self.max_discharge_w, self.rated_power_w)
@@ -424,6 +431,11 @@ class DeyeRemoteController:
     def _pct(self, power_w: float) -> int:
         pct = round(-power_w / self.rated_power_w * self.control.power_full_scale)
         return int(_clamp(float(pct), -1000.0, 1000.0))
+
+    @property
+    def _charge_ceiling_pct(self) -> float:
+        """Effectief laadplafond; een per-commando override wint van de standaard."""
+        return self._target_max_soc_pct if self._target_max_soc_pct is not None else self.max_soc_pct
 
     async def _apply(self, target_w: float, *, reason: str) -> None:
         if abs(target_w) < 1.0:
@@ -479,7 +491,7 @@ class DeyeRemoteController:
         if pct == 0:
             await self._set_hold(reason)
             return
-        soc_target = int(_clamp(self.max_soc_pct * self.control.soc_scale, 0, 1000))
+        soc_target = int(_clamp(self._charge_ceiling_pct * self.control.soc_scale, 0, 1000))
         async with self.lock:
             await self._write(1104, self.control.side_battery, reason=reason)
             # Pure power mode (2). De 1110-write blijft nodig: sommige

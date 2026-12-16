@@ -1661,7 +1661,7 @@ class HemsRuntime:
             grid_charge_allowed = self._grid_charge_allowed()
             ev_active = self._ev_session_active()
             battery_mode: Literal["setpoint", "self_consumption", "hold"]
-            battery_payload = {"allow_grid_charge": grid_charge_allowed}
+            battery_payload: dict[str, Any] = {"allow_grid_charge": grid_charge_allowed}
             plan_mode = slot.battery_mode
             ev = self.house.ev
             manual_assist = (
@@ -1753,6 +1753,7 @@ class HemsRuntime:
                 battery_value = 0.0
                 battery_mode = "hold"
                 battery_reason = "Accutemperatuur buiten veilig laadbereik"
+            battery_payload["max_soc_pct"] = self._effective_max_soc_pct(now)
             commands.append(
                 ControlCommand(
                     asset_id=self.config.battery.asset_id,

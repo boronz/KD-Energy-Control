@@ -592,6 +592,7 @@ class DeyeAdapter(Adapter):
                 source=command.source,
                 reason=command.reason,
                 allow_grid_charge=bool(command.payload.get("allow_grid_charge", False)),
+                max_soc_pct=command.payload.get("max_soc_pct"),
             )
             return self._result(
                 command,
