@@ -138,6 +138,16 @@ Als de gedeelde verbinding al is ingevuld, toont de wizard geen URL- en
 tokenvelden meer; hij gebruikt de bestaande verbinding en haalt de apparaten
 direct op.
 
+Bij slimme stekkers en energiemeters toont de wizard na het ophalen van een
+apparaat keuzelijsten voor de vermogensmeting, energiemeting en schakelaar
+(bij een meter: import- en exportenergie). De automatische suggestie gebruikt
+eenheid/device_class en Nederlandse én Engelse naamhints; de gebruiker kan de
+keuze altijd handmatig aanpassen. Bij een bestaande HA-adapter met één asset
+doet **Wijzig setup** hetzelfde en zet de gekozen mapping door naar het asset.
+Zo herstel je een stekker waarvan eerder alleen de schakelaar was gemapt,
+zonder hem opnieuw toe te voegen. Voor EV- en warmtepompassets blijft de
+mapping automatisch (warmtepompen matchen op `translation_key`).
+
 Weheat heeft geen eigen selfservice-API en werkt alleen via de HA-integratie.
 De plugin filtert op het integratiedomein `weheat`, mapt de entiteiten op
 `translation_key` en doet niets als de integratie ontbreekt. Zie

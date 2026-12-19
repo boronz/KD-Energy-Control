@@ -9,7 +9,7 @@ from hems.adapters.homeassistant import HomeAssistantAdapter
 from hems.config import AdapterConfig
 from hems.core.domain import AssetConfig, AssetKind, Capability, DeviceHealth
 from hems.core.timeutil import UTC
-from hems.plugins.homeassistant.plugin import PLUGIN
+from hems.plugins.homeassistant.plugin import PLUGIN, _mapping_for
 
 
 def _plug() -> AssetConfig:
@@ -108,3 +108,121 @@ def test_legacy_ha_entity_adapter_is_migrated() -> None:
     assert config.adapters[0].type == "homeassistant"
     assert config.assets[0].adapter == "ha_old"
     assert config.assets[0].options["entities"]["plug_switch"] == "switch.plug"
+
+
+def test_homeassistant_mapping_recognizes_dutch_entity_names() -> None:
+    entities = [
+        {
+            "entity_id": "sensor.quooker_vermogen",
+            "name": "Quooker vermogen",
+            "device_class": "power",
+            "unit": "W",
+            "state": "12.5",
+        },
+        {
+            "entity_id": "sensor.quooker_energie",
+            "name": "Quooker energie",
+            "device_class": "energy",
+            "unit": "kWh",
+            "state": "3.4",
+        },
+        {
+            "entity_id": "switch.quooker",
+            "name": "Quooker",
+            "device_class": "",
+            "unit": "",
+            "state": "on",
+        },
+    ]
+    assert _mapping_for(AssetKind.SMART_PLUG, entities) == {
+        "plug_power": "sensor.quooker_vermogen",
+        "plug_energy": "sensor.quooker_energie",
+        "plug_switch": "switch.quooker",
+    }
+
+    # Ook zonder herkenbare naam wordt de eerste sensor met het juiste type
+    # gekozen; de gebruiker kan de mapping daarna in de wizard corrigeren.
+    generic = [
+        {
+            "entity_id": "sensor.stekker_1",
+            "name": "Stekker",
+            "device_class": "power",
+            "unit": "W",
+            "state": "5",
+        },
+        {
+            "entity_id": "sensor.stekker_2",
+            "name": "Stekker",
+            "device_class": "energy",
+            "unit": "kWh",
+            "state": "1",
+        },
+    ]
+    assert _mapping_for(AssetKind.SMART_PLUG, generic) == {
+        "plug_power": "sensor.stekker_1",
+        "plug_energy": "sensor.stekker_2",
+        "plug_switch": "",
+    }
+
+
+def test_homeassistant_mapping_uses_import_and_export_hints() -> None:
+    entities = [
+        {"entity_id": "sensor.meter_vermogen", "name": "Meter vermogen", "device_class": "power", "unit": "W", "state": "0"},
+        {"entity_id": "sensor.meter_inkoop", "name": "Meter inkoop", "device_class": "energy", "unit": "kWh", "state": "0"},
+        {"entity_id": "sensor.meter_teruglever", "name": "Meter teruglever", "device_class": "energy", "unit": "kWh", "state": "0"},
+    ]
+    assert _mapping_for(AssetKind.GRID_METER, entities) == {
+        "power": "sensor.meter_vermogen",
+        "import_energy": "sensor.meter_inkoop",
+        "export_energy": "sensor.meter_teruglever",
+    }
+
+
+def test_homeassistant_configure_propagates_manual_mapping() -> None:
+    from hems.config import DEFAULT_CONFIG, AdapterConfig
+
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.adapters = [
+        AdapterConfig(
+            id="ha_plug",
+            type="homeassistant",
+            options={"url": "http://ha", "token": "x", "device_id": "mqtt:abc"},
+        )
+    ]
+    config.assets = [
+        AssetConfig(
+            id="plug",
+            name="Quooker",
+            kind=AssetKind.SMART_PLUG,
+            adapter="ha_plug",
+            capabilities=[Capability.SET_ON_OFF],
+            options={"entities": {"plug_switch": "switch.quooker"}},
+        )
+    ]
+    PLUGIN.configure_config(
+        config,
+        {
+            "entities": {
+                "plug_power": "sensor.quooker_vermogen",
+                "plug_energy": "sensor.quooker_energie",
+                "plug_switch": "switch.quooker",
+            },
+            "services": {
+                "plug_turn_on": {"domain": "switch", "service": "turn_on", "entity_id": "switch.quooker"},
+                "plug_turn_off": {"domain": "switch", "service": "turn_off", "entity_id": "switch.quooker"},
+            },
+        },
+        "ha_plug",
+    )
+    asset = config.assets[0]
+    assert asset.options["entities"] == {
+        "plug_power": "sensor.quooker_vermogen",
+        "plug_energy": "sensor.quooker_energie",
+        "plug_switch": "switch.quooker",
+    }
+    assert asset.options["services"]["plug_turn_on"]["service"] == "turn_on"
+    assert set(asset.capabilities) == {
+        Capability.MEASURE_POWER,
+        Capability.MEASURE_ENERGY,
+        Capability.SET_ON_OFF,
+    }

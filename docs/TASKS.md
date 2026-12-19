@@ -167,6 +167,7 @@ installatie het bijbehorende onderdeel heeft.
 | Prijsniveau is | niveau, minimale duur |
 | Tijdvenster | van, tot, weekdagen (mag over middernacht) |
 | Auto is aangesloten / aan het laden | — |
+| Laadmoment actief | EV, accu, EV of accu, EV én accu; korte dips (< 2 min) tellen niet als stoppen |
 | Laadmodus is | uit, slim, snel, PV, PV + minimum |
 | Auto-SoC is hoger / lager dan | percentage, minimale duur |
 | Accu-SoC is hoger / lager dan | percentage, minimale duur |
@@ -182,6 +183,12 @@ Elke voorwaarde kan met **niet** worden omgekeerd. **Minstens X minuten**
 betekent dat de voorwaarde aaneengesloten waar moet zijn; valt zij terug, dan
 begint de teller opnieuw.
 
+Voor **Laadmoment actief** geldt daarnaast een release-grace van 2 minuten:
+een korte dip in batterijvermogen of EV-status, of een kort ontbrekende
+meting, beëindigt het laadmoment niet. Pas na 2 minuten onafgebroken
+onwaar/onbekend vervalt de voorwaarde. Dit voorkomt dat een apparaat tijdens
+het laden steeds aan en uit gaat.
+
 ### Acties
 
 | Kaart | Effect | Extra |
@@ -192,6 +199,7 @@ begint de teller opnieuw.
 | Stuur de accu naar vermogen | aangehouden | watt (positief laden, negatief ontladen) |
 | Accu mag niet ontladen | aangehouden | — |
 | Warmtepomp aan / uit | aangehouden | — |
+| Houd apparaat uit of aan | aangehouden | stekker, stand; herstel na vervallen |
 | Accu mag de auto ondersteunen | planner | ja/nee |
 | Accu van het net laden | planner | ja/nee (alleen beperken) |
 | Maximale laadprijs voor de accu | planner | ct/kWh |
@@ -199,6 +207,14 @@ begint de teller opnieuw.
 | Stuur melding | eenmalig | tekst, soort |
 | Zet stekker aan / uit | eenmalig | stekker |
 | Stuur apparaat naar vermogen | eenmalig | stekker, watt |
+
+**Houd apparaat uit of aan** stuurt de gekozen stekkerstand en controleert na
+de opdracht de werkelijke schakelaarstand. Een niet-bevestigde opdracht wordt
+met een korte backoff herhaald; blijft bevestiging uit, dan verschijnt een
+waarschuwing. De vastgehouden stand wordt over een herstart of
+configuratiewijziging heen bewaard, zodat de stekker niet onbedoeld uit blijft
+staan. Vervalt de taak, dan herstelt een uit-taak naar **aan** en een aan-taak
+naar de stand van vóór de taak (of uit als die onbekend was).
 
 ## Prioriteit, stapelen en conflicten
 

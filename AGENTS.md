@@ -111,10 +111,23 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-16**, versie **1.169.0**.
+Laatst bijgewerkt: **2026-12-19**, versie **1.170.0**.
 
 ### Afgerond
 
+- **Taak- en HA-mappingfixes** in 1.170.0: `Laadmoment actief` heeft een
+  release-grace van 2 minuten, zodat korte dips in batterijvermogen of
+  EV-status geen uit/aan-fladdering veroorzaken. Een vastgehouden stekker
+  wordt na een schakelopdracht geverifieerd, bij een niet-bevestigde stand
+  opnieuw geprobeerd en via `plug_holds.json` over een herstart of
+  configuratiewijziging heen hersteld; een uit-taak herstelt naar aan, een
+  aan-taak naar de vorige stand. De universele Home Assistant-adapter mapt
+  metingen nu op eenheid/device_class plus Nederlandse en Engelse naamhints,
+  en de wizard laat de entiteiten voor vermogen, energie en schakelaar (en
+  import/export bij een meter) handmatig kiezen. **Wijzig setup** haalt bij
+  een bestaande adapter met één asset de entiteiten op en zet de gekozen
+  mapping door naar het asset; zo herstel je de drie bestaande stekkers
+  zonder ze opnieuw toe te voegen.
 - **Energiehuis-overzicht** in 1.169.0: de Overzicht-tab heeft tussen het
   uurplan en het grootboek een volledige Energiehuis-kaart. De scene gebruikt
   de aangeleverde huis-, PV-, accu-, laadpaal- en warmtepompafbeeldingen,
@@ -582,7 +595,8 @@ Laatst bijgewerkt: **2026-12-16**, versie **1.169.0**.
 - forecastkwaliteit persistent maken, in de UI tonen en op lange historie
   valideren;
 - hardwarevalidatie van Solis, Marstek, Zigbee2MQTT en de MQTT-export;
-- UI/mapping-editor voor afwijkende Home Assistant-entiteiten;
+- UI/mapping-editor voor EV- en warmtepomp-entiteiten (stekkers en meters
+  hebben die sinds 1.170.0);
 - OCPP later correct terugzetten met testcharger/CSMS; nu geen OCPP in de codebase;
 - taken op echte hardware en met echte gebruikers valideren;
 - kaartcatalogus uitbreiden (stekkers, notificaties, warmtepomp);

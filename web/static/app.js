@@ -4908,6 +4908,7 @@ function openDeviceSetup(category, sectionId) {
   state.setup.discovered = null;
   state.setup.editingAdapterId = "";
   state.setup.appendAdapterId = "";
+  state.setup.mappingEditable = true;
   state.setup.assetNames = {};
   state.setup.step = "brand";
   openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Apparaat toevoegen" });
@@ -4947,6 +4948,7 @@ async function openHaAssetWizard(adapterId) {
     discovered: null,
     editingAdapterId: "",
     appendAdapterId: adapterId,
+    mappingEditable: true,
     assetNames: {},
   };
   openWizardModal($("#deviceWizard"), { eyebrow: "Apparaatconfiguratie", title: "Home Assistant-apparaat toevoegen" });
@@ -5532,16 +5534,13 @@ function pluginSetupOptions(setup, values, includeSecrets = false) {
   if (setup.plugin?.id === "homeassistant") {
     setup.values.asset_kind = $("#haAssetKind")?.value || setup.values.asset_kind || "smart_plug";
   }
-  if (setup.plugin?.id === "ha_entity") {
-    const mapping = { ...(setup.values.mapping || {}) };
+  if (["ha_entity", "homeassistant"].includes(setup.plugin?.id)) {
+    const mapping = { ...(setup.values.mapping || setup.values.discovered?.entities || {}) };
     $$("[data-ha-entity-map]").forEach((input) => { mapping[input.dataset.haEntityMap] = input.value || ""; });
     setup.values.mapping = mapping;
     if (setup.values.discovered) {
       setup.values.discovered.entities = mapping;
-      setup.values.discovered.services = mapping.plug_switch ? {
-        plug_turn_on: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_on", entity_id: mapping.plug_switch },
-        plug_turn_off: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_off", entity_id: mapping.plug_switch },
-      } : {};
+      setup.values.discovered.services = haServicesFor(mapping);
     }
   }
   (setup.plugin?.setup?.fields || []).forEach((field) => {
@@ -5567,18 +5566,54 @@ function renderPreviewResult(result) {
   box.innerHTML = `<strong>Verbinding OK · ${esc(result.model || setup.model)}</strong>${note}<div class="preview-values">${valuesHtml}</div>`;
 }
 
+const HA_MAPPING_FIELDS = {
+  smart_plug: [
+    { key: "plug_power", label: "Vermogensmeting (W)", filter: "power" },
+    { key: "plug_energy", label: "Energiemeting (kWh)", filter: "energy" },
+    { key: "plug_switch", label: "Schakelaar", filter: "switch" },
+  ],
+  grid_meter: [
+    { key: "power", label: "Vermogensmeting (W)", filter: "power" },
+    { key: "import_energy", label: "Importenergie (kWh)", filter: "energy" },
+    { key: "export_energy", label: "Exportenergie (kWh)", filter: "energy" },
+  ],
+};
+
+const HA_MAPPING_FILTERS = {
+  power: (entity) => entity.device_class === "power" || ["w", "kw"].includes(String(entity.unit || "").toLowerCase()),
+  energy: (entity) => entity.device_class === "energy" || ["kwh", "wh"].includes(String(entity.unit || "").toLowerCase()),
+  switch: (entity) => ["switch", "light", "input_boolean", "fan"].includes(String(entity.entity_id || "").split(".", 1)[0]),
+};
+
+function haMappingFields(preview) {
+  return HA_MAPPING_FIELDS[preview?.asset_kind || "smart_plug"] || [];
+}
+
+function haServicesFor(mapping) {
+  const switchEntity = mapping?.plug_switch || "";
+  if (!switchEntity) return {};
+  const domain = switchEntity.split(".", 1)[0];
+  return {
+    plug_turn_on: { domain, service: "turn_on", entity_id: switchEntity },
+    plug_turn_off: { domain, service: "turn_off", entity_id: switchEntity },
+  };
+}
+
 function renderHaEntityMapping(preview) {
   const setup = state.setup;
   const choices = preview.choices || [];
-  const select = (key, label, filter) => {
-    const current = (setup.values.mapping || preview.mapping || {})[key] || "";
+  const fields = haMappingFields(preview);
+  if (!fields.length) return "";
+  const currentMapping = setup.values.mapping || preview.mapping || {};
+  const select = (field) => {
+    const current = currentMapping[field.key] || "";
+    const filter = HA_MAPPING_FILTERS[field.filter] || (() => true);
     const options = choices.filter(filter).map((entity) => `<option value="${esc(entity.entity_id)}" ${entity.entity_id === current ? "selected" : ""}>${esc(entity.name)} · ${esc(entity.entity_id)}${entity.unit ? ` · ${esc(entity.unit)}` : ""}</option>`).join("");
-    return `<label><span>${esc(label)}</span><select data-ha-entity-map="${key}"><option value="">— niet gebruiken —</option>${options}</select></label>`;
+    return `<label><span>${esc(field.label)}</span><select data-ha-entity-map="${field.key}"><option value="">— niet gebruiken —</option>${options}</select></label>`;
   };
   return `<div class="wide form-grid ha-entity-mapping">
-    ${select("plug_power", "Vermogensmeting (W)", (entity) => entity.device_class === "power" || String(entity.unit || "").toLowerCase() === "w")}
-    ${select("plug_energy", "Energiemeting (kWh)", (entity) => entity.device_class === "energy" || ["kwh", "wh"].includes(String(entity.unit || "").toLowerCase()))}
-    ${select("plug_switch", "Schakelaar", (entity) => ["switch", "light", "input_boolean", "fan"].includes(String(entity.entity_id || "").split(".", 1)[0]))}
+    <p class="muted small wide">Automatisch voorgesteld op basis van eenheid en naam. Controleer en pas aan waar nodig; HEMS gebruikt deze koppeling voor metingen en sturing.</p>
+    ${fields.map(select).join("")}
   </div>`;
 }
 
@@ -5615,7 +5650,9 @@ function renderAccountConnection(plugin) {
   const mapped = setup.preview?.mapped
     ? `<p class="muted small wide">${esc(setup.preview.message || "")}${setup.preview.unmapped?.length ? ` · niet gebruikt: ${esc(setup.preview.unmapped.slice(0, 6).join(", "))}` : ""}</p>`
     : "";
-  const haMapping = plugin.id === "ha_entity" && setup.preview?.choices
+  const mappingAllowed = plugin.id === "ha_entity"
+    || (plugin.id === "homeassistant" && setup.mappingEditable !== false);
+  const haMapping = mappingAllowed && setup.preview?.choices
     ? renderHaEntityMapping(setup.preview)
     : "";
   const haKind = plugin.id === "homeassistant" && setup.appendAdapterId
@@ -5654,47 +5691,52 @@ function renderAccountConnection(plugin) {
     ${haMapping}
     <p class="muted small wide">${plugin.id === "ha_entity" ? "Kies het apparaat en daarna de juiste entiteiten voor vermogen, energie en schakelaar." : "Weheat wordt via de officiële Home Assistant-integratie gelezen. De app zoekt de entiteiten zelf op; je hoeft geen entity-ID's te typen."}</p>
   `;
-  $("#deviceDiscoverBtn")?.addEventListener("click", runSetupDiscovery);
+  $("#deviceDiscoverBtn")?.addEventListener("click", () => runSetupDiscovery());
   $("#setupPhase")?.addEventListener("change", (event) => {
     setup.values.phase = event.target.value ? Number(event.target.value) : null;
   });
   $("#haAssetKind")?.addEventListener("change", (event) => {
     setup.values.asset_kind = event.target.value;
+    setup.values.mapping = {};
     setup.preview = null;
     setup.values.discovered = null;
     runSetupDiscovery();
   });
   $$('input[name="deviceSetupTarget"]').forEach((input) => input.addEventListener("change", () => {
     setup.values.device_id = input.value;
+    setup.values.mapping = {};
     setup.values.discovered = null;
     setup.preview = null;
     runSetupDiscovery();
   }));
 }
 
-async function runSetupDiscovery() {
+async function runSetupDiscovery(options = {}) {
   const setup = state.setup;
+  const silent = Boolean(options.silent);
+  const preserveMapping = options.preserveMapping !== false;
   const values = collectDeviceConnection();
   const box = $("#devicePreview");
   if (!values.url) {
-    toast("Vul de Home Assistant-URL in.", "err");
+    if (!silent) toast("Vul de Home Assistant-URL in.", "err");
     return;
   }
   if (!values.token && !setup.values.logged_in) {
-    toast("Vul een langlevend toegangstoken in.", "err");
+    if (!silent) toast("Vul een langlevend toegangstoken in.", "err");
     return;
   }
   const button = $("#deviceDiscoverBtn");
   if (button) button.disabled = true;
   if (box) box.innerHTML = `<p class="muted">Home Assistant uitlezen…</p>`;
   try {
+    const previousMapping = preserveMapping ? { ...(setup.values.mapping || {}) } : {};
     const result = await api("setup/preview", {
       method: "POST",
       body: { plugin_id: setup.plugin.id, options: pluginSetupOptions(setup, values) },
     });
     if (!result.ok) {
       if (box) box.innerHTML = `<p class="muted">${esc(result.message || "Uitlezen mislukt.")}</p>`;
-      toast(result.message || "Uitlezen mislukt.", "err", 9000);
+      if (!silent) toast(result.message || "Uitlezen mislukt.", "err", 9000);
       return;
     }
     if (result.devices) {
@@ -5708,14 +5750,26 @@ async function runSetupDiscovery() {
     setup.preview = result;
     setup.values.device_id = result.device_id || setup.values.device_id;
     setup.values.logged_in = true;
-    if (result.mapping) setup.values.mapping = { ...result.mapping };
-    if (result.options) setup.values.discovered = result.options;
+    if (result.mapping || Object.keys(previousMapping).length) {
+      const mapping = { ...(result.mapping || {}) };
+      for (const [key, value] of Object.entries(previousMapping)) {
+        if (value) mapping[key] = value;
+      }
+      setup.values.mapping = mapping;
+    }
+    if (result.options) {
+      setup.values.discovered = { ...result.options };
+      if (setup.values.mapping) {
+        setup.values.discovered.entities = { ...setup.values.mapping };
+        setup.values.discovered.services = haServicesFor(setup.values.mapping);
+      }
+    }
     const tokenField = $("#deviceField-token");
     if (tokenField) tokenField.value = "";
     renderDeviceConnection();
     renderDeviceReview();
     renderPreviewResult(result);
-    toast(result.message || "Integratie herkend.", "ok", 7000);
+    if (!silent) toast(result.message || "Integratie herkend.", "ok", 7000);
   } catch (error) {
     if (box) box.innerHTML = `<p class="muted">${esc(error.message)}</p>`;
   } finally {
@@ -5798,16 +5852,13 @@ function collectDeviceConnection() {
   if (setup.plugin?.id === "homeassistant") {
     setup.values.asset_kind = $("#haAssetKind")?.value || setup.values.asset_kind || "smart_plug";
   }
-  if (setup.plugin?.id === "ha_entity") {
-    const mapping = { ...(setup.values.mapping || {}) };
+  if (["ha_entity", "homeassistant"].includes(setup.plugin?.id)) {
+    const mapping = { ...(setup.values.mapping || setup.values.discovered?.entities || {}) };
     $$("[data-ha-entity-map]").forEach((input) => { mapping[input.dataset.haEntityMap] = input.value || ""; });
     setup.values.mapping = mapping;
     if (setup.values.discovered) {
       setup.values.discovered.entities = mapping;
-      setup.values.discovered.services = mapping.plug_switch ? {
-        plug_turn_on: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_on", entity_id: mapping.plug_switch },
-        plug_turn_off: { domain: mapping.plug_switch.split(".", 1)[0], service: "turn_off", entity_id: mapping.plug_switch },
-      } : {};
+      setup.values.discovered.services = haServicesFor(mapping);
     }
   }
   (setup.plugin?.setup?.fields || []).forEach((field) => {
@@ -5843,6 +5894,7 @@ function deyeSetupOptions(setup, values) {
 
 function homeAssistantSetupOptions(setup, values) {
   if (setup.plugin?.id !== "homeassistant") return {};
+  const entities = values.mapping || values.discovered?.entities || {};
   return {
     url: values.url,
     token: values.token,
@@ -5851,8 +5903,8 @@ function homeAssistantSetupOptions(setup, values) {
     device_name: values.discovered?.device_name || "",
     manufacturer: values.discovered?.manufacturer || "",
     model: values.discovered?.model || "",
-    entities: values.discovered?.entities || {},
-    services: values.discovered?.services || {},
+    entities,
+    services: values.discovered?.services || haServicesFor(entities),
   };
 }
 
@@ -6063,6 +6115,7 @@ async function loadDeviceBrands() {
 
 async function selectDevicePlugin(plugin) {
   state.setup.plugin = plugin;
+  state.setup.mappingEditable = true;
   state.setup.models = plugin.models || [];
   state.setup.model = state.setup.models[0]?.id || "";
   state.setup.transport = plugin.transports?.[0]?.id || "";
@@ -6076,6 +6129,11 @@ async function selectDevicePlugin(plugin) {
   const setupDefaults = {};
   if (plugin.setup?.mode === "discover") {
     (plugin.setup.fields || []).forEach((field) => { setupDefaults[field.key] = field.default ?? ""; });
+  }
+  if (plugin.id === "homeassistant") {
+    const categories = String(state.setup.category || "").split(",");
+    const preferredKind = ["grid_meter", "ev_charger", "heat_pump", "smart_plug"].find((kind) => categories.includes(kind));
+    if (preferredKind) setupDefaults.asset_kind = preferredKind;
   }
   if (plugin.setup?.mode === "discover" && ["ha_entity", "ha_bridge", "weheat", "homeassistant"].includes(plugin.id)) {
     const shared = sharedHaCredentials();
@@ -6171,6 +6229,7 @@ async function openDeviceEdit(adapterId) {
         : (adapter.type === "homewizard_p1" ? (options.api_version === "1" ? 80 : 443) : 502));
     const assets = (state.config.assets || []).filter((asset) => asset.adapter === adapterId);
     state.setup.editingAdapterId = adapterId;
+    state.setup.mappingEditable = adapter.type !== "homeassistant" || assets.length === 1;
     state.setup.loading = false;
     state.setup.appendAdapterId = "";
     state.setup.plugin = plugin;
@@ -6202,6 +6261,8 @@ async function openDeviceEdit(adapterId) {
         token: sharedHa ? shared.token : (options.token || ""),
         ha_reused: Boolean(sharedHa),
         device_id: options.device_id || "",
+        asset_kind: options.asset_kind || assets[0]?.kind || "smart_plug",
+        mapping: { ...(options.entities || {}) },
         discovered: options.entities ? {
           device_id: options.device_id || "",
           integration: options.integration || "",
@@ -6266,6 +6327,16 @@ async function openDeviceEdit(adapterId) {
     state.setup.step = "connection";
     renderDeviceWizard();
     $("#deviceWizard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (
+      setupPlugin
+      && ["homeassistant", "ha_entity"].includes(adapter.type)
+      && state.setup.mappingEditable
+      && state.setup.values.device_id
+      && state.setup.values.url
+      && (state.setup.values.token || state.setup.values.logged_in)
+    ) {
+      await runSetupDiscovery({ silent: true, preserveMapping: true });
+    }
   } catch (error) { toast(error.message, "err", 6000); }
 }
 

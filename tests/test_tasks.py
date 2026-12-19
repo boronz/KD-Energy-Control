@@ -560,6 +560,59 @@ def test_charging_active_condition_modes() -> None:
     assert evaluate_condition(both, ctx_unknown) is None
 
 
+def test_charging_active_release_grace_prevents_short_flapping() -> None:
+    task = policy(
+        task_id="quooker",
+        priority=50,
+        conditions=[TaskCard(id="c1", type="charging_active", args={"mode": "both"})],
+        actions=[TaskCard(id="a1", type="plug_hold", args={"asset": "plug1", "on": "off"})],
+    )
+    store = TaskStateStore()
+    t0 = NOW
+    both = make_context(
+        now=t0,
+        ev=EvState(charging=True),
+        battery=BatteryState(power_w=5000.0),
+    )
+    assert store.step([task], both, LIMITS, TZ).overrides.plug_holds == {"plug1": False}
+
+    # Een korte dip van 60 s is nog geen einde van het laadmoment.
+    dip = make_context(
+        now=t0 + timedelta(seconds=60),
+        ev=EvState(charging=True),
+        battery=BatteryState(power_w=0.0),
+    )
+    assert store.step([task], dip, LIMITS, TZ).overrides.plug_holds == {"plug1": False}
+
+    # Herstel wist de release-timer.
+    recovered = make_context(
+        now=t0 + timedelta(seconds=70),
+        ev=EvState(charging=True),
+        battery=BatteryState(power_w=5000.0),
+    )
+    assert store.step([task], recovered, LIMITS, TZ).overrides.plug_holds == {"plug1": False}
+
+    # Ook een kort ontbrekende batterijmeting houdt de actie vast.
+    unknown = make_context(
+        now=t0 + timedelta(seconds=130),
+        ev=EvState(charging=True),
+        battery=None,
+    )
+    assert store.step([task], unknown, LIMITS, TZ).overrides.plug_holds == {"plug1": False}
+
+    # Na 120 s onafgebroken onwaar/onbekend vervalt de voorwaarde alsnog.
+    gone = make_context(
+        now=t0 + timedelta(seconds=260),
+        ev=EvState(charging=True),
+        battery=BatteryState(power_w=0.0),
+    )
+    step = store.step([task], gone, LIMITS, TZ)
+    assert step.overrides.plug_holds == {}
+    trace = step.trace("quooker")
+    assert trace is not None
+    assert trace.matched is False
+
+
 def test_plug_hold_override_and_conflict() -> None:
     task = policy(
         task_id="uit",

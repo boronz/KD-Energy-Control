@@ -122,3 +122,19 @@ def test_energy_house_frontend_loads_and_scales_the_scene() -> None:
     assert ".eh-pipe.is-hidden" in css
     assert ".energy-house-card.is-compact .eh-stage-wrap" in css
     assert (ROOT / "web" / "static" / "energy-house" / "LUCIDE-LICENSE.txt").exists()
+
+
+def test_home_assistant_entity_mapping_is_manually_selectable() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "const HA_MAPPING_FIELDS = {" in js
+    assert 'key: "plug_power"' in js
+    assert 'key: "plug_energy"' in js
+    assert 'key: "plug_switch"' in js
+    assert 'grid_meter: [' in js
+    assert "function haMappingFields(" in js
+    assert "function haServicesFor(" in js
+    assert 'plugin.id === "homeassistant" && setup.mappingEditable !== false' in js
+    assert 'data-ha-entity-map="${field.key}"' in js
+    assert '["ha_entity", "homeassistant"].includes(setup.plugin?.id)' in js
+    assert "runSetupDiscovery({ silent: true, preserveMapping: true })" in js
+    assert 'const preferredKind = ["grid_meter", "ev_charger", "heat_pump", "smart_plug"]' in js

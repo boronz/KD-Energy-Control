@@ -4,6 +4,11 @@ Met deze plugin kies je een bestaand Home Assistant-apparaat en mapt de
 gewenste entiteiten. De HEMS leest via de HA REST-API en schakelt via
 HA-services.
 
+Sinds 1.170.0 biedt ook de universele `homeassistant`-adapter in de gewone
+wizard keuzelijsten voor vermogen, energie en schakelaar. Bestaande adapters
+met één asset kun je via **Wijzig setup** opnieuw laten uitlezen en de mapping
+handmatig corrigeren.
+
 > **Status:** beschikbaar, maar **niet op echte hardware gevalideerd** en
 > deels compatibiliteit. Nieuwe installaties gebruiken bij voorkeur de
 > universele `homeassistant`-adapter of de directe Zigbee2MQTT-plugin.

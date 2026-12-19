@@ -1,6 +1,6 @@
 # Status, beperkingen en open werk
 
-**Versie:** 1.169.0 · **Datum:** 2026-12-16
+**Versie:** 1.170.0 · **Datum:** 2026-12-19
 
 Dit is de canonieke statuspagina van KD Energy Control. Hij beschrijft wat werkt,
 wat bewust beperkt is en welke functies nog niet af zijn. De pagina is bewust
@@ -49,6 +49,12 @@ Deze functies zijn gedeeltelijk aanwezig. Ze worden niet als "af" gepresenteerd.
   vermogens- en/of energiemeting. Zonder meting toont de rij **geen meting**.
   De restpost **Overige apparaten** wordt dan als **geschat** gelabeld en
   bevat alle lasten die niet direct zijn gemeten.
+- De metingen komen uit de HA-entiteiten die bij de asset zijn gemapt. De
+  automatische suggestie is een voorstel op basis van eenheid/device_class en
+  naam; bij meerdere sensoren of afwijkende namen moet je de keuze controleren
+  in de wizard of via **Wijzig setup**. De mapping-editor is beschikbaar voor
+  slimme stekkers en energiemeters bij een adapter met één asset; EV- en
+  warmtepompmapping blijft automatisch.
 - De restpost is een berekening (huisverbruik min EV, warmtepomp en direct
   gemeten stekkers), geen eigen meter. Hij kan niet los historisch worden
   geraadpleegd; de kaart is een live-overzicht en geen vervanging van het

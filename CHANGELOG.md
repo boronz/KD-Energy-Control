@@ -3,6 +3,37 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.170.0] — 2026-12-19
+
+### Opgelost
+
+- **Laadmoment-taak fladdert niet meer.** `Laadmoment actief` houdt een
+  eenmaal actieve voorwaarde nog 2 minuten vast wanneer de meting kort
+  wegvalt. Korte dips in batterijvermogen of EV-status veroorzaakten eerder
+  tientallen afwisselende uit/aan-opdrachten voor dezelfde stekker terwijl EV
+  én accu nog laadden. Onbekende metingen blokkeren binnen die grace-periode
+  en vervallen daarna alsnog; de kaartbeschrijving in de editor noemt de
+  termijn.
+- **Vastgehouden stekkers worden betrouwbaar hersteld.** De taakruntime
+  controleert na een schakelopdracht de werkelijke schakelaarstand, herhaalt
+  een niet-bevestigde opdracht met backoff en logt een waarschuwing als dat
+  blijft mislukken. De vastgehouden stand en het hersteldoel worden in
+  `plug_holds.json` bewaard, zodat een herstart of configuratiewijziging de
+  stekker alsnog herstelt. Een uit-taak herstelt naar **aan**; een aan-taak
+  herstelt naar de stand van vóór de taak. Dit voorkomt dat een verloren
+  HA/Tuya-schakelopdracht de Quooker de hele dag uit laat staan.
+- **HA-metingen zijn weer te koppelen.** De automatische mapping van de
+  universele Home Assistant-adapter herkent nu eenheid/device_class en
+  Nederlandse én Engelse naamhints (`vermogen`, `energie`, `verbruik`,
+  `teruglever`, enzovoort), met een terugval op de eerste sensor van het
+  juiste type. In de wizard kunnen gebruikers de entiteiten voor
+  vermogensmeting, energiemeting en schakelaar (en voor energiemeters
+  import/export) **handmatig selecteren en corrigeren**. Bij een bestaande
+  adapter met één asset haalt **Wijzig setup** de entiteiten automatisch op en
+  toont de keuzelijsten; de gekozen mapping wordt naar het asset doorgezet.
+  Zo kunnen ook bestaande stekkers met alleen een schakelaar worden hersteld
+  zonder ze opnieuw toe te voegen.
+
 ## [1.169.0] — 2026-12-16
 
 ### Toegevoegd
