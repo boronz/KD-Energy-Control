@@ -35,6 +35,10 @@ from .evaluate import (
 )
 from .models import CardEffect, Port, Task, TaskCard, TaskKind, TaskNode
 
+#: Laadmoment-actief blijft minimaal deze tijd actief nadat de meting wegvalt.
+#: Zo veroorzaken korte dips in batterijvermogen of EV-status geen aan/uit-fladdering.
+CHARGING_RELEASE_GRACE_S = 120.0
+
 
 @dataclass(slots=True)
 class TaskLimits:
@@ -255,11 +259,15 @@ class TaskStateStore:
     def __init__(self) -> None:
         self._triggers: dict[tuple[str, str], _TriggerState] = {}
         self._condition_since: dict[tuple[str, str], datetime] = {}
+        self._condition_latched: set[tuple[str, str]] = set()
+        self._condition_release_since: dict[tuple[str, str], datetime] = {}
         self._last_run: dict[str, datetime] = {}
 
     def reset(self) -> None:
         self._triggers.clear()
         self._condition_since.clear()
+        self._condition_latched.clear()
+        self._condition_release_since.clear()
         self._last_run.clear()
 
     def forget(self, task_id: str) -> None:
@@ -267,6 +275,10 @@ class TaskStateStore:
             self._triggers.pop(key, None)
         for key in [key for key in self._condition_since if key[0] == task_id]:
             self._condition_since.pop(key, None)
+        for key in [key for key in self._condition_latched if key[0] == task_id]:
+            self._condition_latched.discard(key)
+        for key in [key for key in self._condition_release_since if key[0] == task_id]:
+            self._condition_release_since.pop(key, None)
         self._last_run.pop(task_id, None)
 
     def step(
@@ -419,15 +431,34 @@ class TaskStateStore:
             raw = not raw
         key = (task.id, node.id)
         dwell = max(0.0, float(node.for_s or 0.0))
-        if raw is not True:
+        grace = CHARGING_RELEASE_GRACE_S if node.type == "charging_active" else 0.0
+        if raw is True:
+            self._condition_release_since.pop(key, None)
+            since = self._condition_since.get(key)
+            if since is None:
+                since = ctx.now
+                self._condition_since[key] = since
+            elapsed = max(0.0, (ctx.now - since).total_seconds())
+            if elapsed + 1e-6 >= dwell:
+                self._condition_latched.add(key)
+                return True
+            return False
+        if grace > 0.0 and key in self._condition_latched:
+            # Houd een actieve voorwaarde vast bij een korte dip of ontbrekende
+            # meting. Na de grace-periode vervalt hij alsnog (of blijft onbekend).
+            release_since = self._condition_release_since.get(key)
+            if release_since is None:
+                release_since = ctx.now
+                self._condition_release_since[key] = release_since
+            if (ctx.now - release_since).total_seconds() + 1e-6 < grace:
+                return True
+            self._condition_latched.discard(key)
+            self._condition_release_since.pop(key, None)
             self._condition_since.pop(key, None)
             return raw
-        since = self._condition_since.get(key)
-        if since is None:
-            since = ctx.now
-            self._condition_since[key] = since
-        elapsed = max(0.0, (ctx.now - since).total_seconds())
-        return elapsed + 1e-6 >= dwell
+        self._condition_since.pop(key, None)
+        self._condition_release_since.pop(key, None)
+        return raw
 
     # -- triggers -----------------------------------------------------------
 

@@ -324,6 +324,31 @@ def capabilities(asset_id) -> set[Capability]
 kapotte kabel of een offline laadpaal wordt een warning en een `ok=False`-resultaat.
 Events zijn de enige weg waarlangs EV-sessies het grootboek bereiken.
 
+Home Assistant-entiteiten worden per asset gemapt, niet op de adapter. De
+universele `homeassistant`-adapter en `ha_entity` lezen de mapping uit
+`asset.options["entities"]`; de wizard stelt die automatisch voor op
+eenheid/device_class en Nederlandse/Engelse naamhints, en laat de gebruiker
+haar voor stekkers en energiemeters handmatig corrigeren. Bij het wijzigen van
+een bestaande adapter met één asset zet `configure_config` de gekozen mapping
+door naar dat asset en werkt het de capabilities bij.
+
+## Taken en stekkerholds
+
+De takenlaag is deterministisch en doet geen I/O: `hems/core/tasks` levert
+overrides en de runtime voert ze uit via dezelfde gate en control-plane als de
+planner. `Laadmoment actief` heeft een release-grace van 2 minuten, zodat korte
+dips in batterijvermogen of EV-status geen uit/aan-fladdering veroorzaken;
+onbekende metingen houden een actieve voorwaarde binnen die grace-periode en
+laten haar daarna vervallen.
+
+Een `plug_hold`-override wordt pas als afgerond beschouwd als de adapter de
+gewenste schakelaarstand terugmeldt. Niet-bevestigde opdrachten worden met een
+backoff herhaald en na drie pogingen als waarschuwing gemeld. De vastgehouden
+stand en het hersteldoel staan in `<data_dir>/plug_holds.json`, zodat een
+herstart of configuratiewijziging de stekker alsnog herstelt. Een uit-taak
+herstelt naar aan; een aan-taak naar de stand van vóór de taak. Adapters zonder
+terugmeldbare schakelaarstand (zoals de simulator) krijgen de opdracht één keer.
+
 ## Control-plane
 
 De control-plane staat tussen planner/veiligheid en de adapters en kent

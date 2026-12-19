@@ -14,6 +14,12 @@ from ..contract import DeviceCategory, DevicePlugin, PluginManifest
 from ..ha_bridge.discovery import HADiscoveryError, discover_device, list_devices, normalize_url
 from ..ha_bridge.mapping import map_heat_pump, summary_values
 
+POWER_HINTS = ("power", "vermogen", "watt", "stroom")
+ENERGY_HINTS = ("energy", "energie", "kwh", "verbruik")
+IMPORT_HINTS = ("import", "inkoop", "consumed", "verbruik")
+EXPORT_HINTS = ("export", "teruglever", "returned", "delivered")
+SOC_HINTS = ("soc", "battery", "accu", "laadniveau")
+
 KIND_CAPABILITIES: dict[AssetKind, list[Capability]] = {
     AssetKind.SMART_PLUG: [Capability.MEASURE_POWER, Capability.MEASURE_ENERGY, Capability.SET_ON_OFF],
     AssetKind.GRID_METER: [Capability.MEASURE_POWER, Capability.MEASURE_ENERGY],
@@ -110,7 +116,38 @@ class HomeAssistantPlugin(DevicePlugin):
         return [_asset_from_mapping({"kind": kind.value, "name": metadata.get("device_name") or "Home Assistant", "entities": entities}, 1)]
 
     def configure_config(self, config: HemsConfig, options: dict[str, Any], adapter_id: str) -> None:
-        return None
+        """Propagate an edited HA mapping to the asset of this adapter.
+
+        The wizard sends the chosen entities in ``options["entities"]``. The
+        adapter reads the mapping from each asset (not from the adapter
+        options), so a manual correction in ``Wijzig setup`` must be copied to
+        the asset before it can take effect. Adapters with more than one asset
+        are left alone: the mapping UI is only offered when the mapping is
+        unambiguous.
+        """
+
+        entities = dict(options.get("entities") or {})
+        if not entities:
+            return
+        own = [asset for asset in config.assets if asset.adapter == adapter_id]
+        if len(own) != 1:
+            return
+        asset = own[0]
+        asset.options["entities"] = {str(key): str(value) for key, value in entities.items() if value is not None}
+        if "services" in options:
+            asset.options["services"] = dict(options.get("services") or {})
+        if asset.kind is AssetKind.SMART_PLUG:
+            caps = set(asset.capabilities)
+            for capability, key in (
+                (Capability.MEASURE_POWER, "plug_power"),
+                (Capability.MEASURE_ENERGY, "plug_energy"),
+                (Capability.SET_ON_OFF, "plug_switch"),
+            ):
+                if entities.get(key):
+                    caps.add(capability)
+                else:
+                    caps.discard(capability)
+            asset.capabilities = sorted(caps, key=lambda item: item.value)
 
     def build_adapter(self, adapter_config: Any, assets: list[AssetConfig], tz: ZoneInfo = DEFAULT_TZ) -> Adapter:
         return HomeAssistantAdapter(adapter_config.id, adapter_config, assets, tz)
@@ -127,30 +164,65 @@ def _kind_for(value: Any, entities: list[dict[str, Any]]) -> AssetKind:
 
 
 def _mapping_for(kind: AssetKind, entities: list[dict[str, Any]]) -> dict[str, str]:
-    power = _pick(entities, "power", "w")
-    energy = _pick(entities, "energy", "kwh")
+    power = _pick_measurement(entities, _is_power, POWER_HINTS)
+    energy = _pick_measurement(entities, _is_energy, ENERGY_HINTS)
     switch = _pick_switch(entities)
     if kind is AssetKind.SMART_PLUG:
         return {"plug_power": power, "plug_energy": energy, "plug_switch": switch}
     if kind is AssetKind.EV_CHARGER:
-        return {"ev_power": power, "ev_soc": _pick(entities, "soc", "%"), "ev_connected": switch, "ev_switch": switch}
+        return {
+            "ev_power": power,
+            "ev_soc": _pick_measurement(entities, _is_soc, SOC_HINTS),
+            "ev_connected": switch,
+            "ev_switch": switch,
+        }
     if kind is AssetKind.GRID_METER:
-        return {"power": power, "import_energy": energy, "export_energy": _pick(entities, "export", "kwh")}
+        return {
+            "power": power,
+            "import_energy": _pick_measurement(entities, _is_energy, IMPORT_HINTS) or energy,
+            "export_energy": _pick_measurement(entities, _is_energy, EXPORT_HINTS, fallback=False),
+        }
     return {}
 
 
-def _pick(entities: list[dict[str, Any]], name: str, unit: str) -> str:
-    for entity in entities:
-        entity_id = str(entity.get("entity_id") or "")
-        label = str(entity.get("name") or "").lower()
-        entity_unit = str(entity.get("unit") or "").lower()
-        if (
-            unit
-            and (entity_unit == unit or entity.get("device_class") == ("power" if unit == "w" else "energy"))
-            and (name in label or not name)
-        ):
-            return entity_id
-    return ""
+def _is_power(entity: dict[str, Any]) -> bool:
+    return entity.get("device_class") == "power" or str(entity.get("unit") or "").lower() in {"w", "kw"}
+
+
+def _is_energy(entity: dict[str, Any]) -> bool:
+    return entity.get("device_class") == "energy" or str(entity.get("unit") or "").lower() in {"wh", "kwh"}
+
+
+def _is_soc(entity: dict[str, Any]) -> bool:
+    return entity.get("device_class") == "battery" or str(entity.get("unit") or "").lower() == "%"
+
+
+def _pick_measurement(
+    entities: list[dict[str, Any]],
+    predicate: Any,
+    hints: tuple[str, ...],
+    *,
+    fallback: bool = True,
+) -> str:
+    """Kies een meting op eenheid/device_class en Nederlandse of Engelse naam.
+
+    De oude mapping eiste dat de friendly name letterlijk ``power`` of
+    ``energy`` bevatte. Daardoor bleven Nederlandse namen zoals
+    ``Quooker vermogen`` en ``Quooker energie`` ongemapt. Nu wordt eerst op
+    hints gematcht en pas daarna op de eerste kandidaat met het juiste type.
+    """
+
+    candidates = [entity for entity in entities if predicate(entity)]
+    if not candidates:
+        return ""
+    for hint in hints:
+        for entity in candidates:
+            label = f"{entity.get('name') or ''} {entity.get('entity_id') or ''}".lower()
+            if hint in label:
+                return str(entity.get("entity_id") or "")
+    if not fallback:
+        return ""
+    return str(candidates[0].get("entity_id") or "")
 
 
 def _pick_switch(entities: list[dict[str, Any]]) -> str:

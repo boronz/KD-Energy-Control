@@ -492,7 +492,8 @@ def _catalog() -> list[CardSpec]:
             label="Laadmoment actief",
             description=(
                 "Waar wanneer de EV en/of de accu daadwerkelijk aan het laden zijn, "
-                "bijvoorbeeld om een apparaat uit te schakelen tijdens piekmomenten."
+                "bijvoorbeeld om een apparaat uit te schakelen tijdens piekmomenten. "
+                "Korte onderbrekingen van minder dan 2 minuten tellen niet als stoppen."
             ),
             supports_for=True,
             args=[

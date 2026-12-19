@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import math
 import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -73,6 +75,22 @@ from .tasks_engine import TasksEngine, TasksTick
 from .vehicle_soc import VehicleSocService, _ha_credentials
 
 logger = logging.getLogger(__name__)
+
+#: Hoe lang een niet-bevestigde stekkerstand opnieuw mag worden geprobeerd.
+PLUG_HOLD_RETRY_S = 10.0
+PLUG_HOLD_WARN_AFTER = 3
+
+
+@dataclass
+class _PlugHoldState:
+    """Stand van een stekker die door een taak wordt vastgehouden."""
+
+    desired: bool
+    restore_to: bool
+    last_sent_value: bool | None = None
+    last_sent_at: float = 0.0
+    attempts: int = 0
+    warned: bool = False
 
 MAX_PLANNING_HORIZON_H = 48
 
@@ -180,9 +198,11 @@ class HemsRuntime:
         self._home_model_attempt_at = 0.0
         self._safe_applied = False
         self._running = False
-        self._plug_holds_applied: dict[str, bool] = {}
+        self._plug_hold_states: dict[str, _PlugHoldState] = {}
+        self._plug_hold_retry_s = PLUG_HOLD_RETRY_S
         self._calibration_hold_since: datetime | None = None
         self._calib_weekday_cache: tuple[Any, int] | None = None
+        self._load_plug_hold_states()
 
     # -- levenscyclus ---------------------------------------------------------
 
@@ -2501,24 +2521,186 @@ class HemsRuntime:
 
         Een taak kan een slimme stekker "vasthouden" (bijvoorbeeld uit tijdens
         het laden). Verandert de gewenste stand of vervalt de taak, dan wordt de
-        stekker automatisch teruggezet naar "aan".
-        """
-        target = dict(getattr(overrides, "plug_holds", {}) or {})
-        now = datetime.now(UTC)
-        for asset_id in list(self._plug_holds_applied):
-            if asset_id not in target:
-                await self._command_plug(
-                    asset_id, True, "Taak vervallen: apparaat hersteld", now
-                )
-                self._plug_holds_applied.pop(asset_id, None)
-        for asset_id, on in target.items():
-            if self._plug_holds_applied.get(asset_id) != on:
-                await self._command_plug(
-                    asset_id, on, "Taak: apparaat vastgehouden", now
-                )
-                self._plug_holds_applied[asset_id] = on
+        stekker automatisch teruggezet. Een uit-taak herstelt naar "aan"; een
+        aan-taak herstelt naar de stand van vóór de taak (of "uit" als die
+        onbekend was).
 
-    async def _command_plug(self, asset_id: str, on: bool, reason: str, now: datetime) -> None:
+        De stand wordt pas als afgerond beschouwd als de adapter de gewenste
+        schakelaarstand meldt. Een niet-bevestigde opdracht wordt met een korte
+        backoff herhaald; de administratie overleeft een herstart via
+        ``plug_holds.json``.
+        """
+        target = {str(asset_id): bool(on) for asset_id, on in dict(getattr(overrides, "plug_holds", {}) or {}).items()}
+        now = datetime.now(UTC)
+        now_monotonic = time.monotonic()
+        states = self._plug_hold_states
+        dirty = False
+
+        # Een verdwenen asset kan niet meer worden hersteld; ruim de state op.
+        for asset_id in list(states):
+            if self.config.asset(asset_id) is None:
+                self._warn_plug_hold(asset_id, "apparaat bestaat niet meer; vasthouden vervalt")
+                states.pop(asset_id, None)
+                dirty = True
+
+        for asset_id, held in target.items():
+            if self.config.asset(asset_id) is None:
+                continue
+            state = states.get(asset_id)
+            if state is not None:
+                if state.desired != held:
+                    state.desired = held
+                    state.last_sent_value = None
+                    state.last_sent_at = 0.0
+                    state.attempts = 0
+                    state.warned = False
+                    dirty = True
+                continue
+            actual = self._plug_switch_state(asset_id)
+            restore_to = True if held is False else (actual if actual is not None else False)
+            states[asset_id] = _PlugHoldState(desired=held, restore_to=restore_to)
+            dirty = True
+
+        for asset_id, state in states.items():
+            if asset_id in target:
+                continue
+            if state.desired != state.restore_to:
+                state.desired = state.restore_to
+                state.last_sent_value = None
+                state.last_sent_at = 0.0
+                state.attempts = 0
+                state.warned = False
+                dirty = True
+
+        # Bewaar de hold-administratie vóórdat we een schakelopdracht versturen.
+        # Valt de app tijdens een trage of hangende HA-call weg, dan weet de
+        # volgende start nog steeds dat en waarheen hersteld moet worden.
+        if dirty:
+            self._save_plug_hold_states()
+            dirty = False
+
+        for asset_id, state in list(states.items()):
+            actual = self._plug_switch_state(asset_id)
+            observable = self._plug_switch_observable(asset_id)
+            if observable and actual is not None and actual == state.desired:
+                if asset_id not in target:
+                    states.pop(asset_id, None)
+                    dirty = True
+                    continue
+                # Bevestigd. Een latere afwijking (bijvoorbeeld handmatig
+                # omschakelen) mag direct opnieuw worden gecorrigeerd.
+                state.last_sent_value = None
+                state.last_sent_at = 0.0
+                state.attempts = 0
+                state.warned = False
+                continue
+            if not observable and state.last_sent_value == state.desired:
+                # Adapter levert geen schakelaarstand terug (bijvoorbeeld de
+                # simulator). We kunnen niet verifiëren; stuur de opdracht één
+                # keer en vertrouw erop dat de adapter hem uitvoert.
+                if asset_id not in target:
+                    states.pop(asset_id, None)
+                    dirty = True
+                continue
+
+            if state.last_sent_value != state.desired:
+                force_gate = False
+                allowed = True
+            else:
+                force_gate = True
+                allowed = (now_monotonic - state.last_sent_at) >= max(0.0, float(self._plug_hold_retry_s))
+            if not allowed:
+                continue
+
+            reason = "Taak: apparaat vastgehouden" if asset_id in target else "Taak vervallen: apparaat hersteld"
+            attempted = await self._command_plug(asset_id, state.desired, reason, now, force_gate=force_gate)
+            state.attempts += 1
+            if attempted:
+                state.last_sent_value = state.desired
+                state.last_sent_at = now_monotonic
+            if state.attempts >= PLUG_HOLD_WARN_AFTER and not state.warned:
+                self._warn_plug_hold(
+                    asset_id,
+                    f"stand {'aan' if state.desired else 'uit'} is nog niet bevestigd; HEMS blijft proberen",
+                )
+                state.warned = True
+
+        if dirty:
+            self._save_plug_hold_states()
+
+    def _plug_hold_file(self):
+        return self.settings.data_dir / "plug_holds.json"
+
+    def _plug_switch_state(self, asset_id: str) -> bool | None:
+        state = next((item for item in self.house.assets if item.asset_id == asset_id), None)
+        if state is None:
+            return None
+        raw = state.extra.get("switch_on")
+        return raw if isinstance(raw, bool) else None
+
+    def _plug_switch_observable(self, asset_id: str) -> bool:
+        """Of de adapter een schakelaarstand terugmeldt die we kunnen verifiëren."""
+
+        state = next((item for item in self.house.assets if item.asset_id == asset_id), None)
+        return state is not None and "switch_on" in state.extra
+
+    def _warn_plug_hold(self, asset_id: str, text: str) -> None:
+        message = f"Stekker {asset_id}: {text}"
+        if message not in self.warnings:
+            self.warnings.append(message)
+
+    def _load_plug_hold_states(self) -> None:
+        path = self._plug_hold_file()
+        try:
+            if not path.exists():
+                return
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            holds = payload.get("holds") if isinstance(payload, dict) else {}
+            if not isinstance(holds, dict):
+                return
+            for asset_id, item in holds.items():
+                if not isinstance(item, dict):
+                    continue
+                restore_to = bool(item.get("restore_to", True))
+                desired = bool(item.get("desired", restore_to))
+                self._plug_hold_states[str(asset_id)] = _PlugHoldState(
+                    desired=desired,
+                    restore_to=restore_to,
+                )
+        except Exception as exc:  # een kapotte statefile mag de start niet blokkeren
+            logger.warning("Vastgehouden stekkerstanden lezen mislukt", exc_info=True)
+            self.warnings.append(f"Vastgehouden stekkerstanden lezen mislukt: {exc}")
+
+    def _save_plug_hold_states(self) -> None:
+        path = self._plug_hold_file()
+        try:
+            if not self._plug_hold_states:
+                path.unlink(missing_ok=True)
+                return
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "version": 1,
+                "holds": {
+                    asset_id: {"desired": state.desired, "restore_to": state.restore_to}
+                    for asset_id, state in self._plug_hold_states.items()
+                },
+            }
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(path)
+        except Exception as exc:
+            logger.warning("Vastgehouden stekkerstanden opslaan mislukt", exc_info=True)
+            self.warnings.append(f"Vastgehouden stekkerstanden opslaan mislukt: {exc}")
+
+    async def _command_plug(
+        self,
+        asset_id: str,
+        on: bool,
+        reason: str,
+        now: datetime,
+        *,
+        force_gate: bool = False,
+    ) -> bool:
         command = ControlCommand(
             asset_id=asset_id,
             action=CommandAction.SET_ON_OFF,
@@ -2529,14 +2711,15 @@ class HemsRuntime:
             valid_until=now + timedelta(seconds=60),
         )
         if not self._command_supported(command):
-            return
+            return False
         if not self.gate.allow(
             command.asset_id,
             command.action.value,
             float(command.value or 0.0),
             now,
+            force=force_gate,
         ):
-            return
+            return False
         try:
             result = await self._apply_control(command)
             self.store.log_command(command, result)
@@ -2547,6 +2730,7 @@ class HemsRuntime:
         except Exception as exc:
             logger.warning("Stekkercommando mislukt", exc_info=True)
             self.warnings.append(f"Stekkercommando {command.action.value} op {asset_id}: {exc}")
+        return True
 
     async def _apply_task_overrides_without_plan(self) -> None:
         """Pas aangehouden taakacties toe terwijl de planner uit staat.
@@ -3007,7 +3191,6 @@ class HemsRuntime:
         self._forecast_series = None
         self._ev_assist_active = False
         self._last_dispatch_quarter = None
-        self._plug_holds_applied = {}
         self.tasks.reload()
         self.safety = SafetyController(config)
         self.control_plane = ControlPlane(config, event_sink=self._control_plane_event)

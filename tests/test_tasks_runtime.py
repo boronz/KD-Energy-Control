@@ -8,6 +8,9 @@ import pytest
 
 from hems.config import DEFAULT_CONFIG, Settings
 from hems.core.domain import (
+    AssetConfig,
+    AssetKind,
+    AssetState,
     BatteryState,
     Capability,
     CommandResult,
@@ -405,7 +408,7 @@ async def test_plug_hold_applies_and_restores(tmp_path, monkeypatch) -> None:
         calls.append((command.asset_id, command.action, command.value))
         return CommandResult(asset_id=command.asset_id, ok=True, message="")
 
-    async def fake_log(*args, **kwargs):
+    def fake_log(*args, **kwargs):
         return None
 
     monkeypatch.setattr(runtime, "_apply_control", fake_apply)
@@ -420,3 +423,161 @@ async def test_plug_hold_applies_and_restores(tmp_path, monkeypatch) -> None:
     runtime.tasks.step.overrides = TaskOverrides()
     await runtime._apply_plug_holds(runtime.tasks.overrides)
     assert ("plug", CommandAction.SET_ON_OFF, 1.0) in calls
+    # De testadapter meldt geen schakelaarstand; na één herstelopdracht is de
+    # hold afgerond en volgt geen herhaling.
+    await runtime._apply_plug_holds(runtime.tasks.overrides)
+    assert runtime._plug_hold_states == {}
+
+
+def _plug_state(on: bool) -> AssetState:
+    return AssetState(
+        asset_id="plug",
+        kind=AssetKind.SMART_PLUG,
+        online=True,
+        extra={"switch_on": on},
+    )
+
+
+def _install_plug(runtime: HemsRuntime, *, initial_on: bool) -> None:
+    runtime.config.assets = [
+        AssetConfig(
+            id="plug",
+            name="Quooker",
+            kind=AssetKind.SMART_PLUG,
+            adapter="ha",
+            capabilities=[Capability.SET_ON_OFF],
+        )
+    ]
+    runtime.house.assets = [_plug_state(initial_on)]
+
+
+def _capture_plug_commands(runtime: HemsRuntime, monkeypatch, actual: list[bool], calls: list[float], *, ignore_on: int = 0) -> None:
+    async def fake_apply(command):
+        nonlocal ignore_on
+        calls.append(float(command.value or 0.0))
+        if command.value and ignore_on:
+            # Simuleer een HA/Tuya-opdracht die wel 2xx teruggeeft maar de
+            # schakelaar niet daadwerkelijk omzet.
+            ignore_on -= 1
+        else:
+            actual[0] = bool(command.value)
+            runtime.house.assets = [_plug_state(actual[0])]
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id="test",
+            ok=True,
+            applied=True,
+            message="ok",
+        )
+
+    def fake_log(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    monkeypatch.setattr(runtime.store, "log_command", fake_log)
+    monkeypatch.setattr(runtime.gate, "allow", lambda *args, **kwargs: True)
+
+
+async def test_plug_hold_confirms_restore_and_clears_state(tmp_path, monkeypatch) -> None:
+    runtime = make_runtime(tmp_path)
+    _install_plug(runtime, initial_on=True)
+    actual = [True]
+    calls: list[float] = []
+    _capture_plug_commands(runtime, monkeypatch, actual, calls)
+
+    await runtime._apply_plug_holds(TaskOverrides(plug_holds={"plug": False}))
+    assert calls == [0.0]
+    assert actual[0] is False
+
+    # Bevestigd: de volgende ronde stuurt geen extra uit-opdracht.
+    await runtime._apply_plug_holds(TaskOverrides(plug_holds={"plug": False}))
+    assert calls == [0.0]
+
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert calls == [0.0, 1.0]
+    assert actual[0] is True
+
+    # Bevestigd hersteld; de volgende ronde ruimt de administratie op.
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert calls == [0.0, 1.0]
+    assert runtime._plug_hold_states == {}
+    assert not (tmp_path / "plug_holds.json").exists()
+
+
+async def test_plug_hold_retries_unconfirmed_restore(tmp_path, monkeypatch) -> None:
+    runtime = make_runtime(tmp_path)
+    runtime._plug_hold_retry_s = 0.0
+    _install_plug(runtime, initial_on=True)
+    actual = [True]
+    calls: list[float] = []
+    _capture_plug_commands(runtime, monkeypatch, actual, calls, ignore_on=1)
+
+    await runtime._apply_plug_holds(TaskOverrides(plug_holds={"plug": False}))
+    assert actual[0] is False
+
+    # De eerste herstel-opdracht wordt geaccepteerd maar niet uitgevoerd; HEMS
+    # houdt de state vast en probeert het opnieuw.
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert actual[0] is False
+    assert runtime._plug_hold_states["plug"].attempts == 1
+
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert actual[0] is True
+    assert calls == [0.0, 1.0, 1.0]
+
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert runtime._plug_hold_states == {}
+    assert not (tmp_path / "plug_holds.json").exists()
+
+
+async def test_plug_hold_restores_after_restart(tmp_path, monkeypatch) -> None:
+    first = make_runtime(tmp_path)
+    _install_plug(first, initial_on=True)
+    actual = [True]
+    calls: list[float] = []
+    _capture_plug_commands(first, monkeypatch, actual, calls)
+    await first._apply_plug_holds(TaskOverrides(plug_holds={"plug": False}))
+    assert actual[0] is False
+    assert (tmp_path / "plug_holds.json").exists()
+
+    # Nieuwe runtime alsof de app opnieuw is gestart. De taak geldt niet meer;
+    # de vastgehouden uit-stand moet alsnog naar aan worden hersteld.
+    second = make_runtime(tmp_path)
+    _install_plug(second, initial_on=False)
+    assert "plug" in second._plug_hold_states
+    calls.clear()
+    _capture_plug_commands(second, monkeypatch, actual, calls)
+    await second._apply_plug_holds(TaskOverrides())
+    assert calls == [1.0]
+    assert actual[0] is True
+    await second._apply_plug_holds(TaskOverrides())
+    assert second._plug_hold_states == {}
+    assert not (tmp_path / "plug_holds.json").exists()
+
+
+async def test_plug_hold_off_restores_to_on_even_when_initially_off(tmp_path, monkeypatch) -> None:
+    runtime = make_runtime(tmp_path)
+    _install_plug(runtime, initial_on=False)
+    actual = [False]
+    calls: list[float] = []
+    _capture_plug_commands(runtime, monkeypatch, actual, calls)
+
+    await runtime._apply_plug_holds(TaskOverrides(plug_holds={"plug": False}))
+    assert calls == []
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert actual[0] is True
+    assert calls == [1.0]
+
+
+async def test_plug_hold_on_restores_previous_off_state(tmp_path, monkeypatch) -> None:
+    runtime = make_runtime(tmp_path)
+    _install_plug(runtime, initial_on=False)
+    actual = [False]
+    calls: list[float] = []
+    _capture_plug_commands(runtime, monkeypatch, actual, calls)
+
+    await runtime._apply_plug_holds(TaskOverrides(plug_holds={"plug": True}))
+    assert actual[0] is True
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert actual[0] is False
+    assert calls == [1.0, 0.0]
