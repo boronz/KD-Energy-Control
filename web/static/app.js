@@ -316,7 +316,7 @@ function initNav() {
       hideLogin();
       await boot();
     } catch (error) {
-      $("#loginError").classList.remove("hidden");
+      $("#loginError")?.classList.remove("hidden");
     }
   });
 }
@@ -7738,6 +7738,8 @@ function renderTaskEditor() {
     return;
   }
   const activate = state.tasks.editorNew || !draft.enabled;
+  const rootAddBlocked = draft.kind === "event"
+    && draft.nodes.some((node) => taskSpec(node.type)?.kind === "trigger");
   if (saveBtn) {
     saveBtn.textContent = activate ? "Activeren" : "Opslaan";
     saveBtn.disabled = state.role !== "admin";
@@ -7754,7 +7756,7 @@ function renderTaskEditor() {
   host.innerHTML = `
     <div class="task-editor">
       <div class="task-canvas-toolbar">
-        <button class="secondary-btn compact" type="button" data-canvas-add="root">+ Kaart toevoegen</button>
+        <button class="secondary-btn compact" type="button" data-canvas-add="root" ${rootAddBlocked ? 'disabled title="Een gebeurtenis heeft al een Als-kaart; voeg kaarten toe via een uitgang."' : ""}>+ Kaart toevoegen</button>
         <span class="task-canvas-hint">Sleep kaarten · klik op een poort om te verbinden · klik op een kaart om in te stellen</span>
         <span class="task-canvas-hint-mobile">Sleep om te pannen · tik op een poort om te vertakken</span>
       </div>
@@ -8282,9 +8284,30 @@ function pruneTaskNodes() {
 }
 
 function onEditorClick(event) {
+  const add = event.target.closest("[data-canvas-add]");
+  if (add) {
+    state.tasks.suppressClick = false;
+    openTaskPicker("root");
+    return;
+  }
+  const zoom = event.target.closest("[data-canvas-zoom]");
+  if (zoom) {
+    state.tasks.suppressClick = false;
+    const canvas = $("#taskCanvas");
+    if (zoom.dataset.canvasZoom === "fit") {
+      fitTaskCanvas();
+    } else {
+      const factor = zoom.dataset.canvasZoom === "in" ? 1.15 : 0.87;
+      zoomTaskCanvas(factor, canvas ? canvas.clientWidth / 2 : 0, canvas ? canvas.clientHeight / 2 : 0);
+    }
+    return;
+  }
   if (state.tasks.suppressClick) {
     state.tasks.suppressClick = false;
-    return;
+    // Alleen de synthetische klik binnen het canvas (na een poort- of
+    // verbindingsactie) onderdrukken; knoppen in de toolbar moeten altijd
+    // blijven werken.
+    if (event.target.closest("#taskCanvas")) return;
   }
   const edgeHit = event.target.closest("[data-edge-index]");
   if (edgeHit) {
@@ -8303,19 +8326,6 @@ function onEditorClick(event) {
       return;
     }
     openTaskPicker("port", port.dataset.portSource, port.dataset.port);
-    return;
-  }
-  const add = event.target.closest("[data-canvas-add]");
-  if (add) { openTaskPicker("root"); return; }
-  const zoom = event.target.closest("[data-canvas-zoom]");
-  if (zoom) {
-    const canvas = $("#taskCanvas");
-    if (zoom.dataset.canvasZoom === "fit") {
-      fitTaskCanvas();
-    } else {
-      const factor = zoom.dataset.canvasZoom === "in" ? 1.15 : 0.87;
-      zoomTaskCanvas(factor, canvas ? canvas.clientWidth / 2 : 0, canvas ? canvas.clientHeight / 2 : 0);
-    }
     return;
   }
   const duplicate = event.target.closest("[data-node-duplicate]");

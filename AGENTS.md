@@ -111,10 +111,17 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-21**, versie **1.171.0**.
+Laatst bijgewerkt: **2026-12-21**, versie **1.171.1**.
 
 ### Afgerond
 
+- **Taken-popupfix** in 1.171.1: de ontbrekende sluitende `</div>` van de
+  loginmodal is hersteld, zodat `#taskPickerModal` en `#taskResultModal` weer
+  direct onder `body` staan en zichtbaar kunnen worden. De
+  `suppressClick`-afhandeling is beperkt tot clicks binnen het canvas, zodat
+  “+ Kaart toevoegen” en zoomknoppen niet worden ingeslikt. Het
+  login-foutmeldingselement is teruggezet en de root-knop is uitgeschakeld
+  wanneer een gebeurtenis al een Als-kaart heeft.
 - **DLB alleen voor EV en batterij** in 1.171.0: normale DLB en
   noodafschakeling schakelen geen stekkers of warmtepompen meer. Gebruikers
   doen dat per apparaat via Taken, met de nieuwe voorwaarden

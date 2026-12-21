@@ -138,3 +138,49 @@ def test_home_assistant_entity_mapping_is_manually_selectable() -> None:
     assert '["ha_entity", "homeassistant"].includes(setup.plugin?.id)' in js
     assert "runSetupDiscovery({ silent: true, preserveMapping: true })" in js
     assert 'const preferredKind = ["grid_meter", "ev_charger", "heat_pump", "smart_plug"]' in js
+
+
+def test_task_modals_are_not_nested_inside_login_modal() -> None:
+    """De loginmodal mag de Taken-popups niet verbergen via een ontbrekende div."""
+
+    from html.parser import HTMLParser
+
+    class ParentParser(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stack: list[tuple[str, str, str]] = []
+            self.parents: dict[str, list[str]] = {}
+            self.ids: set[str] = set()
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            data = dict(attrs)
+            identifier = data.get("id") or ""
+            if identifier:
+                self.parents[identifier] = [f"{name}#{item or ''}" for name, item, _ in self.stack]
+                self.ids.add(identifier)
+            if tag not in {"input", "br", "img", "meta", "link", "hr", "path"}:
+                self.stack.append((tag, identifier, data.get("class") or ""))
+
+        def handle_endtag(self, tag: str) -> None:
+            for index in range(len(self.stack) - 1, -1, -1):
+                if self.stack[index][0] == tag:
+                    del self.stack[index:]
+                    break
+
+    parser = ParentParser()
+    parser.feed(_index())
+    for identifier in ("loginModal", "taskPickerModal", "taskResultModal"):
+        assert parser.parents[identifier] == ["html#", "body#"]
+        assert identifier in parser.ids
+    assert "loginError" in parser.ids
+
+
+def test_task_add_button_is_not_swallowed_by_connection_suppression() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    start = js.index("function onEditorClick(event)")
+    end = js.index("\nfunction ", start + 10)
+    editor = js[start:end]
+    assert editor.index('data-canvas-add') < editor.index("state.tasks.suppressClick")
+    assert 'if (event.target.closest("#taskCanvas")) return;' in editor
+    assert "const rootAddBlocked = draft.kind === \"event\"" in js
+    assert 'disabled title="Een gebeurtenis heeft al een Als-kaart' in js
