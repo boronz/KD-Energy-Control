@@ -122,6 +122,10 @@ Laatst bijgewerkt: **2026-12-21**, versie **1.171.1**.
   “+ Kaart toevoegen” en zoomknoppen niet worden ingeslikt. Het
   login-foutmeldingselement is teruggezet en de root-knop is uitgeschakeld
   wanneer een gebeurtenis al een Als-kaart heeft.
+- **Risicogestuurde teststrategie** in 1.171.1 (goedgekeurd): de volledige
+  pytest-suite draait lokaal alleen bij grote of risicovolle wijzigingen en
+  release-PR's; kleine wijzigingen volstaan met gerichte tests en de CI-run
+  (die altijd ruff, mypy, volledige pytest, HA-sync en docker-smoke draait).
 - **DLB alleen voor EV en batterij** in 1.171.0: normale DLB en
   noodafschakeling schakelen geen stekkers of warmtepompen meer. Gebruikers
   doen dat per apparaat via Taken, met de nieuwe voorwaarden
@@ -649,19 +653,39 @@ docs/             detaildocumentatie
 ha-app/           Home Assistant App-bron
 ```
 
-## 5. Veelgebruikte checks
+## 5. Checks en teststrategie
+
+De volledige testsuite is een vangnet, geen verplichte lokale stap bij elke
+kleine wijziging. CI draait bij elke push en pull request altijd de volledige
+controle: `ruff`, `mypy`, `pytest`, HA-App-sync en docker-smoke.
+
+**Altijd lokaal na een wijziging:**
 
 ```bash
-uv sync --extra dev
 uv run ruff check hems tests
 uv run mypy hems
-uv run pytest
+uv run pytest tests/test_<onderdeel>.py -q   # gerichte test(en) voor het gewijzigde onderdeel
 node --check web/static/app.js
-./scripts/sync_ha_app_src.sh
-./scripts/sync_ha_app_src.sh --check
 ```
 
-Bij wijzigingen in de HA App-bron altijd:
+`mypy` alleen bij Python-wijzigingen, `node --check` alleen bij
+JavaScript-wijzigingen.
+
+**Volledige suite lokaal (`uv run pytest -q`) bij:**
+
+- wijzigingen in de veiligheidslaag (`safety.py`, `engine.py`), netmeter/manager,
+  planner/optimizer, configuratie of migraties, Taken-evaluatie,
+  adapters/plugins, API/authenticatie of opslag;
+- wijzigingen over meerdere modules of dependency-/versiewijzigingen;
+- een release-PR naar `main`.
+
+**Kleine wijzigingen** — documentatie, CHANGELOG, CSS/HTML/UI-copy of een losse
+bugfix in één module zonder veiligheidsimpact — zijn af met de gerichte tests
+en de CI-run. Faalt CI, reproduceer de fout dan lokaal. Bij twijfel: behandel de
+wijziging als groot of overleg.
+
+**HA App-bron:** bij wijzigingen in `hems/`, `web/`, `pyproject.toml`,
+`uv.lock` of `README.md` altijd synchroniseren en controleren:
 
 ```bash
 ./scripts/sync_ha_app_src.sh
@@ -700,7 +724,8 @@ Bij iedere wijziging:
    een fase of een belangrijke beperking verandert. Wijzig spelregels alleen
    na expliciete goedkeuring.
 6. Werk `CHANGELOG.md` bij en verhoog de versie volgens het bestaande beleid.
-7. Draai de checks.
+7. Draai de relevante checks volgens §5; draai de volledige suite lokaal alleen
+   bij grote of risicovolle wijzigingen.
 8. Synchroniseer `ha-app/src` en controleer de diff.
 
 ### Automatische planstatus, regels alleen na goedkeuring
@@ -724,7 +749,8 @@ Een taak is pas klaar als:
 
 - [ ] de gevraagde functionaliteit werkt;
 - [ ] veiligheidsgedrag expliciet is overdacht;
-- [ ] tests en checks groen zijn;
+- [ ] relevante tests en checks groen zijn; volledige suite groen in CI
+  (lokaal bij grote wijzigingen);
 - [ ] README/docs zijn bijgewerkt;
 - [ ] de planstatus in `AGENTS.md` is automatisch bijgewerkt;
 - [ ] een wijziging aan de spelregels is voorgelegd en goedgekeurd;
