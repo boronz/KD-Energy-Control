@@ -3,6 +3,22 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.171.1] — 2026-12-21
+
+### Opgelost
+
+- **Taken: “Kaart toevoegen” opent weer betrouwbaar de kaartenlijst.** In de
+  loginmodal ontbrak een sluitende `</div>`, waardoor de kaartkiezer en het
+  uitlegvenster in de verborgen loginmodal stonden en niet zichtbaar konden
+  worden. De modalstructuur is hersteld; ook het login-foutmeldingselement is
+  teruggezet.
+- **Eerste klik na een poortactie wordt niet meer ingeslikt.** De
+  `suppressClick`-afhandeling gold voor de hele Taken-pagina; daardoor kon een
+  snelle klik op “+ Kaart toevoegen” of een zoomknop verloren gaan. Alleen de
+  synthetische klik binnen het canvas wordt nu onderdrukt.
+- **Gebeurtenistaak met bestaande Als-kaart:** de knop “+ Kaart toevoegen” is
+  dan uitgeschakeld met uitleg; nieuwe kaarten voeg je via een uitgang toe.
+
 ## [1.171.0] — 2026-12-21
 
 ### Gewijzigd
