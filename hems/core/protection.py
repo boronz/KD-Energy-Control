@@ -146,7 +146,7 @@ def dlb_start_a(config: Any) -> float:
 
 
 def emergency_cutoff_a(config: Any) -> float:
-    """Fasecurrent waarbij alle aanstuurbare verbruikers naar 0 gaan."""
+    """Fasecurrent waarbij de noodafschakeling EV en batterij op 0 zet."""
 
     safety = getattr(config, "safety", None)
     configured = getattr(safety, "emergency_cutoff_a", None) if safety is not None else None

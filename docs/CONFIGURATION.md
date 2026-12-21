@@ -179,7 +179,7 @@ De DLB-drempels staan onder `safety`, niet onder `grid`. Standaard:
 | `emergency_release_margin_a` | Marge onder de cutoff voordat herstel begint. |
 | `emergency_release_s` | Wachttijd onder de release-drempel; verdubbelt na een nieuwe noodafschakeling. |
 | `recovery_backoff_max_s` | Maximale verdubbeling van de herstelwachttijd. |
-| `recovery_loads_stable_s` | Stabiliteitstijd voor warmtepomp/stekkers na herstel. |
+| `recovery_loads_stable_s` | Niet meer gebruikt sinds 1.171.0 (DLB schakelt geen warmtepomp/stekkers meer); blijft voor compatibiliteit in de configuratie. |
 | `recovery_ev_min_s` | Stabiliteitstijd voor de EV op minimumstroom. |
 | `recovery_ev_step_a` / `recovery_ev_step_s` | Ramp van de EV na herstel. |
 | `watchdog_enabled` | Schakelt de bewaking van de veiligheidslus in. |

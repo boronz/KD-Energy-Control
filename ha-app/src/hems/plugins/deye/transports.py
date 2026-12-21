@@ -179,11 +179,13 @@ class ModbusTcpTransport(DeyeTransport):
         port: int = 502,
         unit_id: int = 1,
         timeout_s: float = 3.0,
+        read_retries: int = 2,
     ) -> None:
         self.host = host
         self.port = port
         self.unit_id = unit_id
         self.timeout_s = max(0.5, float(timeout_s))
+        self.read_retries = max(1, int(read_retries))
         self._client: Any = None
 
     async def start(self) -> None:
@@ -217,20 +219,29 @@ class ModbusTcpTransport(DeyeTransport):
             raise DeyeTransportError("Modbus-transport is niet gestart")
         if not 0 <= address <= 65535 or not 1 <= count <= 125:
             raise DeyeTransportError(f"ongeldig registerbereik {address}+{count}")
-        try:
-            result = await asyncio.wait_for(
-                self._client.read_holding_registers(
-                    address, count=count, device_id=self.unit_id
-                ),
-                timeout=self.timeout_s,
-            )
-        except TimeoutError as exc:
-            raise DeyeTransportError(f"Modbus lezen van {address} time-out") from exc
-        except Exception as exc:
-            raise DeyeTransportError(f"Modbus lezen van {address} mislukt: {exc}") from exc
-        if result.isError():
-            raise DeyeTransportError(f"Modbus lezen van {address} mislukt: {result}")
-        return [int(value) for value in result.registers]
+        last_error: DeyeTransportError | None = None
+        for attempt in range(1, self.read_retries + 1):
+            try:
+                result = await asyncio.wait_for(
+                    self._client.read_holding_registers(
+                        address, count=count, device_id=self.unit_id
+                    ),
+                    timeout=self.timeout_s,
+                )
+            except TimeoutError as exc:
+                last_error = DeyeTransportError(f"Modbus lezen van {address} time-out")
+                last_error.__cause__ = exc
+            except Exception as exc:
+                last_error = DeyeTransportError(f"Modbus lezen van {address} mislukt: {exc}")
+                last_error.__cause__ = exc
+            else:
+                if not result.isError():
+                    return [int(value) for value in result.registers]
+                last_error = DeyeTransportError(f"Modbus lezen van {address} mislukt: {result}")
+            if attempt < self.read_retries:
+                await asyncio.sleep(0.15)
+        assert last_error is not None
+        raise last_error
 
     async def write_registers(self, address: int, values: list[int]) -> None:
         if self._client is None:

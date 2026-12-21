@@ -81,6 +81,7 @@ class TaskCapabilities(DomainModel):
     heat_pump: bool = False
     plan: bool = True
     prices: bool = True
+    heat_pump_control: bool = False
 
 
 def _option(value: str, label: str) -> CardOption:
@@ -271,6 +272,7 @@ def _catalog() -> list[CardSpec]:
             type="dlb_active",
             kind=CardKind.TRIGGER,
             label="Zekeringbewaking grijpt in",
+            description="Vuur wanneer de DLB actief wordt (vanaf de DLB-drempel, inclusief noodafschakeling).",
             task_kinds=[TaskKind.EVENT],
         ),
         # -- gebeurtenissen: tijd -------------------------------------------
@@ -423,6 +425,28 @@ def _catalog() -> list[CardSpec]:
             args=[_number("a", "Stroom", unit="A", minimum=0, maximum=100, default=20)],
         ),
         CardSpec(
+            type="grid_dlb_active",
+            kind=CardKind.CONDITION,
+            label="Zekeringbewaking is actief",
+            description=(
+                "Waar zolang de DLB actief is (vanaf de DLB-drempel, inclusief "
+                "noodafschakeling). Standaard schakelt de DLB zelf geen stekkers "
+                "of warmtepomp; gebruik deze voorwaarde in een taak om dat zelf te doen."
+            ),
+            supports_for=True,
+        ),
+        CardSpec(
+            type="grid_emergency_active",
+            kind=CardKind.CONDITION,
+            label="Noodafschakeling is actief",
+            description=(
+                "Waar tijdens de noodafschakeling en het herstel daarvan. Gebruik "
+                "deze voorwaarde om een apparaat alleen bij de harde noodgrens uit "
+                "te schakelen; daarna herstelt de taak de stand automatisch."
+            ),
+            supports_for=True,
+        ),
+        CardSpec(
             type="grid_headroom_below",
             kind=CardKind.CONDITION,
             label="Zekeringruimte is kleiner dan",
@@ -553,7 +577,12 @@ def _catalog() -> list[CardSpec]:
             type="hp_set_on",
             kind=CardKind.ACTION,
             effect=CardEffect.SUSTAINED,
-            label="Warmtepomp",
+            label="Warmtepomp aan / uit",
+            description=(
+                "Zolang de taak geldt, staat de warmtepomp in de gekozen stand; "
+                "vervalt de voorwaarde, dan herstelt HEMS de stand. Alleen "
+                "beschikbaar als de warmtepomp schakelbaar is."
+            ),
             requires_asset=AssetKind.HEAT_PUMP,
             task_kinds=[TaskKind.POLICY],
             args=[_enum("on", "Stand", [_option("on", "Aan"), _option("off", "Uit")], "on")],
@@ -681,6 +710,8 @@ def get_card(card_type: str) -> CardSpec | None:
 
 def is_available(spec: CardSpec, capabilities: TaskCapabilities) -> bool:
     """Bepaal of een kaart zinvol is voor deze installatie."""
+    if spec.type == "hp_set_on":
+        return capabilities.heat_pump_control
     present = {
         AssetKind.EV_CHARGER: capabilities.ev,
         AssetKind.BATTERY: capabilities.battery,

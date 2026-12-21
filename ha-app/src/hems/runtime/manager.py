@@ -20,10 +20,16 @@ from ..core.domain import (
     DeviceHealth,
     MeterReading,
 )
-from ..core.timeutil import UTC
+from ..core.timeutil import UTC, ensure_utc
 from ..plugins.registry import build_adapters
 
 logger = logging.getLogger(__name__)
+
+#: Een netmeter die langer dan deze tijd niet is bijgewerkt, is niet leidend.
+METER_FRESHNESS_S = 10.0
+#: Een andere meter die meer dan dit aantal ampère hoger meet, wint als
+#: conservatieve beveiligingswaarde (bijvoorbeeld bij een afwijkende Deye-CT).
+METER_CURRENT_SANITY_A = 2.0
 
 
 @dataclass(slots=True)
@@ -32,6 +38,81 @@ class AggregatedSnapshot:
     meter: MeterReading | None = None
     warnings: list[str] = field(default_factory=list)
     health: dict[str, str] = field(default_factory=dict)
+
+
+def _meter_max_current(meter: MeterReading) -> float:
+    return max(
+        float(value or 0.0)
+        for value in (meter.current_l1_a, meter.current_l2_a, meter.current_l3_a)
+    )
+
+
+def _meter_net_w(meter: MeterReading) -> float:
+    return float(meter.power_import_w) - float(meter.power_export_w)
+
+
+def select_meter(
+    candidates: list[tuple[int, str, MeterReading]],
+    now: datetime,
+) -> tuple[MeterReading | None, list[str]]:
+    """Kies de primaire netmeter met fallback en conservatieve kruiscontrole.
+
+    Een externe P1-meter is de voorkeursbron. Als die ontbreekt of verouderd
+    is, valt de selectie terug op de eerstvolgende verse meter (bijvoorbeeld
+    de Deye-CT). Meet een andere verse meter substantieel hoger, dan wordt die
+    conservatieve waarde gebruikt en verschijnt een waarschuwing.
+    """
+
+    if not candidates:
+        return None, []
+    enriched = []
+    for priority, adapter_id, meter in candidates:
+        stamp = ensure_utc(meter.received_ts or meter.ts)
+        age_s = max(0.0, (now - stamp).total_seconds())
+        enriched.append((priority, adapter_id, meter, age_s))
+    fresh = [item for item in enriched if item[3] <= METER_FRESHNESS_S]
+    warnings: list[str] = []
+    if not fresh:
+        pool = sorted(enriched, key=lambda item: item[0], reverse=True)
+        warnings.append(
+            "Geen verse netmeting beschikbaar; beveiliging wacht op een nieuwe meting."
+        )
+        return pool[0][2], warnings
+
+    fresh_sorted = sorted(fresh, key=lambda item: item[0], reverse=True)
+    baseline = fresh_sorted[0]
+    primary = baseline
+    for priority, adapter_id, _meter, _age in sorted(
+        enriched, key=lambda item: item[0], reverse=True
+    ):
+        if priority > baseline[0]:
+            warnings.append(
+                f"Netmeter {adapter_id} is verouderd; {baseline[1]} wordt gebruikt."
+            )
+            break
+
+    highest_current = max(fresh_sorted, key=lambda item: _meter_max_current(item[2]))
+    if _meter_max_current(highest_current[2]) > _meter_max_current(baseline[2]) + METER_CURRENT_SANITY_A:
+        warnings.append(
+            f"Netmeters verschillen: {highest_current[1]} meet "
+            f"{_meter_max_current(highest_current[2]):.1f} A, {baseline[1]} "
+            f"{_meter_max_current(baseline[2]):.1f} A; {highest_current[1]} wordt "
+            "als conservatieve beveiligingswaarde gebruikt."
+        )
+        primary = highest_current
+
+    for _priority, adapter_id, meter, _age in fresh_sorted:
+        if adapter_id == primary[1]:
+            continue
+        primary_w = _meter_net_w(primary[2])
+        other_w = _meter_net_w(meter)
+        tolerance = max(500.0, 0.2 * max(abs(primary_w), abs(other_w)))
+        if abs(primary_w - other_w) > tolerance:
+            warnings.append(
+                f"Netmeters verschillen in vermogen: {primary[1]} {primary_w:.0f} W, "
+                f"{adapter_id} {other_w:.0f} W."
+            )
+    return primary[2], warnings
 
 
 class AdapterManager:
@@ -115,7 +196,7 @@ class AdapterManager:
             return_exceptions=True,
         )
         aggregated = AggregatedSnapshot()
-        meter_priority = -1
+        meter_candidates: list[tuple[int, str, MeterReading]] = []
         for (adapter_id, adapter), result in zip(ordered, results, strict=True):
             aggregated.health[adapter_id] = adapter.health().value
             if isinstance(result, BaseException):
@@ -124,9 +205,10 @@ class AdapterManager:
             snapshot: AdapterSnapshot = result
             aggregated.states.extend(snapshot.states)
             aggregated.warnings.extend(snapshot.warnings)
-            if snapshot.meter is not None and adapter.meter_priority >= meter_priority:
-                aggregated.meter = snapshot.meter
-                meter_priority = adapter.meter_priority
+            if snapshot.meter is not None:
+                meter_candidates.append((adapter.meter_priority, adapter_id, snapshot.meter))
+        aggregated.meter, meter_warnings = select_meter(meter_candidates, datetime.now(UTC))
+        aggregated.warnings.extend(meter_warnings)
         return aggregated
 
     async def apply(self, command: ControlCommand, timeout_s: float = 10.0) -> CommandResult:

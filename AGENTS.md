@@ -111,10 +111,23 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-19**, versie **1.170.0**.
+Laatst bijgewerkt: **2026-12-21**, versie **1.171.0**.
 
 ### Afgerond
 
+- **DLB alleen voor EV en batterij** in 1.171.0: normale DLB en
+  noodafschakeling schakelen geen stekkers of warmtepompen meer. Gebruikers
+  doen dat per apparaat via Taken, met de nieuwe voorwaarden
+  `Zekeringbewaking is actief` (`grid_dlb_active`) en `Noodafschakeling is
+  actief` (`grid_emergency_active`). De bestaande warmtepomp-node
+  (`hp_set_on`) is capability-bewust en herstelt via dezelfde hold- en
+  verificatieadministratie als stekkers; alleen-lezen warmtepompen zoals de
+  Sparrow blijven onbeschikbaar. De P1-meter is primaire netmeter met de
+  Deye-CT als fallback/kruiscontrole; Deye Modbus-leesfouten worden één keer
+  herhaald. De batterij-hoofdruimteregeling onderdrukt de EV-verlaging niet
+  meer bij een geblokkeerde batterijopdracht. Taken mogen tijdens een
+  noodfase stekkers en de warmtepomp schakelen. De netmeter-fasevolgorde van
+  P1 en Deye-CT is gecontroleerd (P1 leidend; Deye-CT fallback).
 - **Taak- en HA-mappingfixes** in 1.170.0: `Laadmoment actief` heeft een
   release-grace van 2 minuten, zodat korte dips in batterijvermogen of
   EV-status geen uit/aan-fladdering veroorzaken. Een vastgehouden stekker

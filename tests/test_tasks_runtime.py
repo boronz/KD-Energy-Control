@@ -581,3 +581,77 @@ async def test_plug_hold_on_restores_previous_off_state(tmp_path, monkeypatch) -
     await runtime._apply_plug_holds(TaskOverrides())
     assert actual[0] is False
     assert calls == [1.0, 0.0]
+
+
+async def test_heat_pump_hold_restores_and_is_controllable_only_with_capability(
+    tmp_path, monkeypatch
+) -> None:
+    runtime = make_runtime(tmp_path)
+    runtime.config.heat_pump.enabled = True
+    runtime.config.assets = [
+        AssetConfig(
+            id="heat_pump",
+            name="WP",
+            kind=AssetKind.HEAT_PUMP,
+            adapter="ha",
+            capabilities=[Capability.SET_ON_OFF],
+        )
+    ]
+    runtime.house.assets = [
+        AssetState(asset_id="heat_pump", kind=AssetKind.HEAT_PUMP, online=True, extra={"on": True})
+    ]
+    actual = [True]
+    calls: list[tuple[str, float]] = []
+
+    async def fake_apply(command):
+        calls.append((command.asset_id, float(command.value or 0.0)))
+        actual[0] = bool(command.value)
+        runtime.house.assets = [
+            AssetState(
+                asset_id="heat_pump",
+                kind=AssetKind.HEAT_PUMP,
+                online=True,
+                extra={"on": actual[0]},
+            )
+        ]
+        return CommandResult(
+            asset_id=command.asset_id,
+            command_id="test",
+            ok=True,
+            applied=True,
+            message="ok",
+        )
+
+    def fake_log(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(runtime, "_apply_control", fake_apply)
+    monkeypatch.setattr(runtime.store, "log_command", fake_log)
+    monkeypatch.setattr(runtime.gate, "allow", lambda *args, **kwargs: True)
+
+    await runtime._apply_plug_holds(TaskOverrides(hp_on=False))
+    assert actual[0] is False
+    assert calls == [("heat_pump", 0.0)]
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert actual[0] is True
+    await runtime._apply_plug_holds(TaskOverrides())
+    assert runtime._plug_hold_states == {}
+
+
+async def test_plug_hold_is_applied_during_safety_emergency(tmp_path, monkeypatch) -> None:
+    from hems.runtime.tasks_engine import TasksTick
+
+    runtime = make_runtime(tmp_path)
+    _install_plug(runtime, initial_on=True)
+    actual = [True]
+    calls: list[float] = []
+    _capture_plug_commands(runtime, monkeypatch, actual, calls)
+    runtime.safety_status = runtime.safety_status.model_copy(
+        update={"emergency_active": True}
+    )
+    runtime.tasks.step.overrides = TaskOverrides(plug_holds={"plug": False})
+
+    await runtime._apply_tasks_tick(TasksTick())
+
+    assert actual[0] is False
+    assert calls == [0.0]

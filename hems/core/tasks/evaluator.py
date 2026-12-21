@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from ..domain import AssetConfig, AssetKind
+from ..domain import AssetConfig, AssetKind, Capability
 from ..timeutil import UTC
 from .cards import TaskCapabilities, get_card, parse_task_time
 from .context import TaskContext
@@ -764,11 +764,19 @@ def task_capabilities(
     ev: bool,
     battery: bool,
     heat_pump: bool,
+    heat_pump_control: bool = False,
 ) -> TaskCapabilities:
     return TaskCapabilities(
         ev=ev or any(asset.kind is AssetKind.EV_CHARGER and asset.enabled for asset in assets),
         battery=battery or any(asset.kind is AssetKind.BATTERY and asset.enabled for asset in assets),
         heat_pump=heat_pump or any(asset.kind is AssetKind.HEAT_PUMP and asset.enabled for asset in assets),
+        heat_pump_control=heat_pump_control
+        or any(
+            asset.kind is AssetKind.HEAT_PUMP
+            and asset.enabled
+            and Capability.SET_ON_OFF in asset.capabilities
+            for asset in assets
+        ),
     )
 
 

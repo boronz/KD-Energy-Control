@@ -25,6 +25,10 @@ De wizard vraagt om:
 
 De Deye-CT mag alleen als netmeter worden gebruikt als hij direct na de
 hoofdzekering op L1/L2/L3 zit. Standaard blijft de P1 de netmeter.
+De Deye-CT is fallback en controle wanneer de P1 ontbreekt of verouderd is.
+Het Modbus TCP-transport herhaalt een mislukte leesactie één keer voordat de
+adapter als offline wordt gemarkeerd; dit voorkomt dat een losse time-out de
+batterijregeling onnodig laat wegvallen.
 
 ## Besturing
 
