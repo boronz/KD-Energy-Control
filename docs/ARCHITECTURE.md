@@ -30,9 +30,10 @@ adaptieve planner staat in [ADR-007](adr/ADR-007-adaptive-planner.md).
 
 1. **Adapters** lezen meter, PV, batterij, EV en warmtepomp. Ze normaliseren alles naar
    UTC, watt en kWh en rapporteren capabilities en health.
-2. De **veiligheidslus** leest elke seconde de P1-fasestromen. Bij overschrijding van de
-   ingestelde DLB-drempel verlaagt zij de EV-laadstroom, schakelt niet-kritieke lasten uit en
-   gebruikt als laatste redmiddel de batterij. Zij wacht nooit op de solver.
+2. De **veiligheidslus** leest elke seconde de P1-fasestromen (met de Deye-CT als
+   fallback en controle). Bij overschrijding van de ingestelde DLB-drempel verlaagt zij
+   de EV-laadstroom en daarna de batterij. Stekkers en warmtepompen worden niet
+   automatisch geschakeld; dat gebeurt alleen via Taken. Zij wacht nooit op de solver.
 3. De **MPC-lus** verse prijzen en, indien beschikbaar, voorspellingen, bouwt
    `OptimizationInput` en lost het MILP op in een thread. Alleen de eerste
    tijdstap wordt geschreven; de rest is plan. Zonder forecast gebruikt de
@@ -194,24 +195,26 @@ zekeringgrens blijft altijd leidend.
 
 ## Veiligheid en besturing
 
-De veiligheidslus draait elke seconde en gebruikt uitsluitend de actuele P1-meting en het
-laatste plan:
+De veiligheidslus draait elke seconde en gebruikt de actuele netmeting (P1 primair,
+Deye-CT fallback/kruiscontrole) en het laatste plan:
 
 1. hoogste fasecurrent boven `safety.dlb_start_a` (standaard 25,5 A bij 3×25 A)
    → EV-stroom verlagen; bij een te grote verlaging eerst naar de
    minimumlaadstroom (6 A) en pas na de grace-tijd naar 0 A;
-2. nog te hoog → slimme stekkers/warmtepomp uitschakelen;
-3. nog te hoog → batterij laten ontladen (binnen reserve-SoC);
-4. anders geleidelijk herstellen richting het kwartierplan.
+2. nog te hoog → batterijlaadstroom verlagen; een batterij die ontlaadt blijft
+   ontladen binnen de reserve-SoC;
+3. anders geleidelijk herstellen richting het kwartierplan.
 
 Boven `safety.emergency_cutoff_a` (standaard 27 A) volgt **noodafschakeling**:
-alle aanstuurbare verbruikers gaan naar 0, behalve een accu die ontlaadt. Het
-herstel start onder `emergency_cutoff_a − emergency_release_margin_a`, wacht
-`emergency_release_s` en bouwt daarna gefaseerd op: eerst warmtepomp en
-stekkers, na `recovery_loads_stable_s` de EV op minimum, en na
-`recovery_ev_min_s` de EV-ramp met `recovery_ev_step_a` per
-`recovery_ev_step_s`. De batterij volgt daarna de normale regeling. Een
-verouderde CT-meting schakelt nieuwe ingrepen uit.
+alleen EV en batterij gaan naar 0; een accu die ontlaadt blijft ontladen.
+Stekkers en warmtepompen worden niet automatisch geschakeld; gebruikers kunnen
+daarvoor in Taken de voorwaarden `Noodafschakeling is actief` of
+`Zekeringbewaking is actief` gebruiken. Het herstel start onder
+`emergency_cutoff_a − emergency_release_margin_a`, wacht `emergency_release_s`
+en bouwt daarna gefaseerd op: de EV op minimum en na `recovery_ev_min_s` de
+EV-ramp met `recovery_ev_step_a` per `recovery_ev_step_s`. De batterij volgt
+daarna de normale regeling. Blijft de fasecurrent na EV- en batterijmaatregelen
+hoog, dan waarschuwt HEMS. Een verouderde meting schakelt nieuwe ingrepen uit.
 
 Bij meerdere batterijen is de ontlaadstap fasebewust: de lus kiest alleen de units op de
 overbelaste fase, rekent met 230 V per enkelfase-unit en laat units op andere fasen
@@ -224,6 +227,23 @@ fasecurrenten. Is de EV in het huidige kwartier lager aan het laden dan gepland,
 dan mag de batterij de ongebruikte ruimte benutten. Bij een dreigende
 faseoverschrijding wordt eerst de batterijlaadstroom verlaagd en pas daarna de
 EV door DLB teruggeschroefd. De veiligheidslus blijft de harde grens.
+
+### Netmeterkeuze en fallback
+
+Een HomeWizard P1 (of andere externe P1-meter) is leidend boven een
+omvormer-CT. De P1 is onafhankelijk van de Deye Modbus-verbinding en levert
+fasecurrenten. De Deye-CT blijft beschikbaar als fallback wanneer de P1
+ontbreekt of langer dan 10 seconden niet is bijgewerkt. Zijn beide meters
+vers, dan wint de hoogste prioriteit (P1), behalve wanneer de andere meter meer
+dan 2 A hoger meet: die conservatieve waarde wordt dan gebruikt en er volgt een
+waarschuwing. Een verschil in totaalvermogen van meer dan 20% (minimaal 500 W)
+geeft eveneens een waarschuwing. Bij twee verouderde meters wacht de
+beveiliging en waarschuwt zij.
+
+De P1-fasevolgorde is leidend. In de praktijk kan de Deye-CT fasevolgorde
+geroteerd zijn; dat maakt voor de max-fasebewaking niet uit, maar bij gebruik
+van de Deye-CT als fallback moeten fasegebonden instellingen opnieuw worden
+gecontroleerd.
 
 `CommandGate` voorkomt onnodige schrijfacties: alleen bij gewijzigde waarde, buiten een
 dode band, met een minimuminterval en een maximum per uur. Dit beschermt EEPROM/flash van

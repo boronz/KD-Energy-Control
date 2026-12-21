@@ -174,6 +174,8 @@ installatie het bijbehorende onderdeel heeft.
 | Accu zit op de reserve | — |
 | Fasestroom is hoger dan | ampère, minimale duur |
 | Zekeringruimte is kleiner dan | ampère, minimale duur |
+| Zekeringbewaking is actief | DLB actief (vanaf de DLB-drempel, inclusief nood), minimale duur |
+| Noodafschakeling is actief | tijdens noodafschakeling en herstel, minimale duur |
 | Zonproductie is hoger dan | watt, minimale duur |
 | Planning zegt | auto laden, auto niet laden, accu laden, accu ontladen, afregelen |
 | Apparaat is online | apparaat |
@@ -198,7 +200,7 @@ het laden steeds aan en uit gaat.
 | Houd de accu op 0 W | aangehouden | — |
 | Stuur de accu naar vermogen | aangehouden | watt (positief laden, negatief ontladen) |
 | Accu mag niet ontladen | aangehouden | — |
-| Warmtepomp aan / uit | aangehouden | — |
+| Warmtepomp aan / uit | aangehouden | alleen bij een schakelbare warmtepomp; herstel na vervallen |
 | Houd apparaat uit of aan | aangehouden | stekker, stand; herstel na vervallen |
 | Accu mag de auto ondersteunen | planner | ja/nee |
 | Accu van het net laden | planner | ja/nee (alleen beperken) |
@@ -215,6 +217,31 @@ waarschuwing. De vastgehouden stand wordt over een herstart of
 configuratiewijziging heen bewaard, zodat de stekker niet onbedoeld uit blijft
 staan. Vervalt de taak, dan herstelt een uit-taak naar **aan** en een aan-taak
 naar de stand van vóór de taak (of uit als die onbekend was).
+
+**Warmtepomp aan / uit** werkt op dezelfde manier, maar is alleen beschikbaar
+als de geconfigureerde warmtepomp daadwerkelijk `SET_ON_OFF` ondersteunt. Een
+alleen-lezen warmtepomp (zoals de Sparrow P60) kan hiermee niet worden
+geschakeld; de node wordt dan niet aangeboden.
+
+### DLB, noodafschakeling en Taken
+
+De DLB en de noodafschakeling sturen sinds 1.171.0 **alleen EV en batterij**.
+Stekkers en warmtepompen worden nooit automatisch door de veiligheidslaag
+geschakeld. Wil je dat een apparaat bij netbelasting of nood wordt
+uitgeschakeld, maak dan een beleidstaak:
+
+- **Alleen bij de noodgrens**: voorwaarde **Noodafschakeling is actief** +
+  actie **Houd apparaat uit of aan** (of **Warmtepomp aan / uit**). Zodra de
+  noodfase en het herstel voorbij zijn, herstelt de taak de stand.
+- **Al vanaf de DLB-drempel**: voorwaarde **Zekeringbewaking is actief** +
+  dezelfde actie. Dit is een expliciete keuze per apparaat.
+- **Eigen drempel**: gebruik **Fasestroom is hoger dan** of
+  **Zekeringruimte is kleiner dan**.
+
+Een taak kiest één apparaat, dus per stekker of voor de warmtepomp is het een
+aparte opt-in. De Takenlus draait elke 5 seconden; de harde 1s-beveiliging
+blijft bij EV en batterij. Als de fasecurrent na EV- en batterijmaatregelen
+hoog blijft, waarschuwt HEMS en worden overige lasten niet stil geschakeld.
 
 ## Prioriteit, stapelen en conflicten
 

@@ -3,6 +3,61 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.171.0] — 2026-12-21
+
+### Gewijzigd
+
+- **DLB en noodafschakeling sturen alleen nog EV en batterij.** Slimme stekkers
+  en warmtepompen worden niet meer automatisch uitgeschakeld, ook niet bij de
+  harde noodgrens. De normale DLB verlaagt eerst de EV en daarna de batterij;
+  de noodfase zet alleen EV en batterij op 0. Blijft de fasecurrent daarna
+  hoog, dan verschijnt een waarschuwing dat overige lasten via Taken moeten
+  worden geschakeld.
+- **Nieuwe Taken-voorwaarden** `Zekeringbewaking is actief` (`grid_dlb_active`)
+  en `Noodafschakeling is actief` (`grid_emergency_active`). Gebruikers kunnen
+  per stekker of voor de warmtepomp een taak maken die alleen bij DLB of alleen
+  bij de noodgrens ingrijpt; de bestaande voorwaarden voor fasestroom en
+  zekeringruimte blijven bruikbaar. De bestaande trigger `dlb_active` blijft
+  voor gebeurtenistaken.
+- **Warmtepomp-node werkt alleen bij een schakelbare warmtepomp.** De bestaande
+  node `Warmtepomp aan / uit` (`hp_set_on`) is nu capability-bewust: hij wordt
+  alleen aangeboden en uitgevoerd als de warmtepomp `SET_ON_OFF` ondersteunt.
+  Een uit-taak herstelt de warmtepomp naar aan, een aan-taak naar de vorige
+  stand; dezelfde hold-administratie en verificatie als voor stekkers worden
+  gebruikt. Voor de alleen-lezen Sparrow blijft de node onbeschikbaar.
+- **P1-meter is leidend voor netstroom.** De HomeWizard P1 krijgt voorrang
+  boven de Deye-CT. De Deye-CT blijft als fallback en controle: ontbreekt de
+  P1 of is die verouderd, dan neemt HEMS de Deye-CT; meet een andere verse
+  meter meer dan 2 A hoger, dan wordt die conservatieve waarde gebruikt en
+  volgt een waarschuwing. Bij ontbrekende/verouderde metingen wacht de
+  beveiliging en waarschuwt zij.
+- **Deye Modbus-leesfouten zijn beter bestand tegen losse time-outs.** Het
+  Modbus TCP-transport herhaalt een mislukte leesactie één keer voordat de
+  adapter als offline wordt gemarkeerd. Dit voorkomt dat één time-out de
+  batterijregeling en Remote Mode onnodig laat wegvallen.
+
+### Opgelost
+
+- **Batterij-hoofdruimteregeling onderdrukt de EV-verlaging niet meer bij een
+  blokkade.** `_guard_battery_headroom()` geeft alleen nog `true` terug als de
+  batterijopdracht daadwerkelijk is aanvaard. Voorheen werden de
+  EV-verlagingen van de veiligheidslaag in dezelfde tik onderdrukt wanneer
+  safety de batterijopdracht blokkeerde.
+- **Taken mogen tijdens een noodfase stekkers en de warmtepomp schakelen.**
+  De eerdere blokkade waardoor `_apply_plug_holds()` tijdens
+  `emergency_active` werd overgeslagen is verwijderd; juist dan moet een
+  gebruikersTaak kunnen ingrijpen.
+- **Fasevolgorde P1 versus Deye-CT** is onderzocht: de totalen komen overeen,
+  maar de fasevolgorde is geroteerd. De P1 is daarom leidend; de Deye-CT blijft
+  fallback. Documentatie is bijgewerkt.
+
+### Tests
+
+- Nieuwe tests voor DLB/nood zonder stekker- of warmtepompcommando's, P1-selectie
+  met fallback en kruiscontrole, Deye-retry, de nieuwe Taken-voorwaarden,
+  warmtepomp-hold/herstel, noodtaak tijdens `emergency_active` en de
+  hoofdruimteregeling bij een geblokkeerde opdracht.
+
 ## [1.170.0] — 2026-12-19
 
 ### Opgelost

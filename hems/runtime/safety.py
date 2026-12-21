@@ -1,11 +1,11 @@
 """Snelle veiligheidsregelaar (Dynamic Load Balancing).
 
 Deze laag is bewust onafhankelijk van de optimizer. Elke seconde vergelijkt zij
-de hoogste fasecurrent van de P1-meter met de hoofdzekering en grijpt direct in
-op de EV-lader. Als dat niet genoeg is, worden niet-kritieke lasten geschakeld
-en pas als laatste redmiddel de batterij aangesproken. De optimizer plant in
-kwartieren; deze regelaar voorkomt dat een inductiekookplaat of waterkoker
-binnen een kwartier de zekering laat aanspreken.
+de hoogste fasecurrent van de netmeter met de hoofdzekering en grijpt direct in
+op de EV-lader en de batterij. Stekkers en warmtepompen worden niet meer
+automatisch geschakeld; gebruikers kunnen die via Taken laten uitschakelen.
+De optimizer plant in kwartieren; deze regelaar voorkomt dat de zekering
+binnen een kwartier aanspreekt.
 """
 
 from __future__ import annotations
@@ -60,7 +60,6 @@ class SafetyController:
         self._ev_restart_after_dlb = False
         self._saw_fresh_meter = False
         self._last_action = ""
-        self._shed: dict[str, datetime] = {}
         # Noodafschakeling en gefaseerd herstel.
         self._emergency_active = False
         self._emergency_since: datetime | None = None
@@ -70,8 +69,6 @@ class SafetyController:
         self._recovery_phase = ""
         self._recovery_phase_since: datetime | None = None
         self._recovery_wait_s = 0.0
-        self._pre_loads: dict[str, bool] = {}
-        self._pre_battery_charging = False
         self._ev_ramp_current = 0.0
         self._ev_ramp_at: datetime | None = None
         self._recovery_cmd_at: datetime | None = None
@@ -198,8 +195,6 @@ class SafetyController:
         current_ev = float(ev_state.current_a or 0.0) if ev_state else 0.0
         min_current = self.config.ev.min_current_a
         max_current_limit = self.config.ev.max_current_a
-        voltage = self.config.grid.voltage_v
-        phases = max(1, int(ev_state.phases or self.config.ev.phases)) if ev_state else max(1, self.config.ev.phases)
         remaining_excess = 0.0
         meter_stale = self._meter_stale(meter, now)
         if meter_stale and not self._saw_fresh_meter:
@@ -369,32 +364,6 @@ class SafetyController:
             if remaining_excess > 0.05 and not ev_connected:
                 remaining_excess = excess
 
-            # Niet-kritieke lasten: slimme stekkers en warmtepomp.
-            if remaining_excess > 0.05:
-                for state in states:
-                    if state.kind not in (AssetKind.SMART_PLUG, AssetKind.HEAT_PUMP):
-                        continue
-                    if state.power_w <= 0:
-                        continue
-                    asset = self.config.asset(state.asset_id)
-                    if asset is None or not asset.enabled:
-                        continue
-                    commands.append(
-                        ControlCommand(
-                            asset_id=state.asset_id,
-                            action=CommandAction.SET_ON_OFF,
-                            value=0.0,
-                            source=ControlSource.SAFETY,
-                            reason="DLB: niet-kritieke last uitschakelen",
-                            created_at=now,
-                        )
-                    )
-                    actions.append(f"{state.asset_id} uitgeschakeld wegens netbelasting.")
-                    remaining_excess = max(0.0, remaining_excess - state.power_w / (phases * voltage))
-                    self._shed[state.asset_id] = now
-                    if remaining_excess <= 0.05:
-                        break
-
             battery_charge_reduced = False
             if remaining_excess > 0.05:
                 units = self._battery_units(states)
@@ -479,7 +448,10 @@ class SafetyController:
 
             tripped = remaining_excess > 2.0
             if tripped:
-                actions.append("Grens ook na EV, lastafschakeling en batterij overschreden; controleer de installatie.")
+                actions.append(
+                    "Grens ook na EV- en batterijmaatregelen overschreden; "
+                    "overige lasten worden niet automatisch geschakeld."
+                )
             self._last_action = actions[-1] if actions else self._last_action
         else:
             self._ev_min_since = None
@@ -577,50 +549,6 @@ class SafetyController:
 
     # -- noodafschakeling en gefaseerd herstel ------------------------------
 
-    def _load_off_commands(
-        self, states: list[AssetState], now: datetime
-    ) -> list[ControlCommand]:
-        commands: list[ControlCommand] = []
-        for state in states:
-            if state.kind not in (AssetKind.SMART_PLUG, AssetKind.HEAT_PUMP):
-                continue
-            asset = self.config.asset(state.asset_id)
-            if asset is None or not asset.enabled:
-                continue
-            if float(state.power_w) <= 50.0:
-                continue
-            commands.append(
-                ControlCommand(
-                    asset_id=state.asset_id,
-                    action=CommandAction.SET_ON_OFF,
-                    value=0.0,
-                    source=ControlSource.SAFETY,
-                    reason="DLB: noodafschakeling",
-                    created_at=now,
-                )
-            )
-        return commands
-
-    def _restore_load_commands(self, now: datetime) -> list[ControlCommand]:
-        commands: list[ControlCommand] = []
-        for asset_id, was_on in self._pre_loads.items():
-            if not was_on:
-                continue
-            asset = self.config.asset(asset_id)
-            if asset is None or not asset.enabled:
-                continue
-            commands.append(
-                ControlCommand(
-                    asset_id=asset_id,
-                    action=CommandAction.SET_ON_OFF,
-                    value=1.0,
-                    source=ControlSource.SAFETY,
-                    reason="DLB: herstel lasten",
-                    created_at=now,
-                )
-            )
-        return commands
-
     @staticmethod
     def _ev_command(
         ev_asset: str, current_a: float, now: datetime, reason: str
@@ -711,18 +639,9 @@ class SafetyController:
             self._recovery_phase = "wait"
             self._recovery_phase_since = now
             self._ev_ramp_at = None
-            self._pre_loads = {
-                state.asset_id: float(state.power_w) > 50.0
-                for state in states
-                if state.kind in (AssetKind.SMART_PLUG, AssetKind.HEAT_PUMP)
-            }
-            self._pre_battery_charging = any(
-                state.kind is AssetKind.BATTERY and float(state.power_w) > 100.0
-                for state in states
-            )
             actions.append(
                 f"Noodafschakeling: fasecurrent {max_current:.1f} A boven {cutoff:.1f} A; "
-                "alle aanstuurbare verbruikers naar 0."
+                "EV en batterij naar 0; overige lasten worden niet automatisch geschakeld."
             )
             logger.warning("Noodafschakeling: %.1f A >= %.1f A", max_current, cutoff)
         else:
@@ -730,7 +649,7 @@ class SafetyController:
                 f"Noodafschakeling actief ({self._recovery_phase}); fasecurrent {max_current:.1f} A."
             )
 
-        # Tijdens de noodafschakeling blijven verbruikers uit; de batterij mag
+        # Tijdens de noodafschakeling gaan EV en batterij omlaag; de batterij mag
         # wel ontladen/terugleveren (dat helpt juist). Tijdens het gefaseerde
         # herstel nemen de herstelstappen het commando over.
         phase_now = self._recovery_phase
@@ -740,7 +659,6 @@ class SafetyController:
             self._emergency_cmd_at is None
             or (now - self._emergency_cmd_at).total_seconds() >= 5.0
         ):
-            commands.extend(self._load_off_commands(states, now))
             for state in states:
                 if state.kind is not AssetKind.BATTERY:
                     continue
@@ -758,7 +676,7 @@ class SafetyController:
                 )
                 actions.append(f"Accu {state.asset_id} laadstroom naar 0 W.")
             self._emergency_cmd_at = now
-        elif phase_now in ("loads", "ev_min", "ev_ramp"):
+        elif phase_now in ("ev_min", "ev_ramp"):
             # Laadstroom van de accu blijft 0 tot het herstel klaar is.
             for state in states:
                 if state.kind is not AssetKind.BATTERY:
@@ -790,50 +708,37 @@ class SafetyController:
                     self._release_since = now
                 waited = (now - self._release_since).total_seconds()
                 if waited >= self._recovery_wait_s:
-                    self._recovery_phase = "loads"
+                    self._recovery_phase = (
+                        "ev_min" if ev_connected and plan_ev > 0.0 else "done"
+                    )
+                    # In deze tik kan hierboven nog een 0 A-noodopdracht zijn
+                    # toegevoegd; vervang die door de herstelopdracht hieronder.
+                    commands = [
+                        command
+                        for command in commands
+                        if not (
+                            command.asset_id == ev_asset
+                            and command.action is CommandAction.SET_CURRENT
+                            and float(command.value or 0.0) == 0.0
+                        )
+                    ]
                     self._recovery_phase_since = now
                     self._recovery_cmd_at = None
-                    actions.append("Herstel: fasecurrent laag genoeg; lasten komen terug.")
+                    if self._recovery_phase == "ev_min":
+                        actions.append("Herstel: fasecurrent laag genoeg; EV terug op minimumstroom.")
+                    else:
+                        actions.append("Herstel: fasecurrent laag genoeg; geen EV-herstel nodig.")
             else:
                 self._release_since = None
 
         phase = self._recovery_phase
-        if phase == "loads":
-            if max_current >= limit:
-                commands.extend(
-                    command
-                    for command in self._load_off_commands(states, now)
-                )
-                self._recovery_phase = "wait"
-                self._release_since = None
-                actions.append("Herstel onderbroken: lasten veroorzaken opnieuw hoge stroom.")
-            else:
-                if (
-                    self._recovery_cmd_at is None
-                    or (now - self._recovery_cmd_at).total_seconds() >= 10.0
-                ):
-                    commands.extend(self._restore_load_commands(now))
-                    self._recovery_cmd_at = now
-                stable_s = max(0.0, float(self.config.safety.recovery_loads_stable_s))
-                if (
-                    self._recovery_phase_since is not None
-                    and (now - self._recovery_phase_since).total_seconds() >= stable_s
-                ):
-                    self._recovery_phase = "ev_min"
-                    self._recovery_phase_since = now
-                    self._ev_ramp_at = None
-                    actions.append("Herstel: lasten stabiel; EV terug op minimumstroom.")
-                    if ev_connected and plan_ev > 0.0:
-                        commands.append(
-                            self._ev_command(ev_asset, min_current, now, "DLB: herstel EV")
-                        )
-        elif phase == "ev_min":
+        if phase == "ev_min":
             if max_current >= limit:
                 self._recovery_phase = "wait"
                 self._release_since = None
                 actions.append("Herstel onderbroken: EV op minimum geeft nog te hoge stroom.")
             else:
-                if ev_connected and plan_ev > 0.0 and current_ev < min_current - 0.1:
+                if ev_connected and plan_ev > 0.0 and abs(current_ev - min_current) > 0.1:
                     commands.append(
                         self._ev_command(ev_asset, min_current, now, "DLB: herstel EV")
                     )
@@ -912,7 +817,6 @@ class SafetyController:
         self._ev_throttle_target = 0.0
         self._overload_since = None
         self._last_action = ""
-        self._shed.clear()
         self._emergency_active = False
         self._emergency_since = None
         self._emergency_count = 0
@@ -921,8 +825,6 @@ class SafetyController:
         self._recovery_phase = ""
         self._recovery_phase_since = None
         self._recovery_wait_s = 0.0
-        self._pre_loads.clear()
-        self._pre_battery_charging = False
         self._ev_ramp_current = 0.0
         self._ev_ramp_at = None
         self._recovery_cmd_at = None

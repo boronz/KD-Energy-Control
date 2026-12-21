@@ -33,7 +33,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.170.0"
+VERSION = "1.171.0"
 
 logger = logging.getLogger(__name__)
 
@@ -808,7 +808,7 @@ class SafetyConfig(BaseModel):
     #: Fasecurrent (gemeten) waarbij de DLB begint bij te sturen.
     #: None = fuse_a + 0,5 A (25,5 A bij 3x25 A).
     dlb_start_a: float | None = None
-    #: Fasecurrent (gemeten) waarbij alle aanstuurbare verbruikers naar 0 gaan.
+    #: Fasecurrent (gemeten) waarbij de noodafschakeling EV en batterij op 0 zet.
     #: None = fuse_a + 2 A (27 A bij 3x25 A).
     emergency_cutoff_a: float | None = None
     #: Herstel start pas onder cutoff - deze marge.
@@ -817,7 +817,8 @@ class SafetyConfig(BaseModel):
     #: na elke nieuwe noodafschakeling (max recovery_backoff_max_s).
     emergency_release_s: float = 30.0
     recovery_backoff_max_s: float = 300.0
-    #: Na het herstel: hoe lang warmtepomp/stekkers stabiel moeten zijn.
+    #: Niet meer gebruikt sinds 1.171.0 (DLB schakelt geen stekkers/HP meer);
+    #: blijft voor compatibiliteit in de configuratie.
     recovery_loads_stable_s: float = 60.0
     #: Daarna EV op minimum; hoe lang dat stabiel moet zijn.
     recovery_ev_min_s: float = 60.0

@@ -114,6 +114,10 @@ def evaluate_condition(card: TaskCard, ctx: TaskContext) -> bool | None:
         return _bool(ctx.get("battery.reserve_reached"))
     if kind == "grid_phase_current_above":
         return _compare(_number(ctx.get("grid.max_phase_a")), _number(card.args.get("a")), "gt")
+    if kind == "grid_dlb_active":
+        return _bool(ctx.get("grid.dlb_active"))
+    if kind == "grid_emergency_active":
+        return _bool(ctx.get("grid.emergency_active"))
     if kind == "grid_headroom_below":
         return _compare(_number(ctx.get("grid.headroom_a")), _number(card.args.get("a")), "lt")
     if kind == "pv_above":

@@ -755,7 +755,45 @@ def test_trigger_signal_for_plan_and_dlb() -> None:
     assert trigger_signal(TaskCard(id="t", type="new_plan"), ctx) == "p"
 
 
+def test_grid_dlb_and_emergency_conditions() -> None:
+    dlb_ctx = make_context(safety=SafetyStatus(dlb_active=True, emergency_active=False))
+    assert evaluate_condition(TaskCard(id="c", type="grid_dlb_active"), dlb_ctx) is True
+    assert evaluate_condition(TaskCard(id="c", type="grid_emergency_active"), dlb_ctx) is False
+
+    emergency_ctx = make_context(safety=SafetyStatus(dlb_active=True, emergency_active=True))
+    assert evaluate_condition(TaskCard(id="c", type="grid_dlb_active"), emergency_ctx) is True
+    assert evaluate_condition(TaskCard(id="c", type="grid_emergency_active"), emergency_ctx) is True
+
+    idle_ctx = make_context(safety=SafetyStatus(dlb_active=False, emergency_active=False))
+    assert evaluate_condition(TaskCard(id="c", type="grid_dlb_active"), idle_ctx) is False
+    assert evaluate_condition(TaskCard(id="c", type="grid_emergency_active"), idle_ctx) is False
+
+
+def test_emergency_condition_only_holds_plug_during_nood() -> None:
+    task = policy(
+        task_id="nood",
+        conditions=[TaskCard(id="c1", type="grid_emergency_active")],
+        actions=[TaskCard(id="a1", type="plug_hold", args={"asset": "plug1", "on": "off"})],
+    )
+    store = TaskStateStore()
+    normal = make_context(safety=SafetyStatus(dlb_active=True, emergency_active=False))
+    assert store.step([task], normal, LIMITS, TZ).overrides.plug_holds == {}
+
+    emergency = make_context(
+        now=NOW + timedelta(seconds=10),
+        safety=SafetyStatus(dlb_active=True, emergency_active=True),
+    )
+    assert store.step([task], emergency, LIMITS, TZ).overrides.plug_holds == {"plug1": False}
+
+    recovered = make_context(
+        now=NOW + timedelta(seconds=20),
+        safety=SafetyStatus(dlb_active=False, emergency_active=False),
+    )
+    assert store.step([task], recovered, LIMITS, TZ).overrides.plug_holds == {}
+
+
 def test_task_capabilities_and_availability() -> None:
+    from hems.core.tasks.cards import is_available
     from hems.core.tasks.evaluator import task_capabilities
 
     caps = task_capabilities([], ev=False, battery=False, heat_pump=False)
@@ -763,3 +801,17 @@ def test_task_capabilities_and_availability() -> None:
     assert caps.battery is False
     assert get_card("ev_pause") is not None
     assert get_card("bestaat_niet") is None
+    hp_asset = AssetConfig(
+        id="heat_pump",
+        name="WP",
+        kind=AssetKind.HEAT_PUMP,
+        adapter="ha",
+        capabilities=[Capability.SET_ON_OFF],
+    )
+    hp_caps = task_capabilities([hp_asset], ev=False, battery=False, heat_pump=True)
+    assert hp_caps.heat_pump_control is True
+    assert is_available(get_card("hp_set_on"), hp_caps) is True
+    read_only_hp = hp_asset.model_copy(update={"capabilities": [Capability.MEASURE_POWER]})
+    read_only_caps = task_capabilities([read_only_hp], ev=False, battery=False, heat_pump=True)
+    assert read_only_caps.heat_pump_control is False
+    assert is_available(get_card("hp_set_on"), read_only_caps) is False

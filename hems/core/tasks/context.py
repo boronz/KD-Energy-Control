@@ -206,6 +206,7 @@ def build_context(
     values["grid.phases"] = int(grid_phases)
     values["grid.headroom_a"] = float(safety.headroom_a)
     values["grid.dlb_active"] = bool(safety.dlb_active)
+    values["grid.emergency_active"] = bool(safety.emergency_active)
 
     values["house.pv_w"] = float(house.pv_power_w)
     values["house.baseload_w"] = float(house.baseload_w)

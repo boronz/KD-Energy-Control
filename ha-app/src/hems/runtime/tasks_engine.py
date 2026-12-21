@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from ..core.domain import AssetKind, StrategyName
+from ..core.domain import AssetKind, Capability, StrategyName
 from ..core.tasks import (
     Task,
     TaskCapabilities,
@@ -141,6 +141,12 @@ class TasksEngine:
             or any(asset.enabled and asset.kind is AssetKind.BATTERY for asset in assets),
             heat_pump=bool(config.heat_pump.enabled)
             or any(asset.enabled and asset.kind is AssetKind.HEAT_PUMP for asset in assets),
+            heat_pump_control=any(
+                asset.enabled
+                and asset.kind is AssetKind.HEAT_PUMP
+                and Capability.SET_ON_OFF in asset.capabilities
+                for asset in assets
+            ),
         )
 
     # -- evaluatie ---------------------------------------------------------

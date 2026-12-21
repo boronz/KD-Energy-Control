@@ -44,6 +44,7 @@ from hems.plugins.deye.transports import (
     ByteSwapTransport,
     DeyeTransport,
     DeyeTransportError,
+    ModbusTcpTransport,
     swap_word,
 )
 
@@ -83,6 +84,31 @@ class FakeTransport(DeyeTransport):
             value - 0x10000 if value >= 0x8000 else value
             for value in self.written(address)
         ]
+
+
+@pytest.mark.asyncio
+async def test_modbus_transport_retries_transient_read_timeout() -> None:
+    class Result:
+        def isError(self) -> bool:
+            return False
+
+        registers = [1234]
+
+    class Client:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def read_holding_registers(self, address: int, count: int = 1, device_id: int = 1):
+            self.calls += 1
+            if self.calls == 1:
+                raise TimeoutError
+            return Result()
+
+    transport = ModbusTcpTransport("192.0.2.1", timeout_s=0.5)
+    client = Client()
+    transport._client = client
+    assert await transport.read_holding(20, 1) == [1234]
+    assert client.calls == 2
 
 
 def base_registers(*, device_type: int = 0x0500, generation: int = 5) -> dict[int, int]:

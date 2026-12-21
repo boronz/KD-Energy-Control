@@ -2434,7 +2434,9 @@ class HemsRuntime:
             self.store.log_command(command, result)
         if not result.ok:
             self.warnings.append(f"Batterij-hoofdruimteregeling mislukt: {result.message}")
-        return True
+        # Alleen een daadwerkelijk aanvaarde batterijopdracht mag de
+        # EV-verlagingen van de veiligheidslaag in deze tik onderdrukken.
+        return bool(result.ok)
 
     # -- taken ---------------------------------------------------------------
 
@@ -2513,8 +2515,10 @@ class HemsRuntime:
         if tick.planner_changed:
             with contextlib.suppress(Exception):
                 self.store.audit("tasks", "planner", self.tasks.status()["planner"])
-        if not self.safety_status.emergency_active:
-            await self._apply_plug_holds(self.tasks.overrides)
+        # Oók tijdens een veiligheidsnoodfase mogen Taken stekkers en de
+        # warmtepomp schakelen: de veiligheidslaag stuurt sinds 1.171.0 alleen
+        # nog EV en batterij aan.
+        await self._apply_plug_holds(self.tasks.overrides)
 
     async def _apply_plug_holds(self, overrides: Any) -> None:
         """Pas aangehouden stekkerstanden toe en herstel ze wanneer ze vervallen.
@@ -2531,6 +2535,14 @@ class HemsRuntime:
         ``plug_holds.json``.
         """
         target = {str(asset_id): bool(on) for asset_id, on in dict(getattr(overrides, "plug_holds", {}) or {}).items()}
+        hp_asset_id = self.config.heat_pump.asset_id
+        if (
+            self.config.heat_pump.enabled
+            and getattr(overrides, "hp_on", None) is not None
+            and self.config.asset(hp_asset_id) is not None
+            and Capability.SET_ON_OFF in self._asset_capabilities(hp_asset_id)
+        ):
+            target[str(hp_asset_id)] = bool(overrides.hp_on)
         now = datetime.now(UTC)
         now_monotonic = time.monotonic()
         states = self._plug_hold_states
@@ -2636,13 +2648,24 @@ class HemsRuntime:
         if state is None:
             return None
         raw = state.extra.get("switch_on")
-        return raw if isinstance(raw, bool) else None
+        if isinstance(raw, bool):
+            return raw
+        asset = self.config.asset(asset_id)
+        if asset is not None and asset.kind is AssetKind.HEAT_PUMP:
+            raw = state.extra.get("on")
+            return raw if isinstance(raw, bool) else None
+        return None
 
     def _plug_switch_observable(self, asset_id: str) -> bool:
         """Of de adapter een schakelaarstand terugmeldt die we kunnen verifiëren."""
 
         state = next((item for item in self.house.assets if item.asset_id == asset_id), None)
-        return state is not None and "switch_on" in state.extra
+        if state is None:
+            return False
+        if "switch_on" in state.extra:
+            return True
+        asset = self.config.asset(asset_id)
+        return asset is not None and asset.kind is AssetKind.HEAT_PUMP and "on" in state.extra
 
     def _warn_plug_hold(self, asset_id: str, text: str) -> None:
         message = f"Stekker {asset_id}: {text}"

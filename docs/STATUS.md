@@ -1,6 +1,6 @@
 # Status, beperkingen en open werk
 
-**Versie:** 1.170.0 · **Datum:** 2026-12-19
+**Versie:** 1.171.0 · **Datum:** 2026-12-21
 
 Dit is de canonieke statuspagina van KD Energy Control. Hij beschrijft wat werkt,
 wat bewust beperkt is en welke functies nog niet af zijn. De pagina is bewust
@@ -14,7 +14,7 @@ onvolledig is, niet dat een functie misschien ooit wenselijk zou zijn.
 | Prijzen, saldering en tariefmotor | **Werkend** | Kwartier- en uurprijzen, 2026/2027-tabellen, exportondergrens en dynamische saldering. |
 | Planner (MILP) | **Werkend** | Drie modi: kostenminimalisatie, zelfconsumptie en uit. |
 | Heuristische fallback | **Werkt, met minder functionaliteit** | Levert altijd een veilig plan, maar niet alle plannerfuncties zijn beschikbaar. |
-| Veiligheidslus en DLB | **Werkend** | 1s-lus, curve-DLB, noodafschakeling en gefaseerd herstel. |
+| Veiligheidslus en DLB | **Werkend** | 1s-lus, curve-DLB, noodafschakeling en gefaseerd herstel voor EV en batterij; overige lasten via Taken. |
 | Grootboek en EV-declaratie | **Werkend** | Kwartierallocatie, kosten, E-Flux en ERE. |
 | Forecast | **Optioneel, nog niet af** | Open-Meteo werkt, maar kwaliteit wordt niet bewaard of getoond. |
 | EV-aansturing | **Werkend** | Vijf modi, EVCC-achtige hysterese en optionele fasewissel. |
@@ -39,6 +39,23 @@ Deze functies zijn gedeeltelijk aanwezig. Ze worden niet als "af" gepresenteerd.
 - Er is nog geen validatie over een lange historie of per uur.
 - Zonder forecast blijft de planner werken op de actuele meting, het geleerde
   profiel of 0 W.
+
+### Veiligheidslaag, DLB en Taken
+
+- DLB en noodafschakeling sturen **alleen EV en batterij**. Stekkers en
+  warmtepompen worden niet automatisch geschakeld; daarvoor maakt de gebruiker
+  Taken met `Zekeringbewaking is actief` of `Noodafschakeling is actief`.
+- De Takenlus draait elke 5 seconden. Dit is geen 1s-veiligheidsgarantie; de
+  harde beveiliging blijft bij EV en batterij.
+- De netmeterkeuze gebruikt de P1 als primaire bron en de Deye-CT als fallback
+  en kruiscontrole. De Deye-CT-fasevolgorde kan geroteerd zijn; bij fallback
+  moeten fasegebonden instellingen worden gecontroleerd. Ontbreken beide
+  metingen of zijn ze verouderd, dan wacht de beveiliging en waarschuwt zij.
+- De warmtepomp-Taken-node werkt alleen als de warmtepomp `SET_ON_OFF`
+  ondersteunt. De Sparrow P60 is alleen-lezen en kan via Taken niet worden
+  geschakeld.
+- `recovery_loads_stable_s` is sinds 1.171.0 niet meer in gebruik; de waarde
+  blijft voor compatibiliteit in de configuratie.
 
 ### Energiehuis
 

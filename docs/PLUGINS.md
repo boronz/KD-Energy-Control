@@ -213,7 +213,9 @@ Zie [ZIGBEE2MQTT.md](ZIGBEE2MQTT.md).
 De plugin ondersteunt de lokale HomeWizard-API v1 (HTTP, geen token) en v2
 (HTTPS + token). v1 is bedoeld voor testen; v2 is de aanbevolen route met
 certificaatvalidatie. De adapter is read-only en levert fasecurrenten voor de
-veiligheidslus. Zie
+veiligheidslus. Een HomeWizard P1 heeft voorrang boven een omvormer-CT (Deye)
+en wordt gebruikt als primaire netmeter; de omvormer-CT blijft fallback en
+kruiscontrole. Zie
 [hems/plugins/homewizard_p1/README.md](../hems/plugins/homewizard_p1/README.md).
 
 ## DSMR P1
