@@ -186,6 +186,7 @@ def test_ev_session_cost_with_ere_and_without_allocations(tmp_path) -> None:
     assert result.compensation_eur == pytest.approx(0.5)
     assert result.cost.total_eur == pytest.approx(2.5)
     assert result.cost.net_eur == pytest.approx(2.0)
+    assert result.cost.profit_eur == pytest.approx(-2.0)
     assert result.cost.detail["mid_meter"] == 1.0
 
 
