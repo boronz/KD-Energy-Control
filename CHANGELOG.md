@@ -3,6 +3,33 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.172.0-beta.2] — 2026-12-23
+
+### Opgelost
+
+- **LFP-kalibratie houdt de accu niet meer de rest van de dag op 100 % vast.**
+  Tijdens een kalibratiedag stond `max_soc_pct` voor de hele horizon op 100 %;
+  het kalibratiedoel eindigde wel na de hold, maar daarna was er geen enkele
+  prikkel om boven het normale `max_soc_pct` te ontladen. De MILP krijgt nu na
+  de hold + ontlaadgrace weer het normale plafond (bij jou 90 %), waardoor het
+  plan na de hold direct het surplus ontlaadt. In het live-plan van 23 december
+  betekent dit: vol om 04:45 UTC, 2 uur vasthouden tot 06:45 UTC en om 07:15 UTC
+  weer op 90 % — in plaats van 100 % vasthouden tot 15:30 UTC.
+- **Kalibratiedoel blijft zichtbaar en wordt niet gewist.** De dynamische-doel-
+  laag gooide `_battery_target_info` tijdens de kalibratie weg; daardoor toonde
+  de status geen kalibratiedoel en verdween de uitleg. Het kalibratiedoel wordt
+  nu behouden zolang de kalibratie actief is.
+- **Hold-afronding werkt ook tijdens de geplande ontlading.** De hold-teller
+  controleert nu eerst of de hold-tijd verstreken is; een geplande ontlading
+  naar 90 % telt niet meer als voortijdige afbreking. Alleen een diepe dip
+  (onder het normale plafond minus 5 procentpunt) breekt de hold af.
+
+### Tests
+
+- Nieuwe MILP-test voor het zachte plafond na een tijdelijk 100 %-doel, met en
+  zonder export; nieuwe runtime-tests voor het kalibratiedoel, het behoud van
+  statusinfo, afronding tijdens de geplande ontlading en een diepe SoC-dip.
+
 ## [1.172.0-beta.1] — 2026-12-23
 
 ### Opgelost

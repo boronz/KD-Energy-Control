@@ -287,7 +287,7 @@ opnieuw moet worden bevestigd.
 | `on_control_loss` | `idle`, `auto_ct` of `last_setpoint`. |
 | `allow_grid_charge` / `grid_charge_tax_ack` | Netladen alleen als **beide** waar zijn. |
 | `deye_self_consumption_ack` | Eenmalige bevestiging dat de Deye-omvormer zelf op zelfconsumptie staat (fallback wanneer de HEMS niet aanstuurt). |
-| `calibration_enabled` / `calibration_interval_days` / `calibration_hold_h` | Periodieke LFP-kalibratie naar 100 % (top-balancing + SOC-ijking). |
+| `calibration_enabled` / `calibration_interval_days` / `calibration_hold_h` | Periodieke LFP-kalibratie naar 100 % (top-balancing + SOC-ijking); na de hold wordt het surplus boven `max_soc_pct` ontladen. |
 | `calibration_day` | `-1` = automatisch (goedkoopste weekdag uit de prijshistorie), `0`=maandag .. `6`=zondag. |
 | `temp_warn_low_c` / `temp_charge_block_low_c` / `temp_warn_high_c` / `temp_charge_block_high_c` | Temperatuurgrenzen (°C) voor waarschuwing en laadblokkade. |
 | `dynamic_target` | Kies per run een doel op basis van vermeden kosten; in zelfconsumptie altijd actief. |
@@ -296,6 +296,14 @@ opnieuw moet worden bevestigd.
 | `zero_export_enabled` | Schakelt de generieke zero-exportregeling in. |
 | `zero_export_per_phase` | Regel per fase in plaats van op het totaal. |
 | `zero_export_deadband_w`, `zero_export_interval_s`, `zero_export_gain` | Regelkarakteristiek. |
+
+Tijdens een kalibratiedag laadt de planner naar 100 %, houdt de accu
+`calibration_hold_h` vast en ontlaadt daarna het surplus boven het normale
+`max_soc_pct` (bijvoorbeeld 100 % → 90 %). De ontlading gebeurt binnen de
+berekende ontlaadgrace (bij 10 kW ontlaadvermogen meestal 1–2 kwartieren).
+Alleen als terugleveren of ontladen niet mogelijk is, blijft het plan
+haalbaar met een zachte overschrijding; het surplus wordt dan via eigen
+verbruik afgebouwd.
 
 In de modus **zelfconsumptie** (1.163.0) is de omvormer leidend: de accu staat
 standaard op `self_consumption` (lokale CT-loop) en de HEMS ontlaadt niet via
