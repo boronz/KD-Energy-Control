@@ -762,26 +762,32 @@ class HemsRuntime:
             return
         battery = self.house.battery
         soc = battery.soc_pct if battery is not None else None
-        if soc is None or float(soc) < 99.5:
-            self._calibration_hold_since = None
-            return
-        if self._calibration_hold_since is None:
-            self._calibration_hold_since = now
-            return
         hold_s = max(0.0, float(self.config.battery.calibration_hold_h)) * 3600.0
-        if (now - self._calibration_hold_since).total_seconds() >= hold_s:
+        if self._calibration_hold_since is None:
+            if soc is not None and float(soc) >= 99.5:
+                self._calibration_hold_since = now
+            return
+        elapsed_s = (now - self._calibration_hold_since).total_seconds()
+        if elapsed_s >= hold_s:
             self.store.set_setting("calibration_last", now.isoformat())
             self._calibration_hold_since = None
             logger.info("LFP-kalibratie voltooid op %s", now.date().isoformat())
+            return
+        # De geplande ontlading na de hold kan de SoC net onder 99,5 % brengen
+        # voordat deze controle de hold ziet afronden. Alleen een diepe dip
+        # (onder het normale plafond minus 5 procentpunt) breekt de hold af.
+        normal_max = max(0.0, min(100.0, float(self.config.battery.max_soc_pct)))
+        if soc is not None and float(soc) < max(0.0, normal_max - 5.0):
+            self._calibration_hold_since = None
 
     def _apply_calibration_target(self, data: OptimizationInput, now: datetime) -> bool:
         """Laad tijdens een kalibratiedag op naar 100 % en houd kort vast.
 
-        Het doel wordt tijdgebonden opgelegd (einde van de goedkoopste
-        laadkwartieren plus ``calibration_hold_h``) in plaats van op het einde
-        van de horizon. Zo eindigt het plan niet op 100 % en wordt de accu na
-        de hold weer vrijgegeven; het runtime-completion-check houdt de accu
-        daadwerkelijk ``calibration_hold_h`` op 100 %.
+        Het doel ligt op het einde van de goedkoopste laadkwartieren plus
+        ``calibration_hold_h``. Daarna geldt het normale ``max_soc_pct`` weer:
+        de MILP ontlaadt het surplus boven dat plafond binnen de ontlaadgrace.
+        Zo blijft de accu niet de rest van de dag op 100 % staan. De
+        runtime-completion-check bewaakt de daadwerkelijke hold.
         """
         if not self._calibration_active(now):
             return False
@@ -805,17 +811,51 @@ class HemsRuntime:
             topup_end + timedelta(hours=hold_h),
             ensure_utc(data.slots[-1].end),
         )
-        target_index = len(data.slots) - 1
+        # soc_kwh[target_index] is het SoC-punt op de deadline (de start van de
+        # volgende kwartier-slot). Zo blijft de accu tot de deadline op 100 % en
+        # begint de ontlading daarna.
+        target_index = len(data.slots)
+        target_end = ensure_utc(data.slots[-1].end)
         for index, slot in enumerate(data.slots):
             if ensure_utc(slot.end) >= deadline:
-                target_index = index
+                target_index = index + 1
+                target_end = ensure_utc(slot.end)
                 break
-        target_end = ensure_utc(data.slots[target_index].end)
+
+        normal_max_soc = max(0.0, min(100.0, float(self.config.battery.max_soc_pct)))
+        post_target_grace_slots = 0
+        if normal_max_soc < 100.0 - 1e-9:
+            surplus_kwh = (100.0 - normal_max_soc) / 100.0 * capacity
+            max_discharge_w = max(0.0, float(data.battery.max_discharge_w))
+            efficiency = max(0.05, min(1.0, float(data.battery.efficiency)))
+            eta_discharge = (
+                max(0.05, min(1.0, float(data.battery.discharge_efficiency)))
+                if data.battery.discharge_efficiency is not None
+                else math.sqrt(efficiency)
+            )
+            dt_h = 0.25
+            if data.slots:
+                dt_h = max(
+                    0.01,
+                    (
+                        ensure_utc(data.slots[0].end) - ensure_utc(data.slots[0].start)
+                    ).total_seconds()
+                    / 3600.0,
+                )
+            if max_discharge_w > 0.0 and surplus_kwh > 0.0:
+                per_slot_kwh = max(
+                    0.01, max_discharge_w * dt_h / 1000.0 * eta_discharge
+                )
+                post_target_grace_slots = max(1, math.ceil(surplus_kwh / per_slot_kwh))
 
         data.params.battery_target_kwh = capacity
         data.params.battery_target_index = target_index
         data.params.battery_target_hard = True
         data.params.battery_target_max_price_eur_kwh = 0.0
+        data.params.battery_post_target_max_soc_pct = (
+            normal_max_soc if post_target_grace_slots > 0 else None
+        )
+        data.params.battery_post_target_grace_slots = post_target_grace_slots
         self._battery_target_info = {
             "target_kwh": round(capacity, 2),
             "requested_kwh": round(capacity, 2),
@@ -838,7 +878,10 @@ class HemsRuntime:
             "shortfall_kwh": 0.0,
             "feasible": True,
             "score_eur": 0.0,
-            "reason": "LFP-kalibratie: laden naar 100 % voor top-balancing.",
+            "reason": (
+                "LFP-kalibratie: laden naar 100 % voor top-balancing, daarna "
+                "ontladen tot het normale max. SoC."
+            ),
         }
         return True
 
@@ -876,12 +919,20 @@ class HemsRuntime:
         efficiëntie en toegestane netlading haalbaar is. Als dat niet zo is,
         wordt het doel verlaagd en wordt de reden in de planstatus gezet.
         """
-        self._battery_target_info = None
         cfg = self.config.battery
         self_consumption = self.config.optimizer.strategy is StrategyName.SELF_CONSUMPTION
+        if (
+            self._calibration_active(ensure_utc(data.now))
+            and data.battery is not None
+            and data.params.battery_enabled
+        ):
+            # Het kalibratiedoel staat al in data.params en _battery_target_info;
+            # het dynamische doel mag dat niet wissen of overschrijven.
+            return
+        self._battery_target_info = None
         if (not bool(cfg.dynamic_target) and not self_consumption) or data.battery is None or not data.params.battery_enabled:
             return
-        if self._calibration_active(ensure_utc(data.now)) or self._temp_blocks_charge():
+        if self._temp_blocks_charge():
             return
         if not bool(data.params.use_milp):
             self._battery_target_info = {"feasible": False, "reason": "Harde doelstelling vereist de MILP-optimizer."}

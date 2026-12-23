@@ -2021,6 +2021,139 @@ def test_lfp_calibration_completes_after_hold(tmp_path) -> None:
     assert runtime._calibration_active(monday + timedelta(hours=3)) is False
 
 
+def test_lfp_calibration_target_enforces_post_hold_max_soc(tmp_path) -> None:
+    from hems.core.optimizer import optimize
+
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'calib-target.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.capacity_kwh = 32.0
+    config.battery.max_soc_pct = 90.0
+    config.battery.max_charge_w = 10000.0
+    config.battery.max_discharge_w = 10000.0
+    config.battery.efficiency = 0.9
+    config.battery.calibration_enabled = True
+    config.battery.calibration_day = 0
+    config.battery.calibration_hold_h = 2.0
+    runtime = HemsRuntime(settings, config, store)
+    monday = datetime(2026, 6, 15, 0, 0, tzinfo=UTC)
+    slots = [
+        TimeSlot(
+            start=monday + timedelta(minutes=15 * index),
+            end=monday + timedelta(minutes=15 * (index + 1)),
+        )
+        for index in range(96)
+    ]
+    prices = [
+        PriceSlot(
+            start=slot.start,
+            end=slot.end,
+            import_eur_kwh=0.10 if slot.start.hour < 7 else 0.35,
+            export_eur_kwh=0.06,
+        )
+        for slot in slots
+    ]
+    data = OptimizationInput(
+        now=monday,
+        slots=slots,
+        prices=prices,
+        pv_w=[0.0] * 96,
+        baseload_w=[500.0] * 96,
+        battery=BatteryState(
+            soc_pct=10.0,
+            capacity_kwh=32.0,
+            max_charge_w=10000.0,
+            max_discharge_w=10000.0,
+            efficiency=0.9,
+        ),
+        params=OptimizationParams(
+            strategy=runtime.config.optimizer.strategy,
+            battery_allow_grid_charge=True,
+            battery_grid_charge_tax_ack=True,
+        ),
+    )
+
+    assert runtime._apply_calibration_target(data, monday) is True
+
+    assert data.params.battery_max_soc_pct == 100.0
+    assert data.params.battery_target_kwh == pytest.approx(32.0)
+    assert data.params.battery_target_index == 21
+    assert data.params.battery_post_target_max_soc_pct == 90.0
+    assert data.params.battery_post_target_grace_slots == 2
+    info = runtime._battery_target_info
+    assert info is not None
+    assert info["target_soc_pct"] == 100.0
+    assert info["end"] == "2026-06-15T05:15:00+00:00"
+
+    # Het dynamische doel mag het kalibratiedoel en de statusinfo niet wissen.
+    runtime._apply_dynamic_target(data)
+    assert runtime._battery_target_info is not None
+    assert runtime._battery_target_info["target_soc_pct"] == 100.0
+
+    plan = optimize(data)
+    assert plan.feasible
+    assert plan.solver == "cvxpy-HIGHS"
+    assert plan.slots[20].soc_pct >= 99.5
+    assert plan.slots[22].soc_pct <= 90.0 + 0.2
+    assert all(
+        slot.soc_pct is None or slot.soc_pct <= 90.0 + 0.2
+        for slot in plan.slots[22:]
+    )
+
+
+def test_lfp_calibration_completes_after_planned_discharge(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'calib-discharge.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.max_soc_pct = 90.0
+    config.battery.calibration_enabled = True
+    config.battery.calibration_day = 0
+    config.battery.calibration_hold_h = 2.0
+    runtime = HemsRuntime(settings, config, store)
+    monday = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=100.0, power_w=0.0)}
+    )
+    runtime._check_calibration_complete(monday)
+    assert runtime._calibration_hold_since is not None
+
+    # De geplande ontlading na de hold laat de SoC zakken; de hold was al
+    # voltooid, dus de kalibratie moet alsnog worden afgerond.
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=91.0, power_w=-10000.0)}
+    )
+    runtime._check_calibration_complete(monday + timedelta(hours=2))
+    assert runtime.store.get_setting("calibration_last") is not None
+    assert runtime._calibration_active(monday + timedelta(hours=2)) is False
+
+
+def test_lfp_calibration_deep_soc_dip_resets_hold(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'calib-dip.db'}")
+    store = LedgerStore(Database(settings.resolved_database_url))
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.enabled = True
+    config.battery.max_soc_pct = 90.0
+    config.battery.calibration_enabled = True
+    config.battery.calibration_day = 0
+    config.battery.calibration_hold_h = 2.0
+    runtime = HemsRuntime(settings, config, store)
+    monday = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=100.0, power_w=0.0)}
+    )
+    runtime._check_calibration_complete(monday)
+    assert runtime._calibration_hold_since is not None
+
+    runtime.house = runtime.house.model_copy(
+        update={"battery": BatteryState(online=True, soc_pct=80.0, power_w=-10000.0)}
+    )
+    runtime._check_calibration_complete(monday + timedelta(minutes=30))
+    assert runtime._calibration_hold_since is None
+    assert runtime.store.get_setting("calibration_last") is None
+
+
 def test_battery_temperature_blocks_charge_and_warns(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'temp.db'}")
     store = LedgerStore(Database(settings.resolved_database_url))

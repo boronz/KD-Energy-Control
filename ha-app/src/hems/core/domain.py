@@ -593,6 +593,12 @@ class OptimizationParams(DomainModel):
     battery_target_max_price_eur_kwh: float = 0.0
     battery_target_penalty_eur_kwh: float = 0.10
     battery_target_hard: bool = False
+    #: Na een tijdelijk verhoogd doel (LFP-kalibratie) geldt na de hold en
+    #: ontlaadgrace weer dit normale plafond. ``None`` = geen extra plafond.
+    battery_post_target_max_soc_pct: float | None = None
+    #: Aantal kwartieren na het doel om het surplus boven het normale plafond
+    #: af te bouwen.
+    battery_post_target_grace_slots: int = 0
     #: Harde SOC-vloer tot een tijdstip (taak: "houd accu boven X% tot Y").
     battery_reserve_until_pct: float = 0.0
     battery_reserve_until: datetime | None = None

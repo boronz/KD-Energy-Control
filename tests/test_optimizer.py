@@ -263,6 +263,43 @@ def test_battery_surplus_above_max_soc_is_discharged() -> None:
     assert all(soc <= 90.0 + 1e-6 for soc in soc_values)
 
 
+def test_post_target_ceiling_discharges_calibration_surplus() -> None:
+    data = _build_case(battery=True, pv_scale=0.0)
+    data.battery.soc_pct = 10.0
+    data.battery.capacity_kwh = 32.0
+    data.battery.max_charge_w = 10000.0
+    data.battery.max_discharge_w = 10000.0
+    data.battery.efficiency = 0.9
+    data.params.battery_allow_grid_charge = True
+    data.params.battery_grid_charge_tax_ack = True
+    data.params.battery_max_soc_pct = 100.0
+    data.params.battery_target_kwh = 32.0
+    data.params.battery_target_index = 21
+    data.params.battery_target_hard = True
+    data.params.battery_post_target_max_soc_pct = 90.0
+    data.params.battery_post_target_grace_slots = 2
+
+    plan = optimize(data)
+
+    assert plan.feasible
+    assert plan.solver == "cvxpy-HIGHS"
+    soc_values = [slot.soc_pct for slot in plan.slots if slot.soc_pct is not None]
+    assert max(soc_values) == pytest.approx(100.0, abs=0.2)
+    assert plan.slots[20].soc_pct >= 99.5
+    # De cap geldt vanaf soc_kwh[23], dus na het einde van slot 22.
+    assert plan.slots[22].soc_pct <= 90.0 + 0.2
+    assert all(soc <= 90.0 + 0.2 for soc in soc_values[22:])
+    assert any(slot.battery_discharge_w > 0.0 for slot in plan.slots[21:23])
+
+    # Zonder export mag het zachte plafond de solve niet infeasible maken.
+    limited = _build_case(battery=True, pv_scale=0.0)
+    limited.battery = data.battery.model_copy()
+    limited.params = data.params.model_copy(deep=True)
+    limited.params.battery_allow_export = False
+    fallback_plan = optimize(limited)
+    assert fallback_plan.feasible
+
+
 def test_battery_export_can_be_disabled() -> None:
     data = _build_case(battery=True, pv_scale=0.0, export_price=0.50)
     with_export = optimize(data)

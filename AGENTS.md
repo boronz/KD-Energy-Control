@@ -111,10 +111,18 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-23**, versie **1.172.0-beta.1**.
+Laatst bijgewerkt: **2026-12-23**, versie **1.172.0-beta.2**.
 
 ### Afgerond
 
+- **LFP-kalibratie ontlaadt na de hold** in 1.172.0-beta.2: de MILP kreeg een
+  optioneel post-target-plafond (`battery_post_target_max_soc_pct`) met een
+  ontlaadgrace, waardoor de accu na `calibration_hold_h` weer naar het normale
+  `max_soc_pct` gaat in plaats van op 100 % te blijven staan. Het
+  kalibratiedoel eindigt op de hold-deadline en blijft in de status zichtbaar;
+  de hold-afronding telt een geplande ontlading niet als afbreking. Live
+  gecontroleerd op 23 december: vol 04:45 UTC, hold tot 06:45 UTC, 90 % om
+  07:15 UTC.
 - **Vergelijker en kerncijfers** in 1.172.0-beta.1: de zelfconsumptie-modus in
   de vergelijking werd via de MILP doorgerekend (die nooit via setpoints
   ontlaadt), waardoor het ontladen van de omvormer ontbrak en “sturing uit” vaak

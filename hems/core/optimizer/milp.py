@@ -734,6 +734,8 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
                 constraints.append(phase_net >= -phase_export_limit)
 
     target_slack: cp.Variable | None = None
+    target_index: int | None = None
+    post_target_slack: cp.Variable | None = None
     if (
         use_battery
         and soc_kwh is not None
@@ -746,6 +748,23 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         else:
             target_slack = cp.Variable(nonneg=True)
             constraints.append(soc_kwh[target_index] + target_slack >= float(params.battery_target_kwh))
+    if (
+        use_battery
+        and soc_kwh is not None
+        and target_index is not None
+        and params.battery_post_target_max_soc_pct is not None
+    ):
+        # Na een tijdelijk verhoogd doel (LFP-kalibratie) mag de accu tijdens
+        # de hold boven het normale plafond blijven, maar daarna moet het
+        # surplus binnen de ontlaadgrace weer naar het normale plafond.
+        post_max_pct = _clamp(float(params.battery_post_target_max_soc_pct), min_pct, max_pct)
+        post_max_kwh = post_max_pct / 100.0 * capacity
+        if post_max_kwh < soc_max_kwh - 1e-9:
+            grace = max(0, int(params.battery_post_target_grace_slots))
+            cap_point = min(count, target_index + max(1, grace))
+            if cap_point <= count:
+                post_target_slack = cp.Variable(count + 1 - cap_point, nonneg=True)
+                constraints.append(soc_kwh[cap_point:] <= post_max_kwh + post_target_slack)
 
     # --- doelfunctie (volledig lineair) --------------------------------
     kwh_factor = dt_h / 1000.0
@@ -762,6 +781,12 @@ def solve_milp(data: OptimizationInput, strategy: Strategy) -> DispatchResult:
         objective -= terminal_value_eur_kwh * terminal_kwh
     if target_slack is not None:
         objective += float(params.battery_target_penalty_eur_kwh) * target_slack
+    if post_target_slack is not None:
+        # Zacht plafond: bij voldoende ontlaadruimte of export is het surplus
+        # snel weg; als de accu door een exportbeperking niet kan ontladen,
+        # blijft de solve haalbaar in plaats van infeasible.
+        # ``post_target_slack`` is in kWh (niet in W), dus geen kwh_factor.
+        objective += float(params.soft_constraint_penalty_eur_kwh) * cp.sum(post_target_slack)
     full_power_penalty = (
         max(0.0, float(params.full_power_penalty_eur_kwh))
         if params.prefer_full_power
