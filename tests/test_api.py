@@ -180,6 +180,7 @@ def test_preset_comparison_endpoint(tmp_path) -> None:
             "Zelfconsumptie",
             "Geen slimme sturing",
         ]
+        assert "baseline_cost_eur" in payload
 
 
 def test_strategy_endpoint_supports_off_and_returns_no_plan(tmp_path) -> None:

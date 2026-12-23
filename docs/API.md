@@ -55,7 +55,7 @@ daarom normaal `false`; alleen een volledige back-up/restore vraagt een herstart
 | GET | `/api/plan/evaluation` | Plan-versus-werkelijkheid van het laatste plan: energie, kosten, MAE en coverage. |
 | GET | `/api/plan/execution?slots=4` | Laatste afgesloten kwartieren vergeleken met het plan dat toen van kracht was. |
 | GET | `/api/forecast` | Status, locatie, kwaliteit en uurpunten van de optionele forecastlaag. |
-| GET | `/api/plan/presets?days=1` | Vergelijk kostenminimalisatie, zelfconsumptie en de nulmeting "geen slimme sturing". |
+| GET | `/api/plan/presets?days=1` | Vergelijk kostenminimalisatie, zelfconsumptie en de nulmeting "geen slimme sturing". De `savings_eur` per regel is uitgedrukt t.o.v. de nulmeting (`baseline_cost_eur`). |
 | GET | `/api/model-health` | Per-woning modelstatus, confidence/MAE, vorige versie en evaluatie. |
 | POST | `/api/model/rollback` | Zet de vorige modelversie terug. |
 | POST | `/api/plan/run` | Voert direct een MPC-cyclus uit; met de planner op `off` volgt `ok: false` en `message: "Planner staat uit."`. |

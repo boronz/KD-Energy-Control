@@ -861,6 +861,8 @@ class EvCostBreakdown(DomainModel):
     total_eur: float = 0.0
     compensation_eur: float = 0.0
     net_eur: float = 0.0
+    #: Winst van de sessie (vergoeding minus kostprijs); negatief is bijbetalen.
+    profit_eur: float = 0.0
     effective_price_eur_kwh: float = 0.0
     detail: dict[str, Any] = Field(default_factory=dict)
 

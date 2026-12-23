@@ -6,7 +6,12 @@ from typing import Any
 import pytest
 
 from hems.config import DEFAULT_CONFIG
-from hems.core.backtest import NO_SMART_CONTROL, compare_presets, run_no_smart_control
+from hems.core.backtest import (
+    NO_SMART_CONTROL,
+    compare_presets,
+    run_no_smart_control,
+    run_self_consumption,
+)
 from hems.core.domain import (
     BatteryState,
     OptimizationInput,
@@ -170,3 +175,73 @@ def test_no_smart_control_lets_the_battery_absorb_surplus(tmp_path) -> None:
     assert result.optimized_export_kwh == pytest.approx(0.75)
     assert result.optimized_cost_eur == pytest.approx(-0.75 * 0.05)
     assert result.solver == NO_SMART_CONTROL
+
+
+def _self_consumption_config() -> Any:
+    config = DEFAULT_CONFIG.model_copy(deep=True)
+    config.battery.capacity_kwh = 10.0
+    config.battery.max_charge_w = 8000.0
+    config.battery.max_discharge_w = 8000.0
+    config.battery.efficiency = 1.0
+    config.battery.charge_efficiency = 1.0
+    config.battery.discharge_efficiency = 1.0
+    config.battery.min_soc_pct = 10.0
+    config.battery.reserve_soc_pct = 10.0
+    config.battery.max_soc_pct = 100.0
+    config.battery.allow_grid_charge = True
+    config.battery.grid_charge_tax_ack = True
+    config.battery.max_charge_price_eur_kwh = 0.10
+    return config
+
+
+def test_self_consumption_is_never_worse_than_no_smart_control(tmp_path) -> None:
+    # Vier goedkope slots zonder last, daarna vier dure slots met flinke last.
+    rows = [
+        *[{"import_price_eur_kwh": 0.05, "baseload_kwh": 0.0} for _ in range(4)],
+        *[{"import_price_eur_kwh": 0.30, "baseload_kwh": 2.0, "grid_import_kwh": 2.0, "cost_eur": 0.60} for _ in range(4)],
+    ]
+    store, start = _store_with_intervals(tmp_path, rows)
+    config = _self_consumption_config()
+
+    no_smart = run_no_smart_control(store, config, start, start + timedelta(hours=2))
+    self_cons = run_self_consumption(store, config, start, start + timedelta(hours=2))
+
+    # Zelfconsumptie laadt hier goedkoop bij, dus nooit duurder en hier strikt
+    # goedkoper dan de nulmeting.
+    assert self_cons.optimized_cost_eur < no_smart.optimized_cost_eur
+    assert no_smart.optimized_import_kwh == pytest.approx(4.0)
+    assert self_cons.optimized_import_kwh == pytest.approx(4.0)
+
+
+def test_self_consumption_without_grid_charge_equals_no_smart_control(tmp_path) -> None:
+    rows = [
+        *[{"import_price_eur_kwh": 0.05, "baseload_kwh": 0.0} for _ in range(4)],
+        *[{"import_price_eur_kwh": 0.30, "baseload_kwh": 2.0, "grid_import_kwh": 2.0, "cost_eur": 0.60} for _ in range(4)],
+    ]
+    store, start = _store_with_intervals(tmp_path, rows)
+    config = _self_consumption_config()
+    config.battery.allow_grid_charge = False
+
+    no_smart = run_no_smart_control(store, config, start, start + timedelta(hours=2))
+    self_cons = run_self_consumption(store, config, start, start + timedelta(hours=2))
+
+    assert self_cons.optimized_cost_eur == pytest.approx(no_smart.optimized_cost_eur)
+
+
+def test_preset_comparison_savings_are_relative_to_baseline(tmp_path) -> None:
+    rows = [
+        *[{"import_price_eur_kwh": 0.05, "baseload_kwh": 0.0} for _ in range(4)],
+        *[{"import_price_eur_kwh": 0.30, "baseload_kwh": 2.0, "grid_import_kwh": 2.0, "cost_eur": 0.60} for _ in range(4)],
+    ]
+    store, start = _store_with_intervals(tmp_path, rows)
+    config = _self_consumption_config()
+
+    results = compare_presets(store, config, start, start + timedelta(hours=2))
+    by_key = dict(results)
+
+    baseline = by_key[NO_SMART_CONTROL].optimized_cost_eur
+    # De nulmeting is de basis: besparing 0.
+    assert by_key[NO_SMART_CONTROL].savings_eur == pytest.approx(0.0)
+    # Iedere regel is uitgedrukt ten opzichte van die basis.
+    for result in by_key.values():
+        assert result.savings_eur == pytest.approx(baseline - result.optimized_cost_eur)

@@ -111,9 +111,20 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-21**, versie **1.171.1**.
+Laatst bijgewerkt: **2026-12-23**, versie **1.172.0-beta.1**.
 
 ### Afgerond
+
+- **Vergelijker en kerncijfers** in 1.172.0-beta.1: de zelfconsumptie-modus in
+  de vergelijking werd via de MILP doorgerekend (die nooit via setpoints
+  ontlaadt), waardoor het ontladen van de omvormer ontbrak en “sturing uit” vaak
+  voordeliger leek dan zelfconsumptie. Zelfconsumptie wordt nu gemodelleerd als
+  omvormer-zelfconsumptie plus netladen op goedkope momenten; de besparing per
+  modus is uitgedrukt ten opzichte van de nulmeting (positief = goedkoper dan
+  niets doen) en `/api/plan/presets` geeft `baseline_cost_eur` terug. De
+  Overzicht-pagina kreeg een compact Kerncijfers-blok (kosten, opbrengst laden,
+  winst laadsessies en besparing sturing), en laadsessies tonen nu expliciet de
+  winst (`EvCostBreakdown.profit_eur`).
 
 - **Taken-popupfix** in 1.171.1: de ontbrekende sluitende `</div>` van de
   loginmodal is hersteld, zodat `#taskPickerModal` en `#taskResultModal` weer

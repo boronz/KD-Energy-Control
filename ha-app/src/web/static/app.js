@@ -450,6 +450,37 @@ async function loadDayData() {
     state.batteryHistory = [];
   }
   state.dayTimeline = buildDayTimeline();
+  await loadOverviewEvIncome();
+}
+
+async function loadOverviewEvIncome() {
+  const { start, end } = localDayBounds();
+  try {
+    const data = await api("ev/sessions?limit=200");
+    const sessions = (data.sessions || []).filter((session) => {
+      if (Number(session.energy_kwh || 0) <= 0.001) return false;
+      const moment = new Date(session.started_at).getTime();
+      return Number.isFinite(moment) && moment >= start.getTime() && moment < end.getTime();
+    });
+    let compensation = 0;
+    let profit = 0;
+    let energy = 0;
+    for (const session of sessions) {
+      compensation += Number(session.compensation_eur || 0);
+      profit += Number(session.cost?.profit_eur || 0);
+      energy += Number(session.energy_kwh || 0);
+    }
+    let ere = 0;
+    if (state.ereSummary) {
+      for (const session of sessions) {
+        const estimate = ereEstimate(session);
+        if (estimate) ere += Number(estimate.eur || 0);
+      }
+    }
+    state.overviewEvIncome = { compensation, profit, energy, ere, count: sessions.length };
+  } catch (error) {
+    state.overviewEvIncome = { compensation: 0, profit: 0, energy: 0, ere: 0, count: 0 };
+  }
 }
 
 function socAt(moment) {
@@ -855,7 +886,10 @@ function renderOverviewPresets() {
   const sorted = [...results].sort((a, b) => Number(a.optimized_cost_eur) - Number(b.optimized_cost_eur));
   if (sorted.length > 1) {
     const best = sorted[0];
-    $("#presetNote").textContent = `Goedkoopst: ${best.label} · ${euro(Number(sorted[sorted.length - 1].optimized_cost_eur) - Number(best.optimized_cost_eur))} verschil met de duurste variant.`;
+    const baseline = results.find((row) => row.key === "no_smart_control");
+    const baselineCost = baseline ? Number(baseline.optimized_cost_eur || 0) : Number(best.optimized_cost_eur || 0);
+    const saving = baselineCost - Number(best.optimized_cost_eur || 0);
+    $("#presetNote").textContent = `${best.label} bespaart ${euro(saving)} t.o.v. sturing uit (${euro(baselineCost)}).`;
   } else {
     $("#presetNote").textContent = "Maandlasten op basis van dezelfde historie.";
   }
@@ -900,7 +934,40 @@ function renderOverviewFooter(status = state.status) {
   el.textContent = parts.join(" · ");
 }
 
+function renderKerncijfers() {
+  const totals = state.dayLedger?.totals || {};
+  const ev = state.overviewEvIncome || {};
+  const compensation = Number(ev.compensation || 0);
+  const ere = Number(ev.ere || 0);
+  const profit = Number(ev.profit || 0);
+  const opbrengst = compensation + ere;
+
+  setCardValue("kciKosten", euro(Number(totals.total_eur || 0)));
+  setCardValue("kciKostenSub", `afname ${euro(Number(totals.grid_import_eur || 0))} · terug ${euro(Number(totals.grid_export_eur || 0))}`);
+
+  setCardValue("kciLaden", opbrengst > 0 ? `+${euro(opbrengst)}` : euro(0));
+  setCardValue("kciLadenSub", `E-Flux ${euro(compensation)}${ere > 0 ? ` · ERE ${euro(ere)}` : ""}`);
+
+  setCardValue("kciWinst", profit !== 0 ? `${profit > 0 ? "+" : ""}${euro(profit)}` : euro(0));
+  setCardValue("kciWinstSub", `vergoeding ${euro(compensation)} · kostprijs ${euro(compensation - profit)}`);
+
+  const results = state.presetResults || [];
+  const baseline = results.find((row) => row.key === "no_smart_control");
+  const best = results
+    .filter((row) => row.key !== "no_smart_control")
+    .sort((a, b) => Number(a.optimized_cost_eur || 0) - Number(b.optimized_cost_eur || 0))[0];
+  if (baseline && best) {
+    const saving = Number(baseline.optimized_cost_eur || 0) - Number(best.optimized_cost_eur || 0);
+    setCardValue("kciBesparing", euro(saving));
+    setCardValue("kciBesparingSub", `beste: ${esc(best.label || "")} t.o.v. sturing uit`);
+  } else {
+    setCardValue("kciBesparing", "—");
+    setCardValue("kciBesparingSub", "nog niet vergeleken");
+  }
+}
+
 function renderOverviewDay() {
+  renderKerncijfers();
   renderNowCard();
   renderHourMatrix();
   renderLedgerCard();
@@ -1338,13 +1405,20 @@ function presetRowsHtml(results) {
   // Zonder actieve modus (planner uit) valt er niets te markeren; toon dan
   // alle regels, inclusief de nulmeting, zodat de vergelijking zichtbaar blijft.
   const rows = chosen ? [chosen, ...others] : sorted;
+  const baselineCost = Number((results.find((row) => row.key === "no_smart_control") || {}).optimized_cost_eur || 0);
   const max = Math.max(...rows.map((row) => Number(row.optimized_cost_eur || 0)), 0.01);
   return rows.map((row) => {
     const width = Math.max(6, Math.min(100, (Number(row.optimized_cost_eur || 0) / max) * 100));
     const isActive = row.key === active;
-    const baseline = row.key === "no_smart_control";
-    const suffix = isActive ? " · actief" : baseline ? " · nulmeting" : "";
-    return `<div class="preset-row${isActive ? " active" : ""}${baseline ? " baseline" : ""}"><span class="label">${esc(row.label)}${suffix}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
+    const isBaseline = row.key === "no_smart_control";
+    let suffix = isActive ? " · actief" : "";
+    if (isBaseline) {
+      suffix += " · basis";
+    } else {
+      const diff = Number(row.optimized_cost_eur || 0) - baselineCost;
+      suffix += diff > 0 ? ` · +${euro(diff)}` : diff < 0 ? ` · −${euro(Math.abs(diff))}` : " · gelijk";
+    }
+    return `<div class="preset-row${isActive ? " active" : ""}${isBaseline ? " baseline" : ""}"><span class="label">${esc(row.label)}${suffix}</span><span class="bar"><i style="width:${width}%"></i></span><span class="amount">${euro(row.optimized_cost_eur)}</span></div>`;
   }).join("");
 }
 
@@ -4001,8 +4075,9 @@ function renderSessions() {
   const totalCost = completed.reduce((sum, session) => sum + Number(session.cost?.total_eur || 0), 0);
   const totalComp = completed.reduce((sum, session) => sum + Number(session.compensation_eur || 0), 0);
   const totalEre = completed.reduce((sum, session) => sum + (ereEstimate(session)?.eur || 0), 0);
+  const totalProfit = totalComp - totalCost;
   $("#sessionTotals").textContent = completed.length
-    ? `Recent: ${completed.length} afgeronde sessie(s) · ${num(totalKwh, 1)} kWh · ${euro(totalCost)} kosten · ${euro(totalComp)} E-Flux · ${euro(totalEre)} ERE* · ${euro(totalCost - totalComp)} netto. ERE* is een schatting op basis van het Joulo-jaartotaal.`
+    ? `Recent: ${completed.length} afgeronde sessie(s) · ${num(totalKwh, 1)} kWh · ${euro(totalCost)} kosten · ${euro(totalComp)} E-Flux · ${euro(totalEre)} ERE* · ${totalProfit >= 0 ? "+" : ""}${euro(totalProfit)} winst. ERE* is een schatting op basis van het Joulo-jaartotaal.`
     : "Nog geen afgeronde sessies.";
   $("#evKpiSessions").textContent = `${completed.length}`;
   $("#evKpiEnergy").textContent = `${num(totalKwh, 1)} kWh`;
@@ -4022,7 +4097,7 @@ function renderSessions() {
     <td>${euro(session.cost?.total_eur)}</td>
     <td>${euro(session.compensation_eur)}</td>
     <td>${(() => { const estimate = ereEstimate(session); return estimate ? `${euro(estimate.eur)}<span class="muted">*</span>` : "—"; })()}</td>
-    <td>${euro(session.cost?.net_eur)}</td>
+    <td>${(() => { const profit = Number(session.cost?.profit_eur || 0); return profit > 0 ? `+${euro(profit)}` : euro(profit); })()}</td>
     <td><span class="badge">${esc(evStatusLabel(session.status))}</span></td>
   </tr>`).join("");
   $$("#sessionTable tbody tr[data-session]").forEach((row) => row.addEventListener("click", () => loadSessionDetail(row.dataset.session)));
@@ -4147,6 +4222,7 @@ async function loadSessionDetail(sessionId) {
         <div><span>SoC</span><strong>${socStart === null ? "—" : `${num(socStart, 0)}% → ${num(socEnd, 0)}%`}</strong></div>
         <div><span>Kosten</span><strong>${euro(cost.total_eur)}</strong></div>
         <div><span>Netto</span><strong>${euro(cost.net_eur)}</strong></div>
+        <div><span>Winst</span><strong>${cost.profit_eur > 0 ? `+${euro(cost.profit_eur)}` : euro(cost.profit_eur || 0)}</strong></div>
       </div>
       <div class="legend" style="justify-content:flex-start;margin-bottom:4px;"><span class="legend-dot blue"></span>vermogen <span class="legend-dot purple"></span>SoC</div>
       <div class="chart-wrap session-chart-wrap"><canvas id="sessionChart" height="230"></canvas></div>

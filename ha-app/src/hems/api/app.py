@@ -1158,9 +1158,14 @@ def create_app(
             start,
             end,
         )
+        baseline = next(
+            (result.optimized_cost_eur for key, result in results if key == NO_SMART_CONTROL),
+            0.0,
+        )
         return {
             "period": {"start": start.isoformat(), "end": end.isoformat()},
             "actual_cost_eur": results[0][1].actual_cost_eur if results else 0.0,
+            "baseline_cost_eur": baseline,
             "results": [
                 {
                     "key": key,

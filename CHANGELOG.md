@@ -3,6 +3,34 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.172.0-beta.1] — 2026-12-23
+
+### Opgelost
+
+- **Vergelijker telt zelfconsumptie niet langer te laag.** De vergelijking
+  modelleerde de zelfconsumptie-modus via de MILP, die bewust nooit via
+  setpoints ontlaadt (`battery_no_discharge`); daardoor ontbrak het ontladen
+  door de omvormer en leek “sturing uit” vaak voordeliger dan zelfconsumptie.
+  Zelfconsumptie wordt nu doorgerekend als de omvormer-zelfconsumptie (laden op
+  overschot, ontladen bij tekort) plus netladen op goedkope momenten wanneer dat
+  goedkoper is dan een later duur tekort. Zelfconsumptie is daarmee nooit duurder
+  dan de nulmeting.
+- **Besparing in de vergelijking is nu eenduidig.** `savings_eur`/`savings_pct`
+  per modus worden uitgedrukt ten opzichte van de nulmeting “geen slimme
+  sturing” (positief = goedkoper dan niets doen) in plaats van ten opzichte van
+  de modus die op dat moment toevallig draaide. `/api/plan/presets` geeft nu ook
+  `baseline_cost_eur` terug.
+- **Winst van laadsessies is zichtbaar.** `EvCostBreakdown` heeft een
+  `profit_eur` (vergoeding minus kostprijs); de laadsessietabel en -detail tonen
+  “Winst” in plaats van alleen de netto kosten.
+
+### Gewijzigd
+
+- **Kerncijfers op de Overzicht-pagina.** Bovenaan Overzicht staat een compact
+  blok met kosten totaal, opbrengst laden, winst laadsessies en de besparing van
+  de beste modus ten opzichte van sturing uit. De vergelijking toont per modus
+  het verschil met “sturing uit”.
+
 ## [1.171.1] — 2026-12-21
 
 ### Opgelost

@@ -12,6 +12,7 @@ import logging
 import math
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from ..config import HemsConfig
 from .domain import (
@@ -173,6 +174,194 @@ def _battery_simulation(config: HemsConfig) -> _BatterySimulation:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _SimulationResult:
+    """Uitkomst van een deterministische accu-simulatie."""
+
+    cost_eur: float
+    import_kwh: float
+    export_kwh: float
+    actual_cost_eur: float
+    actual_import_kwh: float
+    actual_export_kwh: float
+
+
+def _simulate_inverter(
+    rows: list[dict[str, Any]],
+    battery_sim: _BatterySimulation,
+    *,
+    grid_charge_price_eur_kwh: float | None = None,
+) -> _SimulationResult:
+    """Simuleer de accu zoals de omvormer die zelf regelt.
+
+    PV-overschot gaat eerst de accu in, een tekort komt eerst uit de accu; pas
+    daarna volgt import of export. Optioneel laadt de HEMS de accu bij op
+    goedkope momenten (``grid_charge_price_eur_kwh``), maar alleen wanneer er
+    later een duurder tekort is dat anders uit het net moet komen. De accu
+    start op 50 % van de capaciteit, net als :func:`run_backtest`.
+    """
+    capacity_kwh = battery_sim.capacity_kwh
+    round_trip = battery_sim.eta_charge * battery_sim.eta_discharge
+    soc_floor_kwh = battery_sim.reserve_pct / 100.0 * capacity_kwh
+    soc_max_kwh = battery_sim.soc_max_pct / 100.0 * capacity_kwh
+
+    count = len(rows)
+    solar = [0.0] * count
+    load = [0.0] * count
+    import_price = [0.0] * count
+    export_price = [0.0] * count
+    dt_h = [0.0] * count
+    for index, row in enumerate(rows):
+        solar[index] = max(0.0, float(row["solar_kwh"]))
+        load[index] = max(
+            0.0,
+            float(row["baseload_kwh"]) + float(row["ev_kwh"]) + float(row["heat_pump_kwh"]),
+        )
+        import_price[index] = float(row["import_price_eur_kwh"] or 0.0)
+        export_price[index] = float(row["export_price_eur_kwh"] or 0.0)
+        slot_start = ensure_utc(datetime.fromisoformat(str(row["interval_start"]).replace("Z", "+00:00")))
+        slot_end = ensure_utc(datetime.fromisoformat(str(row["interval_end"]).replace("Z", "+00:00")))
+        dt_h[index] = max(0.0, (slot_end - slot_start).total_seconds() / 3600.0)
+
+    start_soc = max(battery_sim.soc_min_pct, min(battery_sim.soc_max_pct, 50.0)) / 100.0 * capacity_kwh
+
+    def _charge_surplus(soc: float, surplus: float, dt: float) -> tuple[float, float]:
+        if surplus > 0.0 and soc < soc_max_kwh:
+            charged = min(
+                surplus,
+                battery_sim.max_charge_kw * dt,
+                (soc_max_kwh - soc) / battery_sim.eta_charge,
+            )
+            soc += charged * battery_sim.eta_charge
+            surplus -= charged
+        return soc, surplus
+
+    def _discharge_deficit(soc: float, deficit: float, dt: float) -> tuple[float, float]:
+        if deficit > 0.0 and soc > soc_floor_kwh:
+            stored = min(
+                deficit / battery_sim.eta_discharge,
+                battery_sim.max_discharge_kw * dt,
+                soc - soc_floor_kwh,
+            )
+            soc -= stored
+            deficit -= stored * battery_sim.eta_discharge
+        return soc, deficit
+
+    # --- Pass 1: omvormer-zelfconsumptie zonder netladen (de nulmeting). ---
+    # ``unmet`` is de netimport per slot die anders uit het net moet komen; die
+    # is al gecorrigeerd voor PV-overschot dat de accu gratis laadt.
+    soc = start_soc
+    unmet = [0.0] * count
+    for index in range(count):
+        surplus = solar[index] - min(solar[index], load[index])
+        deficit = load[index] - min(solar[index], load[index])
+        soc, surplus = _charge_surplus(soc, surplus, dt_h[index])
+        soc, deficit = _discharge_deficit(soc, deficit, dt_h[index])
+        unmet[index] = deficit
+
+    # --- Pass 2: netladen door de HEMS bovenop de nulmeting; totalen. ---
+    remaining = list(unmet) if grid_charge_price_eur_kwh is not None else None
+    soc = start_soc
+    import_kwh = 0.0
+    export_kwh = 0.0
+    cost = 0.0
+    for index in range(count):
+        direct = min(solar[index], load[index])
+        surplus = solar[index] - direct
+        deficit = load[index] - direct
+        soc, surplus = _charge_surplus(soc, surplus, dt_h[index])
+        soc, deficit = _discharge_deficit(soc, deficit, dt_h[index])
+
+        grid_charge = 0.0
+        if (
+            remaining is not None
+            and grid_charge_price_eur_kwh is not None
+            and import_price[index] <= grid_charge_price_eur_kwh + 1e-9
+            and soc < soc_max_kwh
+        ):
+            eligible = [
+                j
+                for j in range(index + 1, count)
+                if remaining[j] > 1e-9 and import_price[j] * round_trip > import_price[index] + 1e-9
+            ]
+            if eligible:
+                need = sum(remaining[j] for j in eligible) / round_trip
+                charge = min(
+                    need,
+                    battery_sim.max_charge_kw * dt_h[index],
+                    (soc_max_kwh - soc) / battery_sim.eta_charge,
+                )
+                if charge > 1e-9:
+                    soc += charge * battery_sim.eta_charge
+                    grid_charge = charge
+                    to_cover = charge * round_trip
+                    for j in eligible:
+                        take = min(remaining[j], to_cover)
+                        remaining[j] -= take
+                        to_cover -= take
+                        if to_cover <= 1e-9:
+                            break
+
+        import_kwh += deficit + grid_charge
+        export_kwh += surplus
+        cost += (deficit + grid_charge) * import_price[index] - surplus * export_price[index]
+
+    return _SimulationResult(
+        cost_eur=cost,
+        import_kwh=import_kwh,
+        export_kwh=export_kwh,
+        actual_cost_eur=sum(float(row["cost_eur"]) for row in rows),
+        actual_import_kwh=sum(float(row["grid_import_kwh"]) for row in rows),
+        actual_export_kwh=sum(float(row["grid_export_kwh"]) for row in rows),
+    )
+
+
+def _grid_charge_price(config: HemsConfig) -> float | None:
+    """De netlaadprijsdrempel voor zelfconsumptie, of ``None`` als netladen uit staat."""
+    if not config.battery.allow_grid_charge or not config.battery.grid_charge_tax_ack:
+        return None
+    price = max(0.0, float(config.battery.max_charge_price_eur_kwh))
+    return price if price > 0.0 else None
+
+
+def _backtest_result_from_simulation(
+    store: LedgerStore,
+    config: HemsConfig,
+    start: datetime,
+    end: datetime,
+    solver: str,
+    grid_charge_price_eur_kwh: float | None,
+    notes: list[str],
+) -> BacktestResult:
+    start, end = floor_to(ensure_utc(start), 15), floor_to(ensure_utc(end), 15)
+    rows = store.energy_intervals(start, end)
+    if not rows:
+        return BacktestResult(
+            period_start=start,
+            period_end=end,
+            solver=solver,
+            notes=["Geen afgesloten kwartierintervallen in deze periode."],
+        )
+    battery_sim = _battery_simulation(config)
+    sim = _simulate_inverter(rows, battery_sim, grid_charge_price_eur_kwh=grid_charge_price_eur_kwh)
+    savings = sim.actual_cost_eur - sim.cost_eur
+    return BacktestResult(
+        period_start=start,
+        period_end=end,
+        actual_cost_eur=round(sim.actual_cost_eur, 6),
+        optimized_cost_eur=round(sim.cost_eur, 6),
+        savings_eur=round(savings, 6),
+        savings_pct=round((savings / sim.actual_cost_eur * 100.0) if sim.actual_cost_eur else 0.0, 2),
+        actual_import_kwh=round(sim.actual_import_kwh, 6),
+        optimized_import_kwh=round(sim.import_kwh, 6),
+        actual_export_kwh=round(sim.actual_export_kwh, 6),
+        optimized_export_kwh=round(sim.export_kwh, 6),
+        slots=len(rows),
+        solver=solver,
+        notes=notes,
+    )
+
+
 def run_no_smart_control(
     store: LedgerStore,
     config: HemsConfig,
@@ -189,86 +378,43 @@ def run_no_smart_control(
     50 % van de capaciteit, net als :func:`run_backtest`, omdat de werkelijke
     SoC aan het begin van de periode niet in het grootboek staat.
     """
-    start, end = floor_to(ensure_utc(start), 15), floor_to(ensure_utc(end), 15)
-    rows = store.energy_intervals(start, end)
-    if not rows:
-        return BacktestResult(
-            period_start=start,
-            period_end=end,
-            solver=NO_SMART_CONTROL,
-            notes=["Geen afgesloten kwartierintervallen in deze periode."],
-        )
-
-    battery_sim = _battery_simulation(config)
-    capacity_kwh = battery_sim.capacity_kwh
-    soc_kwh = max(battery_sim.soc_min_pct, min(battery_sim.soc_max_pct, 50.0)) / 100.0 * capacity_kwh
-    # De omvormer stopt met ontladen bij zijn eigen reserve.
-    soc_floor_kwh = battery_sim.reserve_pct / 100.0 * capacity_kwh
-    soc_max_kwh = battery_sim.soc_max_pct / 100.0 * capacity_kwh
-
-    actual_cost = 0.0
-    actual_import = 0.0
-    actual_export = 0.0
-    import_kwh = 0.0
-    export_kwh = 0.0
-    cost = 0.0
-    for row in rows:
-        slot_start = ensure_utc(datetime.fromisoformat(str(row["interval_start"]).replace("Z", "+00:00")))
-        slot_end = ensure_utc(datetime.fromisoformat(str(row["interval_end"]).replace("Z", "+00:00")))
-        dt_h = max(0.0, (slot_end - slot_start).total_seconds() / 3600.0)
-        solar = max(0.0, float(row["solar_kwh"]))
-        load = max(
-            0.0,
-            float(row["baseload_kwh"]) + float(row["ev_kwh"]) + float(row["heat_pump_kwh"]),
-        )
-        direct = min(solar, load)
-        surplus = solar - direct
-        deficit = load - direct
-
-        if surplus > 0.0 and soc_kwh < soc_max_kwh:
-            headroom_kwh = max(0.0, soc_max_kwh - soc_kwh)
-            charged = min(
-                surplus,
-                battery_sim.max_charge_kw * dt_h,
-                headroom_kwh / battery_sim.eta_charge,
-            )
-            soc_kwh += charged * battery_sim.eta_charge
-            surplus -= charged
-        if deficit > 0.0 and soc_kwh > soc_floor_kwh:
-            stored = min(
-                deficit / battery_sim.eta_discharge,
-                battery_sim.max_discharge_kw * dt_h,
-                soc_kwh - soc_floor_kwh,
-            )
-            soc_kwh -= stored
-            deficit -= stored * battery_sim.eta_discharge
-
-        import_kwh += deficit
-        export_kwh += surplus
-        cost += (
-            deficit * float(row["import_price_eur_kwh"])
-            - surplus * float(row["export_price_eur_kwh"])
-        )
-        actual_cost += float(row["cost_eur"])
-        actual_import += float(row["grid_import_kwh"])
-        actual_export += float(row["grid_export_kwh"])
-
-    savings = actual_cost - cost
-    return BacktestResult(
-        period_start=start,
-        period_end=end,
-        actual_cost_eur=round(actual_cost, 6),
-        optimized_cost_eur=round(cost, 6),
-        savings_eur=round(savings, 6),
-        savings_pct=round((savings / actual_cost * 100.0) if actual_cost else 0.0, 2),
-        actual_import_kwh=round(actual_import, 6),
-        optimized_import_kwh=round(import_kwh, 6),
-        actual_export_kwh=round(actual_export, 6),
-        optimized_export_kwh=round(export_kwh, 6),
-        slots=len(rows),
+    return _backtest_result_from_simulation(
+        store,
+        config,
+        start,
+        end,
         solver=NO_SMART_CONTROL,
+        grid_charge_price_eur_kwh=None,
         notes=[
             "Nulmeting: de accu volgt de omvormer (local-CT) zonder planning.",
+            "De accu start op 50 % van de capaciteit; de werkelijke begin-SoC is onbekend.",
+        ],
+    )
+
+
+def run_self_consumption(
+    store: LedgerStore,
+    config: HemsConfig,
+    start: datetime,
+    end: datetime,
+) -> BacktestResult:
+    """Wat kost de zelfconsumptie-modus over dezelfde periode?
+
+    In zelfconsumptie regelt de omvormer het eigen verbruik lokaal (laden op
+    overschot, ontladen bij tekort) en laadt de HEMS alleen goedkoop bij
+    wanneer de zonnestroom tekortschiet. Deze simulatie combineert beide: de
+    nulmeting uit :func:`run_no_smart_control` plus een netlaadstap zodra die
+    goedkoper is dan een later duurder tekort.
+    """
+    return _backtest_result_from_simulation(
+        store,
+        config,
+        start,
+        end,
+        solver=StrategyName.SELF_CONSUMPTION.value,
+        grid_charge_price_eur_kwh=_grid_charge_price(config),
+        notes=[
+            "Zelfconsumptie: de omvormer regelt eigen verbruik; de HEMS laadt goedkoop bij.",
             "De accu start op 50 % van de capaciteit; de werkelijke begin-SoC is onbekend.",
         ],
     )
@@ -280,13 +426,24 @@ def compare_presets(
     start: datetime,
     end: datetime,
 ) -> list[tuple[str, BacktestResult]]:
-    """Draai dezelfde historie door de twee modi en de nulmeting."""
+    """Draai dezelfde historie door de twee modi en de nulmeting.
+
+    De besparing per regel is uitgedrukt ten opzichte van de nulmeting
+    ("geen slimme sturing"): positief betekent goedkoper dan niets doen,
+    negatief betekent duurder.
+    """
     results: list[tuple[str, BacktestResult]] = []
-    for name in PLANNER_BACKTEST_MODES:
-        candidate = config.model_copy(deep=True)
-        candidate.optimizer.strategy = name
-        results.append((name.value, run_backtest(store, candidate, start, end)))
+    candidate = config.model_copy(deep=True)
+    candidate.optimizer.strategy = StrategyName.COST_MINIMIZATION
+    results.append((StrategyName.COST_MINIMIZATION.value, run_backtest(store, candidate, start, end)))
+    results.append((StrategyName.SELF_CONSUMPTION.value, run_self_consumption(store, config, start, end)))
     results.append((NO_SMART_CONTROL, run_no_smart_control(store, config, start, end)))
+
+    baseline = next(result.optimized_cost_eur for key, result in results if key == NO_SMART_CONTROL)
+    for _, result in results:
+        savings = baseline - result.optimized_cost_eur
+        result.savings_eur = round(savings, 6)
+        result.savings_pct = round((savings / baseline * 100.0) if baseline else 0.0, 2)
     return results
 
 
@@ -296,4 +453,5 @@ __all__ = [
     "compare_presets",
     "run_backtest",
     "run_no_smart_control",
+    "run_self_consumption",
 ]

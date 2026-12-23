@@ -82,6 +82,34 @@
       <div class="page-grid">
         <div class="page-main">
 
+          <article class="panel kerncijfers-card" aria-label="Kerncijfers">
+            <div class="panel-head">
+              <div><p class="eyebrow">Kerncijfers</p><h2>Vandaag in één oogopslag</h2></div>
+            </div>
+            <div class="kerncijfers-grid">
+              <div class="kerncijfers-block">
+                <span class="kci-label">Kosten totaal</span>
+                <strong id="kciKosten">—</strong>
+                <small id="kciKostenSub">afname en teruglevering</small>
+              </div>
+              <div class="kerncijfers-block">
+                <span class="kci-label">Opbrengst laden</span>
+                <strong id="kciLaden">—</strong>
+                <small id="kciLadenSub">laadvergoeding</small>
+              </div>
+              <div class="kerncijfers-block">
+                <span class="kci-label">Winst laadsessies</span>
+                <strong id="kciWinst">—</strong>
+                <small id="kciWinstSub">vergoeding min kostprijs</small>
+              </div>
+              <div class="kerncijfers-block">
+                <span class="kci-label">Besparing sturing</span>
+                <strong id="kciBesparing">—</strong>
+                <small id="kciBesparingSub">t.o.v. sturing uit</small>
+              </div>
+            </div>
+          </article>
+
           <article class="panel now-card">
             <div class="now-head">
               <div class="now-copy">
@@ -387,7 +415,7 @@
               <div class="panel-head"><div><h2>Laadsessies</h2><p>Klik op een sessie voor meterwaarden en kostenspecificatie</p></div><span class="muted" id="sessionCount">—</span></div>
               <div class="table-wrap">
                 <table class="data-table session-table" id="sessionTable">
-                  <thead><tr><th>Start</th><th>Voertuig</th><th class="num">kWh</th><th class="num">Kosten</th><th class="num">E-Flux</th><th class="num">ERE*</th><th class="num">Netto</th><th>Status</th></tr></thead>
+                  <thead><tr><th>Start</th><th>Voertuig</th><th class="num">kWh</th><th class="num">Kosten</th><th class="num">E-Flux</th><th class="num">ERE*</th><th class="num">Winst</th><th>Status</th></tr></thead>
                   <tbody><tr><td colspan="8" class="empty">Nog geen laadsessies.</td></tr></tbody>
                 </table>
               </div>

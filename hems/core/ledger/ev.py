@@ -139,6 +139,7 @@ class EvCostService:
         compensation_detail["rate_eur_kwh"] = round(compensation_rate, 6)
         compensation_amount = round(energy * compensation_rate, 6)
         net = max(0.0, total - compensation_amount)
+        profit = compensation_amount - total
         effective = total / energy if energy > 0 else 0.0
         breakdown = EvCostBreakdown(
             energy_kwh=round(energy, 6),
@@ -150,6 +151,7 @@ class EvCostService:
             total_eur=round(total, 6),
             compensation_eur=round(compensation_amount, 6),
             net_eur=round(net, 6),
+            profit_eur=round(profit, 6),
             effective_price_eur_kwh=round(effective, 6),
             detail={
                 "mid_meter": float(has_mid),
