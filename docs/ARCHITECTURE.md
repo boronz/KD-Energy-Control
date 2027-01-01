@@ -72,18 +72,20 @@ fixed_import   = geconfigureerd all-in tarief
 fixed_export   = max(fixed_export, minimum_pct * kale_leveringsprijs) - teruglever_kosten
 ```
 
-Tijdens de salderingsperiode (tot 1 januari 2027 00:00 lokaal) is de verkoopwaarde voor
-vaste contracten gelijk aan de inkoopwaarde. Voor dynamische contracten gebeurt dat
-alleen als `saldering_applies_dynamic` aan staat; de jaarlijkse netting wordt dan per
-kwartier benaderd. Daarna geldt de terugleververgoeding. De wettelijke
-minimumondergrens van 50% van het kale leveringstarief is configureerbaar
-(`enforce_export_minimum`) en geldt ook voor dynamische contracten; bij
-negatieve marktprijzen blijft het teken ongewijzigd.
+Sinds 1 januari 2027 is de salderingsregeling vervallen. De verkoopwaarde is de
+terugleververgoeding: marktprijs plus terugleververgoeding, minus
+terugleverkosten. Er is geen jaarlijkse netting meer; import en export worden
+per kwartier apart verrekend. De wettelijke minimumondergrens van 50% van het
+kale leveringstarief is configureerbaar (`enforce_export_minimum`) en geldt ook
+voor dynamische contracten; bij negatieve marktprijzen blijft het teken
+ongewijzigd.
 
-Na de salderingsperiode schakelt de planner zonder
-`tariffs.tax_correction = "supplier"` batterij-export uit zodra netladen
-aanstaat. Zo kan er geen net→batterij→net-stroom zonder belastingcorrectie
-ontstaan. In 2026 blijft salderen actief en blijft batterij-export toegestaan.
+De **leverancierscorrectie** (`tariffs.tax_correction`) blijft beschikbaar voor
+de dubbele energiebelasting op thuisbatterijen. Zonder
+`tax_correction = "supplier"` schakelt de planner batterij-export uit zodra
+netladen aanstaat. Zo kan er geen net→batterij→net-stroom zonder
+belastingcorrectie ontstaan. De keuze kan later in 2027 alsnog op `supplier`
+worden gezet; de guard is niet langer datumafhankelijk.
 
 Uurcontracten worden ondersteund door per lokaal klokuur de vier kwartierprijzen te
 middelen; de rest van de keten blijft op 15 minuten werken. Zo blijven 96 tijdstippen

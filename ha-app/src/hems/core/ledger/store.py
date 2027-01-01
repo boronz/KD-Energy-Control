@@ -123,7 +123,6 @@ class LedgerStore:
                 slot.market_eur_kwh,
                 json.dumps(slot.components, ensure_ascii=False),
                 slot.source.value,
-                int(slot.saldering),
                 slot.confidence,
             )
             for slot in series.slots
@@ -133,10 +132,10 @@ class LedgerStore:
         with self.db.transaction():
             self.db.executemany(
                 "INSERT INTO tariff_slots(start_ts, end_ts, import_eur_kwh, export_eur_kwh, market_eur_kwh, "
-                "components_json, source, saldering, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "components_json, source, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(start_ts) DO UPDATE SET end_ts=excluded.end_ts, import_eur_kwh=excluded.import_eur_kwh, "
                 "export_eur_kwh=excluded.export_eur_kwh, market_eur_kwh=excluded.market_eur_kwh, "
-                "components_json=excluded.components_json, source=excluded.source, saldering=excluded.saldering, "
+                "components_json=excluded.components_json, source=excluded.source, "
                 "confidence=excluded.confidence",
                 rows,
             )
@@ -156,7 +155,6 @@ class LedgerStore:
                 market_eur_kwh=float(row["market_eur_kwh"]) if row["market_eur_kwh"] is not None else None,
                 components=json.loads(row["components_json"] or "{}"),
                 source=row["source"],
-                saldering=bool(row["saldering"]),
                 confidence=float(row["confidence"]),
             )
             for row in rows
@@ -178,7 +176,6 @@ class LedgerStore:
             market_eur_kwh=float(row["market_eur_kwh"]) if row["market_eur_kwh"] is not None else None,
             components=json.loads(row["components_json"] or "{}"),
             source=row["source"],
-            saldering=bool(row["saldering"]),
         )
 
     # -- metingen -------------------------------------------------------------

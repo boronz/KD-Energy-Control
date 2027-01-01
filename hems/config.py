@@ -33,7 +33,7 @@ from .core.domain import (
 from .core.tasks.models import Task
 from .core.timeutil import UTC
 
-VERSION = "1.172.0-beta.2"
+VERSION = "1.173.0-beta.1"
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,6 @@ TAX_TABLES: dict[int, TaxTable] = {
         vat_pct=21.0,
         energy_tax_electricity_incl_vat=0.1108,
         energy_tax_gas_incl_vat=0.7268,
-        saldering_ends_on=datetime(2026, 12, 31, 23, 0, tzinfo=UTC),
         export_min_pct_of_supply=0.5,
         source="Belastingdienst / Belastingplan 2026",
     ),
@@ -57,7 +56,6 @@ TAX_TABLES: dict[int, TaxTable] = {
         vat_pct=21.0,
         energy_tax_electricity_incl_vat=0.1065,
         energy_tax_gas_incl_vat=0.7457,
-        saldering_ends_on=datetime(2026, 12, 31, 23, 0, tzinfo=UTC),
         export_min_pct_of_supply=0.5,
         source="Voorstel Belastingplan 2027 (stand november 2026)",
     ),
@@ -341,16 +339,42 @@ class TariffConfig(BaseModel):
     fixed_import_eur_kwh: float = 0.30
     fixed_export_eur_kwh: float = 0.05
     standing_charge_eur_day: float = 0.0
-    saldering_enabled: bool = True
-    saldering_remaining_kwh: float | None = None
     enforce_export_minimum: bool = True
-    saldering_applies_dynamic: bool = True
     #: Heeft de leverancier de dubbele-energiebelastingcorrectie voor
-    #: thuisbatterijen geaccepteerd? ``none`` blokkeert net->batterij->net.
+    #: thuisbatterijen geaccepteerd? ``none``/``unknown`` blokkeert
+    #: net->batterij->net; ``supplier`` staat batterij-export toe.
     tax_correction: Literal["none", "supplier", "unknown"] = "none"
 
     energy_tax_override_eur_kwh_incl_vat: float | None = None
     vat_override_pct: float | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_saldering(cls, data: Any) -> Any:
+        """Verwijder salderingsvelden uit configuraties van vóór 2027.
+
+        De salderingsregeling is per 1 januari 2027 vervallen. Oude
+        configuraties bevatten nog ``saldering_enabled``,
+        ``saldering_remaining_kwh`` en ``saldering_applies_dynamic``; die
+        worden bij het laden genegeerd. De leverancierscorrectie
+        (``tax_correction``) blijft behouden.
+        """
+
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        removed = False
+        for key in (
+            "saldering_enabled",
+            "saldering_remaining_kwh",
+            "saldering_applies_dynamic",
+        ):
+            if key in data:
+                data.pop(key)
+                removed = True
+        if removed:
+            logger.info("Configuratie gemigreerd: salderingsvelden verwijderd")
+        return data
 
     @model_validator(mode="before")
     @classmethod
@@ -436,7 +460,7 @@ class BatteryConfig(BaseModel):
     max_charge_price_eur_kwh: float = 0.0
     zero_export_enabled: bool = False
     #: Optioneel: per fase bijsturen in plaats van op het totale netvermogen.
-    #: Standaard uit: tussen fasen salderen is toegestaan; alleen de
+    #: Standaard uit: tussen fasen mag netto worden uitgewisseld; alleen de
     #: hoofdzekering per fase moet bewaakt blijven (dat doet de veiligheidslus).
     zero_export_per_phase: bool = False
     zero_export_deadband_w: float = 40.0

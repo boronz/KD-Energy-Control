@@ -7,7 +7,6 @@ verkoopprijs per kwartier, inclusief:
 * 21% btw,
 * leveranciersopslag en inkoopkosten,
 * terugleververgoeding, wettelijke ondergrens en terugleverkosten,
-* saldering tot en met 31 december 2026 (lokale tijd),
 * uurcontracten door middeling van vier kwartierprijzen,
 * zomer-/wintertijd via een strikt UTC-rooster.
 
@@ -27,7 +26,6 @@ from ..domain import ContractType, PriceSeries, PriceSlot, PriceSource
 from ..timeutil import DEFAULT_TZ, UTC, ceil_to, ensure_utc, local_date, slot_grid
 from .providers import MarketPrice, PriceProviderError
 
-SALDERING_END = datetime(2026, 12, 31, 23, 0, tzinfo=UTC)
 QUARTER_MINUTES = 15
 
 
@@ -54,18 +52,6 @@ class TariffEngine:
                 "year": year,
             }
         )
-
-    def saldering_active(self, moment: datetime) -> bool:
-        if not self.config.tariffs.saldering_enabled:
-            return False
-        if ensure_utc(moment) >= SALDERING_END:
-            return False
-        if self.config.tariffs.contract_type in (
-            ContractType.DYNAMIC_QUARTER,
-            ContractType.DYNAMIC_HOUR,
-        ):
-            return self.config.tariffs.saldering_applies_dynamic
-        return True
 
     # -- tariefberekening -----------------------------------------------------
 
@@ -195,11 +181,6 @@ class TariffEngine:
         else:
             import_price, export_price, components = self._fixed_prices(start)
 
-        saldering = self.saldering_active(start)
-        if saldering:
-            components["saldering"] = round(import_price - export_price, 6)
-            export_price = import_price
-
         return PriceSlot(
             start=start,
             end=end,
@@ -208,7 +189,6 @@ class TariffEngine:
             market_eur_kwh=round(effective_market, 6),
             components=components,
             source=source,
-            saldering=saldering,
         )
 
     # -- series ---------------------------------------------------------------
@@ -327,11 +307,6 @@ class TariffEngine:
             )
         if hourly:
             warnings.append("Uurcontract: vier kwartierprijzen zijn per lokaal klokuur gemiddeld.")
-        if self.config.tariffs.saldering_remaining_kwh is not None:
-            warnings.append(
-                "Jaarcap voor saldering is geconfigureerd maar wordt niet per kwartier afgekapt; "
-                "de optimizer ziet de volledige periode tot 1 januari 2027."
-            )
         return PriceSeries(
             slots=slots,
             source=source or (market[0].source if market else PriceSource.FALLBACK),
@@ -413,7 +388,6 @@ class PriceService:
 
 
 __all__ = [
-    "SALDERING_END",
     "PriceProviderError",
     "PriceService",
     "TariffEngine",

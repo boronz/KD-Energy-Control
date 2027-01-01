@@ -3,6 +3,47 @@
 Alle noemenswaardige wijzigingen aan KD Energy Control. Opzet volgens
 [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en semantische versienummering.
 
+## [1.173.0-beta.1] — 2027-01-01
+
+### Verwijderd
+
+- **Salderingsregeling volledig verwijderd.** Per 1 januari 2027 is er geen
+  jaarlijkse netting meer; teruglevering wordt per kwartier verrekend tegen de
+  terugleververgoeding. Verwijderd zijn `SALDERING_END`, `saldering_active()`,
+  de salderingstak en `components["saldering"]` in de tariefmotor,
+  `PriceSlot.saldering`, `TaxTable.saldering_ends_on`, de configuratievelden
+  `saldering_enabled`, `saldering_remaining_kwh` en `saldering_applies_dynamic`,
+  de salderingskolom in nieuwe `tariff_slots`-schema's en de
+  salderingsopties in de webinterface.
+- **Salderingsjaarcap-waarschuwing** en de bijbehorende documentatie zijn
+  vervallen.
+
+### Behouden
+
+- **Leverancierscorrectie batterij** (`tariffs.tax_correction` / dubbele
+  energiebelastingcorrectie) en de batterij-exportguard blijven volledig
+  intact. Zonder `supplier` schakelt de planner batterij-export uit wanneer
+  netladen aanstaat; de keuze kan later in 2027 alsnog worden aangezet. De
+  guard is niet langer datumafhankelijk.
+- **Terugleververgoeding, terugleverkosten en de wettelijke
+  minimumondergrens** (`enforce_export_minimum`, 50%-regel) blijven werken.
+
+### Migratie
+
+- Oude configuraties met `saldering_*`-velden worden bij het laden
+  gemigreerd; de velden worden verwijderd en `tax_correction` blijft behouden.
+- Bestaande databases met de oude kolom `tariff_slots.saldering` blijven
+  bruikbaar; de kolom wordt niet meer gelezen of geschreven. Nieuwe databases
+  krijgen de kolom niet (`SCHEMA_VERSION` 3).
+
+### Tests
+
+- Salderingstests vervangen door tests dat import en export ook in 2026/2027
+  gescheiden blijven, dat de export-ondergrens blijft werken, dat de
+  leverancierscorrectie `none`/`unknown` blokkeert en `supplier` toestaat, dat
+  oude configvelden worden opgeruimd en dat prijsopslag en oude databases
+  zonder salderingskolom werken.
+
 ## [1.172.0-beta.2] — 2026-12-23
 
 ### Opgelost

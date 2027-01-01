@@ -197,7 +197,6 @@ class PriceSlot(TimeSlot):
     market_eur_kwh: float | None = None
     components: dict[str, float] = Field(default_factory=dict)
     source: PriceSource = PriceSource.MANUAL
-    saldering: bool = False
     confidence: float = 1.0
 
     @computed_field  # type: ignore[prop-decorator]
@@ -279,7 +278,6 @@ class TaxTable(DomainModel):
     vat_pct: float
     energy_tax_electricity_incl_vat: float
     energy_tax_gas_incl_vat: float
-    saldering_ends_on: datetime = datetime(2026, 12, 31, 23, 0, tzinfo=UTC)
     export_min_pct_of_supply: float = 0.5
     source: str = "Belastingplan"
 

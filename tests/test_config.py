@@ -452,6 +452,24 @@ def test_full_power_fields_from_main_are_supported(tmp_path: Path) -> None:
     assert loaded.optimizer.interval_s == DEFAULT_CONFIG.optimizer.interval_s
 
 
+def test_saldering_fields_are_removed_and_tax_correction_is_kept() -> None:
+    data = DEFAULT_CONFIG.model_dump(mode="json")
+    data["tariffs"].update(
+        {
+            "saldering_enabled": True,
+            "saldering_remaining_kwh": 1200.0,
+            "saldering_applies_dynamic": True,
+            "tax_correction": "supplier",
+        }
+    )
+
+    config = HemsConfig.model_validate(data)
+
+    assert config.tariffs.tax_correction == "supplier"
+    assert not any(key.startswith("saldering") for key in config.tariffs.model_dump())
+    assert "saldering_enabled" not in config.model_dump()["tariffs"]
+
+
 def test_retired_flags_and_safety_fields_are_migrated() -> None:
     data = DEFAULT_CONFIG.model_dump(mode="json")
     data["features"].update(
