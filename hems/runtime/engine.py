@@ -1509,13 +1509,11 @@ class HemsRuntime:
         ev_min_current = cfg.ev.min_current_a
         ev_max_current = cfg.ev.max_current_a
         battery_allow_export = bool(cfg.battery.allow_export)
-        saldering_active = self.price_service.engine.saldering_active(datetime.now(UTC))
         self._battery_export_guard = bool(
             battery_allow_export
             and cfg.battery.allow_grid_charge
             and cfg.battery.grid_charge_tax_ack
             and cfg.tariffs.tax_correction != "supplier"
-            and not saldering_active
         )
         if self._battery_export_guard:
             # Zonder aantoonbare belastingcorrectie mag netstroom die in de

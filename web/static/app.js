@@ -3998,7 +3998,6 @@ function renderTariffBreakdown() {
     vat: "btw",
     export_fee: "terugleververgoeding",
     teruglever_kosten: "terugleverkosten",
-    saldering: "saldering",
     all_in: "all-in",
   };
   const chips = Object.entries(price.components || {}).filter(([, value]) => abs(value) > 0.000001).map(([key, value]) => `<div class="tariff-chip"><span>${esc(labels[key] || key)}</span><strong>${num(value * 100, 2)} ct</strong></div>`);
@@ -4373,8 +4372,6 @@ function applyEpexDefaults(providerId, interval = "15m") {
     export_fee_pct_of_supply: null,
     export_fee_eur_kwh: fee < 0 ? Math.abs(fee) : 0,
     teruglever_kosten_eur_kwh: fee > 0 ? fee : 0,
-    saldering_enabled: true,
-    saldering_applies_dynamic: true,
     enforce_export_minimum: true,
   });
 }
@@ -4395,8 +4392,6 @@ function applyManualDefaults() {
     teruglever_kosten_eur_kwh: 0,
     fixed_import_eur_kwh: 0.30,
     fixed_export_eur_kwh: 0.05,
-    saldering_enabled: true,
-    saldering_applies_dynamic: true,
     enforce_export_minimum: false,
   });
 }

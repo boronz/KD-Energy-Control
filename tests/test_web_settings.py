@@ -184,3 +184,21 @@ def test_task_add_button_is_not_swallowed_by_connection_suppression() -> None:
     assert 'if (event.target.closest("#taskCanvas")) return;' in editor
     assert "const rootAddBlocked = draft.kind === \"event\"" in js
     assert 'disabled title="Een gebeurtenis heeft al een Als-kaart' in js
+
+
+def test_saldering_controls_are_removed_and_supplier_correction_remains() -> None:
+    html = _index()
+    js = APP_JS.read_text(encoding="utf-8")
+
+    assert 'data-config="tariffs.saldering_enabled"' not in html
+    assert 'data-config="tariffs.saldering_applies_dynamic"' not in html
+    assert "Salderingsregeling toepassen" not in html
+    assert "Dynamische saldering" not in html
+    assert "Terugleveren en correctie" in html
+    assert 'data-config="tariffs.tax_correction"' in html
+    assert "Leverancierscorrectie batterij" in html
+    assert 'data-config="tariffs.enforce_export_minimum"' in html
+
+    assert "saldering_enabled" not in js
+    assert "saldering_applies_dynamic" not in js
+    assert 'saldering: "saldering"' not in js

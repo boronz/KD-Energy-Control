@@ -41,6 +41,53 @@ def make_store(tmp_path) -> LedgerStore:
     return LedgerStore(Database(f"sqlite:///{tmp_path / 'ledger.db'}"))
 
 
+def test_price_series_roundtrip_without_saldering(tmp_path) -> None:
+    store = make_store(tmp_path)
+    start = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+    end = start + timedelta(minutes=15)
+    store.save_prices(
+        PriceSeries(
+            slots=[
+                PriceSlot(
+                    start=start,
+                    end=end,
+                    import_eur_kwh=0.30,
+                    export_eur_kwh=0.05,
+                    components={"market": 0.04, "export_fee": 0.01},
+                    confidence=0.9,
+                )
+            ]
+        )
+    )
+
+    loaded = store.price_series(start, end)
+    slot = loaded.slots[0]
+    assert slot.import_eur_kwh == pytest.approx(0.30)
+    assert slot.export_eur_kwh == pytest.approx(0.05)
+    assert slot.components == {"market": 0.04, "export_fee": 0.01}
+    assert slot.confidence == pytest.approx(0.9)
+    at = store.price_at(start)
+    assert at is not None
+    assert at.export_eur_kwh == pytest.approx(0.05)
+
+
+def test_legacy_tariff_slots_saldering_column_is_ignored(tmp_path) -> None:
+    db = Database(f"sqlite:///{tmp_path / 'legacy-prices.db'}")
+    db.connect()
+    db.execute("ALTER TABLE tariff_slots ADD COLUMN saldering INTEGER NOT NULL DEFAULT 0")
+    store = LedgerStore(db)
+    start = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+    end = start + timedelta(minutes=15)
+    store.save_prices(
+        PriceSeries(
+            slots=[PriceSlot(start=start, end=end, import_eur_kwh=0.30, export_eur_kwh=0.05)]
+        )
+    )
+
+    loaded = store.price_series(start, end)
+    assert loaded.slots[0].export_eur_kwh == pytest.approx(0.05)
+
+
 def test_proportional_allocation_reconciles_kwh() -> None:
     start = datetime(2027, 1, 1, 12, tzinfo=UTC)
     flows = IntervalFlows(

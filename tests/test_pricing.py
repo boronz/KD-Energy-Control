@@ -7,7 +7,7 @@ import pytest
 
 from hems.config import DEFAULT_CONFIG, HemsConfig, PriceSource
 from hems.core.domain import PriceSeries, PriceSlot
-from hems.core.pricing.engine import SALDERING_END, PriceService, TariffEngine
+from hems.core.pricing.engine import PriceService, TariffEngine
 from hems.core.pricing.providers import MarketPrice, StaticProvider
 from hems.core.timeutil import UTC, local_day_bounds, local_day_quarters
 
@@ -19,7 +19,6 @@ def config(**tariff_updates) -> HemsConfig:
     data["tariffs"]["purchase_fee_eur_kwh"] = 0.0
     data["tariffs"]["export_fee_eur_kwh"] = 0.0
     data["tariffs"]["teruglever_kosten_eur_kwh"] = 0.0
-    data["tariffs"]["saldering_enabled"] = True
     data["tariffs"].update(tariff_updates)
     return HemsConfig.model_validate(data)
 
@@ -32,7 +31,7 @@ def quarter_blocks(start: datetime, hours: int = 24, price: float = 0.10) -> lis
 
 
 def test_dynamic_import_2026_includes_tax_and_vat() -> None:
-    engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2026, saldering_applies_dynamic=False))
+    engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2026))
     slot = engine.price_for(datetime(2026, 6, 1, 12, tzinfo=UTC), datetime(2026, 6, 1, 12, 15, tzinfo=UTC), 0.10)
     # (0,10 markt + 0,02 opslag + 0,1108/1,21 energiebelasting) * 1,21
     expected = (0.10 + 0.02 + 0.1108 / 1.21) * 1.21
@@ -50,46 +49,24 @@ def test_dynamic_import_2027_tax_rate() -> None:
     assert slot.components["energy_tax"] == pytest.approx(0.1065 / 1.21, abs=1e-6)
 
 
-def test_dynamic_saldering_defaults_on_and_ends_after_2026() -> None:
-    engine = TariffEngine(config(contract_type="dynamic_quarter"))
-    before = engine.price_for(SALDERING_END - timedelta(minutes=15), SALDERING_END, 0.10)
-    after = engine.price_for(SALDERING_END, SALDERING_END + timedelta(minutes=15), 0.20)
-    assert before.saldering is True
-    assert after.saldering is False
-    assert after.import_eur_kwh > before.import_eur_kwh
-
-
-def test_dynamic_saldering_can_be_enabled_for_2026() -> None:
-    engine = TariffEngine(
-        config(
-            contract_type="dynamic_quarter",
-            tax_year=2026,
-            saldering_applies_dynamic=True,
-        )
+def test_fixed_contract_keeps_import_and_export_separate() -> None:
+    cfg = config(
+        contract_type="fixed",
+        fixed_import_eur_kwh=0.30,
+        fixed_export_eur_kwh=0.05,
+        tax_year=2027,
+        enforce_export_minimum=False,
     )
-    slot = engine.price_for(
-        datetime(2026, 6, 1, 12, tzinfo=UTC),
-        datetime(2026, 6, 1, 12, 15, tzinfo=UTC),
-        0.10,
-    )
-    assert slot.saldering is True
-    assert slot.export_eur_kwh == slot.import_eur_kwh
-    assert slot.components["saldering"] > 0
-
-
-def test_fixed_contract_saldering_until_local_midnight() -> None:
-    cfg = config(contract_type="fixed", fixed_import_eur_kwh=0.30, fixed_export_eur_kwh=0.05, tax_year=2027)
     engine = TariffEngine(cfg)
-    before = engine.price_for(datetime(2026, 12, 31, 22, 45, tzinfo=UTC), datetime(2026, 12, 31, 23, 0, tzinfo=UTC), 0.05)
-    edge = engine.price_for(datetime(2026, 12, 31, 23, 0, tzinfo=UTC), datetime(2026, 12, 31, 23, 15, tzinfo=UTC), 0.05)
-    assert before.saldering is True
-    assert before.export_eur_kwh == before.import_eur_kwh == pytest.approx(0.30)
-    assert edge.saldering is False
-    assert edge.import_eur_kwh == pytest.approx(0.30)
-    assert edge.export_eur_kwh < edge.import_eur_kwh
+    for day in (datetime(2026, 12, 31, 22, 45, tzinfo=UTC), datetime(2027, 1, 1, 0, 0, tzinfo=UTC)):
+        slot = engine.price_for(day, day + timedelta(minutes=15), 0.05)
+        assert slot.import_eur_kwh == pytest.approx(0.30)
+        assert slot.export_eur_kwh == pytest.approx(0.05)
+        assert not hasattr(slot, "saldering")
+        assert "saldering" not in slot.components
 
 
-def test_fixed_export_floor_fifty_percent_after_saldering() -> None:
+def test_fixed_export_floor_fifty_percent() -> None:
     cfg = config(
         contract_type="fixed",
         fixed_import_eur_kwh=0.30,
@@ -104,7 +81,7 @@ def test_fixed_export_floor_fifty_percent_after_saldering() -> None:
     assert slot.export_eur_kwh == pytest.approx(expected, abs=1e-6)
 
 
-def test_dynamic_export_floor_fifty_percent_after_saldering() -> None:
+def test_dynamic_export_floor_fifty_percent() -> None:
     engine = TariffEngine(config(contract_type="dynamic_quarter", tax_year=2027))
     slot = engine.price_for(
         datetime(2027, 3, 1, 12, tzinfo=UTC),

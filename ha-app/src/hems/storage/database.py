@@ -18,7 +18,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class DatabaseError(RuntimeError):
@@ -220,7 +220,6 @@ class Database:
                 market_eur_kwh {real},
                 components_json TEXT NOT NULL,
                 source TEXT NOT NULL,
-                saldering INTEGER NOT NULL DEFAULT 0,
                 confidence {real} NOT NULL DEFAULT 1
             )
             """,

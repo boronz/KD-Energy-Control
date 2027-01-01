@@ -206,13 +206,16 @@ nog actief; ze zijn niet “vervallen”.
 | `teruglever_kosten_eur_kwh` | Kosten die van de terugleververgoeding afgaan. |
 | `fixed_import_eur_kwh` / `fixed_export_eur_kwh` | All-in tarieven bij handmatig/vast. |
 | `standing_charge_eur_day` | Optionele vaste dagvergoeding. |
-| `saldering_enabled` | Saldering toepassen tot 1 januari 2027 00:00 lokaal. |
-| `saldering_remaining_kwh` | Optionele resterende salderingsruimte. |
 | `enforce_export_minimum` | Wettelijke minimumondergrens ook op dynamische contracten toepassen. |
-| `saldering_applies_dynamic` | Saldering ook op dynamische contracten toepassen. |
-| `tax_correction` | `none`, `supplier` of `unknown`; bepaalt of batterij-export is toegestaan na saldering. |
+| `tax_correction` | Leverancierscorrectie: `none`, `supplier` of `unknown`; alleen `supplier` staat batterij-export toe wanneer netladen aanstaat. |
 | `energy_tax_override_eur_kwh_incl_vat` | Optionele override van de energiebelasting. |
 | `vat_override_pct` | Optionele override van het btw-percentage. |
+
+De salderingsregeling is per 1 januari 2027 vervallen. Oude configuraties met
+`saldering_enabled`, `saldering_remaining_kwh` of `saldering_applies_dynamic`
+worden bij het laden gemigreerd; die velden worden verwijderd. De
+leverancierscorrectie (`tax_correction`) en de wettelijke minimumondergrens
+(`enforce_export_minimum`) blijven actief.
 
 Bij `price_source: epexprijzen` is de API-prijs **all-in**. De motor splitst die voor
 weergave in markt, leveranciersopslag, energiebelasting en btw. Bij `manual` zijn

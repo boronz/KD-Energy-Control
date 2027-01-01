@@ -111,10 +111,18 @@ docs en changelog bij.
 
 ## 3. Actuele planstatus
 
-Laatst bijgewerkt: **2026-12-23**, versie **1.172.0-beta.2**.
+Laatst bijgewerkt: **2027-01-01**, versie **1.173.0-beta.1**.
 
 ### Afgerond
 
+- **Salderingsregeling verwijderd** in 1.173.0-beta.1: per 1 januari 2027 is er
+  geen jaarlijkse netting meer. De tariefmotor, `PriceSlot`, `TaxTable`,
+  configuratie, runtime-exportguard, prijsopslag, databaseschema (nieuwe DB's)
+  en webinterface bevatten geen salderingslogica meer. De
+  **leverancierscorrectie** (`tariffs.tax_correction` + batterij-exportguard)
+  en de terugleververgoeding, terugleverkosten en wettelijke minimumondergrens
+  blijven intact. Oude configs worden gemigreerd; bestaande DB's met de oude
+  `saldering`-kolom blijven bruikbaar.
 - **LFP-kalibratie ontlaadt na de hold** in 1.172.0-beta.2: de MILP kreeg een
   optioneel post-target-plafond (`battery_post_target_max_soc_pct`) met een
   ontlaadgrace, waardoor de accu na `calibration_hold_h` weer naar het normale
@@ -419,8 +427,9 @@ Laatst bijgewerkt: **2026-12-23**, versie **1.172.0-beta.2**.
 - HA App-optie `dev_api` om de tijdelijke dev-API veilig in te schakelen;
 - fase 3 (deel 2): per-woning PV-profiel en EV-patronen leren, optioneel
   PV-profielgebruik en UI-veld voor belastingcorrectie;
-- fiscale guard is datumafhankelijk: in 2026 blijft batterij-export via
-  saldering toegestaan; daarna geldt de correctie-eis;
+- fiscale guard: batterij-export is alleen toegestaan bij een
+  leverancierscorrectie (`tax_correction = supplier`); de oude
+  salderingsuitzondering is in 1.173.0 vervallen;
 - 3-fase Deye/Solis-installatiewizard vraagt geen fasekeuze meer en toont
   "3-fase (symmetrisch)";
 - configureerbare aansluitfase voor een enkelfase-EV (`ev.phase`) met UI-veld,
@@ -657,7 +666,7 @@ hems/
     domain.py     canonieke modellen
     load_profile.py  vast baseloadprofiel
     optimizer/    MILP, drie modi, heuristic fallback
-    pricing/      tarieven, saldering, providers
+    pricing/      tarieven, providers
     ledger/       grootboek, allocatie, EV-kosten
     limits.py     zekeringgrenzen
   runtime/        engine, veiligheidslus, adapters, MQTT-export

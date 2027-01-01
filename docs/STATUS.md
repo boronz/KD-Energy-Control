@@ -1,6 +1,6 @@
 # Status, beperkingen en open werk
 
-**Versie:** 1.172.0-beta.2 · **Datum:** 2026-12-23
+**Versie:** 1.173.0-beta.1 · **Datum:** 2027-01-01
 
 Dit is de canonieke statuspagina van KD Energy Control. Hij beschrijft wat werkt,
 wat bewust beperkt is en welke functies nog niet af zijn. De pagina is bewust
@@ -11,7 +11,7 @@ onvolledig is, niet dat een functie misschien ooit wenselijk zou zijn.
 
 | Onderdeel | Status | Toelichting |
 |---|---|---|
-| Prijzen, saldering en tariefmotor | **Werkend** | Kwartier- en uurprijzen, 2026/2027-tabellen, exportondergrens en dynamische saldering. |
+| Prijzen en tariefmotor | **Werkend** | Kwartier- en uurprijzen, 2026/2027-tabellen, terugleververgoeding, exportondergrens en leverancierscorrectie. |
 | Planner (MILP) | **Werkend** | Drie modi: kostenminimalisatie, zelfconsumptie en uit. |
 | Heuristische fallback | **Werkt, met minder functionaliteit** | Levert altijd een veilig plan, maar niet alle plannerfuncties zijn beschikbaar. |
 | Veiligheidslus en DLB | **Werkend** | 1s-lus, curve-DLB, noodafschakeling en gefaseerd herstel voor EV en batterij; overige lasten via Taken. |
@@ -181,8 +181,6 @@ enige route. Er is nog geen architectuurtest die directe writes blokkeert.
   stekkers is de entiteitpicker of de universele HA-adapter nodig.
 - **Warmtepompmodellering dekt ruimteverwarming.** Tapwater wordt niet
   onderbroken.
-- **De salderingsjaarcap wordt per kwartier benaderd.** Bij een bijna volle
-  salderingsruimte kan de planning optimistischer zijn dan de werkelijkheid.
 - **De warmtepomp is alleen bestuurbaar met `SET_ON_OFF` of `SG_READY`.**
   Een alleen-lezen koppeling zoals Weheat krijgt geen plan en geen
   dead-man-commando.

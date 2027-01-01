@@ -6,8 +6,8 @@ Assistant App-ready.
 KD Energy Control plant en stuurt huishoudelijke energie elke 5–15 minuten
 opnieuw met Model Predictive Control (MPC). De optimizer minimaliseert netto
 euro's onder Nederlandse tarieven: EPEX-kwartierprijzen, energiebelasting, btw,
-terugleververgoeding, terugleverkosten en het einde van de salderingsregeling op
-1 januari 2027. Een aparte veiligheidslus van 1 seconde bewaakt de hoofdzekering,
+terugleververgoeding, terugleverkosten en de terugleverregels vanaf 2027. Een
+aparte veiligheidslus van 1 seconde bewaakt de hoofdzekering,
 onafhankelijk van de solver.
 
 > **Status:** de kern — prijzen, planning, veiligheidslus, grootboek en
@@ -21,7 +21,7 @@ onafhankelijk van de solver.
 
 | Laag | Wat het doet |
 |---|---|
-| **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, saldering t/m 2026, terugleververgoeding en terugleverkosten. |
+| **Prijzen** | epexprijzen.nl open API, 15-minuten- en uurcontracten, of handmatig vast; 2026/2027-belastingtabellen, terugleververgoeding, terugleverkosten en leverancierscorrectie. |
 | **MPC / MILP** | CVXPY + HiGHS met kwartieren, batterij-SoC, EV-minimumstroom, warmtepomp, zekeringgrens en curtailment. Drie planner-modi: kostenminimalisatie, zelfconsumptie en uit. De planner leert een per-woning baseloadprofiel. Bij een time-out gebruikt hij een haalbare incumbent; alleen bij falen of infeasibility volgt de heuristische fallback. |
 | **Veiligheid** | 1s Dynamic Load Balancing op P1-fasestromen (P1 primair, Deye-CT fallback), curve-DLB, write-throttling, dead-man's switch, veilige terugval en een aparte safe mode. DLB en noodafschakeling sturen alleen EV en batterij; stekkers en warmtepomp schakel je via Taken. |
 | **Grootboek** | SQLite (optioneel PostgreSQL), kwartierallocatie naar net/zon/batterij, kosten per apparaat, dag- en maandrapportages. |
@@ -218,7 +218,7 @@ De HA-bridge leest integraties via de REST- en WebSocket-API en mapt automatisch
 Weheat-entiteiten. Dit is geen generieke motor om willekeurige HA-entiteiten te
 besturen; daarvoor gebruik je de entiteitpicker of de universele HA-adapter.
 
-## Tarieven en saldering
+## Tarieven en teruglevering
 
 De standaardprijsbron is de open API van **epexprijzen.nl**. De tariefmotor splitst
 de all-in prijs uit in marktprijs, energiebelasting, btw, leveranciersopslag en
@@ -232,10 +232,13 @@ verkoop = marktprijs + terugleververgoeding − terugleverkosten
 
 - **2026:** energiebelasting stroom € 0,1108/kWh incl. btw.
 - **2027 (voorstel):** € 0,1065/kWh.
-- **Saldering** stopt op 1 januari 2027 00:00 lokale tijd.
-- **Dynamische saldering** staat standaard aan voor nieuwe configuraties. De engine
-  benadert jaarlijkse netting per kwartier; de jaarcap wordt niet per kwartier
-  afgekapt.
+- **Geen saldering meer:** sinds 1 januari 2027 wordt teruglevering per kwartier
+  verrekend tegen de terugleververgoeding.
+- **Wettelijke minimumondergrens:** de terugleververgoeding is configureerbaar
+  met `enforce_export_minimum` (50% van het kale leveringstarief).
+- **Leverancierscorrectie:** zonder `tariffs.tax_correction = "supplier"`
+  schakelt de planner batterij-export uit wanneer netladen aanstaat. De keuze
+  kan later in 2027 alsnog worden aangezet.
 - **Terugleverkosten** worden van de verkoopprijs afgetrokken.
 - **Netladen** vereist zowel `battery.allow_grid_charge` als
   `battery.grid_charge_tax_ack`.
@@ -360,7 +363,7 @@ verwijderen bij een release.
 
 De testsuite dekt onder meer:
 
-- 92/96/100-kwartierdagen en de salderingsgrens;
+- 92/96/100-kwartierdagen en de jaarwisseling 2026/2027;
 - 2026/2027-belastingberekening en terugleveringsondergrens;
 - MILP-accu-arbitrage, EV-minimumstroom, zelfconsumptie en fallback;
 - DSMR-parsing/CRC en write-throttling;
@@ -385,8 +388,6 @@ belangrijkste beperkingen:
 - **De MQTT-export publiceert alleen EV-sensoren.**
 - **De warmtepompmodellering dekt ruimteverwarming;** tapwater wordt niet
   onderbroken.
-- **De salderingsjaarcap wordt per kwartier benaderd.** Bij een bijna volle
-  salderingsruimte kan de planning optimistischer zijn dan de werkelijkheid.
 
 Zie [STATUS.md](docs/STATUS.md) voor de volledige matrix, inclusief de functies
 die nog niet af zijn en de instellingen die alleen via `config.json` of de API
